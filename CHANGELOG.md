@@ -8,6 +8,10 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 - Web and Desktop: show or hide a draft credential with an eye button in model API key, MCP environment value and MCP HTTP header fields. Credentials are masked by default.
 
+### Fixed
+
+- coding-agent: allow Codemode discovery scripts to store results in a local variable named tools.
+
 ## [0.10.0] - 2026-11-28
 
 ### Added

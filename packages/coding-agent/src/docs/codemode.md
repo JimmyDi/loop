@@ -24,7 +24,7 @@ The model can combine calls, loop over results and emit selected fields. Ordinar
 
 ## Script API
 
-The `code` argument is raw JavaScript evaluated as an async function body. Top-level `await` and `return` work.
+The `code` argument is raw JavaScript evaluated as an async function body. Top-level `await` and `return` work. Local declarations can shadow the provided `tools` and `console` bindings. Use a distinct variable name when you need to call tools later in the same scope.
 
 | API | Contract |
 | --- | --- |

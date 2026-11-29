@@ -75,7 +75,11 @@ export const createCodemodeTool = (
       })),
     });
     try {
-      const result = await sandbox.execute(parsed.code, {
+      // Keep user declarations separate from the sandbox's tools and console parameters.
+      const script = `return (async () => {
+${parsed.code}
+})();`;
+      const result = await sandbox.execute(script, {
         signal: AbortSignal.any([signal, limits.signal]),
       });
       signal.throwIfAborted();

@@ -12,7 +12,7 @@
   align-items: center;
   gap: 8px;
 }
-.provider-model-heading .settings-field > span {
+.provider-model-heading .settings-field > label {
   position: absolute;
   width: 1px;
   height: 1px;

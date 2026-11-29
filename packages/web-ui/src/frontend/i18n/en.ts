@@ -251,6 +251,8 @@ export const en = {
   modelId: "Model ID",
   authentication: "Authentication",
   apiKey: "API key",
+  showPassword: "Show password",
+  hidePassword: "Hide password",
   noAuthentication: "No authentication (local gateway)",
   savedKeyHint: "Key saved. Leave empty to keep it; re-enter it when changing the URL or protocol.",
   newKeyHint: "Enter the provider key, or choose no authentication for a local gateway.",

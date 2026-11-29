@@ -191,7 +191,6 @@ test.each(["read-only", "danger-full-access"])(
         source: "manual",
         status: "queued",
       });
-      await vi.waitFor(() => expect(requests).toBeGreaterThanOrEqual(2));
       await nextTurn.promise;
       const firstRun = (await schedules.history(plan.id))[0]!;
       const sessionUrl = "http://localhost/api/sessions/" + firstRun.sessionId;

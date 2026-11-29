@@ -48,6 +48,8 @@ The popover opens above the input box at 280px wide, shrinking to fit narrow vie
 
 ## Privacy, Errors and Keyboard Access
 
+The API key field masks input by default. Select the eye button to show the draft key, or select it again to hide the key.
+
 Keys stay in form state until submitted and never enter browser persistence or the query cache. Leaving a key empty preserves the saved key only when both normalized URL and protocol are unchanged. Changing either requires re-entry. No authentication removes the saved key. Switching the built-in provider in a new form clears a previously typed key.
 
 Save failures retain the draft. Provider changes are rejected while session operations, loading or pending saves are active. Save and discovery errors appear inline. Successful saves refresh provider rows and model menus without reloading the page. Settings, editor and delete confirmation use native modal dialogs; Escape closes only the top dialog and focus returns to its trigger. Closing is disabled while a save/delete is pending.

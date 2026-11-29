@@ -4,6 +4,10 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ## [Unreleased]
 
+### Added
+
+- Web and Desktop: show or hide a draft credential with an eye button in model API key, MCP environment value and MCP HTTP header fields. Credentials are masked by default.
+
 ## [0.10.0] - 2026-11-28
 
 ### Added

@@ -6,6 +6,7 @@
 .settings-field input {
   min-width: 0;
   padding: 10px;
+  padding-inline-end: var(--password-input-padding-end, 10px);
   border: 1px solid var(--line);
   border-radius: 8px;
   font: inherit;

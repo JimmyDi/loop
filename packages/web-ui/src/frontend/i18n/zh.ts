@@ -250,6 +250,8 @@ export const zh = {
   modelId: "模型 ID",
   authentication: "认证方式",
   apiKey: "API Key",
+  showPassword: "显示密码",
+  hidePassword: "隐藏密码",
   noAuthentication: "无需认证（本地网关）",
   savedKeyHint: "已保存 Key。留空保持原值；修改地址或协议时需重新输入。",
   newKeyHint: "填写 Provider 的 Key；本地网关可选择无需认证。",

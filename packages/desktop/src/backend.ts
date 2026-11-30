@@ -10,7 +10,9 @@ import { createGateway } from "./gateway";
 import type { UpdateState } from "./gateway";
 
 const send = (message: unknown) => process.stdout.write(JSON.stringify(message) + "\n");
-const browser = createBrowserTransport(send);
+const browser = createBrowserTransport((message) => {
+  send(message);
+});
 const data = process.env.LOOP_DESKTOP_STATE_DIR;
 const token = process.env.LOOP_DESKTOP_TOKEN;
 if (!data || !token) throw new Error("Desktop launch configuration is missing");

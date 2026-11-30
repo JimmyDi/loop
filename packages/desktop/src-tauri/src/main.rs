@@ -125,6 +125,7 @@ fn main() {
             #[cfg(target_os = "macos")]
             let window = window.initialization_script("window.__LOOP_MACOS_TITLEBAR__ = true;");
             let _window = window
+                .initialization_script(browser::DISABLE_DEFAULT_CONTEXT_MENU)
                 .initialization_script("window.__LOOP_DESKTOP_BROWSER__ = true;")
                 .initialization_script(initial_script)
                 .on_page_load(|view, payload| {

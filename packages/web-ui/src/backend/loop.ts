@@ -16,7 +16,7 @@ import { WebSettings } from "./settings/web-settings";
 import { openUiDocsTool } from "./openui-prompt";
 import { HttpError } from "./http/errors";
 
-import { createBrowserTools } from "./browser-tools";
+import { createBrowserTool } from "./browser-tools";
 import type { BrowserTransport } from "./browser-tools";
 
 import type { LoopBridge } from "./loop-types";
@@ -119,10 +119,8 @@ export const createLoopBridge = (
       const { session } = await createAgentSession({
         mcpManager,
         skillManager,
-        additionalTools: [
-          openUiDocsTool,
-          ...(browser ? createBrowserTools(browser, () => activeSession) : []),
-        ],
+        additionalTools: [openUiDocsTool],
+        codemodeTools: browser ? [createBrowserTool(browser, () => activeSession)] : [],
         cwd,
         agentDir,
         sessionManager,

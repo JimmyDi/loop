@@ -34,6 +34,7 @@ export {
 } from "./core/permissions/types";
 export { PermissionError } from "./core/permissions/permission-error";
 export { DEFAULT_APPROVAL_TIMEOUT_MS } from "./core/approvals/types";
+export type { PermissionTool } from "./core/approvals/tool-approvals";
 export type {
   ApprovalDecision,
   ApprovalOutcome,

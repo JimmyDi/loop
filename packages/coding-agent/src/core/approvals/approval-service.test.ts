@@ -389,27 +389,61 @@ test("session grants cannot be submitted for file operations or through forged a
   service.dispose();
 });
 
-test("browser operations need one-time consent even under Full Access", async () => {
+const browserOperation = {
+  ...input,
+  toolName: "browser",
+  operation: {
+    kind: "browser-use",
+    action: "click",
+    origin: "https://example.com",
+    arguments: {},
+  },
+} as const;
+
+test("restricted browser operations require one-time approval", async () => {
   const service = new ApprovalService(
     "chat",
-    () => "never",
+    () => "ask",
     () => {},
-    () => true,
   );
   service.registerHandler(() => {});
-  const waiting = service.request({
-    ...input,
-    operation: {
-      kind: "browser-use",
-      action: "click",
-      origin: "https://example.com",
-      arguments: {},
-    },
-  });
+  const waiting = service.request(browserOperation);
   const request = service.pending[0]!;
   expect(request.policy).toBe("ask");
   expect(request.allowSession).toBeUndefined();
   expect(service.respond({ ...response(request), decision: "allowed-session" })).toBe(false);
   expect(service.respond(response(request))).toBe(true);
   expect((await waiting).outcome).toBe("allowed-once");
+});
+
+test("Full access resolves browser approvals without opening a prompt", async () => {
+  const events: ApprovalEvent[] = [];
+  const service = new ApprovalService(
+    "chat",
+    () => "never",
+    (event) => events.push(event),
+    () => true,
+  );
+  const handler = vi.fn<ApprovalHandler>();
+  service.registerHandler(handler);
+
+  await expect(service.request(browserOperation)).resolves.toMatchObject({
+    outcome: "allowed-once",
+    source: "full-access",
+    request: { policy: "never" },
+  });
+  expect(events).toMatchObject([
+    { type: "approval_requested", interactive: false },
+    { type: "approval_resolved", result: { outcome: "allowed-once", source: "full-access" } },
+  ]);
+  expect(handler).not.toHaveBeenCalled();
+  expect(service.pending).toEqual([]);
+
+  const controller = new AbortController();
+  controller.abort();
+  await expect(
+    service.request(browserOperation, { signal: controller.signal }),
+  ).resolves.toMatchObject({
+    outcome: "cancelled",
+  });
 });

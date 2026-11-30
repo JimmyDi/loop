@@ -6,6 +6,9 @@ use serde::Deserialize;
 use tauri::webview::{NewWindowResponse, PermissionResponse, WebviewBuilder};
 use tauri::{LogicalPosition, LogicalSize, Manager, Rect, Url, Webview, WebviewUrl};
 
+pub(crate) const DISABLE_DEFAULT_CONTEXT_MENU: &str =
+    "window.addEventListener('contextmenu', event => event.preventDefault(), true);";
+
 #[derive(Default, Clone)]
 pub struct BrowserTitles(Arc<Mutex<HashMap<String, String>>>);
 
@@ -55,7 +58,7 @@ pub enum Request {
     Title,
 }
 
-fn web_url(url: &Url) -> bool {
+pub(crate) fn web_url(url: &Url) -> bool {
     matches!(url.scheme(), "http" | "https")
         && url.host().is_some()
         && url.username().is_empty()
@@ -129,6 +132,7 @@ pub async fn browser_tab(
             } else {
                 let title_store = titles.clone();
                 let builder = WebviewBuilder::new(label.clone(), WebviewUrl::External(url))
+                    .initialization_script(DISABLE_DEFAULT_CONTEXT_MENU)
                     .focused(false)
                     .devtools(false)
                     .disable_drag_drop_handler()

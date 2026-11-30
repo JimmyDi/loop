@@ -106,3 +106,56 @@ export const browserLink = (event: MouseEvent<HTMLElement>) => {
   event.preventDefault();
   return url;
 };
+
+export const listenForBrowserOpen = (
+  sessionId: string,
+  open: (id: string, url: URL, newTab: boolean) => string,
+) => {
+  if (!bridge()) return;
+  const receive = (event: Event) => {
+    const detail = (event as CustomEvent<unknown>).detail;
+    if (
+      !detail ||
+      typeof detail !== "object" ||
+      !("sessionId" in detail) ||
+      detail.sessionId !== sessionId
+    )
+      return;
+    Object.assign(detail, { handled: true });
+    if (
+      !("id" in detail) ||
+      typeof detail.id !== "string" ||
+      !("url" in detail) ||
+      typeof detail.url !== "string"
+    )
+      return;
+    const url = browserUrl(detail.url);
+    if (!url) return;
+    const newTab = "newTab" in detail && detail.newTab === true;
+    Object.assign(detail, { selectedId: open(detail.id, url, newTab) });
+    event.preventDefault();
+  };
+  window.addEventListener("loop:browser-open", receive);
+  return () => window.removeEventListener("loop:browser-open", receive);
+};
+
+export const listenForBrowserTabs = (
+  sessionId: string,
+  handle: (action: "list" | "select" | "close", id?: string, url?: string) => unknown,
+) => {
+  if (!bridge()) return;
+  const receive = (event: Event) => {
+    const request = (event as CustomEvent).detail;
+    if (request?.sessionId !== sessionId) return;
+    const { action, id, url } = request;
+    if (
+      action === "list" ||
+      ((action === "select" || action === "close") &&
+        typeof id === "string" &&
+        typeof url === "string")
+    )
+      request.result = handle(action, id, url);
+  };
+  window.addEventListener("loop:browser-tabs", receive);
+  return () => window.removeEventListener("loop:browser-tabs", receive);
+};

@@ -19,7 +19,7 @@ export type ToolApprovalContext = {
     operation: ApprovalOperation,
     reason: string,
     signal?: AbortSignal,
-    options?: Pick<ApprovalRequestOptions, "mcp">,
+    options?: Pick<ApprovalRequestOptions, "mcp" | "timeoutMs">,
   ) => Promise<ApprovalResult>;
 };
 

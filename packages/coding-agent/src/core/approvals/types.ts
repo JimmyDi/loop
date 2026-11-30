@@ -8,7 +8,21 @@ export type ApprovalOperation =
   | {
       kind: "browser-use";
       origin: string;
-      action: "snapshot" | "click" | "fill";
+      action:
+        | "open"
+        | "snapshot"
+        | "click"
+        | "fill"
+        | "press"
+        | "submit"
+        | "scroll"
+        | "find"
+        | "back"
+        | "forward"
+        | "reload"
+        | "list"
+        | "select"
+        | "close";
       arguments: Record<string, unknown>;
       permissionMode?: never;
     }

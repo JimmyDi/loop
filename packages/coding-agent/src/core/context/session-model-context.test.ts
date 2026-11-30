@@ -2,10 +2,11 @@ import { expect, test } from "vitest";
 import type { Model } from "@earendil-works/pi-ai";
 
 import { SessionManager } from "../session-manager";
+import { ToolApprovals } from "../approvals/tool-approvals";
 import type { SessionOptions } from "../types/session";
 import { buildSessionModelContext } from "./session-model-context";
 
-test("request and idle estimate share declarations, catalog rules and permission instructions", () => {
+test("request and idle estimate share declarations, catalog rules and permission instructions", async () => {
   const model: Model<"openai-completions"> = {
     id: "fixture",
     provider: "fixture",
@@ -53,4 +54,38 @@ test("request and idle estimate share declarations, catalog rules and permission
   const full = buildSessionModelContext(options, model, "danger-full-access");
   expect(full.systemPrompt).toContain("danger-full-access");
   expect(full.systemPrompt).not.toBe(restricted.systemPrompt);
+
+  const withBrowser = buildSessionModelContext(
+    {
+      ...options,
+      tools: [],
+      codemodeTools: [
+        {
+          name: "browser",
+          description: "Operate the current desktop tab",
+          parameters: { type: "object" },
+          execute: async () => [{ type: "text", text: "page fixture" }],
+        },
+      ],
+    },
+    model,
+  );
+  expect(withBrowser.tools.map(({ name }) => name)).toEqual(["request_user_input", "codemode"]);
+  const code = "return await tools.browser({ action: 'snapshot' });";
+  const approvals = new ToolApprovals(async () => {
+    throw new Error("Unexpected approval");
+  });
+  approvals.onEvent({
+    type: "tool_execution_start",
+    toolCallId: "fixture",
+    toolName: "codemode",
+    args: { code },
+  });
+  const [codemode] = approvals.bind(withBrowser.tools.slice(1));
+  expect(codemode?.description).toContain("Operate the current desktop tab");
+  expect(await codemode?.execute({ code }, new AbortController().signal)).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ text: expect.stringContaining("page fixture") }),
+    ]),
+  );
 });

@@ -2,7 +2,7 @@ import { Window } from "happy-dom";
 import type { MouseEvent } from "react";
 import { expect, test, vi } from "vitest";
 
-import { browserLink, browserTab } from "./desktop-browser";
+import { browserLink, browserTab, listenForBrowserOpen } from "./desktop-browser";
 import type { BrowserRequest } from "./desktop-browser";
 
 test("plain desktop chat clicks open HTTP links, while modified and Web clicks use the anchor", () => {
@@ -39,6 +39,49 @@ test("plain desktop chat clicks open HTTP links, while modified and Web clicks u
   } finally {
     Object.assign(globalThis, { window: previous });
     void window.happyDOM.close();
+  }
+});
+
+test("acknowledges agent navigation only in the owning Desktop chat", async () => {
+  const window = new Window({ url: "http://127.0.0.1:8080" });
+  const previous = globalThis.window;
+  Object.assign(globalThis, { window });
+  const open = vi.fn(() => "existing-tab");
+  const send = (sessionId: string, url: string, newTab = false) => {
+    const detail = { sessionId, id: "tab", url, newTab, selectedId: undefined, handled: false };
+    const accepted = !window.dispatchEvent(
+      new window.CustomEvent("loop:browser-open", {
+        cancelable: true,
+        detail,
+      }),
+    );
+    return { accepted, selectedId: detail.selectedId, handled: detail.handled };
+  };
+  try {
+    expect(listenForBrowserOpen("chat", open)).toBeUndefined();
+    Object.assign(window, {
+      __LOOP_DESKTOP_BROWSER__: true,
+      __TAURI_INTERNALS__: { invoke: vi.fn() },
+    });
+    const detach = listenForBrowserOpen("chat", open);
+    expect(send("other", "https://example.com/")).toMatchObject({
+      accepted: false,
+      handled: false,
+    });
+    expect(send("chat", window.location.href)).toMatchObject({ accepted: false, handled: true });
+    expect(send("chat", "https://example.com/")).toEqual({
+      accepted: true,
+      handled: true,
+      selectedId: "existing-tab",
+    });
+    expect(open).toHaveBeenCalledExactlyOnceWith("tab", new URL("https://example.com/"), false);
+    send("chat", "https://example.com/", true);
+    expect(open).toHaveBeenLastCalledWith("tab", new URL("https://example.com/"), true);
+    detach?.();
+    expect(send("chat", "https://example.com/").accepted).toBe(false);
+  } finally {
+    Object.assign(globalThis, { window: previous });
+    await window.happyDOM.close();
   }
 });
 

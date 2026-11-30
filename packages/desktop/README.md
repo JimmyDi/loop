@@ -26,7 +26,9 @@ Desktop generates only the PNG, ICNS, and ICO files listed in its Tauri config f
 
 The desktop:dev command runs the backend source with the same Node installation as pnpm and serves the local frontend source through Vite with React Fast Refresh and CSS hot updates. It builds the Web static frontend at startup for phone access. To refresh those static assets after editing the frontend, run `pnpm --filter @loop/web-ui build:frontend` from the workspace root. Desktop update-control source also supports hot updates. Changes to backend, shared protocol or core source restart the development backend and reload the window. Backend restarts stop running tasks. Rust edits use Tauri's native recompilation and restart. Development updates are disabled.
 
-Frontend and application-backend edits keep the native window open. Restart desktop:dev after editing the desktop development launcher, supervisor or gateway. Tauri watches the native Rust project. Resource builds write Cargo version files only when the version changes.
+Frontend and application-backend edits keep the native window open. Restart desktop:dev after editing the desktop development launcher, supervisor or gateway. Tauri watches the native Rust project. When a native restart disconnects the development supervisor, the backend worker finishes shutting down and pending IPC sends fail cleanly. Resource builds write Cargo version files only when the version changes.
+
+In desktop:dev, each browser operation reads the latest [page script](src-tauri/src/browser_use.js) from disk. Changes take effect on the next operation in the open window. Tauri ignores this script and TypeScript test files for native restarts. Packaged apps embed the script at build time.
 
 On macOS, the development build runs as the `Loop` executable so the Dock shows `Loop` on hover. Tauri uses `mainBinaryName` when packaging the release executable.
 
@@ -38,9 +40,33 @@ The native view uses WKWebView on macOS and WebView2 on Windows. The tabs share 
 
 ### Use the page in chat
 
-Open a page in the current chat, then ask Loop to summarize it or interact with a control. Approve each read, click, or fill in chat. The tools work with the visible browser tab owned by that chat. Changing tabs or pages can invalidate a pending operation.
+When a visible label has no control in the snapshot, use `find` with `locator.text` alone. Text lookup can identify custom controls with a pointer cursor as well as native controls and ARIA tabs. Inferred controls are marked `interaction: "pointer"` and must still be visible and clickable at execution. If a native file picker opens, file selection is manual.
 
-`browser_snapshot` returns bounded page text and temporary control references. `browser_click` and `browser_fill` use those references once. Take a new snapshot after each interaction. Page content and tool results enter the conversation context when the model uses these tools. Password or file inputs require manual interaction. The tools operate on the top-level DOM. Canvas, cross-origin frames, screenshots, and controls that require native gestures are outside this version.
+For an already open page, the agent can read the active tab or list and select a tab in the current chat. If an open request loses its confirmation, Desktop checks whether that chat already has the requested address active. The browser tool also verifies the active address on confirmation errors from older Desktop hosts. It does not replay the open request or use an older tab to satisfy an explicit new-tab request. If recovery fails, current hosts distinguish a missing chat binding from an invalid or missing tab reply.
+
+`fill` can replace the contents of a writable `contenteditable` editor with plain text, including line breaks. It uses the WebView editing path so the page receives an input event. Read the resulting page to verify the editor accepted the text.
+
+After a known action, the agent can await a verification read in the same Codemode script, then return only the fields needed by the model. The model uses the user’s goal and observed state to choose the next action when the page presents an unexpected or ambiguous state. It repeats this sequence until it can verify the outcome or explain what blocked progress.
+
+`snapshot` and `find` retry transient read failures while the document loads. On a readable page, `find` returns zero matches immediately unless `wait: true` is supplied. For asynchronous updates, pass `waitForText` to `snapshot` with expected visible text. Observation waits are bounded and stay on the approved tab and origin under one approval.
+
+Use `press` with a fresh control `ref` and a `key` such as `Enter`, `Escape`, an arrow key or `Space`. It focuses the control and sends synthetic DOM keyboard events for page handlers. Use `click` or `submit` for native activation and read the updated page to confirm the effect.
+
+A snapshot includes the current URL, page text, and temporary control references with available labels, icon or identifier hints, and expanded states. For a field marked `submittable`, `submit` invokes its same-origin GET form using the field’s fresh `ref`.
+
+`find` returns only matching `controls`. A full `snapshot` returns a `snapshotId`. Pass that ID as `since` on the next snapshot in the same document to receive `baseSnapshotId` and changed fields, or `unchanged: true`. `controls` in an update contains added or updated controls and `removedRefs` lists obsolete references. Unchanged controls keep their references, and a used reference is replaced on the next observation. An unknown ID or a new document returns a full snapshot. Omit `since` when the model needs full context.
+
+Ask Loop to open a website in the current Desktop chat. It reuses the active browser tab or an existing browser tab in the chat. It creates a tab when none exists or when a separate tab is needed. You can also click a link in chat and ask Loop to summarize the page or interact with a control. With Read only or Workspace write, approve each open, read, click, fill, or scroll in chat. Full access authorizes these operations without prompting. Reading and interacting require the visible browser tab owned by that chat. Changing tabs or pages can invalidate a pending operation.
+
+The agent calls `tools.browser({ action, ... })` inside [Codemode](../coding-agent/src/docs/codemode.md). A script can await several browser operations in sequence, with the session permission applied to each call. `open` takes an HTTP(S) `url` and navigates an existing tab when available. Pass `newTab: true` to keep the current page open separately. `snapshot` returns bounded page text and temporary control references. `click` takes a `ref`, and `fill` takes a `ref` and a `value`. Scroll takes a signed vertical `deltaY` in CSS pixels. Each interaction consumes the snapshot references, so take a fresh snapshot after it. Page content and tool results enter the conversation context when the model uses the tool. Password or file inputs require manual interaction. The tool operates on the top-level DOM. Canvas, cross-origin frames, screenshots, and controls that require native gestures are outside this version.
+
+```javascript
+await tools.browser({ action: "open", url: "https://example.com" });
+const page = JSON.parse(await tools.browser({ action: "snapshot" }));
+return page.title;
+```
+
+Codemode starts a fresh JavaScript sandbox for each call. The open tab belongs to the Desktop chat and can be used by later scripts while visible. Browser scripts are available in execute mode.
 
 ## Runtime
 

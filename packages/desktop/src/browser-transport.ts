@@ -1,13 +1,13 @@
 import type { BrowserTransport } from "@loop/web-ui";
 
-export const createBrowserTransport = (send: (message: object) => void) => {
+export const createBrowserTransport = (send: (message: object) => void | Promise<void>) => {
   const pending = new Map<string, (reply: Record<string, unknown>) => void>();
   const execute: BrowserTransport = (request, signal) => {
     signal.throwIfAborted();
     const id = crypto.randomUUID();
     return new Promise((resolve, reject) => {
       const finish = (error?: unknown, value?: unknown) => {
-        pending.delete(id);
+        if (!pending.delete(id)) return;
         clearTimeout(timer);
         signal.removeEventListener("abort", cancel);
         if (error !== undefined) reject(error);
@@ -24,7 +24,8 @@ export const createBrowserTransport = (send: (message: object) => void) => {
           );
       });
       try {
-        send({ event: "browser_use", browserRequestId: id, request });
+        const sent = send({ event: "browser_use", browserRequestId: id, request });
+        void sent?.catch((error) => finish(error));
       } catch (error) {
         finish(error);
       }

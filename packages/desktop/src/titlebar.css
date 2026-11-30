@@ -58,7 +58,6 @@
   z-index: 20;
   height: var(--desktop-titlebar-height);
   min-height: var(--desktop-titlebar-height);
-  border-bottom: 0;
   background: transparent;
   user-select: none;
   -webkit-user-select: none;

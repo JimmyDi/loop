@@ -30,6 +30,12 @@ Frontend and application-backend edits keep the native window open. Restart desk
 
 On macOS, the development build runs as the `Loop` executable so the Dock shows `Loop` on hover. Tauri uses `mainBinaryName` when packaging the release executable.
 
+## Browser tabs
+
+Click an HTTP or HTTPS link in a chat message to open it in a browser tab next to the conversation. Browser tabs share the Plan panel’s tab bar and resize handle. The toolbar provides back, forward, reload and an option to open the current address in the system browser. Use Cmd-click on macOS or Ctrl-click on Windows to open a chat link in the system browser directly.
+
+The native view uses WKWebView on macOS and WebView2 on Windows. The tabs share a browser profile separate from the Loop interface and the system browser. Use the system browser for downloads and sign-in flows that require a separate window. Browser tabs are local to the current desktop conversation.
+
 ## Runtime
 
 The sidebar Settings button opens a menu with Settings and Feedback. Settings opens a centered modal dialog with category navigation and a close button. Escape dismisses it and returns focus to its trigger. Conversation and sidebar state persist underneath. Feedback opens its link from the sidebar menu.

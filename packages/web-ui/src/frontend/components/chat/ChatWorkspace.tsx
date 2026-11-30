@@ -1,13 +1,8 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useState } from "react";
 import type { CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 
-import type { SessionSnapshot } from "../../../shared/protocol";
-import { useSessionEvents } from "../../hooks/useSessionEvents";
-import { api, ApiError, command } from "../../lib/api";
-import { useSessions } from "../../state/session-store";
-import { useWorkspace } from "../../state/workspace-store";
+import { useChatWorkspaceSession } from "../../hooks/useChatWorkspaceSession";
 import { SessionHeader } from "../layout/SessionHeader";
 import { ActionButton } from "../ui/ActionButton";
 import { ErrorNotice } from "../ui/ErrorNotice";
@@ -17,7 +12,12 @@ import { SessionStatus } from "./SessionStatus";
 import { PlanPanelContext } from "../../lib/plan-panel-context";
 import { usePanelTabs } from "../../hooks/usePanelTabs";
 import { PlanIcon } from "./PlanIcon";
-import { WorkspacePanel, PanelResizer, PanelTabs } from "../../lib/lazy-panel-components";
+import {
+  BrowserContentPanel,
+  WorkspacePanel,
+  PanelResizer,
+  PanelTabs,
+} from "../../lib/lazy-panel-components";
 import {
   SessionApprovals,
   UserInputCard,
@@ -25,51 +25,20 @@ import {
 } from "../../lib/lazy-session-interactions";
 import { ChatComposer } from "../../lib/lazy-composer";
 import { PlanContentPanel } from "../../lib/lazy-plan-content";
+import { browserLink } from "../../lib/desktop-browser";
+import type { WorkspaceTabContent } from "../../lib/desktop-browser";
 import "./ChatWorkspace.css";
 
 export const ChatWorkspace = ({ id }: { id?: string }) => {
   const { t } = useTranslation();
   const [panelRatio, setPanelRatio] = useState(0.5);
   const [resizing, setResizing] = useState(false);
-  const client = useQueryClient();
-  const view = useSessions((state) => (id ? state.views[id] : undefined));
-  const query = useQuery({
-    queryKey: ["session", id ?? "new"],
-    queryFn: ({ signal }) =>
-      id
-        ? api<SessionSnapshot>("/sessions/" + id, { signal })
-        : command<SessionSnapshot>("/sessions", { workspaceId: null }),
-    staleTime: Infinity,
-    retry: false,
-    refetchOnWindowFocus: false,
-    refetchOnReconnect: false,
-  });
-
-  useSessionEvents(query.isSuccess ? (id ?? query.data.sessionId) : undefined);
-  useEffect(() => {
-    if (id || !query.data || useWorkspace.getState().active) return;
-    client.setQueryData(["session", query.data.sessionId], query.data);
-    useWorkspace.getState().open({ id: query.data.sessionId, workspaceId: query.data.workspaceId });
-  }, [id, query.data, client]);
-  useEffect(() => {
-    if (id) client.removeQueries({ queryKey: ["session", "new"], exact: true });
-  }, [id, client]);
-  useEffect(() => {
-    if (
-      query.error instanceof ApiError &&
-      query.error.status === 404 &&
-      query.error.code === "session_not_found"
-    ) {
-      useWorkspace.setState((state) => (state.active?.id === id ? { active: undefined } : state));
-    }
-  }, [id, query.error]);
-
-  const snapshot = view?.snapshot ?? query.data;
-  const connected = view?.connected ?? false;
-  const panel = usePanelTabs<{ kind: "plan"; planId: string }>(snapshot?.sessionId ?? id ?? "new");
+  const { snapshot, connected, error, retry } = useChatWorkspaceSession(id);
+  const panel = usePanelTabs<WorkspaceTabContent>(snapshot?.sessionId ?? id ?? "new");
+  const panelOpen = panel.open && panel.tabs.length > 0;
   const empty =
     snapshot &&
-    snapshot.state.messages.length === 0 &&
+    !snapshot.state.messages.length &&
     !snapshot.state.draft &&
     snapshot.operation !== "prompt";
 
@@ -87,13 +56,13 @@ export const ChatWorkspace = ({ id }: { id?: string }) => {
     >
       <div
         className="chat-panel-workspace"
-        data-panel={panel.open}
+        data-panel={panelOpen}
         data-resizing={resizing}
         style={{ "--panel-ratio": panelRatio * 100 + "%" } as CSSProperties}
       >
         <SessionHeader
           snapshot={snapshot}
-          panel={panel.open || panel.tabs.length ? panel : undefined}
+          panel={panel.tabs.length ? { ...panel, open: panelOpen } : undefined}
           tabs={
             !!panel.tabs.length && (
               <Suspense fallback={null}>
@@ -102,26 +71,42 @@ export const ChatWorkspace = ({ id }: { id?: string }) => {
                   active={panel.active}
                   select={panel.select}
                   close={panel.close}
-                  renderIcon={() => <PlanIcon />}
+                  renderIcon={(content: WorkspaceTabContent) =>
+                    content.kind === "plan" ? <PlanIcon /> : null
+                  }
                 />
               </Suspense>
             )
           }
         />
-        <div className="chat-plan-layout" data-panel={panel.open} data-resizing={resizing}>
-          {panel.open && (
+        <div className="chat-plan-layout" data-panel={panelOpen} data-resizing={resizing}>
+          {panelOpen && (
             <Suspense fallback={null}>
               <PanelResizer ratio={panelRatio} change={setPanelRatio} dragging={setResizing} />
             </Suspense>
           )}
-          <main className="chat-workspace">
-            {query.error && (
+          <main
+            className="chat-workspace"
+            onClick={(event) => {
+              const url = browserLink(event);
+              if (url)
+                panel.add({
+                  id:
+                    panel.tabs.find(
+                      (tab) => tab.content.kind === "browser" && tab.content.url === url.href,
+                    )?.id ?? crypto.randomUUID(),
+                  title: url.host,
+                  content: { kind: "browser", url: url.href },
+                });
+            }}
+          >
+            {error && (
               <div className="workspace-error">
-                <ErrorNotice error={query.error} />
-                <ActionButton onClick={() => void query.refetch()}>{t("retry")}</ActionButton>
+                <ErrorNotice error={error} />
+                <ActionButton onClick={() => void retry()}>{t("retry")}</ActionButton>
               </div>
             )}
-            {!snapshot && !query.error && (
+            {!snapshot && !error && (
               <div className="workspace-loading" role="status" aria-label={t("loading")}>
                 <span className="workspace-loading-spinner" aria-hidden="true" />
               </div>
@@ -172,13 +157,21 @@ export const ChatWorkspace = ({ id }: { id?: string }) => {
               </div>
             )}
           </main>
-          <div className="workspace-panel-slot" inert={!panel.open} aria-hidden={!panel.open}>
+          <div className="workspace-panel-slot" inert={!panelOpen} aria-hidden={!panelOpen}>
             {!!panel.tabs.length && (
               <Suspense fallback={null}>
                 <WorkspacePanel
                   tabs={panel.tabs}
                   active={panel.active}
-                  renderContent={(content) => {
+                  renderContent={(content, tabId) => {
+                    if (content.kind === "browser")
+                      return (
+                        <BrowserContentPanel
+                          id={tabId}
+                          url={content.url}
+                          visible={panelOpen && panel.active === tabId && !resizing}
+                        />
+                      );
                     const plan = snapshot?.state.planning?.plans.find(
                       (plan) => plan.id === content.planId,
                     );

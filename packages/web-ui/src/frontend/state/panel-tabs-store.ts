@@ -1,0 +1,40 @@
+import { create } from "zustand";
+
+import { browserTab } from "../lib/desktop-browser";
+import type { WorkspaceTabContent } from "../lib/desktop-browser";
+
+export type PanelTab = { id: string; title: string; content: WorkspaceTabContent };
+export type PanelState = { open: boolean; active?: string; tabs: PanelTab[] };
+
+export const emptyPanel: PanelState = { open: false, tabs: [] };
+
+export const usePanelTabsStore = create<{ panels: Partial<Record<string, PanelState>> }>(() => ({
+  panels: {},
+}));
+
+export const updatePanelTabs = (scope: string, change: (panel: PanelState) => PanelState) => {
+  usePanelTabsStore.setState(({ panels }) => {
+    const current = panels[scope] ?? emptyPanel;
+    const next = change(current);
+    if (next === current) return { panels };
+    if (next.tabs.length) return { panels: { ...panels, [scope]: next } };
+    const remaining = { ...panels };
+    delete remaining[scope];
+    return { panels: remaining };
+  });
+};
+
+export const disposePanelTab = (tab: PanelTab) => {
+  if (tab.content.kind === "browser") void browserTab(tab.id, { action: "close" }).catch(() => {});
+};
+
+export const removeSessionPanels = (scopes: string[]) => {
+  usePanelTabsStore.setState(({ panels }) => {
+    const remaining = { ...panels };
+    for (const scope of scopes) {
+      remaining[scope]?.tabs.forEach(disposePanelTab);
+      delete remaining[scope];
+    }
+    return { panels: remaining };
+  });
+};

@@ -1,5 +1,6 @@
 import { create } from "zustand";
 
+import { removeSessionPanels } from "./panel-tabs-store";
 import { readPreference, writePreference } from "../lib/preferences";
 import type { PromptImage } from "../../shared/prompt-images";
 import type { PromptFile } from "../../shared/prompt-files";
@@ -121,6 +122,7 @@ export const useWorkspace = create<WorkspaceState>((set) => ({
         (key) => state.draftProjects[key] === id,
       );
       if (state.active?.workspaceId === id) removed.push(state.active.id);
+      removeSessionPanels(removed);
 
       return {
         active: state.active?.workspaceId === id ? undefined : state.active,
@@ -141,7 +143,8 @@ export const useWorkspace = create<WorkspaceState>((set) => ({
         ),
       };
     }),
-  removeSessions: (ids) =>
+  removeSessions: (ids) => {
+    removeSessionPanels(ids);
     set((state) => ({
       active: state.active && ids.includes(state.active.id) ? undefined : state.active,
       drafts: Object.fromEntries(Object.entries(state.drafts).filter(([id]) => !ids.includes(id))),
@@ -151,7 +154,8 @@ export const useWorkspace = create<WorkspaceState>((set) => ({
       draftProjects: Object.fromEntries(
         Object.entries(state.draftProjects).filter(([id]) => !ids.includes(id)),
       ),
-    })),
+    }));
+  },
   toggleSidebar: (sidebar) => set({ sidebar }),
 }));
 

@@ -5,25 +5,20 @@ import type { BrowserRequest } from "../lib/desktop-browser";
 
 export const useDesktopBrowserView = (id: string, url: string, visible: boolean) => {
   const surface = useRef<HTMLDivElement>(null);
-  const pending = useRef<Promise<unknown>>(Promise.resolve());
   const [address, setAddress] = useState(url);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
-  const send = (request: BrowserRequest) => {
-    const result = pending.current.then(() => browserTab(id, request));
-    pending.current = result.catch(() => {});
-    return result;
-  };
-  const action = (request: BrowserRequest) => void send(request).catch(() => setError(true));
-
-  useEffect(() => {
-    return () => {
-      pending.current = pending.current
-        .then(() => browserTab(id, { action: "close" }))
-        .catch(() => {});
+  const action = (request: BrowserRequest) => {
+    const run = async () => {
+      if (request.action === "openExternal") {
+        const current = await browserTab(id, { action: "location" });
+        return browserTab(id, { ...request, url: current ?? request.url });
+      }
+      return browserTab(id, request);
     };
-  }, [id]);
+    void run().catch(() => setError(true));
+  };
 
   useEffect(() => {
     if (!visible || !surface.current) return;
@@ -52,7 +47,7 @@ export const useDesktopBrowserView = (id: string, url: string, visible: boolean)
       if (previous === layout) return;
       previous = layout;
       busy = true;
-      void send(show ? { action: "show", url, bounds } : { action: "hide" })
+      void browserTab(id, show ? { action: "show", url, bounds } : { action: "hide" })
         .catch(() => {
           if (stopped) return;
           failed = true;
@@ -65,7 +60,7 @@ export const useDesktopBrowserView = (id: string, url: string, visible: boolean)
     sync();
     const locations = window.setInterval(() => {
       if (busy || failed || previous === "hidden") return;
-      void send({ action: "location" })
+      void browserTab(id, { action: "location" })
         .then((location) => {
           if (location && !stopped) setAddress(location);
         })
@@ -75,7 +70,7 @@ export const useDesktopBrowserView = (id: string, url: string, visible: boolean)
       stopped = true;
       cancelAnimationFrame(frame);
       clearInterval(locations);
-      void send({ action: "hide" }).catch(() => {});
+      void browserTab(id, { action: "hide" }).catch(() => {});
     };
   }, [id, url, visible, attempt]);
 

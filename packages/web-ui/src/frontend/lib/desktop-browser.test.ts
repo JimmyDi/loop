@@ -2,7 +2,8 @@ import { Window } from "happy-dom";
 import type { MouseEvent } from "react";
 import { expect, test, vi } from "vitest";
 
-import { browserLink } from "./desktop-browser";
+import { browserLink, browserTab } from "./desktop-browser";
+import type { BrowserRequest } from "./desktop-browser";
 
 test("plain desktop chat clicks open HTTP links, while modified and Web clicks use the anchor", () => {
   const window = new Window({ url: "http://127.0.0.1:8080" });
@@ -38,5 +39,47 @@ test("plain desktop chat clicks open HTTP links, while modified and Web clicks u
   } finally {
     Object.assign(globalThis, { window: previous });
     void window.happyDOM.close();
+  }
+});
+
+test("releases only the oldest hidden view and restores its last address on selection", async () => {
+  const window = new Window({ url: "http://127.0.0.1:8080" });
+  const previous = globalThis.window;
+  const initialUrl = "https://example.com/";
+  const lastUrl = "https://example.com/settings";
+  const invoke = vi.fn(async (_command: string, { request }: { request: BrowserRequest }) =>
+    request.action === "location" ? lastUrl : null,
+  );
+  const ids = Array.from({ length: 7 }, (_, index) => "retention-" + index);
+  const show = {
+    action: "show",
+    url: initialUrl,
+    bounds: { x: 0, y: 0, width: 100, height: 100 },
+  } as const;
+  Object.assign(globalThis, { window });
+  Object.assign(window, { __LOOP_DESKTOP_BROWSER__: true, __TAURI_INTERNALS__: { invoke } });
+  const closed = () =>
+    invoke.mock.calls.flatMap(([, args]) => (args.request.action === "close" ? [args] : []));
+  try {
+    for (const id of ids.slice(0, 5)) {
+      await browserTab(id, show);
+      await browserTab(id, { action: "hide" });
+    }
+    await browserTab(ids[0]!, show);
+    await browserTab(ids[0]!, { action: "hide" });
+    await browserTab(ids[5]!, show);
+    await browserTab(ids[6]!, show);
+    expect(closed()).toEqual([]);
+    await browserTab(ids[5]!, { action: "hide" });
+    expect(closed()).toEqual([{ id: ids[1], request: { action: "close" } }]);
+    await browserTab(ids[1]!, show);
+    expect(invoke).toHaveBeenLastCalledWith("browser_tab", {
+      id: ids[1],
+      request: { ...show, url: lastUrl },
+    });
+  } finally {
+    await Promise.all(ids.map((id) => browserTab(id, { action: "close" })));
+    Object.assign(globalThis, { window: previous });
+    await window.happyDOM.close();
   }
 });

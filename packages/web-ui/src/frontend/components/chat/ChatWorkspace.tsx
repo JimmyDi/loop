@@ -34,7 +34,7 @@ export const ChatWorkspace = ({ id }: { id?: string }) => {
   const [panelRatio, setPanelRatio] = useState(0.5);
   const [resizing, setResizing] = useState(false);
   const { snapshot, connected, error, retry } = useChatWorkspaceSession(id);
-  const panel = usePanelTabs<WorkspaceTabContent>(snapshot?.sessionId ?? id ?? "new");
+  const panel = usePanelTabs(id ?? snapshot?.sessionId ?? "new");
   const panelOpen = panel.open && panel.tabs.length > 0;
   const empty =
     snapshot &&

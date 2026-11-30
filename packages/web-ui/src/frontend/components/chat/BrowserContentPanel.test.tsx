@@ -2,10 +2,12 @@ import { Window } from "happy-dom";
 import { expect, test, vi } from "vitest";
 
 import type { BrowserRequest } from "../../lib/desktop-browser";
+import { usePanelTabs } from "../../hooks/usePanelTabs";
+import { removeSessionPanels } from "../../state/panel-tabs-store";
 import { i18n } from "../../i18n/setup";
 import { BrowserContentPanel } from "./BrowserContentPanel";
 
-test("positions the native tab, hides it for other panels and closes it on removal", async () => {
+test("retains the native tab across session switches and closes it when removed", async () => {
   const window = new Window({ url: "http://127.0.0.1:8080" });
   const invoke = vi.fn(
     async (_command: string, _args: { id: string; request: BrowserRequest }) => null,
@@ -32,20 +34,52 @@ test("positions the native tab, hides it for other panels and closes it on remov
     expect(invoke).toHaveBeenCalledWith("browser_tab", { id, request });
   const show = () =>
     ({ action: "show", url, bounds: { x: 200, y: 80, width, height: 400 } }) as const;
+  const View = ({ scope }: { scope: string }) => {
+    const panel = usePanelTabs(scope);
+    return (
+      <>
+        <button
+          onClick={() => panel.add({ id, title: "Example", content: { kind: "browser", url } })}
+        >
+          Open tab
+        </button>
+        {panel.tabs.map(
+          (tab) =>
+            tab.content.kind === "browser" && (
+              <BrowserContentPanel
+                key={tab.id}
+                id={tab.id}
+                url={tab.content.url}
+                visible={panel.open}
+              />
+            ),
+        )}
+        {!!panel.tabs.length && <button onClick={() => panel.close(id)}>Close tab</button>}
+      </>
+    );
+  };
   try {
     await i18n.changeLanguage("en");
-    const view = render(<BrowserContentPanel id={id} url={url} visible />);
+    const view = render(<View scope="first" />);
+    fireEvent.click(view.getByText("Open tab"));
     await waitFor(() => called(show()));
     fireEvent.click(view.getByRole("button", { name: "Reload" }));
     await waitFor(() => called({ action: "reload" }));
     width = 320;
     await waitFor(() => called(show()));
-    view.rerender(<BrowserContentPanel id={id} url={url} visible={false} />);
+    invoke.mockClear();
+    view.rerender(<View scope="second" />);
     await waitFor(() => called({ action: "hide" }));
-    view.unmount();
+    expect(view.queryByRole("button", { name: "Reload" })).toBeNull();
+    expect(invoke).not.toHaveBeenCalledWith("browser_tab", { id, request: { action: "close" } });
+    view.rerender(<View scope="first" />);
+    await waitFor(() => called(show()));
+    expect(invoke).not.toHaveBeenCalledWith("browser_tab", { id, request: { action: "close" } });
+    fireEvent.click(view.getByText("Close tab"));
     await waitFor(() => called({ action: "close" }));
   } finally {
     cleanup();
+    removeSessionPanels(["first", "second"]);
     bounds.mockRestore();
     await i18n.changeLanguage(language);
     Object.assign(globalThis, previous);

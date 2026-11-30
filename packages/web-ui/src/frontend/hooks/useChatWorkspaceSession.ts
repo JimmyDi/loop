@@ -3,6 +3,7 @@ import { useEffect } from "react";
 
 import type { SessionSnapshot } from "../../shared/protocol";
 import { api, ApiError, command } from "../lib/api";
+import { removeSessionPanels } from "../state/panel-tabs-store";
 import { useSessions } from "../state/session-store";
 import { useWorkspace } from "../state/workspace-store";
 import { useSessionEvents } from "./useSessionEvents";
@@ -37,6 +38,7 @@ export const useChatWorkspaceSession = (id?: string) => {
       query.error.status === 404 &&
       query.error.code === "session_not_found"
     ) {
+      if (id) removeSessionPanels([id]);
       useWorkspace.setState((state) => (state.active?.id === id ? { active: undefined } : state));
     }
   }, [id, query.error]);

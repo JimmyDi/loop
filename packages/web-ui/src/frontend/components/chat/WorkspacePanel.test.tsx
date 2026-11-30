@@ -3,6 +3,7 @@ import { Window } from "happy-dom";
 
 import { PanelTabs } from "./PanelTabs";
 import { WorkspacePanel } from "./WorkspacePanel";
+import { removeSessionPanels } from "../../state/panel-tabs-store";
 import { usePanelTabs } from "../../hooks/usePanelTabs";
 import { i18n } from "../../i18n/setup";
 
@@ -13,21 +14,42 @@ test("empty panel supports generic tabs, switching, closing and hide/reopen", as
   const { render, fireEvent, cleanup } = await import("@testing-library/react/pure");
   const language = i18n.language;
   const View = ({ scope }: { scope: string }) => {
-    const tabs = usePanelTabs<string>(scope);
+    const tabs = usePanelTabs(scope);
     return (
       <>
         <button onClick={tabs.toggle}>Toggle</button>
-        <button onClick={() => tabs.add({ id: "a", title: "First", content: "First content" })}>
+        <button
+          onClick={() =>
+            tabs.add({
+              id: "a",
+              title: "First",
+              content: { kind: "plan", planId: "First content" },
+            })
+          }
+        >
           Add first
         </button>
-        <button onClick={() => tabs.add({ id: "b", title: "Second", content: "Other content" })}>
+        <button
+          onClick={() =>
+            tabs.add({
+              id: "b",
+              title: "Second",
+              content: { kind: "plan", planId: "Other content" },
+            })
+          }
+        >
           Add second
         </button>
         {tabs.open && (
           <>
             <PanelTabs {...tabs} />
             <button onClick={tabs.hide}>Close panel</button>
-            <WorkspacePanel {...tabs} renderContent={(content) => <p>{content}</p>} />
+            <WorkspacePanel
+              {...tabs}
+              renderContent={(content) => (
+                <p>{content.kind === "plan" ? content.planId : content.url}</p>
+              )}
+            />
           </>
         )}
       </>
@@ -49,6 +71,10 @@ test("empty panel supports generic tabs, switching, closing and hide/reopen", as
     fireEvent.click(view.getByRole("button", { name: "Close panel" }));
     fireEvent.click(view.getByText("Toggle"));
     expect(view.getAllByRole("tab")).toHaveLength(2);
+    view.rerender(<View scope="two" />);
+    expect(view.queryByRole("complementary")).toBeNull();
+    view.rerender(<View scope="one" />);
+    expect(view.getByRole("tabpanel").textContent).toBe("First content");
     fireEvent.click(view.getByRole("button", { name: "Close First tab" }));
     expect(view.getByRole("tabpanel").textContent).toBe("Other content");
     fireEvent.click(view.getByRole("button", { name: "Close Second tab" }));
@@ -57,6 +83,7 @@ test("empty panel supports generic tabs, switching, closing and hide/reopen", as
     expect(view.queryByRole("complementary")).toBeNull();
   } finally {
     cleanup();
+    removeSessionPanels(["one", "two"]);
     await i18n.changeLanguage(language);
     Object.assign(globalThis, previous);
     await window.happyDOM.close();

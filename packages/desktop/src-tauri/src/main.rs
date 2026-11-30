@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod backend;
+mod browser;
 mod updater;
 #[cfg(target_os = "macos")]
 mod window_frame;
@@ -17,7 +18,7 @@ fn main() {
     let mut builder = tauri::Builder::default();
     if !smoke {
         builder = builder.plugin(tauri_plugin_single_instance::init(|app, _, _| {
-            if let Some(window) = app.get_webview_window("main") {
+            if let Some(window) = app.get_window("main") {
                 let _ = window.set_focus();
             }
         }));
@@ -25,6 +26,8 @@ fn main() {
     builder
         .plugin(tauri_plugin_window_state::Builder::default().build())
         .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(browser::BrowserTitles::default())
+        .invoke_handler(tauri::generate_handler![browser::browser_tab])
         .setup(move |app| {
             let data = if smoke {
                 std::path::PathBuf::from(std::env::var("LOOP_DESKTOP_SMOKE_DIR")?)
@@ -59,11 +62,21 @@ fn main() {
             }
             let address: tauri::Url = backend.url.parse()?;
             let origin = address.origin();
+            app.add_capability(
+                json!({
+                    "identifier": "desktop-browser",
+                    "webviews": ["main"],
+                    "local": false,
+                    "remote": { "urls": [format!("{}/*", origin.ascii_serialization())] },
+                    "permissions": ["allow-browser-tab"]
+                })
+                .to_string(),
+            )?;
             #[cfg(target_os = "macos")]
             app.add_capability(
                 json!({
                     "identifier": "desktop-window",
-                    "windows": ["main"],
+                    "webviews": ["main"],
                     "local": false,
                     "remote": { "urls": [format!("{}/*", origin.ascii_serialization())] },
                     "permissions": ["core:window:allow-start-dragging", "core:window:allow-set-badge-count"]
@@ -78,45 +91,56 @@ fn main() {
             let initial_script = r#"
                 document.addEventListener('click', (event) => {
                     const anchor = event.target.closest?.('a[target="_blank"]');
-                    if (anchor && anchor.protocol === 'https:') {
+                    if (!event.defaultPrevented && anchor && ['http:', 'https:'].includes(anchor.protocol)) {
                         event.preventDefault(); location.href = anchor.href;
                     }
                 });
             "#;
-            let window = tauri::WebviewWindowBuilder::new(
-                app,
-                "main",
-                tauri::WebviewUrl::External(bootstrap),
-            );
+            let config = tauri::utils::config::WindowConfig {
+                label: "main".into(),
+                url: tauri::WebviewUrl::External(bootstrap),
+                title: "Loop".into(),
+                width: 1200.0,
+                height: 800.0,
+                min_width: Some(800.0),
+                min_height: Some(540.0),
+                ..Default::default()
+            };
             #[cfg(target_os = "macos")]
-            let window = window
-                .transparent(true)
-                .title_bar_style(tauri::TitleBarStyle::Overlay)
-                .hidden_title(true)
-                .traffic_light_position(tauri::LogicalPosition::new(20.0, 24.0))
-                .initialization_script("window.__LOOP_MACOS_TITLEBAR__ = true;");
+            let config = tauri::utils::config::WindowConfig {
+                transparent: true,
+                title_bar_style: tauri::TitleBarStyle::Overlay,
+                hidden_title: true,
+                // With multiple webviews the native window owns the traffic lights.
+                traffic_light_position: Some(tauri::utils::config::LogicalPosition {
+                    x: 20.0,
+                    y: 24.0,
+                }),
+                ..config
+            };
+            let window = tauri::WebviewWindowBuilder::from_config(app, &config)?;
+            #[cfg(target_os = "macos")]
+            let window = window.initialization_script("window.__LOOP_MACOS_TITLEBAR__ = true;");
             let _window = window
+                .initialization_script("window.__LOOP_DESKTOP_BROWSER__ = true;")
                 .initialization_script(initial_script)
-                .title("Loop")
-                .inner_size(1200.0, 800.0)
-                .min_inner_size(800.0, 540.0)
+                .on_page_load(|view, payload| {
+                    if matches!(payload.event(), tauri::webview::PageLoadEvent::Started) {
+                        if let Some(window) = view.get_window("main") {
+                            browser::close_tabs(&window);
+                        }
+                    }
+                })
                 .on_navigation(move |url| {
                     if url.origin() == origin {
                         return true;
                     }
-                    if url.scheme() == "https" {
-                        #[cfg(target_os = "macos")]
-                        let _ = std::process::Command::new("open").arg(url.as_str()).spawn();
-                        #[cfg(windows)]
-                        let _ = std::process::Command::new("explorer.exe")
-                            .arg(url.as_str())
-                            .spawn();
-                    }
+                    let _ = browser::open_external(url);
                     false
                 })
                 .build()?;
             #[cfg(target_os = "macos")]
-            window_frame::apply(&_window)?;
+            window_frame::apply(&app.get_window("main").expect("main window"))?;
             if let Ok(message) = std::fs::read_to_string(data.join("update-error.txt")) {
                 tauri::async_runtime::block_on(backend.request(
                     "state",
@@ -131,10 +155,8 @@ fn main() {
         .on_window_event(move |window, event| {
             #[cfg(target_os = "macos")]
             if matches!(event, tauri::WindowEvent::Resized(_)) {
-                if let Some(webview) = window.get_webview_window("main") {
-                    if let Err(error) = window_frame::apply(&webview) {
-                        eprintln!("Unable to update window corners: {error}");
-                    }
+                if let Err(error) = window_frame::apply(window) {
+                    eprintln!("Unable to update window corners: {error}");
                 }
             }
             #[cfg(not(target_os = "macos"))]

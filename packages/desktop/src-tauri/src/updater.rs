@@ -68,7 +68,10 @@ pub async fn run(app: tauri::AppHandle, backend: Arc<Backend>, mut events: mpsc:
                 job.abort();
             }
             // A restart restores the backend without replaying a running task.
-            if let Some(window) = app.get_webview_window("main") {
+            if let Some(window) = app.get_window("main") {
+                crate::browser::close_tabs(&window);
+            }
+            if let Some(window) = app.get_webview("main") {
                 let _ = window.eval("document.body.textContent='Loop service stopped. Close and reopen the application.'");
             }
             while let Some(event) = events.recv().await {

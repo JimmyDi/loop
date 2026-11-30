@@ -1,0 +1,103 @@
+import { Window } from "happy-dom";
+import { expect, test, vi } from "vitest";
+
+import type { BrowserRequest } from "../../lib/desktop-browser";
+import { usePanelTabs } from "../../hooks/usePanelTabs";
+import { removeSessionPanels } from "../../state/panel-tabs-store";
+import { i18n } from "../../i18n/setup";
+import { BrowserContentPanel } from "./BrowserContentPanel";
+
+test("retains the native tab across session switches and closes it when removed", async () => {
+  const window = new Window({ url: "http://127.0.0.1:8080" });
+  let pageTitle = "Example settings";
+  const invoke = vi.fn(
+    async (_command: string, { request }: { id: string; request: BrowserRequest }) => {
+      if (request.action === "title") return pageTitle;
+      if (request.action === "location") return "https://example.com/settings";
+      return null;
+    },
+  );
+  Object.assign(window, { __LOOP_DESKTOP_BROWSER__: true, __TAURI_INTERNALS__: { invoke } });
+  const globals = {
+    window,
+    document: window.document,
+    requestAnimationFrame: window.requestAnimationFrame.bind(window),
+    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
+  };
+  const previous = Object.fromEntries(
+    Object.keys(globals).map((key) => [key, Reflect.get(globalThis, key)]),
+  );
+  Object.assign(globalThis, globals);
+  let width = 400;
+  const bounds = vi.spyOn(window.HTMLElement.prototype, "getBoundingClientRect");
+  bounds.mockImplementation(() => new window.DOMRect(200, 80, width, 400));
+  const { render, fireEvent, cleanup, waitFor } = await import("@testing-library/react/pure");
+  const language = i18n.language;
+  const id = "test-tab";
+  const url = "https://example.com/";
+  const called = (request: BrowserRequest) =>
+    expect(invoke).toHaveBeenCalledWith("browser_tab", { id, request });
+  const show = () =>
+    ({ action: "show", url, bounds: { x: 200, y: 80, width, height: 400 } }) as const;
+  const View = ({ scope }: { scope: string }) => {
+    const panel = usePanelTabs(scope);
+    return (
+      <>
+        <button
+          onClick={() => panel.add({ id, title: "example.com", content: { kind: "browser", url } })}
+        >
+          Open tab
+        </button>
+        <output>{panel.tabs[0]?.title}</output>
+        {panel.tabs.map(
+          (tab) =>
+            tab.content.kind === "browser" && (
+              <BrowserContentPanel
+                key={tab.id}
+                id={tab.id}
+                url={tab.content.url}
+                visible={panel.open}
+                onTitleChange={(title) => panel.rename(tab.id, title)}
+              />
+            ),
+        )}
+        {!!panel.tabs.length && <button onClick={() => panel.close(id)}>Close tab</button>}
+      </>
+    );
+  };
+  try {
+    await i18n.changeLanguage("en");
+    const view = render(<View scope="first" />);
+    fireEvent.click(view.getByText("Open tab"));
+    await waitFor(() => called(show()));
+    await waitFor(() => expect(view.getByRole("status").textContent).toBe("Example settings"), {
+      timeout: 2000,
+    });
+    pageTitle = " ";
+    await waitFor(() => expect(view.getByRole("status").textContent).toBe("example.com"), {
+      timeout: 2000,
+    });
+    fireEvent.click(view.getByRole("button", { name: "Reload" }));
+    await waitFor(() => called({ action: "reload" }));
+    width = 320;
+    await waitFor(() => called(show()));
+    expect(invoke).not.toHaveBeenCalledWith("browser_tab", { id, request: { action: "hide" } });
+    invoke.mockClear();
+    view.rerender(<View scope="second" />);
+    await waitFor(() => called({ action: "hide" }));
+    expect(view.queryByRole("button", { name: "Reload" })).toBeNull();
+    expect(invoke).not.toHaveBeenCalledWith("browser_tab", { id, request: { action: "close" } });
+    view.rerender(<View scope="first" />);
+    await waitFor(() => called(show()));
+    expect(invoke).not.toHaveBeenCalledWith("browser_tab", { id, request: { action: "close" } });
+    fireEvent.click(view.getByText("Close tab"));
+    await waitFor(() => called({ action: "close" }));
+  } finally {
+    cleanup();
+    removeSessionPanels(["first", "second"]);
+    bounds.mockRestore();
+    await i18n.changeLanguage(language);
+    Object.assign(globalThis, previous);
+    await window.happyDOM.close();
+  }
+});

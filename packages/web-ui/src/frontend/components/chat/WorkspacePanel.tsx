@@ -10,7 +10,7 @@ export const WorkspacePanel = <T,>({
 }: {
   tabs: { id: string; title: string; content: T }[];
   active?: string;
-  renderContent(content: T): ReactNode;
+  renderContent(content: T, id: string): ReactNode;
 }) => {
   const { t } = useTranslation();
   return (
@@ -24,7 +24,7 @@ export const WorkspacePanel = <T,>({
           aria-labelledby={"panel-tab-" + index}
           hidden={tab.id !== active}
         >
-          {renderContent(tab.content)}
+          {renderContent(tab.content, tab.id)}
         </div>
       ))}
     </aside>

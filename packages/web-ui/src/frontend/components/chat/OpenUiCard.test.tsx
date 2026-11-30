@@ -177,10 +177,12 @@ test("renders a step guide, a scaling list, and a synthetic dashboard from saved
   ].join("\n");
   const ui = render(<AssistantContent message={message(fenced(source))} tools={{}} />);
   expect(await ui.findByRole("rowheader", { name: "Jun" })).toBeTruthy();
-  expect(ui.getByRole("img", { name: "Align" })).toBeTruthy();
+  expect(await ui.findByRole("img", { name: "Align" })).toBeTruthy();
   fireEvent.click(ui.getByRole("button", { name: "Next" }));
   expect(ui.getByText("Follow the manual")).toBeTruthy();
-  const servingInput = within(ui.getByRole("group", { name: /Servings/ })).getByRole("slider");
+  const servingInput = within(await ui.findByRole("group", { name: /Servings/ })).getByRole(
+    "slider",
+  );
   for (let step = 0; step < 4; step += 1) fireEvent.keyDown(servingInput, { key: "ArrowRight" });
   expect(ui.getByText("600 g")).toBeTruthy();
   const revenueInput = within(ui.getByRole("group", { name: /Revenue adjustment/ })).getByRole(

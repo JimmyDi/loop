@@ -54,7 +54,7 @@ export const PanelTabs = <T,>({
             }}
           >
             {renderIcon?.(tab.content)}
-            <span>{tab.title}</span>
+            <span title={tab.title}>{tab.title}</span>
           </div>
           <button
             type="button"

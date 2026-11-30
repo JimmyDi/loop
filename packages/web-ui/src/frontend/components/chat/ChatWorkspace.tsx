@@ -170,6 +170,7 @@ export const ChatWorkspace = ({ id }: { id?: string }) => {
                           id={tabId}
                           url={content.url}
                           visible={panelOpen && panel.active === tabId}
+                          onTitleChange={(title) => panel.rename(tabId, title)}
                         />
                       );
                     const plan = snapshot?.state.planning?.plans.find(

@@ -8,13 +8,15 @@ export const BrowserContentPanel = ({
   id,
   url,
   visible,
+  onTitleChange,
 }: {
   id: string;
   url: string;
   visible: boolean;
+  onTitleChange?(title: string): void;
 }) => {
   const { t } = useTranslation();
-  const browser = useDesktopBrowserView(id, url, visible);
+  const browser = useDesktopBrowserView(id, url, visible, onTitleChange);
   return (
     <div className="browser-content-panel">
       <div className="browser-toolbar" role="group" aria-label={t("browser.navigation")}>

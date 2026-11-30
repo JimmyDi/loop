@@ -8,7 +8,7 @@ type Bounds = { x: number; y: number; width: number; height: number };
 export type BrowserRequest =
   | { action: "show"; url: string; bounds: Bounds }
   | { action: "openExternal"; url: string }
-  | { action: "hide" | "close" | "back" | "forward" | "reload" | "location" };
+  | { action: "hide" | "close" | "back" | "forward" | "reload" | "location" | "title" };
 
 const bridge = () => {
   const desktop = globalThis.window as

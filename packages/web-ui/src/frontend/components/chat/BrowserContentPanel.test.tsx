@@ -9,8 +9,13 @@ import { BrowserContentPanel } from "./BrowserContentPanel";
 
 test("retains the native tab across session switches and closes it when removed", async () => {
   const window = new Window({ url: "http://127.0.0.1:8080" });
+  let pageTitle = "Example settings";
   const invoke = vi.fn(
-    async (_command: string, _args: { id: string; request: BrowserRequest }) => null,
+    async (_command: string, { request }: { id: string; request: BrowserRequest }) => {
+      if (request.action === "title") return pageTitle;
+      if (request.action === "location") return "https://example.com/settings";
+      return null;
+    },
   );
   Object.assign(window, { __LOOP_DESKTOP_BROWSER__: true, __TAURI_INTERNALS__: { invoke } });
   const globals = {
@@ -39,10 +44,11 @@ test("retains the native tab across session switches and closes it when removed"
     return (
       <>
         <button
-          onClick={() => panel.add({ id, title: "Example", content: { kind: "browser", url } })}
+          onClick={() => panel.add({ id, title: "example.com", content: { kind: "browser", url } })}
         >
           Open tab
         </button>
+        <output>{panel.tabs[0]?.title}</output>
         {panel.tabs.map(
           (tab) =>
             tab.content.kind === "browser" && (
@@ -51,6 +57,7 @@ test("retains the native tab across session switches and closes it when removed"
                 id={tab.id}
                 url={tab.content.url}
                 visible={panel.open}
+                onTitleChange={(title) => panel.rename(tab.id, title)}
               />
             ),
         )}
@@ -63,6 +70,13 @@ test("retains the native tab across session switches and closes it when removed"
     const view = render(<View scope="first" />);
     fireEvent.click(view.getByText("Open tab"));
     await waitFor(() => called(show()));
+    await waitFor(() => expect(view.getByRole("status").textContent).toBe("Example settings"), {
+      timeout: 2000,
+    });
+    pageTitle = " ";
+    await waitFor(() => expect(view.getByRole("status").textContent).toBe("example.com"), {
+      timeout: 2000,
+    });
     fireEvent.click(view.getByRole("button", { name: "Reload" }));
     await waitFor(() => called({ action: "reload" }));
     width = 320;

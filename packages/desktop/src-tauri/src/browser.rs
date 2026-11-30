@@ -1,6 +1,12 @@
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
+
 use serde::Deserialize;
 use tauri::webview::{NewWindowResponse, PermissionResponse, WebviewBuilder};
 use tauri::{LogicalPosition, LogicalSize, Manager, Rect, Url, Webview, WebviewUrl};
+
+#[derive(Default, Clone)]
+pub struct BrowserTitles(Arc<Mutex<HashMap<String, String>>>);
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -39,6 +45,7 @@ pub enum Request {
     Reload,
     OpenExternal { url: Url },
     Location,
+    Title,
 }
 
 fn web_url(url: &Url) -> bool {
@@ -71,7 +78,14 @@ pub fn close_tabs(window: &tauri::Window) {
         .into_iter()
         .filter(|tab| tab.label().starts_with("browser-"))
     {
-        let _ = tab.close();
+        if tab.close().is_ok() {
+            window
+                .state::<BrowserTitles>()
+                .0
+                .lock()
+                .unwrap()
+                .remove(tab.label());
+        }
     }
 }
 
@@ -85,6 +99,7 @@ pub async fn browser_tab(
         return Err("Invalid browser tab".into());
     }
     let app = webview.app_handle();
+    let titles = app.state::<BrowserTitles>().inner().clone();
     let label = format!("browser-{id}");
     let tab = app.get_webview(&label);
     let app_origin = webview.url().map_err(|error| error.to_string())?.origin();
@@ -100,11 +115,20 @@ pub async fn browser_tab(
                 tab.set_bounds(bounds).map_err(native)?;
                 tab.show().map_err(native)?;
             } else {
+                let title_store = titles.clone();
                 let builder = WebviewBuilder::new(label, WebviewUrl::External(url))
                     .focused(false)
                     .devtools(false)
                     .disable_drag_drop_handler()
                     .on_navigation(allowed)
+                    .on_document_title_changed(move |view, title| {
+                        let title = title.split_whitespace().collect::<Vec<_>>().join(" ");
+                        title_store
+                            .0
+                            .lock()
+                            .unwrap()
+                            .insert(view.label().to_string(), title.chars().take(200).collect());
+                    })
                     .on_new_window(|_, _| NewWindowResponse::Deny)
                     .on_permission_request(|_, _| PermissionResponse::Deny)
                     .on_download(|_, event| {
@@ -126,7 +150,11 @@ pub async fn browser_tab(
             if let Some(tab) = tab {
                 match request {
                     Request::Hide => tab.hide().map_err(native)?,
-                    Request::Close => tab.close().map_err(native)?,
+                    Request::Close => {
+                        tab.close().map_err(native)?;
+                        titles.0.lock().unwrap().remove(&label);
+                    }
+                    Request::Title => return Ok(titles.0.lock().unwrap().get(&label).cloned()),
                     Request::Back => tab.eval("history.back()").map_err(native)?,
                     Request::Forward => tab.eval("history.forward()").map_err(native)?,
                     Request::Reload => tab.reload().map_err(native)?,

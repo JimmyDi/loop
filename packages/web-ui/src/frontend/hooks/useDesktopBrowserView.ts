@@ -3,7 +3,14 @@ import { useEffect, useRef, useState } from "react";
 import { browserTab } from "../lib/desktop-browser";
 import type { BrowserRequest } from "../lib/desktop-browser";
 
-export const useDesktopBrowserView = (id: string, url: string, visible: boolean) => {
+export const useDesktopBrowserView = (
+  id: string,
+  url: string,
+  visible: boolean,
+  onTitleChange?: (title: string) => void,
+) => {
+  const titleChange = useRef(onTitleChange);
+  titleChange.current = onTitleChange;
   const surface = useRef<HTMLDivElement>(null);
   const [address, setAddress] = useState(url);
   const [error, setError] = useState(false);
@@ -60,9 +67,15 @@ export const useDesktopBrowserView = (id: string, url: string, visible: boolean)
     sync();
     const locations = window.setInterval(() => {
       if (busy || failed || previous === "hidden") return;
-      void browserTab(id, { action: "location" })
-        .then((location) => {
-          if (location && !stopped) setAddress(location);
+      void Promise.all([
+        browserTab(id, { action: "location" }),
+        browserTab(id, { action: "title" }),
+      ])
+        .then(([location, title]) => {
+          if (stopped) return;
+          if (location) setAddress(location);
+          const label = title?.trim() || URL.parse(location ?? url)?.host;
+          if (label) titleChange.current?.(label);
         })
         .catch(() => {});
     }, 500);

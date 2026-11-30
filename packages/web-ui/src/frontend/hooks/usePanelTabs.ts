@@ -23,6 +23,12 @@ export const usePanelTabs = (scope: string) => {
       updatePanelTabs(scope, (state) =>
         state.tabs.some((tab) => tab.id === id) ? { ...state, active: id } : state,
       ),
+    rename: (id: string, title: string) =>
+      updatePanelTabs(scope, (state) =>
+        state.tabs.some((tab) => tab.id === id && tab.title !== title)
+          ? { ...state, tabs: state.tabs.map((tab) => (tab.id === id ? { ...tab, title } : tab)) }
+          : state,
+      ),
     close: (id: string) =>
       updatePanelTabs(scope, (state) => {
         const index = state.tabs.findIndex((tab) => tab.id === id);

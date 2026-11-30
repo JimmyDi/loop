@@ -25,8 +25,11 @@ import { MaintenanceCoordinator } from "./server-maintenance";
 import type { ServerMaintenance } from "./server-maintenance";
 import type { BusinessHandler } from "./http/business-context";
 
+import type { BrowserTransport } from "./browser-tools";
+
 export type ServerOptions = {
   development?: boolean;
+  browser?: BrowserTransport;
   assetsDir?: string;
   onMaintenance?: (maintenance: ServerMaintenance) => void;
   authorize?: (request: Request) => boolean;
@@ -46,7 +49,7 @@ export const startServer = async (port = 3080, options: ServerOptions = {}) => {
   skills.view(agentDir);
   const registry = new SessionRegistry(
     projects,
-    createLoopBridge(agentDir, providers, settings, mcp, skills),
+    createLoopBridge(agentDir, providers, settings, mcp, skills, options.browser),
   );
   const assetsDir =
     options.assetsDir ??

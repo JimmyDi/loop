@@ -388,3 +388,28 @@ test("session grants cannot be submitted for file operations or through forged a
   expect(service.respond({ ...request, decision: "allowed-session" })).toBe(false);
   service.dispose();
 });
+
+test("browser operations need one-time consent even under Full Access", async () => {
+  const service = new ApprovalService(
+    "chat",
+    () => "never",
+    () => {},
+    () => true,
+  );
+  service.registerHandler(() => {});
+  const waiting = service.request({
+    ...input,
+    operation: {
+      kind: "browser-use",
+      action: "click",
+      origin: "https://example.com",
+      arguments: {},
+    },
+  });
+  const request = service.pending[0]!;
+  expect(request.policy).toBe("ask");
+  expect(request.allowSession).toBeUndefined();
+  expect(service.respond({ ...response(request), decision: "allowed-session" })).toBe(false);
+  expect(service.respond(response(request))).toBe(true);
+  expect((await waiting).outcome).toBe("allowed-once");
+});

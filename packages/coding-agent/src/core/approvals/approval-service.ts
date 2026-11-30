@@ -101,7 +101,10 @@ export class ApprovalService {
       ...(input.operation ? { operation: structuredClone(input.operation) } : {}),
       requestId: crypto.randomUUID(),
       sessionId: this.sessionId,
-      policy: input.operation?.kind === "mcp-tool" ? "ask" : this.policy(),
+      policy:
+        input.operation?.kind === "mcp-tool" || input.operation?.kind === "browser-use"
+          ? "ask"
+          : this.policy(),
       ...(mcp ? { allowSession: true } : {}),
       createdAt,
       expiresAt: timeoutMs === null ? null : createdAt + timeoutMs,

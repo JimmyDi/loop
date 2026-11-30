@@ -46,7 +46,7 @@ export const createBusinessRouter = (
     const voiceResponse = await voiceRoute?.route(request, url, context);
     if (voiceResponse) return voiceResponse;
     for (const route of routes) {
-      const response = await route?.(request, url);
+      const response = await route?.(request, url, context);
       if (response) return response;
     }
     return Response.json({ code: "not_found" }, { status: 404 });

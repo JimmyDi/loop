@@ -144,6 +144,7 @@ export const en = {
   resizePanel: "Resize panel",
   closePanel: "Close panel",
   workspacePanel: "Workspace panel",
+  "browser.approvalScope": "This approval applies only to this browser operation.",
   "browser.navigation": "Browser navigation",
   "browser.back": "Back",
   "browser.forward": "Forward",

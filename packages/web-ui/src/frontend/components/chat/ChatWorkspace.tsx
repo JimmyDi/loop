@@ -168,6 +168,7 @@ export const ChatWorkspace = ({ id }: { id?: string }) => {
                       return (
                         <BrowserContentPanel
                           id={tabId}
+                          session={id ?? snapshot?.sessionId}
                           url={content.url}
                           visible={panelOpen && panel.active === tabId}
                           onTitleChange={(title) => panel.rename(tabId, title)}

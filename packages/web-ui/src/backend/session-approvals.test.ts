@@ -210,3 +210,30 @@ test("SSE cancellation removes the interactive client and reconnect starts with 
     await controller.close();
   }
 });
+
+test("remote approval clients cannot authorize a desktop browser operation", async () => {
+  const { session, controller, approvals } = setup();
+  const detach = approvals.connect(() => {});
+  try {
+    const waiting = session.requestApproval({
+      ...input,
+      operation: {
+        kind: "browser-use",
+        action: "snapshot",
+        origin: "https://example.com",
+        arguments: {},
+      },
+    });
+    const request = session.state.pendingApprovals![0]!;
+    expect(() => approvals.respond(request.requestId, "allowed-once", true)).toThrow(
+      "desktop_browser_approval_required",
+    );
+    expect(session.state.pendingApprovals).toHaveLength(1);
+    approvals.respond(request.requestId, "allowed-once");
+    expect((await waiting).outcome).toBe("allowed-once");
+  } finally {
+    detach();
+    approvals.dispose();
+    await controller.close();
+  }
+});

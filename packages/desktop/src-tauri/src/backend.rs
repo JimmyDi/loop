@@ -18,7 +18,7 @@ type Reply = oneshot::Sender<Result<Value, String>>;
 
 pub struct Backend {
     child: Mutex<Child>,
-    input: Mutex<ChildStdin>,
+    input: Arc<Mutex<ChildStdin>>,
     pending: Arc<Mutex<HashMap<u64, Reply>>>,
     sequence: AtomicU64,
     pub url: String,
@@ -31,6 +31,7 @@ impl Backend {
         data: PathBuf,
         loop_data: Option<PathBuf>,
         events: mpsc::Sender<String>,
+        browser: Option<tauri::AppHandle>,
     ) -> Result<Arc<Self>, String> {
         std::fs::create_dir_all(&data).map_err(|e| e.to_string())?;
         let token = uuid::Uuid::new_v4().to_string() + &uuid::Uuid::new_v4().to_string();
@@ -76,7 +77,10 @@ impl Backend {
         #[cfg(windows)]
         command.creation_flags(0x08000000);
         let mut child = command.spawn().map_err(|e| e.to_string())?;
-        let input = child.stdin.take().ok_or("Backend stdin unavailable")?;
+        let input = Arc::new(Mutex::new(
+            child.stdin.take().ok_or("Backend stdin unavailable")?,
+        ));
+        let reply_input = input.clone();
         let output = child.stdout.take().ok_or("Backend stdout unavailable")?;
         let pending: Arc<Mutex<HashMap<u64, Reply>>> = Arc::new(Mutex::new(HashMap::new()));
         let reader_pending = pending.clone();
@@ -92,6 +96,23 @@ impl Backend {
                     if let Some(sender) = ready.take() {
                         let _ = sender.send(value["url"].as_str().unwrap_or_default().to_string());
                     }
+                } else if value["event"] == "browser_use" {
+                    let browser = browser.clone();
+                    let input = reply_input.clone();
+                    tokio::spawn(async move {
+                        let result = if let Some(app) = browser {
+                            crate::browser_use::execute(&app, value["request"].clone()).await
+                        } else {
+                            Err("Desktop browser is unavailable".into())
+                        };
+                        let mut reply = match result {
+                            Ok(value) => json!({"ok": true, "value": value}),
+                            Err(error) => json!({"ok": false, "error": error}),
+                        };
+                        reply["action"] = json!("browser_result");
+                        reply["browserRequestId"] = value["browserRequestId"].clone();
+                        let _ = write_line(&input, &reply).await;
+                    });
                 } else if let Some(id) = value["id"].as_u64() {
                     if let Some(sender) = reader_pending.lock().await.remove(&id) {
                         let result = if value["ok"] == true {
@@ -123,7 +144,7 @@ impl Backend {
         }
         Ok(Arc::new(Self {
             child: Mutex::new(child),
-            input: Mutex::new(input),
+            input,
             pending,
             sequence: AtomicU64::new(0),
             url,
@@ -137,14 +158,7 @@ impl Backend {
         fields["action"] = json!(action);
         let (send, receive) = oneshot::channel();
         self.pending.lock().await.insert(id, send);
-        let bytes = serde_json::to_vec(&fields).map_err(|e| e.to_string())?;
-        let write = async {
-            let mut input = self.input.lock().await;
-            input.write_all(&bytes).await?;
-            input.write_all(b"\n").await?;
-            input.flush().await
-        }
-        .await;
+        let write = write_line(&self.input, &fields).await;
         if let Err(error) = write {
             self.pending.lock().await.remove(&id);
             return Err(error.to_string());
@@ -166,6 +180,14 @@ impl Backend {
     }
 }
 
+async fn write_line(input: &Mutex<ChildStdin>, value: &Value) -> Result<(), std::io::Error> {
+    let mut bytes = serde_json::to_vec(value)?;
+    bytes.push(b'\n');
+    let mut input = input.lock().await;
+    input.write_all(&bytes).await?;
+    input.flush().await
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -177,9 +199,15 @@ mod tests {
             .join("../.tools")
             .join(uuid::Uuid::new_v4().to_string());
         let (events, _receiver) = mpsc::channel(8);
-        let backend = Backend::start(resources, data.clone(), Some(data.join("data")), events)
-            .await
-            .unwrap();
+        let backend = Backend::start(
+            resources,
+            data.clone(),
+            Some(data.join("data")),
+            events,
+            None,
+        )
+        .await
+        .unwrap();
         let status = backend.request("status", json!({})).await.unwrap();
         assert_eq!(status["tasks"], 0);
         assert_eq!(

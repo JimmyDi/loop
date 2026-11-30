@@ -6,6 +6,8 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ### Added
 
+- Desktop: let the agent read, click, and fill controls in the current chat’s browser tab with one-time approval for each operation.
+
 - Desktop: open HTTP and HTTPS links from chat in browser tabs alongside Plan in the resizable side panel, with a continuous divider between the chat and panel. Switching conversations keeps up to five hidden pages live. Older tabs reload their last known address when reopened. Pages stay visible while the panel is resized, and tabs display the current page title when available.
 
 - Web and Desktop: show or hide a draft credential with an eye button in model API key, MCP environment value and MCP HTTP header fields. Credentials are masked by default.

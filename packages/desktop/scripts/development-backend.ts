@@ -5,7 +5,7 @@ import { watch } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-export const startBackend = async (reload: () => void) => {
+export const startBackend = async (reload: () => void, send: (message: object) => void) => {
   let child: ChildProcess;
   let address: string | undefined;
   let sequence = 0;
@@ -68,6 +68,10 @@ export const startBackend = async (reload: () => void) => {
           error?: string;
         }) => {
           if (current !== child) return;
+          if (message.event === "browser_use") {
+            send(message);
+            return;
+          }
           if (message.event === "ready") {
             clearTimeout(timeout);
             address = message.url;
@@ -140,6 +144,9 @@ export const startBackend = async (reload: () => void) => {
   return {
     url: () => address,
     request,
+    browserResult: (message: object) => {
+      if (child?.connected) child.send(message, () => {});
+    },
     close: async () => {
       closed = true;
       clearTimeout(timer);

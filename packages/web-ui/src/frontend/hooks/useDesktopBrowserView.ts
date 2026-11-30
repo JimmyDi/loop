@@ -8,6 +8,7 @@ export const useDesktopBrowserView = (
   url: string,
   visible: boolean,
   onTitleChange?: (title: string) => void,
+  session?: string,
 ) => {
   const titleChange = useRef(onTitleChange);
   titleChange.current = onTitleChange;
@@ -54,7 +55,12 @@ export const useDesktopBrowserView = (
       if (previous === layout) return;
       previous = layout;
       busy = true;
-      void browserTab(id, show ? { action: "show", url, bounds } : { action: "hide" })
+      void browserTab(
+        id,
+        show
+          ? { action: "show", url, bounds, ...(session ? { session } : {}) }
+          : { action: "hide" },
+      )
         .catch(() => {
           if (stopped) return;
           failed = true;
@@ -85,7 +91,7 @@ export const useDesktopBrowserView = (
       clearInterval(locations);
       void browserTab(id, { action: "hide" }).catch(() => {});
     };
-  }, [id, url, visible, attempt]);
+  }, [id, url, visible, attempt, session]);
 
   return {
     address,

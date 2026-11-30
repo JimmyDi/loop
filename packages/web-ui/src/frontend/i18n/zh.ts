@@ -143,6 +143,7 @@ export const zh = {
   resizePanel: "调整面板宽度",
   closePanel: "关闭面板",
   workspacePanel: "工作面板",
+  "browser.approvalScope": "此授权仅适用于本次浏览器操作。",
   "browser.navigation": "浏览器导航",
   "browser.back": "返回",
   "browser.forward": "前进",

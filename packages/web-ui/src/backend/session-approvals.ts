@@ -47,7 +47,15 @@ export class SessionApprovals {
     return disconnect;
   }
 
-  respond(requestId: string, decision: ApprovalDecision): void {
+  respond(requestId: string, decision: ApprovalDecision, remote = false): void {
+    if (
+      remote &&
+      this.session.state.pendingApprovals?.some(
+        (approval) =>
+          approval.requestId === requestId && approval.operation?.kind === "browser-use",
+      )
+    )
+      throw new HttpError(403, "desktop_browser_approval_required");
     if (
       this.disposed ||
       !this.clients ||

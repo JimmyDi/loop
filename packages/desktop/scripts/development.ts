@@ -36,7 +36,7 @@ const vite = await createServer({
   ],
 });
 await vite.listen();
-const backend = await startBackend(() => vite.ws.send({ type: "full-reload" }));
+const backend = await startBackend(() => vite.ws.send({ type: "full-reload" }), send);
 await mkdir(data, { recursive: true });
 let port = 0;
 try {
@@ -62,6 +62,10 @@ try {
     let id: unknown;
     try {
       const command = JSON.parse(line);
+      if (command.action === "browser_result") {
+        backend.browserResult(command);
+        continue;
+      }
       id = command.id;
       if (command.action === "shutdown") {
         shutdownId = id;

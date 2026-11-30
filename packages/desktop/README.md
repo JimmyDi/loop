@@ -36,6 +36,12 @@ Click an HTTP or HTTPS link in a chat message to open it in a browser tab next t
 
 The native view uses WKWebView on macOS and WebView2 on Windows. The tabs share a browser profile separate from the Loop interface and the system browser. Use the system browser for downloads and sign-in flows that require a separate window. Each conversation keeps its open tabs while the desktop window is running. Switching conversations hides the tabs. Loop keeps up to five hidden browser views across conversations. Recently used pages resume with their navigation history. When the limit is exceeded, Loop releases the least recently shown hidden view. Its tab stays open and reloads the last known address when selected again, starting a fresh page and navigation history. Closing a tab or removing its conversation releases its browser view.
 
+### Use the page in chat
+
+Open a page in the current chat, then ask Loop to summarize it or interact with a control. Approve each read, click, or fill in chat. The tools work with the visible browser tab owned by that chat. Changing tabs or pages can invalidate a pending operation.
+
+`browser_snapshot` returns bounded page text and temporary control references. `browser_click` and `browser_fill` use those references once. Take a new snapshot after each interaction. Page content and tool results enter the conversation context when the model uses these tools. Password or file inputs require manual interaction. The tools operate on the top-level DOM. Canvas, cross-origin frames, screenshots, and controls that require native gestures are outside this version.
+
 ## Runtime
 
 The sidebar Settings button opens a menu with Settings and Feedback. Settings opens a centered modal dialog with category navigation and a close button. Escape dismisses it and returns focus to its trigger. Conversation and sidebar state persist underneath. Feedback opens its link from the sidebar menu.

@@ -6,6 +6,13 @@ export type ApprovalOutcome = ApprovalDecision | "cancelled" | "timed-out" | "un
 
 export type ApprovalOperation =
   | {
+      kind: "browser-use";
+      origin: string;
+      action: "snapshot" | "click" | "fill";
+      arguments: Record<string, unknown>;
+      permissionMode?: never;
+    }
+  | {
       kind: "mcp-tool";
       workspaceRoot: string;
       arguments: Record<string, unknown>;

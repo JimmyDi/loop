@@ -6,7 +6,7 @@ export type WorkspaceTabContent =
 
 type Bounds = { x: number; y: number; width: number; height: number };
 export type BrowserRequest =
-  | { action: "show"; url: string; bounds: Bounds }
+  | { action: "show"; url: string; bounds: Bounds; session?: string }
   | { action: "openExternal"; url: string }
   | { action: "hide" | "close" | "back" | "forward" | "reload" | "location" | "title" };
 

@@ -25,7 +25,7 @@ import { MaintenanceCoordinator } from "./server-maintenance";
 import type { ServerMaintenance } from "./server-maintenance";
 import type { BusinessHandler } from "./http/business-context";
 
-import type { BrowserTransport } from "./browser-tools";
+import type { BrowserTransport } from "./browser-transport";
 
 export type ServerOptions = {
   development?: boolean;

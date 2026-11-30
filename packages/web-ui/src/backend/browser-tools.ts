@@ -1,46 +1,15 @@
 import type { AgentSession, PermissionTool } from "@loop/coding-agent";
+import { setTimeout as delay } from "node:timers/promises";
 import { z } from "zod";
 
 import { browserArguments, browserParameters, websiteUrl } from "./browser-tool-arguments";
-import { observeBrowserPage, openBrowserPage } from "./browser-observation";
+import {
+  browserObservationBudgetMs,
+  observeBrowserPage,
+  openBrowserPage,
+} from "./browser-observation";
 import { browserApprovalReasons, browserDescription } from "./browser-tool-description";
-
-export type BrowserTransport = (
-  request:
-    | { sessionId: string; operation: "open"; url: string; newTab?: boolean }
-    | {
-        sessionId: string;
-        operation: "list" | "select" | "close";
-        tabId?: string;
-        expected?: { url: string };
-      }
-    | {
-        sessionId: string;
-        operation:
-          | "inspect"
-          | "snapshot"
-          | "describe"
-          | "click"
-          | "fill"
-          | "press"
-          | "submit"
-          | "scroll"
-          | "find"
-          | "back"
-          | "forward"
-          | "reload";
-        expected?: Record<string, unknown>;
-        reference?: string;
-        value?: string;
-        deltaY?: number;
-        locator?: { role?: string; text?: string };
-        waitForText?: string;
-        since?: string;
-        wait?: boolean;
-        key?: string;
-      },
-  signal: AbortSignal,
-) => Promise<unknown>;
+import type { BrowserTransport } from "./browser-transport";
 
 const targetSchema = z.object({ tab: z.string(), origin: z.url(), address: z.url() });
 const detailSchema = z.object({
@@ -76,6 +45,9 @@ export const createBrowserTool = (
       newTab,
       wait,
       key,
+      code,
+      modifiers,
+      holdMs,
     } = browserArguments.parse(args);
     if (!approval) throw new Error("Browser tool approval context is unavailable");
     const session = getSession();
@@ -97,6 +69,7 @@ export const createBrowserTool = (
     if (tabId && !tab)
       throw new Error("This browser tab is no longer available in the active chat");
     const observing = operation === "snapshot" || operation === "find";
+    let deadline = performance.now() + browserObservationBudgetMs;
     const inspect = { ...request, operation: "inspect" } as const;
     const target = tabOperation
       ? { origin: tab ? new URL(tab.url).origin : "" }
@@ -104,17 +77,12 @@ export const createBrowserTool = (
         ? { origin: url.origin }
         : targetSchema.parse(
             await (observing
-              ? observeBrowserPage(transport, inspect, signal)
+              ? observeBrowserPage(transport, inspect, signal, deadline)
               : transport(inspect, signal)),
           );
     let expected: Record<string, unknown> = target;
     let subject = target.origin;
-    if (
-      operation === "click" ||
-      operation === "fill" ||
-      operation === "submit" ||
-      operation === "press"
-    ) {
+    if (ref) {
       const detail = detailSchema.parse(
         await transport({ ...request, operation: "describe", expected }, signal),
       );
@@ -129,6 +97,13 @@ export const createBrowserTool = (
       subject += " · " + (detail.name || detail.hint || detail.role);
       if (destination) subject += " → " + destination.origin;
     }
+    const keyboard = key && {
+      key,
+      ...(code && { code }),
+      ...(modifiers && { modifiers }),
+      ...(holdMs && { holdMs }),
+    };
+    const approvalStarted = performance.now();
     const decision = await approval.request(
       {
         kind: "browser-use",
@@ -141,7 +116,7 @@ export const createBrowserTool = (
           ...(deltaY !== undefined && { deltaY }),
           ...(locator && { locator }),
           ...(waitForText && { waitForText }),
-          ...(key && { key }),
+          ...keyboard,
           ...(wait && { wait }),
           ...(tab && { tabId: tab.id, url: tab.url }),
           ...(operation === "submit" && { form: expected.form }),
@@ -153,6 +128,7 @@ export const createBrowserTool = (
       signal,
       { timeoutMs: 120_000 },
     );
+    deadline += performance.now() - approvalStarted;
     if (decision.outcome !== "allowed-once") throw new Error("Browser operation was not approved");
     signal.throwIfAborted();
     const input: Parameters<BrowserTransport>[0] =
@@ -174,14 +150,15 @@ export const createBrowserTool = (
               ...(locator && { locator }),
               ...(waitForText && { waitForText }),
               ...(since && { since }),
-              ...(key && { key }),
+              ...keyboard,
               ...(wait && { wait }),
             };
     const result = observing
-      ? await observeBrowserPage(transport, input, signal)
+      ? await observeBrowserPage(transport, input, signal, deadline)
       : input.operation === "open"
         ? await openBrowserPage(transport, input, signal)
         : await transport(input, signal);
+    if (holdMs) await delay(holdMs, undefined, { signal });
     return [{ type: "text", text: JSON.stringify(result) }];
   },
 });

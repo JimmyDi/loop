@@ -40,7 +40,7 @@ The native view uses WKWebView on macOS and WebView2 on Windows. The tabs share 
 
 ### Use the page in chat
 
-When a visible label has no control in the snapshot, use `find` with `locator.text` alone. Text lookup can identify custom controls with a pointer cursor as well as native controls and ARIA tabs. Inferred controls are marked `interaction: "pointer"` and must still be visible and clickable at execution. If a native file picker opens, file selection is manual.
+When a visible label has no control in the snapshot, use `find` with `locator.text` alone. Text lookup checks standard and ARIA controls first. If none match, it looks for custom controls with a pointer cursor. Inferred controls are marked `interaction: "pointer"` and must still be visible and clickable at execution. If a native file picker opens, file selection is manual.
 
 For an already open page, the agent can read the active tab or list and select a tab in the current chat. If an open request loses its confirmation, Desktop checks whether that chat already has the requested address active. The browser tool also verifies the active address on confirmation errors from older Desktop hosts. It does not replay the open request or use an older tab to satisfy an explicit new-tab request. If recovery fails, current hosts distinguish a missing chat binding from an invalid or missing tab reply.
 
@@ -48,9 +48,13 @@ For an already open page, the agent can read the active tab or list and select a
 
 After a known action, the agent can await a verification read in the same Codemode script, then return only the fields needed by the model. The model uses the user’s goal and observed state to choose the next action when the page presents an unexpected or ambiguous state. It repeats this sequence until it can verify the outcome or explain what blocked progress.
 
-`snapshot` and `find` retry transient read failures while the document loads. On a readable page, `find` returns zero matches immediately unless `wait: true` is supplied. For asynchronous updates, pass `waitForText` to `snapshot` with expected visible text. Observation waits are bounded and stay on the approved tab and origin under one approval.
+`snapshot` and `find` share a five-second budget across tab inspection and page reads. Time spent waiting for approval is excluded. On a readable page, `find` returns zero matches immediately unless `wait: true` is supplied. Repeated control lookups use progressively longer intervals within the same budget. For asynchronous updates, pass `waitForText` to `snapshot` with expected visible text. Reads stay on the approved tab and origin.
 
-Use `press` with a fresh control `ref` and a `key` such as `Enter`, `Escape`, an arrow key or `Space`. It focuses the control and sends synthetic DOM keyboard events for page handlers. Use `click` or `submit` for native activation and read the updated page to confirm the effect.
+Codemode lists `browser` by name. Call `describeTool("browser")` for its full instructions and argument schema.
+
+Use `press` with a standard DOM `key` value such as `"a"`, `"7"`, `"?"`, `"Tab"`, `"F12"`, or `"MediaPlayPause"`. `"Space"` is an alias for `" "`. Pass a physical `code` such as `"Numpad1"` or `"ShiftRight"` to distinguish key positions. For page shortcuts, pass `modifiers` such as `["Control"]` to set the corresponding event flags. The tool infers common physical codes from the US layout when omitted.
+
+Supply a fresh control reference to focus it, or omit the reference to target the active page. `holdMs` holds one key for up to 2,000 ms and schedules automatic release. Pages receive synthetic DOM events. Native browser and operating-system shortcuts require native input. Read the updated page to confirm the effect.
 
 A snapshot includes the current URL, page text, and temporary control references with available labels, icon or identifier hints, and expanded states. For a field marked `submittable`, `submit` invokes its same-origin GET form using the field’s fresh `ref`.
 
@@ -58,7 +62,7 @@ A snapshot includes the current URL, page text, and temporary control references
 
 Ask Loop to open a website in the current Desktop chat. It reuses the active browser tab or an existing browser tab in the chat. It creates a tab when none exists or when a separate tab is needed. You can also click a link in chat and ask Loop to summarize the page or interact with a control. With Read only or Workspace write, approve each open, read, click, fill, or scroll in chat. Full access authorizes these operations without prompting. Reading and interacting require the visible browser tab owned by that chat. Changing tabs or pages can invalidate a pending operation.
 
-The agent calls `tools.browser({ action, ... })` inside [Codemode](../coding-agent/src/docs/codemode.md). A script can await several browser operations in sequence, with the session permission applied to each call. `open` takes an HTTP(S) `url` and navigates an existing tab when available. Pass `newTab: true` to keep the current page open separately. `snapshot` returns bounded page text and temporary control references. `click` takes a `ref`, and `fill` takes a `ref` and a `value`. Scroll takes a signed vertical `deltaY` in CSS pixels. Each interaction consumes the snapshot references, so take a fresh snapshot after it. Page content and tool results enter the conversation context when the model uses the tool. Password or file inputs require manual interaction. The tool operates on the top-level DOM. Canvas, cross-origin frames, screenshots, and controls that require native gestures are outside this version.
+The agent calls `tools.browser({ action, ... })` inside [Codemode](../coding-agent/src/docs/codemode.md). A script can await several browser operations in sequence, with the session permission applied to each call. `open` takes an HTTP(S) `url` and navigates an existing tab when available. Pass `newTab: true` to keep the current page open separately. `snapshot` returns bounded page text and temporary control references. `click` takes a `ref`, and `fill` takes a `ref` and a `value`. Scroll takes a signed vertical `deltaY` in CSS pixels. Each interaction consumes the snapshot references, so take a fresh snapshot after it. Page content and tool results enter the conversation context when the model uses the tool. Password or file inputs require manual interaction. The tool operates on the top-level DOM. The tool cannot read canvas pixels, capture screenshots, inspect cross-origin frames, or perform native gestures.
 
 ```javascript
 await tools.browser({ action: "open", url: "https://example.com" });

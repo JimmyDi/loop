@@ -10,6 +10,9 @@
   since,
   wait,
   key: pressedKey,
+  code: physicalCode,
+  modifiers,
+  holdMs,
   expected,
 }) => {
   const failure = (error) => ({ error });
@@ -169,6 +172,23 @@
     ).join("");
     const frames = [{ doc: document, chain: [] }];
     const matches = [];
+    const role = locator?.role?.toLowerCase();
+    const text = locator?.text?.toLowerCase();
+    const collect = (candidates, chain, interaction) => {
+      for (const el of candidates) {
+        if (matches.length >= 60) break;
+        if (blocked(el) || !visible(el)) continue;
+        const info = describe(el);
+        if (role && info.role !== role) continue;
+        if (
+          text &&
+          !info.name.toLowerCase().includes(text) &&
+          !info.hint?.toLowerCase().includes(text)
+        )
+          continue;
+        matches.push({ el, info: interaction ? { ...info, interaction } : info, chain });
+      }
+    };
     for (const { doc, chain } of frames) {
       if (matches.length >= 60) break;
       if (chain.length < 4) {
@@ -178,31 +198,26 @@
             frames.push({ doc: frame.contentDocument, chain: [...chain, frame] });
         }
       }
-      const inferred = discoverTextControls(doc, locator?.text);
-      const candidates = [...doc.querySelectorAll(controlSelector), ...inferred];
-      const priority = (el) =>
-        Number(
-          Boolean(
-            el.closest?.('header, nav, [role="banner"], [role="navigation"], [role="dialog"]') ||
-              el.isContentEditable ||
-              el.matches('input:not([type="hidden"]), textarea'),
-          ),
-        );
-      const ranked = candidates.map((el) => ({ el, priority: priority(el) }));
-      ranked.sort((left, right) => right.priority - left.priority);
-      for (const { el } of ranked) {
-        if (matches.length >= 60) break;
-        if (!visible(el) || blocked(el)) continue;
-        const info = { ...describe(el), ...(inferred.has(el) && { interaction: "pointer" }) };
-        if (locator?.role && info.role !== locator.role.toLowerCase()) continue;
+      const priority = [];
+      const ordinary = [];
+      for (const el of doc.querySelectorAll(controlSelector)) {
         if (
-          locator?.text &&
-          ![info.name, info.hint ?? ""].some((text) =>
-            text.toLowerCase().includes(locator.text.toLowerCase()),
-          )
-        )
-          continue;
-        matches.push({ el, info, chain });
+          el.closest?.('header, nav, [role="banner"], [role="navigation"], [role="dialog"]') ||
+          el.isContentEditable ||
+          el.matches('input:not([type="hidden"]), textarea')
+        ) {
+          priority.push(el);
+        } else {
+          ordinary.push(el);
+        }
+      }
+      collect(priority, chain);
+      collect(ordinary, chain);
+    }
+    if (!matches.length && text) {
+      for (const { doc, chain } of frames) {
+        if (matches.length >= 60) break;
+        collect(discoverTextControls(doc, text), chain, "pointer");
       }
     }
     if (operation === "find" && wait && !matches.length)
@@ -265,6 +280,174 @@
       baseSnapshotId: since,
       ...(Object.keys(changes).length ? changes : { unchanged: true }),
     });
+  }
+  const press = (target) => {
+    const duration = holdMs ?? 0;
+    if (!Number.isInteger(duration) || duration < 0 || duration > 2000)
+      return failure("Invalid key hold duration");
+    if (
+      typeof pressedKey !== "string" ||
+      !pressedKey ||
+      pressedKey.length > 64 ||
+      /\p{Cc}/u.test(pressedKey)
+    )
+      return failure("Invalid browser key");
+    const key = pressedKey === "Space" ? " " : pressedKey;
+    // Infer physical codes for the US layout. Other layouts can supply an explicit code.
+    const punctuation = [
+      ["`~", ["Backquote", 192]],
+      ["-_", ["Minus", 189]],
+      ["=+", ["Equal", 187]],
+      ["[{", ["BracketLeft", 219]],
+      ["]}", ["BracketRight", 221]],
+      ["\\|", ["Backslash", 220]],
+      [";:", ["Semicolon", 186]],
+      ["'\"", ["Quote", 222]],
+      [",<", ["Comma", 188]],
+      [".>", ["Period", 190]],
+      ["/?", ["Slash", 191]],
+    ];
+    const namedKeys = new Map([
+      ["Backspace", 8],
+      ["Tab", 9],
+      ["Enter", 13],
+      ["Shift", 16],
+      ["Control", 17],
+      ["Alt", 18],
+      ["Pause", 19],
+      ["CapsLock", 20],
+      ["Escape", 27],
+      ["PageUp", 33],
+      ["PageDown", 34],
+      ["End", 35],
+      ["Home", 36],
+      ["ArrowLeft", 37],
+      ["ArrowUp", 38],
+      ["ArrowRight", 39],
+      ["ArrowDown", 40],
+      ["PrintScreen", 44],
+      ["Insert", 45],
+      ["Delete", 46],
+      ["Meta", 91],
+      ["ContextMenu", 93],
+      ["NumLock", 144],
+      ["ScrollLock", 145],
+      ["BrowserBack", 166],
+      ["BrowserForward", 167],
+      ["BrowserRefresh", 168],
+      ["BrowserStop", 169],
+      ["BrowserSearch", 170],
+      ["BrowserFavorites", 171],
+      ["BrowserHome", 172],
+      ["AudioVolumeMute", 173],
+      ["AudioVolumeDown", 174],
+      ["AudioVolumeUp", 175],
+      ["MediaTrackNext", 176],
+      ["MediaTrackPrevious", 177],
+      ["MediaStop", 178],
+      ["MediaPlayPause", 179],
+    ]);
+    const modifierKeys = ["Shift", "Control", "Alt", "Meta"];
+    const shiftedDigit = ")!@#$%^&*(".indexOf(key);
+    const symbol = key.length === 1 && punctuation.find(([pair]) => pair.includes(key));
+    let code = "";
+    let keyCode = 0;
+    let shifted = false;
+    if (/^[a-z]$/i.test(key)) {
+      code = "Key" + key.toUpperCase();
+      keyCode = code.charCodeAt(3);
+      shifted = key === code[3];
+    } else if (shiftedDigit >= 0 || /^[0-9]$/.test(key)) {
+      shifted = shiftedDigit >= 0;
+      const digit = shifted ? shiftedDigit : Number(key);
+      code = "Digit" + digit;
+      keyCode = 48 + digit;
+    } else if (symbol) {
+      [code, keyCode] = symbol[1];
+      shifted = key === symbol[0][1];
+    } else if (/^F(?:[1-9]|1\d|2[0-4])$/.test(key)) {
+      code = key;
+      keyCode = 111 + Number(key.slice(1));
+    } else if (key === " ") {
+      code = "Space";
+      keyCode = 32;
+    } else if (namedKeys.has(key)) {
+      code = modifierKeys.includes(key) ? key + "Left" : key;
+      keyCode = namedKeys.get(key);
+    }
+    if (physicalCode != null) {
+      if (typeof physicalCode !== "string" || !/^[A-Za-z][A-Za-z0-9]{0,63}$/.test(physicalCode))
+        return failure("Invalid physical key code");
+      code = physicalCode;
+    }
+    if (
+      modifiers != null &&
+      (!Array.isArray(modifiers) ||
+        modifiers.length > 4 ||
+        modifiers.some((modifier) => !modifierKeys.includes(modifier)))
+    )
+      return failure("Invalid key modifiers");
+    const location = code.startsWith("Numpad")
+      ? 3
+      : modifierKeys.some((name) => code === name + "Right")
+        ? 2
+        : modifierKeys.some((name) => code === name + "Left")
+          ? 1
+          : 0;
+    const numpadCodes = new Map([
+      ["NumpadMultiply", 106],
+      ["NumpadAdd", 107],
+      ["NumpadComma", 108],
+      ["NumpadSubtract", 109],
+      ["NumpadDecimal", 110],
+      ["NumpadDivide", 111],
+    ]);
+    if (/^Numpad[0-9]$/.test(code) && /^[0-9]$/.test(key)) keyCode = 96 + Number(code[6]);
+    else if (numpadCodes.has(code)) keyCode = numpadCodes.get(code);
+    const realm = target.ownerDocument.defaultView;
+    const dispatch = (type, receiver) => {
+      const isModifierActive = (name) =>
+        key === name
+          ? type !== "keyup"
+          : (modifiers?.includes(name) ?? (name === "Shift" && shifted));
+      const charCode = type === "keypress" ? (key === "Enter" ? 13 : key.codePointAt(0)) : 0;
+      return receiver.dispatchEvent(
+        new realm.KeyboardEvent(type, {
+          key,
+          code,
+          location,
+          keyCode,
+          charCode,
+          which: charCode || keyCode,
+          bubbles: true,
+          cancelable: true,
+          composed: true,
+          shiftKey: isModifierActive("Shift"),
+          ctrlKey: isModifierActive("Control"),
+          altKey: isModifierActive("Alt"),
+          metaKey: isModifierActive("Meta"),
+        }),
+      );
+    };
+    const down = dispatch("keydown", target);
+    if (down && target.isConnected && (key === "Enter" || [...key].length === 1))
+      dispatch("keypress", target);
+    const release = () => dispatch("keyup", target.isConnected ? target : target.ownerDocument);
+    if (duration) realm.setTimeout(release, duration);
+    else release();
+    return success({ performed: "press" });
+  };
+  if (operation === "press" && !reference) {
+    const active = document.activeElement;
+    const target =
+      active &&
+      !active.isContentEditable &&
+      !active.matches("input, textarea, select, iframe") &&
+      !blocked(active)
+        ? active
+        : document.body;
+    delete document[key];
+    return press(target);
   }
   const snapshot = document[key];
   const entry = snapshot?.matches.get(reference);
@@ -362,43 +545,11 @@
     el.dispatchEvent(new realm.Event("input", { bubbles: true }));
     el.dispatchEvent(new realm.Event("change", { bubbles: true }));
   } else if (operation === "press") {
-    if (
-      !["Enter", "Escape", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(
-        pressedKey,
-      )
-    )
-      return failure("Unsupported browser key");
-    const realm = el.ownerDocument.defaultView;
-    const key = pressedKey === "Space" ? " " : pressedKey;
-    const code = pressedKey;
     el.focus();
-    if (!el.isConnected || el.ownerDocument.activeElement !== el || !visible(el))
+    if (!el.isConnected || el.ownerDocument.activeElement !== el || !visible(el) || blocked(el))
       return failure("Control could not be focused. Take a new snapshot.");
-    const keyCode = {
-      Enter: 13,
-      Escape: 27,
-      ArrowUp: 38,
-      ArrowDown: 40,
-      ArrowLeft: 37,
-      ArrowRight: 39,
-      Space: 32,
-    }[pressedKey];
-    const dispatch = (type) => {
-      if (!el.isConnected || el.ownerDocument.activeElement !== el) return false;
-      return el.dispatchEvent(
-        new realm.KeyboardEvent(type, {
-          key,
-          code,
-          keyCode,
-          which: keyCode,
-          bubbles: true,
-          cancelable: true,
-          composed: true,
-        }),
-      );
-    };
-    if (dispatch("keydown") && (key === "Enter" || key === " ")) dispatch("keypress");
-    dispatch("keyup");
+    consume();
+    return press(el);
   } else if (operation === "submit") {
     if (!form || form.address !== expected?.form?.address || form.method !== expected.form.method)
       return failure("Form changed. Take a new snapshot.");

@@ -14,7 +14,10 @@ export const createBrowserTransport = (send: (message: object) => void | Promise
         else resolve(value);
       };
       const cancel = () => finish(signal.reason);
-      const timer = setTimeout(() => finish(new Error("Desktop browser did not respond")), 8000);
+      const timer = setTimeout(
+        () => finish(new Error("Desktop browser did not respond")),
+        Math.min(request.timeoutMs ?? 8000, 8000),
+      );
       signal.addEventListener("abort", cancel, { once: true });
       pending.set(id, (reply) => {
         if (reply.ok === true) finish(undefined, reply.value);

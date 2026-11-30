@@ -60,7 +60,11 @@ struct Request {
     since: Option<String>,
     wait: Option<bool>,
     key: Option<String>,
+    code: Option<String>,
+    modifiers: Option<Vec<String>>,
+    hold_ms: Option<u64>,
     tab_id: Option<uuid::Uuid>,
+    timeout_ms: Option<u64>,
 }
 
 pub async fn execute(app: &AppHandle, input: Value) -> Result<Value, String> {
@@ -110,6 +114,7 @@ pub async fn execute(app: &AppHandle, input: Value) -> Result<Value, String> {
         "address": address.as_str(), "reference": request.reference, "value": request.value,
         "deltaY": request.delta_y, "locator": request.locator,
         "waitForText": request.wait_for_text, "since": request.since, "wait": request.wait, "key": request.key,
+        "code": request.code, "modifiers": request.modifiers, "holdMs": request.hold_ms,
         "expected": request.expected});
     let source = browser_script()?;
     let source = source.trim_end().trim_end_matches(';');
@@ -123,7 +128,7 @@ pub async fn execute(app: &AppHandle, input: Value) -> Result<Value, String> {
         }
     })
     .map_err(|_| "Unable to evaluate browser operation")?;
-    let result = timeout(Duration::from_secs(5), receive)
+    let result = timeout(Duration::from_millis(request.timeout_ms.unwrap_or(5_000).min(5_000)), receive)
         .await
         .map_err(|_| "Browser operation timed out")?
         .map_err(|_| "Browser operation was interrupted")?;

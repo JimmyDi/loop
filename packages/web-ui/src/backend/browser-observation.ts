@@ -1,9 +1,10 @@
 import { setTimeout as delay } from "node:timers/promises";
 
-import type { BrowserTransport } from "./browser-tools";
+import type { BrowserTransport } from "./browser-transport";
 
-const waitLimitMs = 5_000;
+export const browserObservationBudgetMs = 5_000;
 const pollIntervalMs = 200;
+const maxControlPollIntervalMs = 1_000;
 
 const transientErrors = new Set([
   "Browser address is unavailable",
@@ -50,19 +51,27 @@ export const observeBrowserPage = async (
   transport: BrowserTransport,
   input: Parameters<BrowserTransport>[0],
   signal: AbortSignal,
+  deadline: number,
 ) => {
-  const deadline = performance.now() + waitLimitMs;
-  let waitingFor: string | undefined;
+  let waitingFor = "a browser response";
+  let controlPollIntervalMs = pollIntervalMs;
+  const timedOut = () => new Error("Timed out waiting for the browser page: " + waitingFor);
   while (true) {
     signal.throwIfAborted();
-    if (waitingFor !== undefined && performance.now() >= deadline)
-      throw new Error("Timed out waiting for the browser page: " + waitingFor);
-    const result = await transport(input, signal).catch((error: unknown) => {
+    const remaining = Math.ceil(deadline - performance.now());
+    if (remaining <= 0) throw timedOut();
+    const budget = AbortSignal.timeout(remaining);
+    const result = await transport(
+      { ...input, timeoutMs: remaining },
+      AbortSignal.any([signal, budget]),
+    ).catch((error: unknown) => {
       signal.throwIfAborted();
+      if (budget.aborted || performance.now() >= deadline) throw timedOut();
       if (!(error instanceof Error) || !transientErrors.has(error.message)) throw error;
       return { waitingFor: error.message };
     });
     signal.throwIfAborted();
+    if (budget.aborted || performance.now() >= deadline) throw timedOut();
     if (
       !(
         result &&
@@ -73,8 +82,13 @@ export const observeBrowserPage = async (
     )
       return result;
 
+    const matchingControl = result.waitingFor === "a matching visible control";
+    if (!matchingControl || result.waitingFor !== waitingFor)
+      controlPollIntervalMs = pollIntervalMs;
     waitingFor = result.waitingFor;
-    const remaining = deadline - performance.now();
-    if (remaining > 0) await delay(Math.min(pollIntervalMs, remaining), undefined, { signal });
+    const pause = Math.min(controlPollIntervalMs, deadline - performance.now());
+    if (pause > 0) await delay(pause, undefined, { signal });
+    if (matchingControl)
+      controlPollIntervalMs = Math.min(controlPollIntervalMs * 2, maxControlPollIntervalMs);
   }
 };

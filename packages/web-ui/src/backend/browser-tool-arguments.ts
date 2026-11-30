@@ -41,7 +41,33 @@ export const browserArguments = z
       )
       .optional(),
     key: z
-      .enum(["Enter", "Escape", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"])
+      .string()
+      .min(1)
+      .max(64)
+      .refine((value) => !/\p{Cc}/u.test(value), "Use a DOM key name for control keys.")
+      .describe(
+        "For press only: DOM KeyboardEvent.key, such as a, 7, ?, Tab, F12, or MediaPlayPause. Space is also accepted as an alias for a space character.",
+      )
+      .optional(),
+    code: z
+      .string()
+      .max(64)
+      .regex(/^[A-Za-z][A-Za-z0-9]*$/)
+      .describe(
+        "For press only: physical DOM KeyboardEvent.code, such as KeyA, ShiftRight, or Numpad1. Defaults to a standard mapping when available.",
+      )
+      .optional(),
+    modifiers: z
+      .array(z.enum(["Alt", "Control", "Meta", "Shift"]))
+      .max(4)
+      .describe("For press only: modifier state on the event, e.g. Control for Ctrl+A.")
+      .optional(),
+    holdMs: z
+      .number()
+      .int()
+      .min(0)
+      .max(2000)
+      .describe("For press only: hold the key for up to 2000 milliseconds. Omit for a tap.")
       .optional(),
     waitForText: z
       .string()
@@ -55,7 +81,7 @@ export const browserArguments = z
     ref: z
       .string()
       .regex(/^[a-f0-9]{36}:\d{1,2}$/i)
-      .describe("Fresh control reference for click, fill, press or submit.")
+      .describe("Fresh control reference. Optional for press, which can target the current page.")
       .optional(),
     value: z.string().max(2000).describe("Text to enter. Required for fill only.").optional(),
     deltaY: z
@@ -76,8 +102,8 @@ export const browserArguments = z
   })
   .refine(
     ({ action, ref }) =>
-      (action === "click" || action === "fill" || action === "press" || action === "submit") ===
-      (ref !== undefined),
+      action === "press" ||
+      (action === "click" || action === "fill" || action === "submit") === (ref !== undefined),
     {
       path: ["ref"],
       message: "Provide a control reference for click, fill, press or submit only.",
@@ -102,6 +128,17 @@ export const browserArguments = z
   .refine(({ action, key }) => (action === "press") === (key !== undefined), {
     path: ["key"],
     message: "Provide a key for press only.",
+  })
+  .refine(
+    ({ action, code, modifiers }) =>
+      action === "press" || (code === undefined && modifiers === undefined),
+    {
+      message: "Only press accepts code or modifiers.",
+    },
+  )
+  .refine(({ action, holdMs }) => holdMs === undefined || action === "press", {
+    path: ["holdMs"],
+    message: "Only press accepts holdMs.",
   })
   .refine(({ action, waitForText }) => waitForText === undefined || action === "snapshot", {
     path: ["waitForText"],

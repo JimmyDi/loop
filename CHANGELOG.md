@@ -6,6 +6,8 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ### Added
 
+- Desktop: send DOM keyboard events to the active browser page or a referenced control using standard key values, optional physical key codes and modifiers, and short holds with automatic release.
+
 - Desktop: use Codemode to open websites, read pages, click and fill controls, and scroll in the current chat’s built-in browser. Restricted permissions require approval per action, and Full access authorizes each action automatically.
 
 - Coding-agent SDK: register script-only tools with `codemodeTools` to enable Codemode without an MCP server.
@@ -15,6 +17,8 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 - Web and Desktop: show or hide a draft credential with an eye button in model API key, MCP environment value and MCP HTTP header fields. Credentials are masked by default.
 
 ### Fixed
+
+- Desktop: reduce repeated work when waiting for browser controls, apply one timeout budget to page inspection and reads, and load detailed browser instructions only when requested.
 
 - Desktop: find visible, custom browser controls by text, including tabs and pointer-styled controls, without requiring a button role.
 

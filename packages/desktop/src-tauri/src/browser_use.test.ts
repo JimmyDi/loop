@@ -6,6 +6,122 @@ const source = readFileSync(new URL("./browser_use.js", import.meta.url), "utf8"
   .trimEnd()
   .replace(/;$/, "");
 
+test("holds and releases a WASD key on the active game canvas without a control ref", () => {
+  const location = new URL("https://example.com/");
+  const dispatchEvent = vi.fn(() => true);
+  const setTimeout = vi.fn<(release: () => void, duration: number) => void>();
+  const canvas = {
+    isConnected: true,
+    matches: () => false,
+    dispatchEvent,
+    get ownerDocument() {
+      return document;
+    },
+  };
+  const document = {
+    body: canvas,
+    activeElement: canvas,
+    defaultView: {
+      setTimeout,
+      KeyboardEvent: class {
+        constructor(
+          readonly type: string,
+          readonly options: object,
+        ) {}
+      },
+    },
+  };
+  const run = (holdMs: number) =>
+    runInNewContext(
+      "(" +
+        source +
+        ")(" +
+        JSON.stringify({
+          operation: "press",
+          address: location.href,
+          origin: location.origin,
+          key: "w",
+          holdMs,
+        }) +
+        ")",
+      { location, document },
+    );
+  expect(run(2001).error).toMatch(/invalid key hold/i);
+  expect(dispatchEvent).not.toHaveBeenCalled();
+  expect(run(350).value).toEqual({ performed: "press" });
+  const options = expect.objectContaining({ key: "w", code: "KeyW", keyCode: 87 });
+  expect(dispatchEvent.mock.calls).toEqual([
+    [expect.objectContaining({ type: "keydown", options })],
+    [expect.objectContaining({ type: "keypress", options })],
+  ]);
+  expect(setTimeout).toHaveBeenCalledExactlyOnceWith(expect.any(Function), 350);
+  setTimeout.mock.calls[0]![0]();
+  expect(dispatchEvent).toHaveBeenLastCalledWith(
+    expect.objectContaining({ type: "keyup", options }),
+  );
+});
+
+test.each([
+  { key: "p", code: "KeyP", keyCode: 80, keypress: true },
+  { key: "7", code: "Digit7", keyCode: 55, keypress: true },
+  { key: "?", code: "Slash", keyCode: 191, shiftKey: true, keypress: true },
+  { key: "Tab", code: "Tab", keyCode: 9 },
+  { key: "F12", code: "F12", keyCode: 123 },
+  { key: "MediaPlayPause", code: "MediaPlayPause", keyCode: 179 },
+  { key: "漢", code: "", keyCode: 0, keypress: true },
+  { key: "1", code: "Numpad1", keyCode: 97, location: 3, keypress: true, explicitCode: true },
+  { key: "a", code: "KeyA", keyCode: 65, ctrlKey: true, keypress: true },
+  { key: "Shift", code: "ShiftRight", keyCode: 16, location: 2, explicitCode: true },
+])("dispatches page-level events for $key ($code)", (testCase) => {
+  const { key, code, keypress, explicitCode, ...expected } = testCase;
+  const location = new URL("https://example.com/");
+  const dispatchEvent = vi.fn(() => true);
+  const document = {
+    body: {
+      isConnected: true,
+      dispatchEvent,
+      get ownerDocument() {
+        return document;
+      },
+    },
+    defaultView: {
+      KeyboardEvent: class {
+        constructor(
+          readonly type: string,
+          readonly options: object,
+        ) {}
+      },
+    },
+  };
+  const args = {
+    operation: "press",
+    origin: location.origin,
+    address: location.href,
+    key,
+    ...(explicitCode && { code }),
+    ...(expected.ctrlKey && { modifiers: ["Control"] }),
+  };
+  const result = runInNewContext("(" + source + ")(" + JSON.stringify(args) + ")", {
+    document,
+    location,
+  });
+  expect(result.value).toEqual({ performed: "press" });
+  const types = keypress ? ["keydown", "keypress", "keyup"] : ["keydown", "keyup"];
+  expect(dispatchEvent.mock.calls).toEqual(
+    types.map((type) => [
+      expect.objectContaining({
+        type,
+        options: expect.objectContaining({
+          key,
+          code,
+          ...expected,
+          ...(key === "Shift" && { shiftKey: type !== "keyup" }),
+        }),
+      }),
+    ]),
+  );
+});
+
 test("finds a custom text control and refuses to click it under an overlay", () => {
   const location = new URL("https://example.com/");
   const page = { cursor: "auto" };
@@ -27,14 +143,16 @@ test("finds a custom text control and refuses to click it under an overlay", () 
     click,
   };
   let hit: unknown = page;
+  const querySelectorAll = vi.fn((): object[] => []);
+  const createTreeWalker = vi.fn(() => ({
+    nextNode: vi
+      .fn()
+      .mockReturnValueOnce({ textContent: control.innerText, parentElement: control }),
+  }));
   const document = {
     body: page,
-    querySelectorAll: () => [],
-    createTreeWalker: () => ({
-      nextNode: vi
-        .fn()
-        .mockReturnValueOnce({ textContent: control.innerText, parentElement: control }),
-    }),
+    querySelectorAll,
+    createTreeWalker,
     elementFromPoint: () => hit,
   };
   const context = {
@@ -64,6 +182,14 @@ test("finds a custom text control and refuses to click it under an overlay", () 
   hit = control;
   expect(run({ operation: "click", reference, expected }).value).toEqual({ performed: "click" });
   expect(click).toHaveBeenCalledOnce();
+  createTreeWalker.mockClear();
+  querySelectorAll.mockImplementation((...args: unknown[]) =>
+    args[0] === "iframe" ? [] : [{ ...control, tagName: "BUTTON" }],
+  );
+  expect(run({ operation: "find", locator: { text: "Create preview" } }).value.controls).toEqual([
+    expect.objectContaining({ name: "Create preview", role: "button" }),
+  ]);
+  expect(createTreeWalker).not.toHaveBeenCalled();
 });
 
 test("fills multiline plain text through the contenteditable editing path", () => {

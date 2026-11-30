@@ -17,7 +17,7 @@ import { openUiDocsTool } from "./openui-prompt";
 import { HttpError } from "./http/errors";
 
 import { createBrowserTool } from "./browser-tools";
-import type { BrowserTransport } from "./browser-tools";
+import type { BrowserTransport } from "./browser-transport";
 
 import type { LoopBridge } from "./loop-types";
 export type { LoopBridge, SessionPort } from "./loop-types";

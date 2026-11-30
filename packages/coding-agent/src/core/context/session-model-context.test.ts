@@ -71,7 +71,8 @@ test("request and idle estimate share declarations, catalog rules and permission
     model,
   );
   expect(withBrowser.tools.map(({ name }) => name)).toEqual(["request_user_input", "codemode"]);
-  const code = "return await tools.browser({ action: 'snapshot' });";
+  const code =
+    "text((await describeTool('browser')).description); return await tools.browser({ action: 'snapshot' });";
   const approvals = new ToolApprovals(async () => {
     throw new Error("Unexpected approval");
   });
@@ -82,10 +83,12 @@ test("request and idle estimate share declarations, catalog rules and permission
     args: { code },
   });
   const [codemode] = approvals.bind(withBrowser.tools.slice(1));
-  expect(codemode?.description).toContain("Operate the current desktop tab");
+  expect(codemode?.description).toContain("Script-only tools: browser");
+  expect(codemode?.description).not.toContain("Operate the current desktop tab");
   expect(await codemode?.execute({ code }, new AbortController().signal)).toEqual(
     expect.arrayContaining([
       expect.objectContaining({ text: expect.stringContaining("page fixture") }),
+      expect.objectContaining({ text: expect.stringContaining("Operate the current desktop tab") }),
     ]),
   );
 });

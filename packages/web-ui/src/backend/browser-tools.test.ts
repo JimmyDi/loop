@@ -2,7 +2,7 @@ import type { ApprovalResult, PermissionTool } from "@loop/coding-agent";
 import { expect, test, vi } from "vitest";
 
 import { createBrowserTool } from "./browser-tools";
-import type { BrowserTransport } from "./browser-tools";
+import type { BrowserTransport } from "./browser-transport";
 
 const target = { tab: "example", origin: "https://example.com", address: "https://example.com/" };
 const ref = "a".repeat(36) + ":0";
@@ -130,6 +130,33 @@ test("recovers a read interrupted by navigation without asking for approval agai
   expect(requestApproval).toHaveBeenCalledOnce();
 });
 
+test("shares observation budget across inspect and read while excluding approval time", async () => {
+  const { transport, requestApproval, tool } = setup("allowed-once");
+  let now = 0;
+  const clock = vi.spyOn(performance, "now").mockImplementation(() => now);
+  try {
+    transport.mockImplementationOnce(async () => {
+      now += 1_000;
+      return target;
+    });
+    const approve = requestApproval.getMockImplementation()!;
+    requestApproval.mockImplementationOnce((...args) => {
+      now += 30_000;
+      return approve(...args);
+    });
+    transport.mockImplementationOnce(async () => {
+      now += 4_000;
+      return { controls: [] };
+    });
+    await expect(
+      tool.execute({ action: "snapshot" }, new AbortController().signal),
+    ).rejects.toThrow("Timed out waiting for the browser page");
+    expect(transport.mock.calls.map(([request]) => request.timeoutMs)).toEqual([5_000, 4_000]);
+  } finally {
+    clock.mockRestore();
+  }
+});
+
 test("approves the requested key and binds its control before dispatch", async () => {
   const { transport, requestApproval, tool } = setup("allowed-once");
   const signal = new AbortController().signal;
@@ -147,6 +174,29 @@ test("approves the requested key and binds its control before dispatch", async (
       reference: ref,
       expected: { ...target, ...detail },
     }),
+    signal,
+  );
+});
+
+test("approves page-level keyboard options without describing a control", async () => {
+  const { transport, requestApproval, tool } = setup("allowed-once");
+  const signal = new AbortController().signal;
+  const keyboard = { key: "1", code: "Numpad1", modifiers: ["Alt"], holdMs: 1 };
+  await tool.execute({ action: "press", ...keyboard }, signal);
+  expect(requestApproval).toHaveBeenCalledWith(
+    {
+      kind: "browser-use",
+      action: "press",
+      origin: target.origin,
+      arguments: keyboard,
+    },
+    expect.any(String),
+    signal,
+    { timeoutMs: 120_000 },
+  );
+  expect(transport.mock.calls.map(([request]) => request.operation)).toEqual(["inspect", "press"]);
+  expect(transport).toHaveBeenLastCalledWith(
+    expect.objectContaining({ operation: "press", ...keyboard, expected: target }),
     signal,
   );
 });

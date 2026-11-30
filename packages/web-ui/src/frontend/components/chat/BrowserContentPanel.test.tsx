@@ -67,6 +67,7 @@ test("retains the native tab across session switches and closes it when removed"
     await waitFor(() => called({ action: "reload" }));
     width = 320;
     await waitFor(() => called(show()));
+    expect(invoke).not.toHaveBeenCalledWith("browser_tab", { id, request: { action: "hide" } });
     invoke.mockClear();
     view.rerender(<View scope="second" />);
     await waitFor(() => called({ action: "hide" }));

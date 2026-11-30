@@ -59,6 +59,26 @@ test("discovers schemas and invokes MCP tools sequentially while returning selec
   expect(JSON.stringify(content)).not.toContain("large unused output");
 });
 
+test.each(['describeNamespace("fixture")', 'searchTools("read", { namespace: "fixture" })'])(
+  "allows discovery results to be stored in a local tools variable with %s",
+  async (discovery) => {
+    const execute = vi.fn(() => []);
+    const result = await run(
+      [
+        {
+          name: "mcp_fixture_read",
+          description: "Read fixture data",
+          parameters: { type: "object" },
+          execute,
+        },
+      ],
+      `const tools = await ${discovery}; return text(tools);`,
+    );
+    expect(JSON.stringify(result)).toContain("mcp_fixture_read");
+    expect(execute).not.toHaveBeenCalled();
+  },
+);
+
 test("nested invalid arguments do not dispatch and failures preserve partial output", async () => {
   const call = vi.fn(() => []);
   await expect(

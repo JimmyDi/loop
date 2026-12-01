@@ -6,6 +6,11 @@ import type { Plugin } from "vite";
 
 import { publicReleaseCatalog, readReleaseCatalog } from "../../scripts/release-content/catalog.ts";
 import type { ReleaseContent } from "../../scripts/release-content/types.ts";
+import summaries from "../content/docs/summaries.json" with { type: "json" };
+
+const authoredSummaries = new Map(
+  Object.entries(summaries).map(([version, pages]) => [version, new Map(Object.entries(pages))]),
+);
 
 const escape = (text: string): string =>
   text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll('"', "&quot;");
@@ -152,7 +157,9 @@ export const contentPlugin = (): Plugin => ({
         slug: page.slug,
         title: page.title,
         group: page.group,
-        summary: documentationSummary(page.markdown, page.title),
+        summary:
+          authoredSummaries.get(release.version)?.get(page.slug) ??
+          documentationSummary(page.markdown, page.title),
         lang: "en",
         ...renderContent(page.markdown, page.source, release),
       })),

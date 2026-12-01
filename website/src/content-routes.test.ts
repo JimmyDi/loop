@@ -1,6 +1,8 @@
+import { readFile } from "node:fs/promises";
 import { expect, test } from "vitest";
 import releases from "virtual:release-content";
 
+import summaries from "../content/docs/summaries.json" with { type: "json" };
 import { routeHead } from "../scripts/blog-head.mjs";
 import { contentRoutes, normalizeRoute, resolveContentRoute } from "./content-routes";
 import { pageMetadata, updatePageMetadata } from "./page-metadata";
@@ -39,6 +41,23 @@ test("published documentation has unique English metadata regardless of site lan
   }
   expect(descriptions.size).toBe(paths.length);
   expect(pageMetadata("docs/", "zh")).toEqual(pageMetadata("docs/getting-started/", "zh"));
+});
+
+test("the 0.10.0 snapshot has a unique authored summary for every page", async () => {
+  const version = "0.10.0";
+  const snapshot = JSON.parse(await readFile("../releases/" + version + ".json", "utf8")) as {
+    pages: { slug: string }[];
+  };
+  const entries = summaries[version];
+  expect(new Set(Object.keys(entries))).toEqual(new Set(snapshot.pages.map((page) => page.slug)));
+  const copy = Object.values(entries);
+  expect(new Set(copy).size).toBe(copy.length);
+  for (const [slug, summary] of Object.entries(entries)) {
+    expect(summary, slug).toMatch(/^[A-Z].{38,148}\.$/);
+    if (releases[0].version === version) {
+      expect(pageMetadata("docs/" + slug + "/", "zh").description, slug).toBe(summary);
+    }
+  }
 });
 
 test("updates the document language on entering and leaving docs", () => {

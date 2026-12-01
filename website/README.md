@@ -7,10 +7,12 @@ supports browser Back/Forward. Changelog retains release history. They consume
 release snapshots through build tooling without importing application packages or calling
 model/application APIs. See [release content lifecycle](../docs/releases.md).
 
-Each Docs page uses up to 150 characters from its first Markdown paragraph with at least 40
-characters of text for search and social descriptions. If no paragraph qualifies, it uses the page
-title. Pages declare English as the document language, while localized interface text follows the
-selected site language. The canonical URL for the Docs landing page is the Getting Started URL.
+Docs uses the English search and social descriptions in [summaries.json](content/docs/summaries.json).
+Review each description against the published snapshot and key it by release version and page slug.
+For a page without an authored description, the build uses up to 150 characters from the first
+Markdown paragraph with at least 40 characters of text, or the page title if none qualifies.
+Pages declare English as the document language, while localized interface text follows the selected
+site language. The canonical URL for the Docs landing page is the Getting Started URL.
 
 Full-text documentation search uses a separate JavaScript chunk. Only documentation pages
 schedule it in the background after the window load event and an idle callback (a one-second

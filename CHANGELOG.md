@@ -24,7 +24,7 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ### Fixed
 
-- Website: give each documentation page its own English search and social description, declare the document language as English, and use Getting Started as the canonical URL for the Docs landing page.
+- Website: give documentation pages individual English search and social descriptions, with authored copy for all 0.10.0 pages. Declare the document language as English and use Getting Started as the canonical URL for the Docs landing page.
 
 - Desktop: reduce repeated work when waiting for browser controls, apply one timeout budget to page inspection and reads, and load detailed browser instructions only when requested.
 

@@ -31,10 +31,11 @@ test("Models manages builtin providers, redacts keys and closes nested dialogs w
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Infinity } },
   });
+  const protocols = ["openai-completions", "google-generative-ai"];
   let providers: ProviderRecord[] = [];
   let closed = 0;
   const requests: { url: string; method?: string; body?: ProviderConfig }[] = [];
-  client.setQueryData(["provider-settings"], { providers, catalog });
+  client.setQueryData(["provider-settings"], { providers, catalog, protocols });
   client.setQueryData(["models"], []);
   globalThis.fetch = (async (url, init) => {
     const body = init?.body ? JSON.parse(String(init.body)) : undefined;
@@ -43,7 +44,7 @@ test("Models manages builtin providers, redacts keys and closes nested dialogs w
       const { apiKey: _, ...publicFields } = body;
       providers = [{ ...publicFields, hasApiKey: true }];
     } else if (init?.method === "DELETE") providers = [];
-    return Response.json({ providers, catalog });
+    return Response.json({ providers, catalog, protocols });
   }) as typeof fetch;
   try {
     await i18n.changeLanguage("en");
@@ -101,7 +102,8 @@ test("Models manages builtin providers, redacts keys and closes nested dialogs w
     });
     fireEvent.click(view.getByRole("button", { name: /Add a custom provider/ }));
     expect(view.getByLabelText("Provider ID")).toBeTruthy();
-    expect(view.getByRole("combobox", { name: "API protocol" })).toBeTruthy();
+    const select = view.getByRole("combobox", { name: "API protocol" }) as HTMLSelectElement;
+    expect(Array.from(select.options, ({ value }) => value)).toEqual(protocols);
     expect(view.getByRole("button", { name: "Fetch available models" })).toBeTruthy();
     await act(async () => {
       await i18n.changeLanguage("zh");

@@ -9,12 +9,14 @@ import {
   createAssistantMessageEventStream,
 } from "@earendil-works/pi-ai";
 import type { AssistantMessage, Context, Model } from "@earendil-works/pi-ai";
+import { getApiProviders } from "@earendil-works/pi-ai/compat";
 
 import {
   createModelRuntime,
   createProviderRuntime,
   createSessionStreamFn,
   getModelEfforts,
+  getProviderProtocols,
   resolveModelOutputTokens,
 } from "./model-runtime";
 import type { ModelRuntime } from "./model-runtime";
@@ -350,6 +352,66 @@ test("provider registries isolate keys and preserve builtin model-specific endpo
   const runtime = createProviderRuntime(config);
   expect(runtime.getModel("example", "one")?.maxTokens).toBe(1000);
   expect(runtime.getModel("openai", "one")).toBeUndefined();
+});
+
+test("every pi-ai chat protocol can be listed and configured for a custom gateway", () => {
+  const protocols = getProviderProtocols();
+  expect(protocols).toEqual(
+    getApiProviders()
+      .map(({ api }) => api)
+      .sort(),
+  );
+  expect(protocols).toContain("google-generative-ai");
+  for (const api of protocols) {
+    const runtime = createProviderRuntime({
+      id: "fixture",
+      name: "Fixture",
+      kind: "custom",
+      api,
+      baseUrl: "https://example.invalid/proxy",
+      authentication: "none",
+      models: [{ id: "example" }],
+    });
+    expect(runtime.getModel("fixture", "example")).toMatchObject({
+      api,
+      baseUrl: "https://example.invalid/proxy",
+    });
+  }
+});
+
+test("custom Gemini streams from its configured gateway", async () => {
+  const runtime = createProviderRuntime({
+    id: "google",
+    name: "Gemini gateway",
+    kind: "custom",
+    api: "google-generative-ai",
+    baseUrl: "https://example.invalid/proxy/v1beta",
+    authentication: "none",
+    models: [{ id: "gemini-4-neon" }],
+  });
+  const model = runtime.getModel("google", "gemini-4-neon")!;
+  const requests: string[] = [];
+  const stream = await runtime.streamSimple(
+    model,
+    { messages: [{ role: "user", content: "Hello", timestamp: 0 }] },
+    {
+      fetch: async (input) => {
+        const url = new URL(input instanceof Request ? input.url : input);
+        requests.push(url.origin + url.pathname);
+        return new Response(
+          'data: {"candidates":[{"content":{"role":"model","parts":[{"text":"OK"}]},"finishReason":"STOP"}]}\n\n',
+          { headers: { "content-type": "text/event-stream" } },
+        );
+      },
+    },
+  );
+  expect(await stream.result()).toMatchObject({
+    stopReason: "stop",
+    content: [{ type: "text", text: "OK" }],
+  });
+  expect(requests).toEqual([
+    "https://example.invalid/proxy/v1beta/models/gemini-4-neon:streamGenerateContent",
+  ]);
 });
 
 test("custom protocols use native model streams with isolated endpoint credentials", async () => {

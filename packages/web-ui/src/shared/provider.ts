@@ -7,4 +7,8 @@ import type {
 export type { ProviderCatalogEntry, ProviderModel };
 export type ProviderConfig = ProviderRuntimeConfig;
 export type ProviderRecord = Omit<ProviderConfig, "apiKey"> & { hasApiKey: boolean };
-export type ProvidersView = { providers: ProviderRecord[]; catalog: ProviderCatalogEntry[] };
+export type ProvidersView = {
+  providers: ProviderRecord[];
+  catalog: ProviderCatalogEntry[];
+  protocols: string[];
+};

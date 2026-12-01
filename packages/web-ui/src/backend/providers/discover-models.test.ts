@@ -24,6 +24,19 @@ test("discovery isolates saved keys by endpoint and protocol, handles catalogs a
         key: request.headers.get("authorization") ?? request.headers.get("x-api-key"),
         version: request.headers.get("anthropic-version"),
       });
+      if (path.startsWith("/gemini")) {
+        expect(request.headers.get("x-goog-api-key")).toBe("gemini-test-key");
+        return Response.json({
+          models: [
+            {
+              name: "models/example",
+              displayName: "Example",
+              inputTokenLimit: 8192,
+              outputTokenLimit: 4096,
+            },
+          ],
+        });
+      }
       if (path.startsWith("/redirect"))
         return Response.redirect(new URL("/v1/models", request.url));
       if (path.startsWith("/error")) return new Response("upstream-secret", { status: 401 });
@@ -102,6 +115,18 @@ test("discovery isolates saved keys by endpoint and protocol, handles catalogs a
       { id: "invalid", name: "invalid" },
       { id: "oversized", name: "oversized", contextWindow: 1024 },
     ]);
+    expect(
+      await discoverModels(
+        {
+          ...draft,
+          api: "google-generative-ai",
+          apiKey: "gemini-test-key",
+          baseUrl: new URL("/gemini/v1beta", server.url).href,
+        },
+        store,
+      ),
+    ).toEqual([{ id: "example", name: "Example", contextWindow: 8192, maxTokens: 4096 }]);
+    expect(requests.at(-1)?.path).toBe("/gemini/v1beta/models");
     const beforeCatalog = requests.length;
     const catalog = await discoverModels({ ...draft, id: "openai", apiKey: undefined }, store);
     expect(catalog.length).toBeGreaterThan(1);

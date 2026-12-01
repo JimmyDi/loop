@@ -15,8 +15,7 @@ import type {
 } from "@earendil-works/pi-ai";
 import { adjustMaxTokensForThinking } from "@earendil-works/pi-ai/api/simple-options";
 import { openAICompletionsApi } from "@earendil-works/pi-ai/api/openai-completions.lazy";
-import { openAIResponsesApi } from "@earendil-works/pi-ai/api/openai-responses.lazy";
-import { anthropicMessagesApi } from "@earendil-works/pi-ai/api/anthropic-messages.lazy";
+import { getApiProvider, getApiProviders } from "@earendil-works/pi-ai/compat";
 import { builtinModels } from "@earendil-works/pi-ai/providers/all";
 
 import type { AgentTool, ModelInputMetadata, StreamFn } from "@loop/agent";
@@ -119,6 +118,11 @@ export function getModelEfforts(model: Model<Api>): ModelEffort[] {
   return model.reasoning ? ["default", ...getSupportedThinkingLevels(model)] : [];
 }
 
+export const getProviderProtocols = (): string[] =>
+  getApiProviders()
+    .map(({ api }) => api)
+    .sort();
+
 export function getProviderCatalog(): ProviderCatalogEntry[] {
   return builtinModels()
     .getProviders()
@@ -182,12 +186,7 @@ export function createProviderRuntime(config: ProviderRuntimeConfig): ModelRunti
   if (builtin) {
     registry.setProvider({ ...builtin, getModels: () => models });
   } else {
-    const apis = {
-      "openai-completions": openAICompletionsApi(),
-      "openai-responses": openAIResponsesApi(),
-      "anthropic-messages": anthropicMessagesApi(),
-    };
-    const api = apis[config.api as keyof typeof apis];
+    const api = getApiProvider(config.api);
     if (!api) throw new Error("Unsupported provider protocol");
     registry.setProvider(
       createProvider({

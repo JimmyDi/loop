@@ -52,6 +52,7 @@ export {
   createModelRuntime,
   createProviderRuntime,
   getProviderCatalog,
+  getProviderProtocols,
   getModelEfforts,
 } from "./core/model-runtime";
 export type { ModelEffort } from "./core/models/model-effort";

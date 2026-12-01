@@ -37,10 +37,19 @@ export const discoverModels = async (
   if (value.authentication === "apiKey" && !apiKey)
     throw new HttpError(400, "provider_key_required");
   const anthropic = value.api === "anthropic-messages";
+  const gemini = value.api === "google-generative-ai";
+  if (
+    !anthropic &&
+    !gemini &&
+    value.api !== "openai-completions" &&
+    value.api !== "openai-responses"
+  )
+    throw new HttpError(400, "provider_discovery_failed");
   const root = anthropic && !value.baseUrl.endsWith("/v1") ? value.baseUrl + "/v1" : value.baseUrl;
   const headers: Record<string, string> = anthropic ? { "anthropic-version": "2023-06-01" } : {};
   if (apiKey)
-    headers[anthropic ? "x-api-key" : "authorization"] = anthropic ? apiKey : "Bearer " + apiKey;
+    headers[anthropic ? "x-api-key" : gemini ? "x-goog-api-key" : "authorization"] =
+      anthropic || gemini ? apiKey : "Bearer " + apiKey;
   try {
     const response = await fetch(root + "/models", {
       headers,
@@ -69,11 +78,22 @@ export const discoverModels = async (
     const body = JSON.parse(text);
     const rows: unknown[] = Array.isArray(body.data)
       ? body.data
-      : body.models && typeof body.models === "object" && !Array.isArray(body.models)
-        ? Object.entries(body.models).map(([id, entry]) =>
-            entry && typeof entry === "object" ? { ...entry, id } : null,
+      : gemini && Array.isArray(body.models)
+        ? body.models.map((model: Record<string, unknown> | null) =>
+            typeof model?.name === "string" && model.name.startsWith("models/")
+              ? {
+                  id: model.name.slice("models/".length),
+                  name: model.displayName,
+                  contextWindow: model.inputTokenLimit,
+                  maxTokens: model.outputTokenLimit,
+                }
+              : null,
           )
-        : [];
+        : body.models && typeof body.models === "object" && !Array.isArray(body.models)
+          ? Object.entries(body.models).map(([id, entry]) =>
+              entry && typeof entry === "object" ? { ...entry, id } : null,
+            )
+          : [];
     const models = new Map<string, ProviderModel>();
     for (const raw of rows) {
       if (!raw || typeof raw !== "object") continue;

@@ -1,4 +1,9 @@
-import { createProviderRuntime, getProviderCatalog, getModelEfforts } from "@loop/coding-agent";
+import {
+  createProviderRuntime,
+  getProviderCatalog,
+  getModelEfforts,
+  getProviderProtocols,
+} from "@loop/coding-agent";
 import type { ModelRuntime } from "@loop/coding-agent";
 
 import type { ProviderConfig, ProvidersView } from "../../shared/provider";
@@ -21,7 +26,11 @@ export class ProviderSettings {
 
   async view(): Promise<ProvidersView> {
     await this.initialize();
-    return { providers: await this.store.list(), catalog: getProviderCatalog() };
+    return {
+      providers: await this.store.list(),
+      catalog: getProviderCatalog(),
+      protocols: getProviderProtocols(),
+    };
   }
 
   async models(): Promise<ModelChoice[]> {

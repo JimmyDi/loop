@@ -20,6 +20,7 @@ export const ModelsSettings = () => {
   const action = useAsyncAction();
   const catalog = query.data?.catalog ?? [];
   const providers = query.data?.providers ?? [];
+  const protocols = query.data?.protocols ?? [];
   const add = (kind: "builtin" | "custom") =>
     setEditing({
       existing: false,
@@ -28,7 +29,7 @@ export const ModelsSettings = () => {
         name: "",
         kind,
         baseUrl: "",
-        api: "openai-completions",
+        api: protocols.includes("openai-completions") ? "openai-completions" : (protocols[0] ?? ""),
         models: [{ id: "" }],
         authentication: "apiKey",
         hasApiKey: false,
@@ -113,6 +114,7 @@ export const ModelsSettings = () => {
               initial={editing.value}
               existing={editing.existing}
               catalog={catalog}
+              protocols={protocols}
               usedIds={providers.map((item) => item.id)}
               save={async (input) => {
                 setSaving(true);

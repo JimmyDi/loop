@@ -1,4 +1,6 @@
-export type ProviderProtocol = "openai-completions" | "openai-responses" | "anthropic-messages";
+import type { Api } from "@earendil-works/pi-ai";
+
+export type ProviderProtocol = Api;
 
 export type ProviderModel = {
   id: string;

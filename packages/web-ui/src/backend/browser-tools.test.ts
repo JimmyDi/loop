@@ -1,3 +1,6 @@
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { ApprovalResult, PermissionTool } from "@loop/coding-agent";
 import { expect, test, vi } from "vitest";
 
@@ -86,6 +89,95 @@ test("denied reads and clicks never execute the browser action", async () => {
     "describe",
   ]);
 });
+
+test("shares file bytes only after approving their paths and the inspected upload control", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "loop-upload-"));
+  const path = join(directory, "sample.txt");
+  try {
+    await writeFile(path, "sample");
+    const uploads = {
+      ...detail,
+      role: "file",
+      fillable: false,
+      file: { accept: ".txt", multiple: false, directory: false },
+    };
+    const signal = new AbortController().signal;
+    for (const outcome of ["allowed-once", "rejected"] as const) {
+      const { tool, transport, requestApproval } = setup(outcome);
+      transport.mockResolvedValueOnce(target).mockResolvedValueOnce(uploads);
+      const result = tool.execute({ action: "setFiles", ref, paths: [path] }, signal);
+      if (outcome === "rejected") {
+        await expect(result).rejects.toThrow("not approved");
+        expect(transport).toHaveBeenCalledTimes(2);
+        continue;
+      }
+      await result;
+      expect(requestApproval).toHaveBeenCalledWith(
+        {
+          kind: "browser-use",
+          action: "setFiles",
+          origin: target.origin,
+          arguments: {
+            files: [{ path: expect.stringMatching(/sample[.]txt$/), name: "sample.txt" }],
+          },
+        },
+        expect.any(String),
+        signal,
+        { timeoutMs: 120_000 },
+      );
+      expect(transport).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          operation: "setFiles",
+          reference: ref,
+          expected: { ...target, ...uploads },
+          files: [{ name: "sample.txt", type: "text/plain", data: "c2FtcGxl" }],
+        }),
+        signal,
+      );
+    }
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("requires a discovered drop region before exposing files", async () => {
+  const { tool, transport, requestApproval } = setup("allowed-once");
+  const signal = new AbortController().signal;
+  await expect(
+    tool.execute({ action: "dropFiles", ref, paths: ["sample.txt"] }, signal),
+  ).rejects.toThrow("Find a visible file drop region");
+  expect(transport.mock.calls.map(([request]) => request.operation)).toEqual([
+    "inspect",
+    "describe",
+  ]);
+  expect(requestApproval).not.toHaveBeenCalled();
+});
+
+test.each([{ status: "selected", names: ["sample.txt"] }, { status: "cancelled" }])(
+  "returns a manual picker result with status $status",
+  async (selection) => {
+    const { tool, transport } = setup("allowed-once");
+    transport
+      .mockResolvedValueOnce(target)
+      .mockResolvedValueOnce({
+        ...detail,
+        role: "file",
+        file: { accept: "", multiple: false, directory: false },
+      })
+      .mockResolvedValueOnce({ status: "waiting" })
+      .mockResolvedValueOnce(selection);
+    const signal = new AbortController().signal;
+    await expect(tool.execute({ action: "chooseFiles", ref }, signal)).resolves.toEqual([
+      { type: "text", text: JSON.stringify(selection) },
+    ]);
+    expect(transport.mock.calls.map(([request]) => request.operation)).toEqual([
+      "inspect",
+      "describe",
+      "chooseFiles",
+      "fileSelection",
+    ]);
+  },
+);
 
 test("binds a DOM query to the inspected page and rejects unauthorized or invalid queries", async () => {
   const { tool, transport, requestApproval } = setup("allowed-once");

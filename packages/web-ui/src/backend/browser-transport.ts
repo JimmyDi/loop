@@ -18,6 +18,10 @@ export type BrowserTransport = (
           | "describe"
           | "click"
           | "fill"
+          | "setFiles"
+          | "dropFiles"
+          | "chooseFiles"
+          | "fileSelection"
           | "press"
           | "submit"
           | "scroll"
@@ -29,6 +33,7 @@ export type BrowserTransport = (
         query?: BrowserDomQuery;
         reference?: string;
         value?: string;
+        files?: { name: string; type: string; data: string }[];
         deltaY?: number;
         locator?: { role?: string; text?: string };
         waitForText?: string;

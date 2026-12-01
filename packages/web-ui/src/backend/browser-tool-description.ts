@@ -4,6 +4,9 @@ export const browserApprovalReasons = {
   query: "Read rendered DOM elements on the active browser page",
   click: "Click a browser control",
   fill: "Fill a browser field",
+  setFiles: "Share local files with the active website",
+  dropFiles: "Drop local files onto the observed browser control",
+  chooseFiles: "Open the file picker and wait for the user to select files",
   press: "Send a key to the browser page or control",
   submit: "Submit the form associated with a browser field",
   scroll: "Scroll the active browser page",
@@ -28,6 +31,7 @@ export const browserDescription =
   "If the requested site is already open, snapshot the active tab first, or list and select the existing tab. If open fails after dispatch, check list and snapshot before retrying or reporting a blocker: a tab may already exist. An open error alone does not mean browser tools are unavailable. " +
   "Snapshot and find wait for the document to become readable. Find returns zero matches immediately on a readable page unless wait is true. Use wait or waitForText only for a condition expected to appear. If the page state is unchanged, try a different grounded action or report the blocker. " +
   "Use find with locator {role?, text?} for matching controls only, including in same-origin frames. If visible text has no control in the snapshot, find by text alone before trying other actions. Custom controls may be returned with interaction: 'pointer'. Ground clicks in a unique matching label and verify the resulting state. " +
-  "If the current flow needs a native file picker, ask the user to select the file in the existing tab. Do not generate substitute files or switch creation flows merely to work around an unlocated control. Back, forward and reload operate on the active tab. " +
+  "For uploads, call {action: 'find', locator: {role: 'file'}} before clicking a generic upload label. This finds hidden file inputs and inputs in open shadow roots. The generic query action intentionally omits file inputs; an empty query is not evidence that an input is absent. Use setFiles with a file ref and user-specified absolute paths, or chooseFiles with a file ref to wait for manual selection. File selection may start an upload. A selected result confirms selection; verify upload completion on the page. Back, forward and reload operate on the active tab. " +
   "Use list to discover chat tabs, and select or close with a tabId from list. " +
+  "If no relevant file input is found and the page visibly invites file drops, call find with locator {role: 'dropzone', text: the observed drop label} and use dropFiles with the unique ref and user-specified absolute paths. Confirm that the site accepted the drop using page state. " +
   "Use press with a DOM key value (e.g. a, ?, Tab, F12), optional physical code and modifier state. Omit ref for page-level input. Use holdMs for a short hold (up to 2000 ms) with automatic release. Use click with ref, fill with ref and value, submit with a ref marked submittable, or scroll with deltaY. Verify the effect in the next observation. Ask the user to enter secrets manually.";

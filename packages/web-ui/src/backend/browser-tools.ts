@@ -10,16 +10,18 @@ import {
 } from "./browser-observation";
 import { browserApprovalReasons, browserDescription } from "./browser-tool-description";
 import type { BrowserTransport } from "./browser-transport";
+import { inspectBrowserFiles, readBrowserFiles, waitForBrowserFiles } from "./browser-upload";
 
 const targetSchema = z.object({ tab: z.string(), origin: z.url(), address: z.url() });
 const detailSchema = z.object({
   role: z.string(),
   hint: z.string().optional(),
-  interaction: z.literal("pointer").optional(),
+  interaction: z.enum(["pointer", "dropzone"]).optional(),
   expanded: z.boolean().optional(),
   name: z.string(),
   destination: z.string().nullable(),
   fillable: z.boolean(),
+  file: z.object({ accept: z.string(), multiple: z.boolean(), directory: z.boolean() }).optional(),
   form: z.object({ address: z.url(), method: z.literal("get") }).optional(),
 });
 const tabList = z.object({ tabs: z.array(z.object({ id: z.uuid(), url: websiteUrl })) });
@@ -37,6 +39,7 @@ export const createBrowserTool = (
       ref,
       url: address,
       value,
+      paths,
       deltaY,
       locator,
       query,
@@ -90,6 +93,16 @@ export const createBrowserTool = (
       );
       if (operation === "fill" && !detail.fillable)
         throw new Error("This control cannot be filled");
+      if ((operation === "setFiles" || operation === "chooseFiles") && !detail.file)
+        throw new Error("Find a file input before selecting files");
+      if (operation === "dropFiles" && detail.interaction !== "dropzone")
+        throw new Error("Find a visible file drop region by its label before dropping files");
+      if (
+        operation === "setFiles" &&
+        paths &&
+        (detail.file?.directory || (paths.length > 1 && !detail.file?.multiple))
+      )
+        throw new Error("The file input does not accept this selection");
       if (operation === "submit" && !detail.form)
         throw new Error(
           "This field has no supported form. Look for a visible submit control or ask the user to submit it.",
@@ -99,6 +112,7 @@ export const createBrowserTool = (
       subject += " · " + (detail.name || detail.hint || detail.role);
       if (destination) subject += " → " + destination.origin;
     }
+    const files = paths && (await inspectBrowserFiles(paths, signal));
     const keyboard = key && {
       key,
       ...(code && { code }),
@@ -115,6 +129,7 @@ export const createBrowserTool = (
           ...(url && { url: url.href }),
           ...(newTab && { newTab }),
           ...(value !== undefined && { value }),
+          ...(files && { files: files.map(({ path, name }) => ({ path, name })) }),
           ...(deltaY !== undefined && { deltaY }),
           ...(locator && { locator }),
           ...(query && { query }),
@@ -149,6 +164,7 @@ export const createBrowserTool = (
               operation,
               expected,
               value,
+              ...(files && { files: await readBrowserFiles(files, signal) }),
               ...(deltaY !== undefined && { deltaY }),
               ...(locator && { locator }),
               ...(query && { query }),
@@ -163,6 +179,10 @@ export const createBrowserTool = (
         ? await openBrowserPage(transport, input, signal)
         : await transport(input, signal);
     if (holdMs) await delay(holdMs, undefined, { signal });
+    if (operation === "chooseFiles") {
+      const selection = await waitForBrowserFiles(transport, { ...request, expected }, signal);
+      return [{ type: "text", text: JSON.stringify(selection) }];
+    }
     return [{ type: "text", text: JSON.stringify(result) }];
   },
 });

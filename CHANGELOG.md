@@ -6,6 +6,8 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ### Added
 
+- Desktop: select local files in browser upload controls, including hidden inputs inside open shadow roots, send them to a visible drop region, or wait for the user to choose files in the system picker.
+
 - Desktop: query rendered DOM elements on the active browser page using CSS selectors, with field projection, optional text, bounds and visual styles, and compact updates for repeated queries.
 
 - Desktop: send DOM keyboard events to the active browser page or a referenced control using standard key values, optional physical key codes and modifiers, and short holds with automatic release.

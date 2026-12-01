@@ -65,6 +65,7 @@ struct Request {
     expected: Option<Value>,
     reference: Option<String>,
     value: Option<String>,
+    files: Option<Value>,
     delta_y: Option<i32>,
     locator: Option<Value>,
     query: Option<Value>,
@@ -90,7 +91,7 @@ pub async fn execute(app: &AppHandle, input: Value) -> Result<Value, String> {
     if !matches!(
         request.operation.as_str(),
         "inspect" | "snapshot" | "describe" | "click" | "fill" | "press" | "submit" | "scroll" | "find"
-            | "back" | "forward" | "reload" | "query"
+            | "back" | "forward" | "reload" | "query" | "setFiles" | "dropFiles" | "chooseFiles" | "fileSelection"
     ) {
         return Err("Unsupported browser operation".into());
     }
@@ -124,6 +125,7 @@ pub async fn execute(app: &AppHandle, input: Value) -> Result<Value, String> {
     }
     let args = json!({"operation": request.operation, "origin": origin,
         "address": address.as_str(), "reference": request.reference, "value": request.value,
+        "files": request.files,
         "deltaY": request.delta_y, "locator": request.locator, "query": request.query,
         "waitForText": request.wait_for_text, "since": request.since, "wait": request.wait, "key": request.key,
         "code": request.code, "modifiers": request.modifiers, "holdMs": request.hold_ms,

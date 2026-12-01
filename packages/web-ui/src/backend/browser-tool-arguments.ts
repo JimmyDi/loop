@@ -20,6 +20,9 @@ export const browserArguments = z
       "query",
       "click",
       "fill",
+      "setFiles",
+      "dropFiles",
+      "chooseFiles",
       "press",
       "submit",
       "scroll",
@@ -90,6 +93,12 @@ export const browserArguments = z
       .describe("Fresh control reference. Optional for press, which can target the current page.")
       .optional(),
     value: z.string().max(2000).describe("Text to enter. Required for fill only.").optional(),
+    paths: z
+      .array(z.string().min(1).max(4096))
+      .min(1)
+      .max(8)
+      .describe("Absolute paths to user-specified local files. Required for setFiles or dropFiles.")
+      .optional(),
     deltaY: z
       .number()
       .int()
@@ -113,16 +122,24 @@ export const browserArguments = z
   .refine(
     ({ action, ref }) =>
       action === "press" ||
-      (action === "click" || action === "fill" || action === "submit") === (ref !== undefined),
+      ["click", "fill", "submit", "setFiles", "dropFiles", "chooseFiles"].includes(action) ===
+        (ref !== undefined),
     {
       path: ["ref"],
-      message: "Provide a control reference for click, fill, press or submit only.",
+      message: "Provide a control reference for click, fill, press, submit or file selection only.",
     },
   )
   .refine(({ action, value }) => (action === "fill") === (value !== undefined), {
     path: ["value"],
     message: "Provide text for fill only.",
   })
+  .refine(
+    ({ action, paths }) => ["setFiles", "dropFiles"].includes(action) === (paths !== undefined),
+    {
+      path: ["paths"],
+      message: "Provide file paths for setFiles or dropFiles only.",
+    },
+  )
   .refine(({ action, deltaY }) => (action === "scroll") === (deltaY !== undefined), {
     path: ["deltaY"],
     message: "Provide a vertical delta for scroll only.",
@@ -130,6 +147,10 @@ export const browserArguments = z
   .refine(({ action, locator }) => (action === "find") === (locator !== undefined), {
     path: ["locator"],
     message: "Provide a locator for find only.",
+  })
+  .refine(({ locator }) => locator?.role?.toLowerCase() !== "dropzone" || Boolean(locator.text), {
+    path: ["locator", "text"],
+    message: "Provide the observed visible label when finding a file drop region.",
   })
   .refine(({ action, wait }) => wait === undefined || action === "find", {
     path: ["wait"],

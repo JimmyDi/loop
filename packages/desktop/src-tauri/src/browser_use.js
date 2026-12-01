@@ -4,6 +4,7 @@
   address,
   reference,
   value,
+  files,
   deltaY,
   locator,
   waitForText,
@@ -29,6 +30,14 @@
   if (!document.body) return failure("Browser page is not ready");
   const key = "__loopBrowserSnapshot";
   const baselineKey = "__loopBrowserBaseline";
+  const fileSelectionKey = "__loopBrowserFileSelection";
+  if (operation === "fileSelection") {
+    const selection = document[fileSelectionKey];
+    if (selection?.reference !== reference || selection?.address !== address)
+      return failure("File selection is no longer available. Check the current page.");
+    if (selection.result) delete document[fileSelectionKey];
+    return success(selection.result ?? { waitingFor: "file selection" });
+  }
   if (operation === "back" || operation === "forward") {
     delete document[key];
     delete document[baselineKey];
@@ -53,11 +62,41 @@
   const controlSelector =
     'a[href], button, input, textarea, select, [contenteditable], [role="button"], [role="link"], [role="tab"], [role="menuitem"], [role="option"], [onclick], [tabindex]:not([tabindex="-1"])';
   const blocked = (el) =>
-    el.matches('input[type="password"], input[type="file"], :disabled, [aria-disabled="true"]') ||
+    el.matches('input[type="password"], :disabled, [aria-disabled="true"]') ||
     Boolean(el.closest?.('[inert], [aria-disabled="true"]'));
+  const isFileInput = (el) => el.tagName === "INPUT" && el.type === "file";
+  const fileInputs = (root) => {
+    const inputs = [];
+    const roots = [root];
+    for (const scope of roots) {
+      for (const input of scope.querySelectorAll('input[type="file"]')) inputs.push(input);
+      for (const element of scope.querySelectorAll("*")) {
+        if (roots.length >= 32) break;
+        if (element.shadowRoot && visible(element)) roots.push(element.shadowRoot);
+      }
+    }
+    return inputs;
+  };
   const pointerControl = (el) =>
     getComputedStyle(el).cursor === "pointer" &&
     (!el.parentElement || getComputedStyle(el.parentElement).cursor !== "pointer");
+  const findDropLabels = (doc, text) => {
+    const matches = new Set();
+    if (!text || !doc.createTreeWalker) return matches;
+    const walker = doc.createTreeWalker(doc.body, 4);
+    for (let count = 0, node; count < 10_000 && (node = walker.nextNode()); count++) {
+      const el = node.parentElement;
+      if (
+        el &&
+        !el.closest("script, style, template") &&
+        clean(node.textContent).toLowerCase().includes(text) &&
+        visible(el)
+      )
+        matches.add(el);
+      if (matches.size >= 60) break;
+    }
+    return matches;
+  };
   const discoverTextControls = (doc, text) => {
     const controls = new Set();
     if (!text || !doc.createTreeWalker) return controls;
@@ -99,7 +138,13 @@
   };
   const describe = (el) => {
     const tag = el.tagName.toLowerCase();
+    const file = isFileInput(el) && {
+      accept: clean(el.accept),
+      multiple: el.multiple,
+      directory: el.hasAttribute("webkitdirectory"),
+    };
     const role =
+      (file && "file") ||
       el.getAttribute("role") ||
       (editableHost(el) && "textbox") ||
       {
@@ -151,6 +196,7 @@
       ...(hint && { hint }),
       ...((expanded === "true" || expanded === "false") && { expanded: expanded === "true" }),
       destination,
+      ...(file && { file }),
       fillable:
         (editableHost(el) ||
           el instanceof realm.HTMLTextAreaElement ||
@@ -177,8 +223,9 @@
     const collect = (candidates, chain, interaction) => {
       for (const el of candidates) {
         if (matches.length >= 60) break;
-        if (blocked(el) || !visible(el)) continue;
-        const info = describe(el);
+        if (blocked(el) || (!visible(el) && !(isFileInput(el) && role === "file"))) continue;
+        const info =
+          interaction === "dropzone" ? { ...describe(el), role: "dropzone" } : describe(el);
         if (role && info.role !== role) continue;
         if (
           text &&
@@ -198,6 +245,14 @@
             frames.push({ doc: frame.contentDocument, chain: [...chain, frame] });
         }
       }
+      if (role === "file") {
+        collect(fileInputs(doc), chain);
+        continue;
+      }
+      if (role === "dropzone") {
+        collect(findDropLabels(doc, text), chain, "dropzone");
+        continue;
+      }
       const priority = [];
       const ordinary = [];
       for (const el of doc.querySelectorAll(controlSelector)) {
@@ -214,7 +269,7 @@
       collect(priority, chain);
       collect(ordinary, chain);
     }
-    if (!matches.length && text) {
+    if (!matches.length && text && role !== "file" && role !== "dropzone") {
       for (const { doc, chain } of frames) {
         if (matches.length >= 60) break;
         collect(discoverTextControls(doc, text), chain, "pointer");
@@ -228,7 +283,7 @@
     const controls = matches.map((entry, index) => {
       const {
         el,
-        info: { role, name, fillable, hint, expanded, interaction },
+        info: { role, name, fillable, hint, expanded, interaction, file },
         chain,
       } = entry;
       const prior = priorEntries.get(el);
@@ -243,6 +298,7 @@
         role,
         name,
         fillable,
+        ...(file && { file }),
         ...(hint && { hint }),
         ...(interaction && { interaction }),
         ...(expanded !== undefined && { expanded }),
@@ -468,14 +524,18 @@
     snapshot.href !== location.href ||
     !el?.isConnected ||
     (el.ownerDocument && el.ownerDocument !== owner) ||
-    !visible(el) ||
+    (!isFileInput(el) && !visible(el)) ||
     blocked(el)
   )
     return failure("Element changed. Take a new snapshot.");
   const interaction = entry.info.interaction;
-  if (interaction && !pointerControl(el))
+  if (interaction === "pointer" && !pointerControl(el))
     return failure("Control changed. Find it again by visible text.");
-  const info = { ...describe(el), ...(interaction && { interaction }) };
+  const info = {
+    ...describe(el),
+    ...(interaction === "dropzone" && { role: "dropzone" }),
+    ...(interaction && { interaction }),
+  };
   if (JSON.stringify(info) !== JSON.stringify(entry.info))
     return failure("Element changed. Take a new snapshot.");
   const form = info.fillable ? describeForm(el) : undefined;
@@ -487,6 +547,7 @@
     info.expanded !== expected?.expanded ||
     info.destination !== expected?.destination ||
     info.fillable !== expected?.fillable ||
+    JSON.stringify(info.file) !== JSON.stringify(expected?.file) ||
     info.interaction !== expected?.interaction
   )
     return failure("Element changed after approval. Take a new snapshot.");
@@ -495,6 +556,108 @@
     if (prior) prior.consumed = true;
     delete document[key];
   };
+  const transferFiles = (realm) => {
+    const transfer = new realm.DataTransfer();
+    for (const { name, type, data } of files) {
+      const binary = atob(data);
+      const bytes = new Uint8Array(binary.length);
+      for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index);
+      transfer.items.add(new realm.File([bytes], name, { type }));
+    }
+    return transfer;
+  };
+  if (operation === "dropFiles") {
+    if (interaction !== "dropzone" || !Array.isArray(files) || files.length < 1 || files.length > 8)
+      return failure("Find a visible drop region by its label before dropping files");
+    const realm = el.ownerDocument.defaultView;
+    const ownerAddress = realm.location.href;
+    const bounds = el.getBoundingClientRect();
+    const clientX = bounds.left + bounds.width / 2;
+    const clientY = bounds.top + bounds.height / 2;
+    const hit = el.ownerDocument.elementFromPoint(clientX, clientY);
+    if (!hit || !el.contains(hit)) return failure("Drop region is covered or outside the viewport");
+    const dataTransfer = transferFiles(realm);
+    const options = {
+      bubbles: true,
+      cancelable: true,
+      composed: true,
+      clientX,
+      clientY,
+      dataTransfer,
+    };
+    consume();
+    for (const type of ["dragenter", "dragover", "drop"]) {
+      if (
+        !el.isConnected ||
+        !hit.isConnected ||
+        location.href !== address ||
+        realm.location.href !== ownerAddress ||
+        !el.contains(hit)
+      )
+        return failure("Drop region changed during the operation. Check the page before retrying.");
+      hit.dispatchEvent(new realm.DragEvent(type, options));
+    }
+    return success({ status: "dispatched", names: files.map(({ name }) => name) });
+  }
+  if (interaction === "dropzone") return failure("Use dropFiles on this drop region");
+  if (operation === "setFiles" || operation === "chooseFiles") {
+    if (!info.file) return failure("This control is not a file input");
+    const realm = el.ownerDocument.defaultView;
+    const ownerAddress = realm.location.href;
+    const selected = () => ({
+      status: "selected",
+      names: Array.from(el.files, (file) => file.name),
+    });
+    if (operation === "chooseFiles") {
+      if (document[fileSelectionKey] && !document[fileSelectionKey].result)
+        return failure("A file selection is already pending");
+      const selection = { reference, address };
+      const controller = new realm.AbortController();
+      const finish = (result) => {
+        selection.result = result;
+        controller.abort();
+        realm.clearTimeout(timer);
+      };
+      const timer = realm.setTimeout(() => finish({ status: "timed-out" }), 60_000);
+      const options = { capture: true, signal: controller.signal };
+      el.addEventListener("input", () => finish(selected()), options);
+      el.addEventListener("change", () => finish(selected()), options);
+      el.addEventListener("cancel", () => finish({ status: "cancelled" }), options);
+      document[fileSelectionKey] = selection;
+      consume();
+      // Return the request before a native file dialog can block the WebView callback.
+      realm.setTimeout(() => {
+        if (
+          el.isConnected &&
+          location.href === address &&
+          realm.location.href === ownerAddress &&
+          JSON.stringify(describe(el).file) === JSON.stringify(info.file) &&
+          !blocked(el)
+        )
+          el.click();
+        else finish({ status: "unavailable" });
+      }, 0);
+      return success({ status: "waiting" });
+    }
+    if (
+      !Array.isArray(files) ||
+      files.length < 1 ||
+      files.length > 8 ||
+      info.file.directory ||
+      (!info.file.multiple && files.length > 1)
+    )
+      return failure("Invalid file selection");
+    const transfer = transferFiles(realm);
+    el.files = transfer.files;
+    const result = selected();
+    if (result.names.length !== files.length)
+      return failure("The file input did not accept the selection");
+    consume();
+    el.dispatchEvent(new realm.Event("input", { bubbles: true, composed: true }));
+    el.dispatchEvent(new realm.Event("change", { bubbles: true }));
+    return success(result);
+  }
+  if (info.file) return failure("Use setFiles or chooseFiles on this file input");
   if (operation === "click") {
     if (interaction) {
       const rect = el.getBoundingClientRect();

@@ -35,6 +35,7 @@ export const App = ({
   return (
     <div
       ref={navigation.ref}
+      lang={route.startsWith("docs/") && language === "zh" ? "zh-CN" : undefined}
       aria-busy={navigation.pending}
       className={route.startsWith("blog/") ? appStyles.blog : undefined}
     >

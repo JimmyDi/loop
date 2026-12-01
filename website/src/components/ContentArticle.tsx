@@ -4,9 +4,11 @@ import styles from "./ContentArticle.module.css";
 
 export const ContentArticle = ({
   html,
+  lang,
   route = typeof location === "undefined" ? "" : normalizeRoute(location.pathname),
 }: {
   html: string;
+  lang?: string;
   route?: string;
 }) => {
   const articleHtml =
@@ -18,7 +20,7 @@ export const ContentArticle = ({
     .replace(/href="#([^" ]*)"/g, (_, hash: string) => 'href="' + asset(route + "#" + hash) + '"')
     .replace(/href="(docs\/[^" ]*)"/g, (_, path: string) => 'href="' + asset(path) + '"');
   return (
-    <div className={styles.article}>
+    <div className={styles.article} lang={lang}>
       <div data-content-article dangerouslySetInnerHTML={{ __html: markup }} />
     </div>
   );

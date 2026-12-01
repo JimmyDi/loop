@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import { Marked } from "marked";
+import { Marked, Parser, TextRenderer } from "marked";
+import type { Token } from "marked";
 import type { Plugin } from "vite";
 
 import { publicReleaseCatalog, readReleaseCatalog } from "../../scripts/release-content/catalog.ts";
@@ -8,6 +9,36 @@ import type { ReleaseContent } from "../../scripts/release-content/types.ts";
 
 const escape = (text: string): string =>
   text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll('"', "&quot;");
+
+export const documentationSummary = (markdown: string, title: string): string => {
+  const parser = new Parser();
+  const renderer = new TextRenderer();
+  renderer.html = () => "";
+  renderer.image = () => " ";
+  renderer.br = () => " ";
+  const inlineText = ({ tokens }: { tokens: Token[] }) => parser.parseInline(tokens, renderer);
+  renderer.strong = inlineText;
+  renderer.em = inlineText;
+  renderer.del = inlineText;
+  renderer.link = inlineText;
+  let summary = title;
+  for (const paragraph of new Marked().lexer(markdown)) {
+    if (paragraph.type !== "paragraph" || !("tokens" in paragraph) || !paragraph.tokens) continue;
+    const text = parser.parseInline(paragraph.tokens, renderer).replace(/\s+/g, " ").trim();
+    if (Array.from(text).length >= 40) {
+      summary = text;
+      break;
+    }
+  }
+  const characters = Array.from(summary);
+  const limit = 150;
+  if (characters.length <= limit) return summary;
+  const excerpt = characters.slice(0, limit - 1).join("");
+  const lastSpace = excerpt.lastIndexOf(" ");
+  const end =
+    lastSpace > 0 && characters[limit - 1] !== " " ? excerpt.slice(0, lastSpace) : excerpt;
+  return end.trimEnd() + "…";
+};
 
 export const renderContent = (markdown: string, source: string, release: ReleaseContent) => {
   const headings: { id: string; title: string }[] = [];
@@ -121,6 +152,8 @@ export const contentPlugin = (): Plugin => ({
         slug: page.slug,
         title: page.title,
         group: page.group,
+        summary: documentationSummary(page.markdown, page.title),
+        lang: "en",
         ...renderContent(page.markdown, page.source, release),
       })),
     }));

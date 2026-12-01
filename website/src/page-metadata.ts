@@ -26,24 +26,35 @@ export const pageTitle = (path: string, fallback: string, language: Language = "
 export const pageMetadata = (path: string, language: Language) => {
   const route = normalizeRoute(path);
   const article = blogPost(route)?.[language];
+  const { page } = resolveContentRoute(route);
   const title = pageTitle(path, translations[language].title, language);
   const description =
     article?.summary ??
+    page?.summary ??
     (route === "blog/"
       ? language === "zh"
         ? "关于 coding agent 的工程思考、产品设计，以及把想法变成代码的过程。"
         : "Engineering, product design and the process of turning ideas into code."
       : translations[language].description);
+  const canonicalRoute =
+    page && route === "docs/"
+      ? "docs/" + page.slug + "/"
+      : route.startsWith("blog/")
+        ? blogPath(route, language)
+        : route;
   return {
     title,
     description,
+    canonicalRoute,
+    lang: page?.lang ?? (language === "zh" ? "zh-CN" : "en"),
     socialDescription:
-      article || route === "blog/" ? description : translations[language].socialDescription,
+      article || page || route === "blog/" ? description : translations[language].socialDescription,
   };
 };
 
 export const updatePageMetadata = (path: string, language: Language): void => {
   const metadata = pageMetadata(path, language);
+  document.documentElement.lang = metadata.lang;
   document.title = metadata.title;
   const fields = [
     ['meta[name="description"]', metadata.description],
@@ -60,10 +71,7 @@ export const updatePageMetadata = (path: string, language: Language): void => {
   if (canonical) {
     const origin = new URL(canonical.href).origin;
     const route = normalizeRoute(path);
-    canonical.href = new URL(
-      asset(route.startsWith("blog/") ? blogPath(route, language) : route),
-      origin,
-    ).href;
+    canonical.href = new URL(asset(metadata.canonicalRoute), origin).href;
     for (const tag of document.querySelectorAll('link[rel="alternate"][hreflang]')) tag.remove();
     if (route.startsWith("blog/")) {
       for (const locale of ["zh-CN", "en", "x-default"]) {

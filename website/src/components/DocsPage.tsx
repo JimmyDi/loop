@@ -29,12 +29,12 @@ export const DocsPage = ({ route, html = "" }: { route: string; html?: string })
         {language === "zh" && (
           <p className={styles.notice}>文档对应最新 npm 发布版本，保留英文原文。</p>
         )}
-        <ContentArticle key={route} html={html || page.html} route={route} />
+        <ContentArticle key={route} html={html || page.html} lang={page.lang} route={route} />
       </article>
       <nav className={styles.contents} aria-label={language === "zh" ? "页内目录" : "On this page"}>
         <strong>{language === "zh" ? "页内目录" : "On this page"}</strong>
         {page.headings.map((heading) => (
-          <a href={asset(route + "#" + heading.id)} key={heading.id}>
+          <a href={asset(route + "#" + heading.id)} key={heading.id} lang={page.lang}>
             {heading.title}
           </a>
         ))}

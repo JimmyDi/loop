@@ -3,6 +3,8 @@ declare module "virtual:release-content" {
     slug: string;
     title: string;
     group: string;
+    summary: string;
+    lang: "en";
     html: string;
     headings: { id: string; title: string }[];
   };

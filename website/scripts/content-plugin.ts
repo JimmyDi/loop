@@ -6,6 +6,7 @@ import type { Plugin } from "vite";
 import { publicReleaseCatalog, readReleaseCatalog } from "../../scripts/release-content/catalog.ts";
 import type { ReleaseContent } from "../../scripts/release-content/types.ts";
 import summaries from "../content/docs/summaries.json" with { type: "json" };
+import { resolveDocumentationSummaries } from "./documentation-summaries.ts";
 
 const authoredSummaries = new Map(
   Object.entries(summaries).map(([version, pages]) => [version, new Map(Object.entries(pages))]),
@@ -86,7 +87,7 @@ export const contentPlugin = (): Plugin => ({
     if (process.env.CI && !confirmed) throw new Error("CI needs npm-confirmed published versions.");
     const published = JSON.parse(
       confirmed ?? (await readFile(resolve(root, "releases/published.json"), "utf8")),
-    );
+    ) as string[];
     const snapshots = await readReleaseCatalog(root);
     const history = JSON.parse(
       await readFile(resolve(root, "releases/history.json"), "utf8"),
@@ -100,7 +101,8 @@ export const contentPlugin = (): Plugin => ({
       ],
       published,
     );
-    if (!releases[0]?.pages.length)
+    const [latest] = releases;
+    if (!latest?.pages.length)
       throw new Error("Latest npm release needs a documentation snapshot before deployment.");
     if (id === "\0virtual:docs-search") {
       const search = Object.fromEntries(
@@ -116,6 +118,26 @@ export const contentPlugin = (): Plugin => ({
       );
       return "export default " + JSON.stringify(search).replaceAll("<", "\\u003c") + ";";
     }
+    const docsSummaries = resolveDocumentationSummaries(
+      latest,
+      snapshots,
+      new Set(published),
+      authoredSummaries,
+    );
+    if (
+      this.environment.config.command === "build" &&
+      this.environment.config.consumer === "server"
+    ) {
+      const missing = latest.pages.filter(({ slug }) => !docsSummaries.has(slug));
+      if (missing.length) {
+        this.warn(
+          "Documentation summaries to review for " +
+            latest.version +
+            ":\n" +
+            missing.map(({ slug }) => "- " + slug).join("\n"),
+        );
+      }
+    }
     const data = releases.map((release) => ({
       version: release.version,
       date: release.date,
@@ -126,7 +148,7 @@ export const contentPlugin = (): Plugin => ({
         slug: page.slug,
         title: page.title,
         group: page.group,
-        summary: authoredSummaries.get(release.version)?.get(page.slug) ?? "",
+        summary: docsSummaries.get(page.slug) ?? "",
         ...renderContent(page.markdown, page.source, release),
       })),
     }));

@@ -22,7 +22,7 @@ export const routeHead = (html, route, metadata, posts, origin, base) => {
   const normalized = route.replace(/^en\//, "");
   const post = posts.find((entry) => normalized === "blog/" + entry.slug + "/")?.[language];
   const result = html
-    .replace(/<title>[^<]*<\/title>/, "<title>" + escape(metadata.title) + "</title>")
+    .replace(/<title>[^<]*<\/title>/, () => "<title>" + escape(metadata.title) + "</title>")
     .replace(
       /(<meta\s+name="description"\s+content=")[^"]*("\s*>)/,
       (_, a, b) => a + escape(metadata.description) + b,
@@ -36,7 +36,9 @@ export const routeHead = (html, route, metadata, posts, origin, base) => {
       (_, a, b) => a + escape(metadata.socialDescription) + b,
     )
     .replace('content="website"', 'content="' + (post ? "article" : "website") + '"');
-  const url = origin ? new URL((base === "./" ? "/" : base) + route, origin).href : undefined;
+  const url = origin
+    ? new URL((base === "./" ? "/" : base) + metadata.canonicalRoute, origin).href
+    : undefined;
   let head = url
     ? '<link rel="canonical" href="' +
       escape(url) +
@@ -89,5 +91,5 @@ export const routeHead = (html, route, metadata, posts, origin, base) => {
       }).replaceAll("<", "\\u003c") +
       "</script>";
   }
-  return result.replace("</head>", head + "</head>");
+  return result.replace("</head>", () => head + "</head>");
 };

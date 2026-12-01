@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 
 import { languageBootstrap, render } from "../prerender";
+import { pageMetadata } from "../page-metadata";
 import { translations } from "../translations";
 
 afterEach(() => {
@@ -60,3 +61,19 @@ it.each(["zh", "en"] as const)(
     expect(document.documentElement.lang).toBe(locale === "en" ? "en" : "zh-CN");
   },
 );
+
+it("keeps the docs language and description in a Chinese browser before hydration", () => {
+  const path = "docs/web/voice/";
+  vi.stubGlobal("navigator", { languages: ["zh-CN"] });
+  document.head.innerHTML = '<meta name="description">';
+  document.body.innerHTML = '<div id="root">' + render("/", "zh", path) + "</div>";
+  new Function(languageBootstrap(path))();
+  expect(document.getElementById("root")?.dataset.language).toBe("zh");
+  expect(document.documentElement.lang).toBe("en");
+  expect(document.querySelector<HTMLMetaElement>('meta[name="description"]')?.content).toBe(
+    pageMetadata(path, "en").description,
+  );
+  expect(
+    document.querySelector("[data-content-article]")?.closest("[lang]")?.getAttribute("lang"),
+  ).toBe("en");
+});

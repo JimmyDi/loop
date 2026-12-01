@@ -25,17 +25,21 @@ export const render = (
 
 export const routes = contentRoutes;
 export const metadata = pageMetadata;
-export const languageBootstrap = (path = ""): string =>
-  `(${initializeLanguage.toString()})(${browserLanguage.toString()}, ${JSON.stringify({
-    title: { en: pageMetadata(path, "en").title, zh: pageMetadata(path, "zh").title },
+export const languageBootstrap = (path = ""): string => {
+  const en = pageMetadata(path, "en");
+  const zh = pageMetadata(path, "zh");
+  return `(${initializeLanguage.toString()})(${browserLanguage.toString()}, ${JSON.stringify({
+    title: { en: en.title, zh: zh.title },
+    lang: { en: en.lang, zh: zh.lang },
     description: {
-      en: pageMetadata(path, "en").description,
-      zh: pageMetadata(path, "zh").description,
+      en: en.description,
+      zh: zh.description,
     },
     socialDescription: {
-      en: pageMetadata(path, "en").socialDescription,
-      zh: pageMetadata(path, "zh").socialDescription,
+      en: en.socialDescription,
+      zh: zh.socialDescription,
     },
   }).replaceAll("<", "\\u003c")}, ${JSON.stringify(blogLanguage(path))});`;
+};
 
 export { default as blogPosts } from "virtual:blog-content";

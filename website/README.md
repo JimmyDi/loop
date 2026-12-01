@@ -9,8 +9,7 @@ model/application APIs. See [release content lifecycle](../docs/releases.md).
 
 Docs uses the English search and social descriptions in [summaries.json](content/docs/summaries.json).
 Review each description against the published snapshot and key it by release version and page slug.
-For a page without an authored description, the build uses up to 150 characters from the first
-Markdown paragraph with at least 40 characters of text, or the page title if none qualifies.
+Pages with no matching entry have empty description metadata.
 Pages declare English as the document language, while localized interface text follows the selected
 site language. The canonical URL for the Docs landing page is the Getting Started URL.
 

@@ -28,18 +28,18 @@ test("keeps full-text search out of route data and loads it separately", async (
   expect(search[releases[0].version]["web/voice"]).toContain("voice");
 });
 
-test("published documentation has unique English metadata regardless of site language", () => {
-  const paths = contentRoutes().filter((route) => route.startsWith("docs/") && route !== "docs/");
-  const descriptions = new Set<string>();
-  for (const path of paths) {
+test("published documentation uses only authored summaries regardless of site language", () => {
+  const release = releases[0];
+  const entry = Object.entries(summaries).find(([version]) => version === release.version);
+  const authored = new Map(Object.entries(entry?.[1] ?? {}));
+  for (const { slug } of release.pages) {
+    const path = "docs/" + slug + "/";
     const metadata = pageMetadata(path, "zh");
     expect(metadata).toEqual(pageMetadata(path, "en"));
     expect(metadata.lang).toBe("en");
-    expect(metadata.description).toMatch(/[a-z]/i);
+    expect(metadata.description, slug).toBe(authored.get(slug) ?? "");
     expect(metadata.description).toBe(metadata.socialDescription);
-    descriptions.add(metadata.description);
   }
-  expect(descriptions.size).toBe(paths.length);
   expect(pageMetadata("docs/", "zh")).toEqual(pageMetadata("docs/getting-started/", "zh"));
 });
 

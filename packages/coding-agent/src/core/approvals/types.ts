@@ -6,6 +6,31 @@ export type ApprovalOutcome = ApprovalDecision | "cancelled" | "timed-out" | "un
 
 export type ApprovalOperation =
   | {
+      kind: "browser-use";
+      origin: string;
+      action:
+        | "open"
+        | "snapshot"
+        | "query"
+        | "click"
+        | "fill"
+        | "setFiles"
+        | "dropFiles"
+        | "chooseFiles"
+        | "press"
+        | "submit"
+        | "scroll"
+        | "find"
+        | "back"
+        | "forward"
+        | "reload"
+        | "list"
+        | "select"
+        | "close";
+      arguments: Record<string, unknown>;
+      permissionMode?: never;
+    }
+  | {
       kind: "mcp-tool";
       workspaceRoot: string;
       arguments: Record<string, unknown>;

@@ -29,6 +29,7 @@ export type CreateAgentSessionOptions = ServiceOptions & {
   skillManager?: SkillManager;
   tools?: readonly string[];
   additionalTools?: readonly AgentTool[];
+  codemodeTools?: readonly AgentTool[];
   sessionManager?: SessionManager;
   maxTurns?: number;
   maxTokens?: number;
@@ -54,6 +55,7 @@ export async function createAgentSession(
     "model",
     "tools",
     "additionalTools",
+    "codemodeTools",
     "sessionManager",
     "maxTurns",
     "maxTokens",
@@ -110,7 +112,8 @@ export async function createAgentSession(
     "submit_plan",
   ]);
   const additionalTools = [...(options.additionalTools ?? [])];
-  for (const { name } of additionalTools) {
+  const codemodeTools = [...(options.codemodeTools ?? [])];
+  for (const { name } of [...additionalTools, ...codemodeTools]) {
     if (toolNames.has(name)) throw new Error("Duplicate or reserved tool name: " + name);
     toolNames.add(name);
   }
@@ -182,6 +185,7 @@ export async function createAgentSession(
     modelRuntime: services.modelRuntime,
     sessionManager,
     tools,
+    codemodeTools,
     systemPrompt: services.systemPrompt,
     maxTurns: options.maxTurns,
     maxTokens: options.maxTokens,

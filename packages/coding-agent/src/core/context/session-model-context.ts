@@ -30,14 +30,21 @@ export const buildSessionModelContext = (
     ...(planning.mode === "plan" ? (options.planner?.tools() ?? []) : options.tools),
     ...(options.skillManager ? [createSkillTool(options.skillManager, cwd)] : []),
   ];
-  if (mcp?.tools.length && ordinaryTools.some((tool) => tool.name === "codemode"))
-    throw new Error("The codemode tool name is reserved while MCP tools are available");
-  const tools = mcp?.tools.length
+  const scriptTools = planning.mode === "plan" ? [] : (options.codemodeTools ?? []);
+  const hasCodemode = Boolean(scriptTools.length || mcp?.tools.length);
+  if (hasCodemode && ordinaryTools.some((tool) => tool.name === "codemode"))
+    throw new Error("The codemode tool name is reserved while script-only tools are available");
+  const tools = hasCodemode
     ? [
         ...ordinaryTools,
         createCodemodeTool(
-          [...ordinaryTools.filter((tool) => tool.name !== "request_user_input"), ...mcp.tools],
-          mcp.servers,
+          [
+            ...ordinaryTools.filter((tool) => tool.name !== "request_user_input"),
+            ...scriptTools,
+            ...(mcp?.tools ?? []),
+          ],
+          mcp?.servers ?? [],
+          scriptTools,
         ),
       ]
     : ordinaryTools;

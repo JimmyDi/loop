@@ -1,3 +1,5 @@
+import { useCallback } from "react";
+
 import {
   disposePanelTab,
   emptyPanel,
@@ -8,17 +10,25 @@ import type { PanelTab } from "../state/panel-tabs-store";
 
 export const usePanelTabs = (scope: string) => {
   const panel = usePanelTabsStore((state) => state.panels[scope] ?? emptyPanel);
-  return {
-    ...panel,
-    toggle: () => updatePanelTabs(scope, (state) => ({ ...state, open: !state.open })),
-    hide: () => updatePanelTabs(scope, (state) => ({ ...state, open: false })),
-    add: (tab: PanelTab) =>
+  const add = useCallback(
+    (tab: PanelTab) =>
       updatePanelTabs(scope, (state) => ({
         ...state,
         open: true,
         active: tab.id,
         tabs: state.tabs.some((item) => item.id === tab.id) ? state.tabs : [...state.tabs, tab],
       })),
+    [scope],
+  );
+  return {
+    ...panel,
+    toggle: () => updatePanelTabs(scope, (state) => ({ ...state, open: !state.open })),
+    hide: () => updatePanelTabs(scope, (state) => ({ ...state, open: false })),
+    add,
+    reveal: (id: string) =>
+      updatePanelTabs(scope, (state) =>
+        state.tabs.some((tab) => tab.id === id) ? { ...state, active: id, open: true } : state,
+      ),
     select: (id: string) =>
       updatePanelTabs(scope, (state) =>
         state.tabs.some((tab) => tab.id === id) ? { ...state, active: id } : state,

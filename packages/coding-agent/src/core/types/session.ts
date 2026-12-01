@@ -86,6 +86,7 @@ export type SessionOptions = {
   sessionManager: SessionManager;
   systemPrompt: string;
   tools: AgentTool[];
+  codemodeTools?: readonly AgentTool[];
   mcpManager?: McpManager;
   skillManager?: SkillManager;
   ownsSkillManager?: boolean;

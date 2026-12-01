@@ -1,0 +1,3 @@
+/src/browser_use.js
+/src/browser_dom_query.js
+*.test.ts

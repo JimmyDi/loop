@@ -2,6 +2,7 @@
 
 mod backend;
 mod browser;
+mod browser_use;
 mod updater;
 #[cfg(target_os = "macos")]
 mod window_frame;
@@ -27,6 +28,7 @@ fn main() {
         .plugin(tauri_plugin_window_state::Builder::default().build())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(browser::BrowserTitles::default())
+        .manage(browser_use::BrowserTargets::default())
         .invoke_handler(tauri::generate_handler![browser::browser_tab])
         .setup(move |app| {
             let data = if smoke {
@@ -45,6 +47,7 @@ fn main() {
                 data.clone(),
                 smoke.then(|| data.join("data")),
                 events,
+                (!smoke).then(|| app.handle().clone()),
             ))
             .map_err(std::io::Error::other)?;
             if smoke {
@@ -122,6 +125,7 @@ fn main() {
             #[cfg(target_os = "macos")]
             let window = window.initialization_script("window.__LOOP_MACOS_TITLEBAR__ = true;");
             let _window = window
+                .initialization_script(browser::DISABLE_DEFAULT_CONTEXT_MENU)
                 .initialization_script("window.__LOOP_DESKTOP_BROWSER__ = true;")
                 .initialization_script(initial_script)
                 .on_page_load(|view, payload| {

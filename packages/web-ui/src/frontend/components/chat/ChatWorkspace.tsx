@@ -26,6 +26,7 @@ import {
 import { ChatComposer } from "../../lib/lazy-composer";
 import { PlanContentPanel } from "../../lib/lazy-plan-content";
 import { browserLink } from "../../lib/desktop-browser";
+import { useDesktopBrowserTabs } from "../../hooks/useDesktopBrowserTabs";
 import type { WorkspaceTabContent } from "../../lib/desktop-browser";
 import "./ChatWorkspace.css";
 
@@ -34,7 +35,10 @@ export const ChatWorkspace = ({ id }: { id?: string }) => {
   const [panelRatio, setPanelRatio] = useState(0.5);
   const [resizing, setResizing] = useState(false);
   const { snapshot, connected, error, retry } = useChatWorkspaceSession(id);
-  const panel = usePanelTabs(id ?? snapshot?.sessionId ?? "new");
+  const sessionId = id ?? snapshot?.sessionId;
+  const panel = usePanelTabs(sessionId ?? "new");
+  const addTab = panel.add;
+  useDesktopBrowserTabs(sessionId, panel);
   const panelOpen = panel.open && panel.tabs.length > 0;
   const empty =
     snapshot &&
@@ -90,7 +94,7 @@ export const ChatWorkspace = ({ id }: { id?: string }) => {
             onClick={(event) => {
               const url = browserLink(event);
               if (url)
-                panel.add({
+                addTab({
                   id:
                     panel.tabs.find(
                       (tab) => tab.content.kind === "browser" && tab.content.url === url.href,
@@ -168,6 +172,7 @@ export const ChatWorkspace = ({ id }: { id?: string }) => {
                       return (
                         <BrowserContentPanel
                           id={tabId}
+                          session={sessionId}
                           url={content.url}
                           visible={panelOpen && panel.active === tabId}
                           onTitleChange={(title) => panel.rename(tabId, title)}

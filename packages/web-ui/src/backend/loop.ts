@@ -10,64 +10,17 @@ import {
 } from "@loop/coding-agent";
 import type { AgentSession, ModelRuntime, McpManager, SkillManager } from "@loop/coding-agent";
 
-import type { PermissionPreset } from "../shared/protocol";
-import type { ModelChoice, ModelSelection, Project, SessionSummary } from "../shared/protocol";
+import type { Project } from "../shared/protocol";
 import { ProviderSettings } from "./providers/provider-settings";
 import { WebSettings } from "./settings/web-settings";
 import { openUiDocsTool } from "./openui-prompt";
 import { HttpError } from "./http/errors";
 
-export type SessionPort = Pick<
-  AgentSession,
-  | "sessionId"
-  | "sessionManager"
-  | "state"
-  | "model"
-  | "effort"
-  | "subscribe"
-  | "prompt"
-  | "abort"
-  | "flush"
-  | "setModel"
-  | "dispose"
-  | "renameTitle"
-  | "refreshTitle"
-  | "cancelTitle"
-  | "setPermissionPreset"
-  | "registerApprovalHandler"
-  | "respondToApproval"
-> &
-  Partial<
-    Pick<
-      AgentSession,
-      | "setMode"
-      | "executePlan"
-      | "skipPlan"
-      | "registerUserInputHandler"
-      | "respondToUserInput"
-      | "validateSkillSelection"
-      | "compact"
-      | "enqueue"
-      | "editQueued"
-      | "beginQueuedEdit"
-      | "cancelQueuedEdit"
-      | "deleteQueued"
-      | "moveQueued"
-      | "steerQueued"
-      | "resume"
-      | "flushTrace"
-    >
-  >;
+import { createBrowserTool } from "./browser-tools";
+import type { BrowserTransport } from "./browser-transport";
 
-export type LoopBridge = {
-  standaloneProject?(): Promise<Project>;
-  models(): Promise<ModelChoice[]>;
-  list(project: Project): Promise<SessionSummary[]>;
-  archive(project: Project, ids: string[], archived: boolean): Promise<void>;
-  deleteSessions(project: Project, ids: string[], archivedOnly: boolean): Promise<void>;
-  load(project: Project, id?: string, permission?: PermissionPreset): Promise<SessionPort>;
-  setModel(session: SessionPort, choice: ModelSelection): Promise<void>;
-};
+import type { LoopBridge } from "./loop-types";
+export type { LoopBridge, SessionPort } from "./loop-types";
 
 export const createLoopBridge = (
   agentDir: string,
@@ -75,6 +28,7 @@ export const createLoopBridge = (
   settings = new WebSettings(agentDir),
   mcpManager?: McpManager,
   skillManager?: SkillManager,
+  browser?: BrowserTransport,
 ): LoopBridge => {
   let runtime: Promise<ModelRuntime> | undefined;
   const archives = new Map<string, SessionArchive>();
@@ -161,10 +115,12 @@ export const createLoopBridge = (
         : SessionManager.draft(cwd, directoryFor(project));
       const modelRuntime = await getRuntime();
       const settingsManager = await SettingsManager.create(agentDir);
+      let activeSession: AgentSession;
       const { session } = await createAgentSession({
         mcpManager,
         skillManager,
         additionalTools: [openUiDocsTool],
+        codemodeTools: browser ? [createBrowserTool(browser, () => activeSession)] : [],
         cwd,
         agentDir,
         sessionManager,
@@ -181,6 +137,7 @@ export const createLoopBridge = (
         title: { mode: "first-prompt" },
       });
 
+      activeSession = session;
       return session;
     },
     setModel: async (session, choice) => {

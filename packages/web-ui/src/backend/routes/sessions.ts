@@ -12,11 +12,12 @@ import { isModelEffort, isPermissionPreset } from "@loop/coding-agent";
 import { validImages } from "../../shared/prompt-images";
 import { validTextFiles } from "../../shared/prompt-files";
 
+import { localContext } from "../http/business-context";
 import { validPromptForm } from "../../shared/prompt-form";
 
 export const sessionRoutes =
   (registry: SessionRegistry) =>
-  async (request: Request, url: URL): Promise<Response | undefined> => {
+  async (request: Request, url: URL, context = localContext): Promise<Response | undefined> => {
     const method = request.method;
     if (url.pathname === "/api/models" && method === "GET") {
       return Response.json(await registry.loop.models());
@@ -112,7 +113,7 @@ export const sessionRoutes =
         body.decision !== "rejected"
       )
         throw new HttpError(400, "invalid_approval_decision");
-      controller.approvals.respond(requestId!, body.decision);
+      controller.approvals.respond(requestId!, body.decision, context.remote);
       return Response.json(pageSnapshot(controller.snapshot));
     }
     if (action === "prompt" && method === "POST") {

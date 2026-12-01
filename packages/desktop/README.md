@@ -26,7 +26,9 @@ Desktop generates only the PNG, ICNS, and ICO files listed in its Tauri config f
 
 The desktop:dev command runs the backend source with the same Node installation as pnpm and serves the local frontend source through Vite with React Fast Refresh and CSS hot updates. It builds the Web static frontend at startup for phone access. To refresh those static assets after editing the frontend, run `pnpm --filter @loop/web-ui build:frontend` from the workspace root. Desktop update-control source also supports hot updates. Changes to backend, shared protocol or core source restart the development backend and reload the window. Backend restarts stop running tasks. Rust edits use Tauri's native recompilation and restart. Development updates are disabled.
 
-Frontend and application-backend edits keep the native window open. Restart desktop:dev after editing the desktop development launcher, supervisor or gateway. Tauri watches the native Rust project. Resource builds write Cargo version files only when the version changes.
+Frontend and application-backend edits keep the native window open. Restart desktop:dev after editing the desktop development launcher, supervisor or gateway. Tauri watches the native Rust project. When a native restart disconnects the development supervisor, the backend worker finishes shutting down and pending IPC sends fail cleanly. Resource builds write Cargo version files only when the version changes.
+
+In desktop:dev, each browser operation reads the latest [page script](src-tauri/src/browser_use.js) from disk. Changes take effect on the next operation in the open window. Tauri ignores this script and TypeScript test files for native restarts. Packaged apps embed the script at build time.
 
 On macOS, the development build runs as the `Loop` executable so the Dock shows `Loop` on hover. Tauri uses `mainBinaryName` when packaging the release executable.
 
@@ -35,6 +37,67 @@ On macOS, the development build runs as the `Loop` executable so the Dock shows 
 Click an HTTP or HTTPS link in a chat message to open it in a browser tab next to the conversation. Browser tabs share the Plan panel’s tab bar and resize handle. Each browser tab shows the current page title or the site address when the title is empty. The toolbar provides back, forward, reload and an option to open the current address in the system browser. Use Cmd-click on macOS or Ctrl-click on Windows to open a chat link in the system browser directly.
 
 The native view uses WKWebView on macOS and WebView2 on Windows. The tabs share a browser profile separate from the Loop interface and the system browser. Use the system browser for downloads and sign-in flows that require a separate window. Each conversation keeps its open tabs while the desktop window is running. Switching conversations hides the tabs. Loop keeps up to five hidden browser views across conversations. Recently used pages resume with their navigation history. When the limit is exceeded, Loop releases the least recently shown hidden view. Its tab stays open and reloads the last known address when selected again, starting a fresh page and navigation history. Closing a tab or removing its conversation releases its browser view.
+
+### Use the page in chat
+
+When a visible label has no control in the snapshot, use `find` with `locator.text` alone. Text lookup checks standard and ARIA controls first. If none match, it looks for custom controls with a pointer cursor. Inferred controls are marked `interaction: "pointer"` and must still be visible and clickable at execution. Use the file-input actions below when the page asks for an upload.
+
+For an already open page, the agent can read the active tab or list and select a tab in the current chat. If an open request loses its confirmation, Desktop checks whether that chat already has the requested address active. The browser tool also verifies the active address on confirmation errors from older Desktop hosts. It does not replay the open request or use an older tab to satisfy an explicit new-tab request. If recovery fails, current hosts distinguish a missing chat binding from an invalid or missing tab reply.
+
+`fill` can replace the contents of a writable `contenteditable` editor with plain text, including line breaks. It uses the WebView editing path so the page receives an input event. Read the resulting page to verify the editor accepted the text.
+
+After a known action, the agent can await a verification read in the same Codemode script, then return only the fields needed by the model. The model uses the user’s goal and observed state to choose the next action when the page presents an unexpected or ambiguous state. It repeats this sequence until it can verify the outcome or explain what blocked progress.
+
+`snapshot` and `find` share a five-second budget across tab inspection and page reads. Time spent waiting for approval is excluded. On a readable page, `find` returns zero matches immediately unless `wait: true` is supplied. Repeated control lookups use progressively longer intervals within the same budget. For asynchronous updates, pass `waitForText` to `snapshot` with expected visible text. Reads stay on the approved tab and origin.
+
+Codemode lists `browser` by name. Call `describeTool("browser")` for its full instructions and argument schema.
+
+Use `query` when the snapshot omits visual state such as textless grid cells or styled indicators. A CSS `selector` selects descendants of the page body or the first element matching the optional `scope`. Start with `:scope > *` to discover direct children. The response includes `elements` in DOM order with their tags, IDs and classes when present. Request `text`, viewport-relative `rect` or selected computed `styles` only when needed. The default limit is 32 elements and the maximum is 256. Narrow the selector or scope if the response reports `truncated: true`.
+
+```javascript
+const result = JSON.parse(await tools.browser({
+  action: "query",
+  query: { scope: ".grid", selector: ".cell", limit: 256, styles: ["background-color"] },
+}));
+return {
+  colors: result.elements.map((element) => element.styles["background-color"]),
+  truncated: result.truncated,
+};
+```
+
+Pass `fields` to select the element fields you want. For example, `["classes"]` returns class information only. When present, `fields` replaces the default fields and the older `text` and `rect` flags. Use `fields: []` with `styles` to request styles alone.
+
+A complete query returns a `queryId`. Pass it as `query.since` with the same query to request a smaller update. Use `elements` when present. Otherwise, check `baseQueryId` against the saved result and apply each `{ index, element }` in `changes` as a zero-based replacement. An empty `changes` array means the projected values stayed the same. A different page, missing baseline, changed set or order of elements, or a smaller full response yields a fresh `elements` array. A truncated result has no `queryId`. Use the latest ID in the next query.
+
+Queries follow the session's browser approvals and stay bound to the inspected tab and address. Each query shares a five-second budget between tab inspection and reading, excluding approval wait time. Queries read rendered elements in the top-level document and return a bounded result. An absent scope or a selector with no matches yields an empty list. Invalid selectors fail with an error.
+
+Use `press` with a standard DOM `key` value such as `"a"`, `"7"`, `"?"`, `"Tab"`, `"F12"`, or `"MediaPlayPause"`. `"Space"` is an alias for `" "`. Pass a physical `code` such as `"Numpad1"` or `"ShiftRight"` to distinguish key positions. For page shortcuts, pass `modifiers` such as `["Control"]` to set the corresponding event flags. The tool infers common physical codes from the US layout when omitted.
+
+Supply a fresh control reference to focus it, or omit the reference to target the active page. `holdMs` holds one key for up to 2,000 ms and schedules automatic release. Pages receive synthetic DOM events. Native browser and operating-system shortcuts require native input. Read the updated page to confirm the effect.
+
+Use `find` with `locator: { role: "file" }` to discover hidden inputs used by custom upload buttons, including inside open shadow roots. Results describe accepted types, multiple-file support, and directory selection. The general `query` action filters file inputs out of its results.
+
+- `setFiles` takes a fresh `ref` and up to eight user-specified absolute file `paths`, totaling up to 16 MiB. It shares the files with the active website under the session’s browser permissions. The approval includes the destination site and canonical paths. Use the system picker for larger files or directories.
+- `chooseFiles` takes a fresh `ref`, opens the system picker and waits up to 60 seconds for the page to report selection or cancellation. If the operation times out, dismiss the picker if it is still open and check the page before trying again.
+- `dropFiles` takes a fresh `ref` from `find` with `locator: { role: "dropzone", text: observedLabel }` and the same `paths` as `setFiles`. Use it when the site visibly invites file drops and has no relevant file input. It sends DOM drag events to the visible label so they can bubble to the site's drop handler. A `dispatched` result confirms event delivery. Check the page for a preview or progress before reporting acceptance.
+
+A `selected` result confirms that files reached the input. The site may start an upload immediately. Check its preview, progress or confirmation before reporting that the upload finished.
+
+A snapshot includes the current URL, page text, and temporary control references with available labels, icon or identifier hints, and expanded states. For a field marked `submittable`, `submit` invokes its same-origin GET form using the field’s fresh `ref`.
+
+`find` returns only matching `controls`. A full `snapshot` returns a `snapshotId`. Pass that ID as `since` on the next snapshot in the same document to receive `baseSnapshotId` and changed fields, or `unchanged: true`. `controls` in an update contains added or updated controls and `removedRefs` lists obsolete references. Unchanged controls keep their references, and a used reference is replaced on the next observation. An unknown ID or a new document returns a full snapshot. Omit `since` when the model needs full context.
+
+Ask Loop to open a website in the current Desktop chat. It reuses the active browser tab or an existing browser tab in the chat. It creates a tab when none exists or when a separate tab is needed. You can also click a link in chat and ask Loop to summarize the page or interact with a control. With Read only or Workspace write, approve each open, read, click, fill, or scroll in chat. Full access authorizes these operations without prompting. Reading and interacting require the visible browser tab owned by that chat. Changing tabs or pages can invalidate a pending operation.
+
+The agent calls `tools.browser({ action, ... })` inside [Codemode](../coding-agent/src/docs/codemode.md). A script can await several browser operations in sequence, with the session permission applied to each call. `open` takes an HTTP(S) `url` and navigates an existing tab when available. Pass `newTab: true` to keep the current page open separately. `snapshot` returns bounded page text and temporary control references. `click` takes a `ref`, and `fill` takes a `ref` and a `value`. Scroll takes a signed vertical `deltaY` in CSS pixels. Each interaction consumes the snapshot references, so take a fresh snapshot after it. Page content and tool results enter the conversation context when the model uses the tool. Password inputs require manual interaction. The tool operates on the top-level DOM. The tool cannot read canvas pixels, capture screenshots, inspect cross-origin frames, or perform native gestures.
+
+```javascript
+await tools.browser({ action: "open", url: "https://example.com" });
+const page = JSON.parse(await tools.browser({ action: "snapshot" }));
+return page.title;
+```
+
+Codemode starts a fresh JavaScript sandbox for each call. The open tab belongs to the Desktop chat and can be used by later scripts while visible. Browser scripts are available in execute mode.
 
 ## Runtime
 

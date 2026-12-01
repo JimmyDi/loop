@@ -1,6 +1,6 @@
 # Codemode
 
-Codemode lets the model discover and call tools from JavaScript, then return selected results instead of every nested response. Coding-agent supplies this capability; the minimal Agent remains unchanged. A run with ready MCP tools automatically receives `codemode`, while MCP schemas stay outside the initial model request.
+Codemode lets the model discover and call tools from JavaScript, then return selected results instead of every nested response. Coding-agent supplies this capability; the minimal Agent remains unchanged. A run with ready MCP tools or host-provided script tools automatically receives `codemode`, while MCP schemas stay outside the initial model request.
 
 ## Minimal usage
 
@@ -20,7 +20,7 @@ const result = await tools[matches[0].name]({ path: "<allowed-directory>" });
 text(result.content);
 ```
 
-The model can combine calls, loop over results and emit selected fields. Ordinary tools remain directly available and are also callable through the script. Codemode cannot call itself. With no ready MCP tools, the generated entry is absent. A host custom tool named `codemode` conflicts with the generated entry and rejects that run.
+The model can combine calls, loop over results and emit selected fields. Ordinary tools remain directly available and are also callable through the script. Codemode cannot call itself. The generated entry is absent when there are no ready MCP or host-provided script tools. Loop Desktop supplies a browser tool callable as `tools.browser(args)`. See the [Desktop browser workflow](../../../desktop/README.md#use-the-page-in-chat). A host custom tool named `codemode` conflicts with the generated entry and rejects that run.
 
 ## Script API
 

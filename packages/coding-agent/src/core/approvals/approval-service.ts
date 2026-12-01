@@ -92,7 +92,11 @@ export class ApprovalService {
         ...options,
         signal: options.signal ? AbortSignal.any([options.signal, mcp.lifetime]) : mcp.lifetime,
       };
-    const source = this.grants.source(mcp, this.fullAccess());
+    const fullAccess = this.fullAccess();
+    const source =
+      input.operation?.kind === "browser-use" && fullAccess
+        ? "full-access"
+        : this.grants.source(mcp, fullAccess);
     const createdAt = Date.now();
     const request: ApprovalRequest = Object.freeze({
       toolCallId: input.toolCallId,

@@ -2,33 +2,67 @@ import { startServer } from "@loop/web-ui";
 import type { ServerMaintenance } from "@loop/web-ui";
 import { resolve } from "node:path";
 
+import { createBrowserTransport } from "../src/browser-transport";
+
+const send = (message: object): Promise<void> =>
+  new Promise((resolve, reject) => {
+    if (!process.connected || !process.send) {
+      reject(new Error("Desktop development supervisor disconnected"));
+      return;
+    }
+    process.send(message, (error) => {
+      if (error) reject(error);
+      else resolve();
+    });
+  });
+
+const browser = createBrowserTransport(send);
+
 let maintenance: ServerMaintenance;
-let closing = false;
+let closing: Promise<void> | undefined;
 const backend = await startServer(0, {
+  browser: browser.execute,
   assetsDir: resolve(import.meta.dirname, "../../web-ui/dist/web"),
   authorize: (request) => request.headers.get("x-loop-desktop") === process.env.LOOP_DESKTOP_TOKEN,
   onMaintenance: (value) => {
     maintenance = value;
   },
 });
-process.send?.({ event: "ready", url: backend.url });
+const close = () => (closing ??= backend.close());
+
+process.on("disconnect", () => {
+  void close().then(
+    () => process.exit(0),
+    () => process.exit(1),
+  );
+});
+
 process.on("message", async (command: { id: number; action: string; stop?: boolean }) => {
+  if (browser.receive(command)) return;
+  let reply: object;
   try {
     let value: unknown;
     if (command.action === "status") value = maintenance.status();
     else if (command.action === "prepare") value = await maintenance.prepare(command.stop === true);
     else if (command.action === "resume") maintenance.resume();
-    else if (command.action === "shutdown") {
-      closing = true;
-      await backend.close();
-    } else throw new Error("Unknown development command");
-    process.send?.({ id: command.id, ok: true, value });
-    if (command.action === "shutdown") process.disconnect();
+    else if (command.action === "shutdown") await close();
+    else throw new Error("Unknown development command");
+    reply = { id: command.id, ok: true, value };
   } catch (error) {
-    process.send?.({ id: command.id, ok: false, error: String(error) });
+    reply = { id: command.id, ok: false, error: String(error) };
+  }
+  try {
+    await send(reply);
+  } catch (error) {
+    if (process.connected) console.error("Desktop development reply failed", error);
+  } finally {
+    if (command.action === "shutdown" && process.connected) process.disconnect();
   }
 });
-process.on("disconnect", () => {
-  if (closing) process.exit();
-  void backend.close().finally(() => process.exit());
-});
+
+try {
+  await send({ event: "ready", url: backend.url });
+} catch (error) {
+  await close();
+  if (process.connected) throw error;
+}

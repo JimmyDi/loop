@@ -6,11 +6,43 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ### Added
 
+- Desktop: select local files in browser upload controls, including hidden inputs inside open shadow roots, send them to a visible drop region, or wait for the user to choose files in the system picker.
+
+- Desktop: query rendered DOM elements on the active browser page using CSS selectors, with field projection, optional text, bounds and visual styles, and compact updates for repeated queries.
+
+- Desktop: send DOM keyboard events to the active browser page or a referenced control using standard key values, optional physical key codes and modifiers, and short holds with automatic release.
+
+- Desktop: use Codemode to open websites, read pages, click and fill controls, and scroll in the current chat’s built-in browser. Restricted permissions require approval per action, and Full access authorizes each action automatically.
+
+- Coding-agent SDK: register script-only tools with `codemodeTools` to enable Codemode without an MCP server.
+
 - Desktop: open HTTP and HTTPS links from chat in browser tabs alongside Plan in the resizable side panel, with a continuous divider between the chat and panel. Switching conversations keeps up to five hidden pages live. Older tabs reload their last known address when reopened. Pages stay visible while the panel is resized, and tabs display the current page title when available.
 
 - Web and Desktop: show or hide a draft credential with an eye button in model API key, MCP environment value and MCP HTTP header fields. Credentials are masked by default.
 
 ### Fixed
+
+- Desktop: reduce repeated work when waiting for browser controls, apply one timeout budget to page inspection and reads, and load detailed browser instructions only when requested.
+
+- Desktop: find visible, custom browser controls by text, including tabs and pointer-styled controls, without requiring a button role.
+
+- Desktop: recover a browser open request when the intended page is already active, including when an older host reports a lost tab reply. Distinguish a missing chat binding from an invalid tab reply.
+
+- Desktop: hide the default WebView context menu in the app and built-in browser.
+
+- Desktop: reuse an existing browser tab by default when the agent opens another address. An explicit new-tab request keeps the existing page open.
+
+- Desktop: fill multiline plain text in browser rich-text editors that use contenteditable.
+
+- Desktop: reduce repeated browser context by returning only matching controls from find, supporting compact snapshot updates, and grouping known actions with verification in Codemode.
+
+- Desktop: apply browser page-script edits on the next development operation and ignore native-project TypeScript test edits without restarting the app.
+
+- Desktop: shut down the development backend cleanly when the native app restarts while worker replies are pending.
+
+- Desktop: recover transient browser reads during navigation, return unmatched controls immediately by default, and wait for expected controls or text on request.
+
+- Desktop: guide the agent to act on the current browser page and verify each outcome. Snapshots expose control hints and expanded states. The agent can submit same-origin GET forms and send DOM keyboard events to observed controls.
 
 - Web and Desktop: show the horizontal chat header divider only while the side panel is open.
 

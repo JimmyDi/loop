@@ -1,9 +1,13 @@
+use crate::browser_use::BrowserTargets;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use serde::Deserialize;
 use tauri::webview::{NewWindowResponse, PermissionResponse, WebviewBuilder};
 use tauri::{LogicalPosition, LogicalSize, Manager, Rect, Url, Webview, WebviewUrl};
+
+pub(crate) const DISABLE_DEFAULT_CONTEXT_MENU: &str =
+    "window.addEventListener('contextmenu', event => event.preventDefault(), true);";
 
 #[derive(Default, Clone)]
 pub struct BrowserTitles(Arc<Mutex<HashMap<String, String>>>);
@@ -37,18 +41,24 @@ impl Bounds {
 #[derive(Deserialize)]
 #[serde(tag = "action", rename_all = "camelCase")]
 pub enum Request {
-    Show { url: Url, bounds: Bounds },
+    Show {
+        url: Url,
+        bounds: Bounds,
+        session: Option<String>,
+    },
     Hide,
     Close,
     Back,
     Forward,
     Reload,
-    OpenExternal { url: Url },
+    OpenExternal {
+        url: Url,
+    },
     Location,
     Title,
 }
 
-fn web_url(url: &Url) -> bool {
+pub(crate) fn web_url(url: &Url) -> bool {
     matches!(url.scheme(), "http" | "https")
         && url.host().is_some()
         && url.username().is_empty()
@@ -78,6 +88,7 @@ pub fn close_tabs(window: &tauri::Window) {
         .into_iter()
         .filter(|tab| tab.label().starts_with("browser-"))
     {
+        window.state::<BrowserTargets>().hide(tab.label());
         if tab.close().is_ok() {
             window
                 .state::<BrowserTitles>()
@@ -106,7 +117,11 @@ pub async fn browser_tab(
     let allowed = move |url: &Url| web_url(url) && url.origin() != app_origin;
     let native = |error: tauri::Error| error.to_string();
     match request {
-        Request::Show { url, bounds } => {
+        Request::Show {
+            url,
+            bounds,
+            session,
+        } => {
             if !allowed(&url) {
                 return Err("This address cannot open in the browser pane".into());
             }
@@ -116,7 +131,8 @@ pub async fn browser_tab(
                 tab.show().map_err(native)?;
             } else {
                 let title_store = titles.clone();
-                let builder = WebviewBuilder::new(label, WebviewUrl::External(url))
+                let builder = WebviewBuilder::new(label.clone(), WebviewUrl::External(url))
+                    .initialization_script(DISABLE_DEFAULT_CONTEXT_MENU)
                     .focused(false)
                     .devtools(false)
                     .disable_drag_drop_handler()
@@ -144,13 +160,20 @@ pub async fn browser_tab(
                     .add_child(builder, bounds.position, bounds.size)
                     .map_err(native)?;
             }
+            if let Some(session) = session {
+                app.state::<BrowserTargets>().show(&label, session);
+            }
         }
         Request::OpenExternal { url } => open_external(&url)?,
         request => {
             if let Some(tab) = tab {
                 match request {
-                    Request::Hide => tab.hide().map_err(native)?,
+                    Request::Hide => {
+                        app.state::<BrowserTargets>().hide(&label);
+                        tab.hide().map_err(native)?;
+                    }
                     Request::Close => {
+                        app.state::<BrowserTargets>().hide(&label);
                         tab.close().map_err(native)?;
                         titles.0.lock().unwrap().remove(&label);
                     }

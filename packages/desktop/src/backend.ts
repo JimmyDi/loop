@@ -5,10 +5,14 @@ import { fileURLToPath } from "node:url";
 import { startServer } from "@loop/web-ui";
 import type { ServerMaintenance } from "@loop/web-ui";
 
+import { createBrowserTransport } from "./browser-transport";
 import { createGateway } from "./gateway";
 import type { UpdateState } from "./gateway";
 
 const send = (message: unknown) => process.stdout.write(JSON.stringify(message) + "\n");
+const browser = createBrowserTransport((message) => {
+  send(message);
+});
 const data = process.env.LOOP_DESKTOP_STATE_DIR;
 const token = process.env.LOOP_DESKTOP_TOKEN;
 if (!data || !token) throw new Error("Desktop launch configuration is missing");
@@ -20,6 +24,7 @@ let state: UpdateState = { phase: "idle" };
 const backend = await startServer(0, {
   authorize: (request) => request.headers.get("x-loop-desktop") === token,
   assetsDir: assets,
+  browser: browser.execute,
   onMaintenance: (value) => {
     maintenance = value;
   },
@@ -57,6 +62,7 @@ for await (const line of lines) {
   let id: unknown;
   try {
     const command = JSON.parse(line);
+    if (browser.receive(command)) continue;
     id = command.id;
     let value: unknown;
     if (command.action === "status") value = maintenance!.status();

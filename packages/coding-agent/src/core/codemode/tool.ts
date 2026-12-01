@@ -15,11 +15,17 @@ const TIMEOUT_MS = 300_000;
 export const createCodemodeTool = (
   tools: readonly AgentTool[],
   servers: readonly McpPromptServer[],
+  scriptTools: readonly AgentTool[] = [],
 ): PermissionTool => ({
   name: "codemode",
   displayName: "Codemode",
   description:
-    'Run JavaScript in an isolated QuickJS worker to discover, call and filter tools, including MCPs. Submit {code: raw JavaScript}; top-level await and return work. No Node, filesystem, fetch, imports or timers. Helpers: await searchTools(query, {limit?, namespace?}) returns names and descriptions; await describeTool(name) returns parameters; await describeNamespace(serverId) lists tools; ALL_TOOLS lists all names/descriptions. Call await tools[name]({args}); general tools return text, MCP tools return {content: text/image blocks}. Use text(value), image(block), or return to emit only needed results. Every nested call follows existing permissions and runs sequentially. Await calls; pending calls are cancelled when the script ends. Maximum 64 calls and 5 minutes per script. Optional first line // @options: {"timeout_ms": 30000}. Scripts start fresh; store/load are not persisted. Failures never retry or roll back earlier effects.',
+    'Run JavaScript in an isolated QuickJS worker to discover, call and filter tools, including MCPs. Submit {code: raw JavaScript}; top-level await and return work. No Node, filesystem, fetch, imports or timers. Helpers: await searchTools(query, {limit?, namespace?}) returns names and descriptions; await describeTool(name) returns parameters; await describeNamespace(serverId) lists tools; ALL_TOOLS lists all names/descriptions. Call await tools[name]({args}); general tools return text, MCP tools return {content: text/image blocks}. Use text(value), image(block), or return to emit only needed results. Every nested call follows existing permissions and runs sequentially. Await calls; pending calls are cancelled when the script ends. Maximum 64 calls and 5 minutes per script. Optional first line // @options: {"timeout_ms": 30000}. Scripts start fresh; store/load are not persisted. Failures never retry or roll back earlier effects.' +
+    (scriptTools.length
+      ? "\nScript-only tools: " +
+        scriptTools.map((tool) => tool.name).join(", ") +
+        ". Use describeTool(name) for their instructions and schema."
+      : ""),
   parameters: {
     type: "object",
     properties: { code: { type: "string", description: "JavaScript async function body" } },

@@ -4,7 +4,6 @@ declare module "virtual:release-content" {
     title: string;
     group: string;
     summary: string;
-    lang: "en";
     html: string;
     headings: { id: string; title: string }[];
   };

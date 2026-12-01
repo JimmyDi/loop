@@ -5,33 +5,27 @@ import { normalizeRoute, resolveContentRoute } from "./content-routes";
 import type { Language } from "./translations";
 import { translations } from "./translations";
 
-export const pageTitle = (path: string, fallback: string, language: Language = "en"): string => {
-  const route = normalizeRoute(path);
-  if (!route) return fallback;
-  if (route.startsWith("blog/"))
-    return (
-      (route === "blog/"
-        ? language === "zh"
-          ? "博客"
-          : "Blog"
-        : (blogPost(route)?.[language].title ??
-          (language === "zh" ? "文章不存在" : "Article not found"))) + " · Loop"
-    );
-  const { kind, release, page, detail } = resolveContentRoute(path);
-  if (kind === "docs")
-    return (page?.title ?? "Documentation") + " · Loop " + (release?.version ?? "");
-  return (detail ? (release?.title ?? "Not found") : "Changelog") + " · Loop";
-};
-
 export const pageMetadata = (path: string, language: Language) => {
-  const route = normalizeRoute(path);
+  const { route, kind, release, page, detail } = resolveContentRoute(path);
   const article = blogPost(route)?.[language];
-  const { page } = resolveContentRoute(route);
-  const title = pageTitle(path, translations[language].title, language);
+  const blogIndex = route === "blog/";
+  let title = translations[language].title;
+  if (kind === "blog") {
+    const heading = blogIndex
+      ? language === "zh"
+        ? "博客"
+        : "Blog"
+      : (article?.title ?? (language === "zh" ? "文章不存在" : "Article not found"));
+    title = heading + " · Loop";
+  } else if (kind === "docs") {
+    title = (page?.title ?? "Documentation") + " · Loop " + (release?.version ?? "");
+  } else if (route) {
+    title = (detail ? (release?.title ?? "Not found") : "Changelog") + " · Loop";
+  }
   const description =
     article?.summary ??
     page?.summary ??
-    (route === "blog/"
+    (blogIndex
       ? language === "zh"
         ? "关于 coding agent 的工程思考、产品设计，以及把想法变成代码的过程。"
         : "Engineering, product design and the process of turning ideas into code."
@@ -39,16 +33,16 @@ export const pageMetadata = (path: string, language: Language) => {
   const canonicalRoute =
     page && route === "docs/"
       ? "docs/" + page.slug + "/"
-      : route.startsWith("blog/")
+      : kind === "blog"
         ? blogPath(route, language)
         : route;
   return {
     title,
     description,
     canonicalRoute,
-    lang: page?.lang ?? (language === "zh" ? "zh-CN" : "en"),
+    lang: page || language === "en" ? "en" : "zh-CN",
     socialDescription:
-      article || page || route === "blog/" ? description : translations[language].socialDescription,
+      article || page || blogIndex ? description : translations[language].socialDescription,
   };
 };
 

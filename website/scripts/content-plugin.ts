@@ -127,7 +127,6 @@ export const contentPlugin = (): Plugin => ({
         title: page.title,
         group: page.group,
         summary: authoredSummaries.get(release.version)?.get(page.slug) ?? "",
-        lang: "en",
         ...renderContent(page.markdown, page.source, release),
       })),
     }));

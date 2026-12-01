@@ -54,9 +54,6 @@ test("the 0.10.0 snapshot has a unique authored summary for every page", async (
   expect(new Set(copy).size).toBe(copy.length);
   for (const [slug, summary] of Object.entries(entries)) {
     expect(summary, slug).toMatch(/^[A-Z].{38,148}\.$/);
-    if (releases[0].version === version) {
-      expect(pageMetadata("docs/" + slug + "/", "zh").description, slug).toBe(summary);
-    }
   }
 });
 

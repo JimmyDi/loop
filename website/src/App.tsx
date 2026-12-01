@@ -17,7 +17,6 @@ import { BlogPage } from "./components/BlogPage";
 import { BlogArticle } from "./components/BlogArticle";
 import { updatePageMetadata } from "./page-metadata";
 import appStyles from "./App.module.css";
-import { pageTitle } from "./page-metadata";
 
 export const App = ({
   path = typeof location === "undefined" ? "" : location.pathname,
@@ -29,9 +28,8 @@ export const App = ({
   const navigation = useContentNavigation(initialRoute);
   const route = navigation.route;
   useEffect(() => {
-    document.title = pageTitle(route, t("title"), language);
     updatePageMetadata(route, language);
-  }, [route, language, t]);
+  }, [route, language]);
   return (
     <div
       ref={navigation.ref}

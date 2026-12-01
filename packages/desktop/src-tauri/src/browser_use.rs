@@ -7,16 +7,27 @@ use tokio::sync::oneshot;
 use tokio::time::{timeout, Duration};
 
 const BROWSER_SCRIPT: &str = include_str!("browser_use.js");
+const DOM_QUERY_SCRIPT: &str = include_str!("browser_dom_query.js");
 
-fn browser_script() -> Result<std::borrow::Cow<'static, str>, String> {
+fn browser_script(operation: &str) -> Result<std::borrow::Cow<'static, str>, String> {
+    let query = operation == "query";
     #[cfg(debug_assertions)]
     if std::env::var_os("LOOP_DESKTOP_DEV_NODE").is_some() {
-        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/browser_use.js");
+        let file = if query {
+            "src/browser_dom_query.js"
+        } else {
+            "src/browser_use.js"
+        };
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(file);
         return std::fs::read_to_string(path)
             .map(std::borrow::Cow::Owned)
             .map_err(|error| format!("Unable to read the development browser script: {error}"));
     }
-    Ok(std::borrow::Cow::Borrowed(BROWSER_SCRIPT))
+    Ok(std::borrow::Cow::Borrowed(if query {
+        DOM_QUERY_SCRIPT
+    } else {
+        BROWSER_SCRIPT
+    }))
 }
 
 #[derive(Default)]
@@ -56,6 +67,7 @@ struct Request {
     value: Option<String>,
     delta_y: Option<i32>,
     locator: Option<Value>,
+    query: Option<Value>,
     wait_for_text: Option<String>,
     since: Option<String>,
     wait: Option<bool>,
@@ -78,7 +90,7 @@ pub async fn execute(app: &AppHandle, input: Value) -> Result<Value, String> {
     if !matches!(
         request.operation.as_str(),
         "inspect" | "snapshot" | "describe" | "click" | "fill" | "press" | "submit" | "scroll" | "find"
-            | "back" | "forward" | "reload"
+            | "back" | "forward" | "reload" | "query"
     ) {
         return Err("Unsupported browser operation".into());
     }
@@ -112,11 +124,11 @@ pub async fn execute(app: &AppHandle, input: Value) -> Result<Value, String> {
     }
     let args = json!({"operation": request.operation, "origin": origin,
         "address": address.as_str(), "reference": request.reference, "value": request.value,
-        "deltaY": request.delta_y, "locator": request.locator,
+        "deltaY": request.delta_y, "locator": request.locator, "query": request.query,
         "waitForText": request.wait_for_text, "since": request.since, "wait": request.wait, "key": request.key,
         "code": request.code, "modifiers": request.modifiers, "holdMs": request.hold_ms,
         "expected": request.expected});
-    let source = browser_script()?;
+    let source = browser_script(&request.operation)?;
     let source = source.trim_end().trim_end_matches(';');
     // Returning a string works on both WKWebView and WebView2.
     let script = format!("JSON.stringify(({source})({args}))");

@@ -39,6 +39,7 @@ export const createBrowserTool = (
       value,
       deltaY,
       locator,
+      query,
       tabId,
       waitForText,
       since,
@@ -54,6 +55,7 @@ export const createBrowserTool = (
     if (
       operation !== "snapshot" &&
       operation !== "find" &&
+      operation !== "query" &&
       operation !== "list" &&
       session.state.planning?.mode === "plan"
     )
@@ -68,7 +70,7 @@ export const createBrowserTool = (
       : undefined;
     if (tabId && !tab)
       throw new Error("This browser tab is no longer available in the active chat");
-    const observing = operation === "snapshot" || operation === "find";
+    const observing = operation === "snapshot" || operation === "find" || operation === "query";
     let deadline = performance.now() + browserObservationBudgetMs;
     const inspect = { ...request, operation: "inspect" } as const;
     const target = tabOperation
@@ -115,6 +117,7 @@ export const createBrowserTool = (
           ...(value !== undefined && { value }),
           ...(deltaY !== undefined && { deltaY }),
           ...(locator && { locator }),
+          ...(query && { query }),
           ...(waitForText && { waitForText }),
           ...keyboard,
           ...(wait && { wait }),
@@ -148,6 +151,7 @@ export const createBrowserTool = (
               value,
               ...(deltaY !== undefined && { deltaY }),
               ...(locator && { locator }),
+              ...(query && { query }),
               ...(waitForText && { waitForText }),
               ...(since && { since }),
               ...keyboard,

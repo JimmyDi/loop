@@ -52,6 +52,25 @@ After a known action, the agent can await a verification read in the same Codemo
 
 Codemode lists `browser` by name. Call `describeTool("browser")` for its full instructions and argument schema.
 
+Use `query` when the snapshot omits visual state such as textless grid cells or styled indicators. A CSS `selector` selects descendants of the page body or the first element matching the optional `scope`. Start with `:scope > *` to discover direct children. The response includes `elements` in DOM order with their tags, IDs and classes when present. Request `text`, viewport-relative `rect` or selected computed `styles` only when needed. The default limit is 32 elements and the maximum is 256. Narrow the selector or scope if the response reports `truncated: true`.
+
+```javascript
+const result = JSON.parse(await tools.browser({
+  action: "query",
+  query: { scope: ".grid", selector: ".cell", limit: 256, styles: ["background-color"] },
+}));
+return {
+  colors: result.elements.map((element) => element.styles["background-color"]),
+  truncated: result.truncated,
+};
+```
+
+Pass `fields` to select the element fields you want. For example, `["classes"]` returns class information only. When present, `fields` replaces the default fields and the older `text` and `rect` flags. Use `fields: []` with `styles` to request styles alone.
+
+A complete query returns a `queryId`. Pass it as `query.since` with the same query to request a smaller update. Use `elements` when present. Otherwise, check `baseQueryId` against the saved result and apply each `{ index, element }` in `changes` as a zero-based replacement. An empty `changes` array means the projected values stayed the same. A different page, missing baseline, changed set or order of elements, or a smaller full response yields a fresh `elements` array. A truncated result has no `queryId`. Use the latest ID in the next query.
+
+Queries follow the session's browser approvals and stay bound to the inspected tab and address. Each query shares a five-second budget between tab inspection and reading, excluding approval wait time. Queries read rendered elements in the top-level document and return a bounded result. An absent scope or a selector with no matches yields an empty list. Invalid selectors fail with an error.
+
 Use `press` with a standard DOM `key` value such as `"a"`, `"7"`, `"?"`, `"Tab"`, `"F12"`, or `"MediaPlayPause"`. `"Space"` is an alias for `" "`. Pass a physical `code` such as `"Numpad1"` or `"ShiftRight"` to distinguish key positions. For page shortcuts, pass `modifiers` such as `["Control"]` to set the corresponding event flags. The tool infers common physical codes from the US layout when omitted.
 
 Supply a fresh control reference to focus it, or omit the reference to target the active page. `holdMs` holds one key for up to 2,000 ms and schedules automatic release. Pages receive synthetic DOM events. Native browser and operating-system shortcuts require native input. Read the updated page to confirm the effect.

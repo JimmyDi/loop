@@ -1,3 +1,5 @@
+import type { BrowserDomQuery } from "./browser-dom-query";
+
 export type BrowserTransport = (
   request: (
     | { sessionId: string; operation: "open"; url: string; newTab?: boolean }
@@ -12,6 +14,7 @@ export type BrowserTransport = (
         operation:
           | "inspect"
           | "snapshot"
+          | "query"
           | "describe"
           | "click"
           | "fill"
@@ -23,6 +26,7 @@ export type BrowserTransport = (
           | "forward"
           | "reload";
         expected?: Record<string, unknown>;
+        query?: BrowserDomQuery;
         reference?: string;
         value?: string;
         deltaY?: number;

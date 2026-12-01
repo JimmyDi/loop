@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { browserDomQuery } from "./browser-dom-query";
+
 export const websiteUrl = z.url({ protocol: /^https?$/ }).refine((value) => {
   const url = URL.parse(value);
   return url && !url.username && !url.password;
@@ -15,6 +17,7 @@ export const browserArguments = z
     action: z.enum([
       "open",
       "snapshot",
+      "query",
       "click",
       "fill",
       "press",
@@ -29,6 +32,9 @@ export const browserArguments = z
       "close",
     ]),
     tabId: z.uuid().describe("Tab ID from list. Required for select and close only.").optional(),
+    query: browserDomQuery
+      .describe("Read rendered DOM elements. Required for query only.")
+      .optional(),
     locator: locatorSchema
       .describe("Role or text for find only. Returns matching control references.")
       .optional(),
@@ -95,6 +101,10 @@ export const browserArguments = z
   .refine(({ action, url }) => (action === "open") === (url !== undefined), {
     path: ["url"],
     message: "Provide a website address for open only.",
+  })
+  .refine(({ action, query }) => (action === "query") === (query !== undefined), {
+    path: ["query"],
+    message: "Provide DOM query options for query only.",
   })
   .refine(({ action, newTab }) => newTab === undefined || action === "open", {
     path: ["newTab"],

@@ -6,6 +6,8 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ### Added
 
+- Desktop: query rendered DOM elements on the active browser page using CSS selectors, with field projection, optional text, bounds and visual styles, and compact updates for repeated queries.
+
 - Desktop: send DOM keyboard events to the active browser page or a referenced control using standard key values, optional physical key codes and modifiers, and short holds with automatic release.
 
 - Desktop: use Codemode to open websites, read pages, click and fill controls, and scroll in the current chat’s built-in browser. Restricted permissions require approval per action, and Full access authorizes each action automatically.

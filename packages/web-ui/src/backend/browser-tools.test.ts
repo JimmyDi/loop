@@ -87,6 +87,34 @@ test("denied reads and clicks never execute the browser action", async () => {
   ]);
 });
 
+test("binds a DOM query to the inspected page and rejects unauthorized or invalid queries", async () => {
+  const { tool, transport, requestApproval } = setup("allowed-once");
+  const signal = new AbortController().signal;
+  const query = { scope: ".grid", selector: "b", limit: 200, styles: ["background-color"] };
+  await tool.execute({ action: "query", query }, signal);
+  expect(requestApproval).toHaveBeenCalledWith(
+    { kind: "browser-use", action: "query", origin: target.origin, arguments: { query } },
+    expect.any(String),
+    signal,
+    { timeoutMs: 120_000 },
+  );
+  expect(transport).toHaveBeenLastCalledWith(
+    expect.objectContaining({ operation: "query", query, expected: target }),
+    expect.any(AbortSignal),
+  );
+
+  const denied = setup("rejected");
+  await expect(denied.tool.execute({ action: "query", query }, signal)).rejects.toThrow(
+    "not approved",
+  );
+  expect(denied.transport.mock.calls.map(([request]) => request.operation)).toEqual(["inspect"]);
+  await expect(
+    tool.execute({ action: "query", query: { ...query, limit: 257 } }, signal),
+  ).rejects.toThrow();
+  await expect(tool.execute({ action: "snapshot", query }, signal)).rejects.toThrow();
+  expect(transport).toHaveBeenCalledTimes(2);
+});
+
 test("waits for results within one snapshot approval and one page scope", async () => {
   const { transport, requestApproval, tool } = setup("allowed-once");
   transport.mockResolvedValueOnce(target);

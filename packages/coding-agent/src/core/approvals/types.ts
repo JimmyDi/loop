@@ -11,6 +11,7 @@ export type ApprovalOperation =
       action:
         | "open"
         | "snapshot"
+        | "query"
         | "click"
         | "fill"
         | "press"

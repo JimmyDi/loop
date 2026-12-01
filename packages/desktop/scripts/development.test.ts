@@ -1,7 +1,6 @@
 import { fork, spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdtemp, rm, utimes, writeFile } from "node:fs/promises";
-import { randomUUID } from "node:crypto";
+import { mkdtemp, rm, utimes } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { createInterface } from "node:readline";
@@ -44,10 +43,7 @@ test("desktop worker exits cleanly if the supervisor disconnects during shutdown
 test("desktop development proxies authenticated Vite updates and reloads after backend edits", async () => {
   const directory = await mkdtemp(join(tmpdir(), "loop-desktop-dev-"));
   const desktop = resolve(import.meta.dirname, "..");
-  const backendChange = resolve(
-    desktop,
-    "../web-ui/src/backend/development-smoke-" + randomUUID() + ".ts",
-  );
+  const backendSource = resolve(desktop, "../web-ui/src/backend/browser-tool-description.ts");
   const child = spawn(
     process.execPath,
     ["--import", "tsx", "--conditions=loop-source", join(import.meta.dirname, "development.ts")],
@@ -110,7 +106,7 @@ test("desktop development proxies authenticated Vite updates and reloads after b
         messages.some((message) => message.updates?.some((update) => update.path === css)),
       )
       .toBe(true);
-    await writeFile(backendChange, "export {};\n");
+    await utimes(backendSource, new Date(), new Date());
     await expect
       .poll(() => messages.some((message) => message.type === "full-reload"), { timeout: 20_000 })
       .toBe(true);
@@ -123,7 +119,6 @@ test("desktop development proxies authenticated Vite updates and reloads after b
     socket?.terminate();
     child.kill();
     lines.close();
-    await rm(backendChange, { force: true });
     await rm(directory, { recursive: true, force: true });
   }
 }, 60_000);

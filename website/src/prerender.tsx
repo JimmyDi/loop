@@ -1,4 +1,5 @@
 import { renderToString } from "react-dom/server";
+import releases from "virtual:release-content";
 
 import { blogLanguage } from "./blog/blog-location";
 import { App } from "./App";
@@ -24,13 +25,17 @@ export const render = (
 };
 
 export const routes = contentRoutes;
-export const metadata = pageMetadata;
+export const metadata = (path: string, language: Language) => ({
+  ...pageMetadata(path, language),
+  softwareVersion: path ? undefined : releases[0].version,
+});
 export const languageBootstrap = (path = ""): string => {
   const en = pageMetadata(path, "en");
   const zh = pageMetadata(path, "zh");
   return `(${initializeLanguage.toString()})(${browserLanguage.toString()}, ${JSON.stringify({
     title: { en: en.title, zh: zh.title },
     lang: { en: en.lang, zh: zh.lang },
+    socialLocale: { en: en.socialLocale, zh: zh.socialLocale },
     description: {
       en: en.description,
       zh: zh.description,

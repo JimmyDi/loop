@@ -21,7 +21,7 @@ it.each([
     vi.stubGlobal("navigator", { languages, language: "en-GB" });
     document.documentElement.dataset.languagePending = "true";
     document.head.innerHTML =
-      '<title></title><meta name="description" /><meta property="og:title" /><meta property="og:description" />';
+      '<title></title><meta name="description" /><meta property="og:title" /><meta property="og:description" /><meta property="og:locale" />';
     document.body.innerHTML =
       `<div id="root">${render("/loop/", "zh")}</div>` +
       `<template id="initial-english">${render("/loop/", "en")}</template>`;
@@ -36,6 +36,9 @@ it.each([
     expect(document.title).toBe(translations[language].title);
     expect(document.querySelector('meta[name="description"]')?.getAttribute("content")).toBe(
       translations[language].description,
+    );
+    expect(document.querySelector('meta[property="og:locale"]')?.getAttribute("content")).toBe(
+      language === "zh" ? "zh_CN" : "en_US",
     );
     expect(document.documentElement.dataset.languagePending).toBeUndefined();
     expect(root.querySelector('img[src*="product/storefront-"]')?.getAttribute("src")).toContain(
@@ -65,11 +68,14 @@ it.each(["zh", "en"] as const)(
 it("keeps the docs language and description in a Chinese browser before hydration", () => {
   const path = "docs/web/voice/";
   vi.stubGlobal("navigator", { languages: ["zh-CN"] });
-  document.head.innerHTML = '<meta name="description">';
+  document.head.innerHTML = '<meta name="description"><meta property="og:locale">';
   document.body.innerHTML = '<div id="root">' + render("/", "zh", path) + "</div>";
   new Function(languageBootstrap(path))();
   expect(document.getElementById("root")?.dataset.language).toBe("zh");
   expect(document.documentElement.lang).toBe("en");
+  expect(document.querySelector<HTMLMetaElement>('meta[property="og:locale"]')?.content).toBe(
+    "en_US",
+  );
   expect(document.querySelector<HTMLMetaElement>('meta[name="description"]')?.content).toBe(
     pageMetadata(path, "en").description,
   );

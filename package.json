@@ -4,6 +4,15 @@
   "private": false,
   "type": "module",
   "description": "A local-first coding assistant with CLI, SDK and Web interfaces.",
+  "keywords": [
+    "coding-agent",
+    "coding-assistant",
+    "local-first",
+    "cli",
+    "sdk",
+    "typescript",
+    "mcp"
+  ],
   "license": "MIT",
   "homepage": "https://codewithloop.com/",
   "repository": {

@@ -1,7 +1,7 @@
 import type { Language } from "../translations";
 
 type InitialMetadata = Record<
-  "title" | "description" | "socialDescription" | "lang",
+  "title" | "description" | "socialDescription" | "socialLocale" | "lang",
   Record<Language, string>
 >;
 
@@ -26,6 +26,7 @@ export const initializeLanguage = (
     ['meta[name="description"]', "description"],
     ['meta[property="og:title"]', "title"],
     ['meta[property="og:description"]', "socialDescription"],
+    ['meta[property="og:locale"]', "socialLocale"],
   ] as const;
   for (const [selector, key] of entries) {
     document.querySelector(selector)?.setAttribute("content", metadata[key][language]);

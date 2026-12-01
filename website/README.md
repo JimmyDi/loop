@@ -184,7 +184,10 @@ changes then update the article without another request. Back/Forward restores r
 scroll positions; failed requests fall back to ordinary page navigation.
 
 Set `WEBSITE_ORIGIN` to the public HTTPS origin at build time to emit canonical URLs,
-Open Graph URLs and `sitemap.xml`, including the configured deployment base. Without it,
+Open Graph URLs and `sitemap.xml`, including the configured deployment base. The homepage also
+includes WebSite, Organization, SoftwareApplication, and SoftwareSourceCode JSON-LD. Its software
+version comes from the newest npm-confirmed release snapshot. Open Graph identifies the site as
+Loop and uses the language of each page. Without a public origin,
 preview builds omit public URLs and the sitemap. Public SEO builds reject relative bases;
 use an explicit root-relative base for a public deployment. All articles include title,
 description, article dates and BlogPosting structured data. Chinese blog routes use blog/ and English routes use en/blog/, including article pages. Each URL renders its own language, self-canonical and reciprocal zh-CN/en/x-default hreflang links. Explicit blog URLs take precedence over browser language; the shared language switch updates the blog URL. RSS is not implemented. The output includes `404.html`; configure the static host to serve it with a

@@ -1,10 +1,12 @@
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import posts from "virtual:blog-content";
+import releases from "virtual:release-content";
 
 import { pageMetadata, updatePageMetadata } from "../page-metadata";
 import { App } from "../App";
 import { LanguageProvider } from "../i18n/LanguageProvider";
+import { metadata as prerenderMetadata } from "../prerender";
 import { publicOrigin, routeHead } from "../../scripts/blog-head.mjs";
 
 vi.mock("virtual:blog-content", () => ({
@@ -35,7 +37,7 @@ afterEach(() => {
 
 it("updates article metadata by language and removes article fields on leaving", () => {
   document.head.innerHTML =
-    '<meta name="description"><meta property="og:title"><meta property="og:type"><meta property="og:description"><link rel="canonical" href="https://example.com/blog/">';
+    '<meta name="description"><meta property="og:title"><meta property="og:type"><meta property="og:description"><meta property="og:locale"><link rel="canonical" href="https://example.com/blog/">';
   const route = "blog/" + posts[0].slug + "/";
   updatePageMetadata(route, "en");
   expect(document.title).toBe(posts[0].en.title + " · Loop");
@@ -45,7 +47,10 @@ it("updates article metadata by language and removes article fields on leaving",
   expect(JSON.parse(document.getElementById("blog-structured-data")!.textContent!).inLanguage).toBe(
     "en",
   );
+  const socialLocale = document.querySelector<HTMLMetaElement>('meta[property="og:locale"]');
+  expect(socialLocale?.content).toBe("en_US");
   updatePageMetadata("blog/", "zh");
+  expect(socialLocale?.content).toBe("zh_CN");
   expect(document.querySelector('meta[property="article:published_time"]')).toBeNull();
   expect(document.getElementById("blog-structured-data")).toBeNull();
 });
@@ -105,8 +110,36 @@ it.each(["zh", "en"] as const)(
     expect(document.querySelector('meta[property="og:image"]')?.getAttribute("content")).toBe(
       "https://example.com/loop/social-preview.png",
     );
+    expect(document.querySelector('meta[property="og:site_name"]')?.getAttribute("content")).toBe(
+      "Loop",
+    );
+    expect(document.querySelector('meta[property="og:locale"]')?.getAttribute("content")).toBe(
+      locale === "zh" ? "zh_CN" : "en_US",
+    );
+    expect(document.getElementById("homepage-structured-data")).toBeNull();
     expect(
       JSON.parse(document.getElementById("blog-structured-data")!.textContent!).inLanguage,
     ).toBe(locale === "zh" ? "zh-CN" : "en");
   },
 );
+
+it("links the homepage entities to a published release and deployment base", () => {
+  const metadata = prerenderMetadata("", "zh");
+  const origin = "https://example.com";
+  const base = "/loop/";
+  const html = routeHead("<head></head>", "", metadata, [], origin, base);
+  const document = new DOMParser().parseFromString(html, "text/html");
+  const script = document.getElementById("homepage-structured-data");
+  const data = JSON.parse(script?.textContent ?? "{}");
+  const url = origin + base;
+  expect(data["@context"]).toBe("https://schema.org");
+  expect(data["@graph"]).toMatchObject([
+    { "@type": "WebSite", url, publisher: { "@id": url + "#organization" } },
+    { "@type": "Organization", logo: url + "brand/loop-mark-dark.svg" },
+    { "@type": "SoftwareApplication", softwareVersion: releases[0].version },
+    { "@type": "SoftwareSourceCode", programmingLanguage: "TypeScript" },
+  ]);
+  expect(routeHead("<head></head>", "", metadata, [], undefined, base)).not.toContain(
+    "homepage-structured-data",
+  );
+});

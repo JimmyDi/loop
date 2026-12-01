@@ -36,11 +36,14 @@ export const pageMetadata = (path: string, language: Language) => {
       : kind === "blog"
         ? blogPath(route, language)
         : route;
+  const lang = page || language === "en" ? "en" : "zh-CN";
+  const socialLocale: "en_US" | "zh_CN" = lang === "en" ? "en_US" : "zh_CN";
   return {
     title,
     description,
     canonicalRoute,
-    lang: page || language === "en" ? "en" : "zh-CN",
+    lang,
+    socialLocale,
     socialDescription:
       article || page || blogIndex ? description : translations[language].socialDescription,
   };
@@ -54,6 +57,7 @@ export const updatePageMetadata = (path: string, language: Language): void => {
     ['meta[name="description"]', metadata.description],
     ['meta[property="og:title"]', metadata.title],
     ['meta[property="og:description"]', metadata.socialDescription],
+    ['meta[property="og:locale"]', metadata.socialLocale],
   ];
   for (const [selector, value] of fields)
     document.querySelector(selector)?.setAttribute("content", value);

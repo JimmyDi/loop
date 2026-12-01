@@ -6,6 +6,10 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ### Added
 
+- Website: publish structured data for Loop and its source code on the homepage, and include the site name and page language in social sharing metadata.
+
+- npm package: add discovery keywords for Loop's coding agent, CLI, TypeScript SDK, and MCP support.
+
 - Web and Desktop: select any chat protocol registered by pi-ai for a custom model provider, including native Google Gemini for compatible gateways.
 
 - Desktop: select local files in browser upload controls, including hidden inputs inside open shadow roots, send them to a visible drop region, or wait for the user to choose files in the system picker.

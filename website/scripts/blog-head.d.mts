@@ -9,7 +9,9 @@ export const routeHead: (
     title: string;
     description: string;
     socialDescription: string;
+    socialLocale: "zh_CN" | "en_US";
     canonicalRoute: string;
+    softwareVersion?: string;
   },
   posts: BlogPost[],
   origin: string | undefined,

@@ -32,12 +32,13 @@ test("published documentation uses only authored summaries regardless of site la
   const release = releases[0];
   const entry = Object.entries(summaries).find(([version]) => version === release.version);
   const authored = new Map(Object.entries(entry?.[1] ?? {}));
-  for (const { slug } of release.pages) {
+  for (const { slug, summary } of release.pages) {
     const path = "docs/" + slug + "/";
     const metadata = pageMetadata(path, "zh");
     expect(metadata).toEqual(pageMetadata(path, "en"));
     expect(metadata.lang).toBe("en");
-    expect(metadata.description, slug).toBe(authored.get(slug) ?? "");
+    expect(metadata.description, slug).toBe(summary);
+    if (authored.has(slug)) expect(summary, slug).toBe(authored.get(slug));
     expect(metadata.description).toBe(metadata.socialDescription);
   }
   expect(pageMetadata("docs/", "zh")).toEqual(pageMetadata("docs/getting-started/", "zh"));

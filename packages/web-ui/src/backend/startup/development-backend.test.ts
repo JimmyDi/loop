@@ -18,6 +18,8 @@ test("business worker restarts behind the same proxy without retrying commands",
   const directory = await mkdtemp(join(import.meta.dirname, ".worker-test-"));
   vi.stubEnv("LOOP_DATA_DIR", directory);
   const backend = startDevelopmentBackend();
+  const request = () => new Request("http://localhost/api/workspaces");
+  const starting = backend.handle(request());
   const devices = new RemoteDevices(new DeviceStore(join(directory, "devices.json")));
   await devices.load();
   const origin = "https://example.test";
@@ -43,7 +45,6 @@ test("business worker restarts behind the same proxy without retrying commands",
     fetch("http://127.0.0.1:" + ingress.port + path, {
       headers: { cookie: deviceCookie + "=" + pending.credential },
     });
-  const request = () => new Request("http://localhost/api/workspaces");
   const revokedPrincipal = crypto.randomUUID();
   const voiceRequest = () =>
     new Request("http://localhost/api/voice/calls", {
@@ -57,24 +58,27 @@ test("business worker restarts behind the same proxy without retrying commands",
     expiresAt: Date.now() + 60_000,
   };
   try {
-    expect((await backend.handle(request())).status).toBe(503);
+    expect((await starting).status).toBe(503);
     await vi.waitFor(() => expect(backend.ready()).toBe(true), { timeout: 15_000 });
     expect((await backend.handle(request())).status).toBe(200);
     expect((await remote("/api/workspaces")).status).toBe(200);
     await backend.revokeVoice(revokedPrincipal);
     expect((await backend.handle(voiceRequest(), revokedContext)).status).toBe(401);
     restartingPage = true;
-    backend.restart();
-    const [during] = await vi.waitFor(() => {
-      expect(backend.ready()).toBe(false);
-      // Dispatch before yielding so the proxy observes the same restart state.
-      return Promise.all([
-        backend.handle(
-          new Request("http://localhost/api/sessions", { method: "POST", body: "{}" }),
-        ),
-        backend.revokeVoice(revokedPrincipal),
-      ]);
-    });
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      backend.restart();
+      vi.runOnlyPendingTimers();
+    } finally {
+      vi.useRealTimers();
+    }
+    // Let the queued restart clear the proxy target before processing any worker IPC.
+    await Promise.resolve();
+    expect(backend.ready()).toBe(false);
+    const [during] = await Promise.all([
+      backend.handle(new Request("http://localhost/api/sessions", { method: "POST", body: "{}" })),
+      backend.revokeVoice(revokedPrincipal),
+    ]);
     expect(during.status).toBe(503);
     expect(await during.json()).toEqual({ code: "backend_restarting" });
     const page = await remote("/");

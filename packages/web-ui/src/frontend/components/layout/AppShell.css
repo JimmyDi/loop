@@ -155,8 +155,6 @@
 .sidebar-menu-trigger.action-button { width: 100%; justify-content: flex-start; gap: 10px; padding-inline: 8px; }
 .sidebar-menu-label { display: inline; }
 .sidebar-menu-panel { left: 0; right: 0; bottom: calc(100% + 8px); box-sizing: border-box; width: 100%; }
-.message-timeline { padding-inline: 24px; scrollbar-gutter: auto; }
-.timeline-content { max-width: 860px; }
 .composer-region { width: min(calc(100% - 48px), 860px); }
 .tool-group { font-size: 12px; }
 .tool-group-summary { gap: 6px; }

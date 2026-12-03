@@ -11,6 +11,13 @@ import { HttpError } from "../http/errors";
 import type { SessionRegistry } from "../session-registry";
 
 const parser = new Marked();
+const imagePreviewTypes: Record<string, string> = {
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  gif: "image/gif",
+  webp: "image/webp",
+};
 const previewTypes: Record<string, string> = {
   mp3: "audio/mpeg",
   wav: "audio/wav",
@@ -84,50 +91,61 @@ export const sessionFileRoutes =
     } catch {
       throw new HttpError(404, "file_not_found");
     }
-    let streaming = false;
-    try {
-      const stat = await file.stat();
-      if (!stat.isFile() || stat.size > 512 * 1024 * 1024)
-        throw new HttpError(404, "file_not_found");
-      const type = previewTypes[path.split(".").at(-1)?.toLowerCase() ?? ""];
-      const preview = url.searchParams.get("preview") === "1" && !!type;
-      if (preview && type === "application/pdf") {
-        const signature = Buffer.alloc(5);
-        await file.read(signature, 0, 5, 0);
-        if (signature.toString() !== "%PDF-") throw new HttpError(404, "file_not_found");
-      }
-      const headers = new Headers({
-        "Content-Type": preview ? type! : "application/octet-stream",
-        "Content-Disposition":
-          (preview ? "inline" : "attachment") +
-          "; filename=\"download\"; filename*=UTF-8''" +
-          encodeURIComponent(basename(path.replaceAll("\\", "/"))).replaceAll("'", "%27"),
-        "Cache-Control": "no-store",
-        "X-Content-Type-Options": "nosniff",
-        "Content-Security-Policy":
-          preview && type === "application/pdf"
-            ? "script-src 'none'; base-uri 'none'; form-action 'none'"
-            : "default-src 'none'; sandbox",
-        "Accept-Ranges": "bytes",
-      });
-      const range = request.method === "GET" ? request.headers.get("range") : null;
-      const bounds = range ? byteRange(range, stat.size) : undefined;
-      if (range && !bounds) {
-        headers.set("Content-Range", "bytes */" + stat.size);
-        return new Response(null, { status: 416, headers });
-      }
-      const [start, end] = bounds ?? [0, stat.size - 1];
-      headers.set("Content-Length", String(Math.max(0, end - start + 1)));
-      if (bounds) headers.set("Content-Range", `bytes ${start}-${end}/${stat.size}`);
-      if (request.method === "HEAD" || !stat.size) return new Response(null, { headers });
-      const body = Readable.toWeb(file.createReadStream({ start, end, autoClose: true }));
-      const response = new Response(body as ReadableStream<Uint8Array>, {
-        status: bounds ? 206 : 200,
-        headers,
-      });
-      streaming = true;
-      return response;
-    } finally {
-      if (!streaming) await file.close();
-    }
+    return streamSessionFile(request, file, path, url.searchParams.get("preview") === "1");
   };
+
+export const streamSessionFile = async (
+  request: Request,
+  file: Awaited<ReturnType<typeof open>>,
+  path: string,
+  previewRequested: boolean,
+  allowImages = false,
+): Promise<Response> => {
+  let streaming = false;
+  try {
+    const stat = await file.stat();
+    if (!stat.isFile() || stat.size > 512 * 1024 * 1024) throw new HttpError(404, "file_not_found");
+    const extension = path.split(".").at(-1)?.toLowerCase() ?? "";
+    const type =
+      previewTypes[extension] ?? (allowImages ? imagePreviewTypes[extension] : undefined);
+    const preview = previewRequested && !!type;
+    if (preview && type === "application/pdf") {
+      const signature = Buffer.alloc(5);
+      await file.read(signature, 0, 5, 0);
+      if (signature.toString() !== "%PDF-") throw new HttpError(404, "file_not_found");
+    }
+    const headers = new Headers({
+      "Content-Type": preview ? type! : "application/octet-stream",
+      "Content-Disposition":
+        (preview ? "inline" : "attachment") +
+        "; filename=\"download\"; filename*=UTF-8''" +
+        encodeURIComponent(basename(path.replaceAll("\\", "/"))).replaceAll("'", "%27"),
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+      "Content-Security-Policy":
+        preview && type === "application/pdf"
+          ? "script-src 'none'; base-uri 'none'; form-action 'none'"
+          : "default-src 'none'; sandbox",
+      "Accept-Ranges": "bytes",
+    });
+    const range = request.method === "GET" ? request.headers.get("range") : null;
+    const bounds = range ? byteRange(range, stat.size) : undefined;
+    if (range && !bounds) {
+      headers.set("Content-Range", "bytes */" + stat.size);
+      return new Response(null, { status: 416, headers });
+    }
+    const [start, end] = bounds ?? [0, stat.size - 1];
+    headers.set("Content-Length", String(Math.max(0, end - start + 1)));
+    if (bounds) headers.set("Content-Range", `bytes ${start}-${end}/${stat.size}`);
+    if (request.method === "HEAD" || !stat.size) return new Response(null, { headers });
+    const body = Readable.toWeb(file.createReadStream({ start, end, autoClose: true }));
+    const response = new Response(body as ReadableStream<Uint8Array>, {
+      status: bounds ? 206 : 200,
+      headers,
+    });
+    streaming = true;
+    return response;
+  } finally {
+    if (!streaming) await file.close();
+  }
+};

@@ -47,6 +47,7 @@ test.each([
         text: "",
         images: [],
         files: [],
+        artifacts: [],
         setText: vi.fn(),
         submit: vi.fn(async () => {}),
         submitText: vi.fn(async () => "accepted" as const),

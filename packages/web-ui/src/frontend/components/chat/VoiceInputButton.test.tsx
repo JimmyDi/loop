@@ -59,6 +59,7 @@ test.each([
         text: "Synthetic editable draft",
         images: [],
         files: [],
+        artifacts: [],
         setText: vi.fn(),
         submit: vi.fn(async () => {}),
         submitText: vi.fn(async () => "accepted" as const),

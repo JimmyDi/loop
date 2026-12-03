@@ -3,7 +3,7 @@ import type { KeyboardEvent } from "react";
 
 export const useProjectMenu = (
   point?: { x: number; y: number },
-  align: "left" | "right" = "right",
+  placement: "left" | "right" | "side" = "right",
 ) => {
   const [open, setOpen] = useState(false);
   const [position, setPosition] = useState({ top: 0, left: 0 });
@@ -19,21 +19,29 @@ export const useProjectMenu = (
     const anchor = trigger.current?.getBoundingClientRect();
     const menu = panel.current;
     if (!anchor || !menu) return;
+    const gap = 6;
+    const inset = 8;
+    const maxLeft = window.innerWidth - menu.offsetWidth - inset;
+    const maxTop = window.innerHeight - menu.offsetHeight - inset;
+    let left = point?.x ?? (placement === "left" ? anchor.left : anchor.right - menu.offsetWidth);
+    let top = point?.y ?? anchor.bottom + gap;
+    if (placement === "side" && point?.x === undefined) {
+      const rightSide = anchor.right + gap;
+      const leftSide = anchor.left - gap - menu.offsetWidth;
+      if (rightSide <= maxLeft) {
+        left = rightSide;
+        top = anchor.top;
+      } else if (leftSide >= inset) {
+        left = leftSide;
+        top = anchor.top;
+      }
+    }
     setPosition({
-      top: Math.max(
-        8,
-        Math.min(point?.y ?? anchor.bottom + 6, window.innerHeight - menu.offsetHeight - 8),
-      ),
-      left: Math.max(
-        8,
-        Math.min(
-          point?.x ?? (align === "left" ? anchor.left : anchor.right - menu.offsetWidth),
-          window.innerWidth - menu.offsetWidth - 8,
-        ),
-      ),
+      top: Math.max(inset, Math.min(top, maxTop)),
+      left: Math.max(inset, Math.min(left, maxLeft)),
     });
     (menu.querySelector<HTMLElement>('[role="menuitem"]:not(:disabled)') ?? menu).focus();
-  }, [open, point?.x, point?.y, align]);
+  }, [open, point?.x, point?.y, placement]);
 
   useEffect(() => {
     if (!open) return;

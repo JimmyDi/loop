@@ -18,35 +18,3 @@
 .user-message-skill + .markdown-container {
   margin-top: 6px;
 }
-.user-message .user-images {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  width: fit-content;
-  max-width: 100%;
-  gap: 8px;
-  background: transparent;
-  padding: 0;
-  margin-bottom: 8px;
-}
-.user-images img {
-  display: block;
-  width: 260px;
-  height: 180px;
-  max-width: 100%;
-  object-fit: contain;
-  border-radius: 12px;
-  border: 1px solid var(--line);
-}
-.user-message .user-files {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  align-items: flex-start;
-  width: fit-content;
-  gap: 8px;
-  max-width: 100%;
-  background: transparent;
-  padding: 0;
-  margin-bottom: 8px;
-}

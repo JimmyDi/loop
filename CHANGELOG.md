@@ -6,6 +6,12 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ### Added
 
+- Web and Desktop: attach DOCX and ZIP files from the local composer. Uploaded files retain their original names, are stored in the receiving chat, and can be read by the model on demand.
+
+- Web and Desktop: register requested file deliverables and explicitly delete registered copies in chat through one `artifact` tool. Browse, favorite, preview, reveal, delete, or attach saved files to a new independent chat from Artifacts. Supported image attachments reach vision-capable models as images. Deletion removes the registered copy, refreshes the list, and closes its preview. Coding-agent preserves original filenames in session-owned storage.
+
+- Coding-agent: use `read` to extract DOCX body text and tables, list ZIP contents, read individual UTF-8 or image entries, and return PNG, JPEG, WebP, and GIF images as visual input.
+
 - Website: publish structured data for Loop and its source code on the homepage, and include the site name and page language in social sharing metadata.
 
 - npm package: add discovery keywords for Loop's coding agent, CLI, TypeScript SDK, and MCP support.
@@ -26,7 +32,13 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 - Web and Desktop: show or hide a draft credential with an eye button in model API key, MCP environment value and MCP HTTP header fields. Credentials are masked by default.
 
+### Changed
+
+- Web and Desktop: use an archive box icon for Artifacts and add a back button, a fixed-width file-type filter with dark-mode hover highlighting, search, and a My favorites switch that starts off and uses the same gray and blue palette as Settings switches. Source chat rows are borderless with a transparent default background and match artifact rows in height and hover background. Filenames are indented beneath their chat, with file-type icons and a borderless add-to-chat button. Columns start with a narrower Name column and remember width adjustments locally. The row actions button sits next to the last visible data column. Its menu opens to the right when space permits and uses the same compact icon rows and keyboard navigation as other Loop menus. Previews open in the shared resizable side panel with tabs, and the Artifacts filters sit below the title bar on macOS. The composer shows attachments as compact cards with file-type icons and filenames.
+
 ### Fixed
+
+- Web and Desktop: display sent images, text files, and Artifacts as compact attachment cards matching the composer. Image and text previews expand from their cards, and Artifact cards link to the receiving chat's saved copy.
 
 - Website: use authored English search and social descriptions for documentation, reuse them across releases for unchanged pages, and report pages that need review. Declare the document language as English and use Getting Started as the canonical URL for the Docs landing page.
 

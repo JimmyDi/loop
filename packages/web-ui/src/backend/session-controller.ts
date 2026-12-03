@@ -11,6 +11,7 @@ import { sessionModel, settledSnapshot } from "./session-model";
 import { type PromptImage, promptContent } from "../shared/prompt-images";
 import type { PromptFile } from "../shared/prompt-files";
 import type { PromptForm } from "../shared/prompt-form";
+import type { ArtifactAttachment } from "../shared/artifacts";
 
 export class SessionController {
   readonly createdAt = new Date().toISOString();
@@ -49,7 +50,6 @@ export class SessionController {
       !!this.session.state.pendingApprovals?.length
     );
   }
-
   prompt(
     requestId: string,
     text: string,
@@ -58,8 +58,9 @@ export class SessionController {
     skills: string[] = [],
     steering = false,
     form?: PromptForm,
+    artifacts?: ArtifactAttachment[],
   ): string {
-    const content = structuredClone(promptContent(text, images, files, form));
+    const content = structuredClone(promptContent(text, images, files, form, artifacts));
     const signature = createHash("sha256")
       .update(JSON.stringify({ content, skills, steering }))
       .digest("hex");
@@ -195,7 +196,6 @@ export class SessionController {
     this.snapshot = settledSnapshot(this.session, this.snapshot);
     this.events.publish({ type: "session.state", snapshot: this.snapshot });
   }
-
   private onEvent(event: SessionEvent): void {
     if (event.type === "queue_changed") {
       const state = this.session.state;

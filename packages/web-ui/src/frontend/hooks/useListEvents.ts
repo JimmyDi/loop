@@ -24,6 +24,7 @@ export const useListEvents = (): void => {
       refreshing = true;
       const keys: (string | null)[][] = [];
       if (reset || projects.size) keys.push(["archived-chats"]);
+      if (reset || projects.size || projectList) keys.push(["artifacts"]);
       if (reset || schedules)
         keys.push(["schedules"], ["schedule-runs"], ["schedule-run-progress"]);
       if (reset || projectList) keys.push(["projects"]);

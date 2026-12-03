@@ -9,7 +9,12 @@ export const assertProjectIdle = (
 };
 
 export const closeSessions = async (sessions: Iterable<SessionController>): Promise<void> => {
-  const results = await Promise.allSettled([...sessions].map((item) => item.close()));
+  const results = await Promise.allSettled(
+    [...sessions].map(async (item) => {
+      await item.close();
+      await item.session.sessionManager.discardDraftUploads();
+    }),
+  );
   const failures = results.filter((item) => item.status === "rejected");
   if (failures.length)
     throw new AggregateError(

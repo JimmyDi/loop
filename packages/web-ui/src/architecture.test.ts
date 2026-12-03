@@ -20,7 +20,7 @@ const compositionOwners: Record<string, { style?: string; test?: string }> = {
   "chat/FullAccessDialog": { test: "chat/SessionPermissions" },
   "chat/MessageFooter": { test: "chat/AssistantMessage" },
   "chat/PermissionIcon": { style: "chat/SessionPermissions", test: "chat/SessionPermissions" },
-  "chat/TextFileAttachment": { test: "chat/ComposerAttachments" },
+  "chat/TextFileAttachment": { test: "chat/UserMessage" },
   "chat/ToolActionIcon": { test: "chat/ToolCard" },
 };
 // Session orchestration has a separate limit; other implementation files stay at 200 lines.

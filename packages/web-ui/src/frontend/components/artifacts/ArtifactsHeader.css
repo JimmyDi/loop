@@ -1,0 +1,21 @@
+.artifacts-header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--desktop-titlebar-height, 44px);
+  padding: 4px 12px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface-header);
+  box-sizing: border-box;
+}
+.artifacts-header h1 { margin: 0; font-size: 13px; font-weight: 500; line-height: 22px; }
+.artifacts-page button.artifacts-back { width: 34px; height: 34px; padding: 0; border: 0; background: transparent; }
+.artifacts-page button.artifacts-back:hover { background: var(--surface-hover); }
+.artifacts-back svg { width: 18px; height: 18px; }
+.app-shell[data-sidebar-collapsed="true"] .artifacts-header { padding-inline-start: 44px; }
+@media (pointer: coarse) { .artifacts-page button.artifacts-back { width: 44px; height: 44px; } }
+@media (max-width: 767px) {
+  .chat-panel-workspace[data-panel="true"] > .artifacts-header .session-header-panel-tabs { left: 52px; }
+  .app-shell[data-sidebar-collapsed="true"] .chat-panel-workspace[data-panel="true"] > .artifacts-header .session-header-panel-tabs { left: 92px; }
+}

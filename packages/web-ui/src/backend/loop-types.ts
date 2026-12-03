@@ -1,4 +1,5 @@
 import type { AgentSession } from "@loop/coding-agent";
+import type { ArtifactGroup } from "../shared/artifacts";
 
 import type {
   ModelChoice,
@@ -54,6 +55,7 @@ export type LoopBridge = {
   standaloneProject?(): Promise<Project>;
   models(): Promise<ModelChoice[]>;
   list(project: Project): Promise<SessionSummary[]>;
+  artifacts?(project: Project): Promise<ArtifactGroup[]>;
   archive(project: Project, ids: string[], archived: boolean): Promise<void>;
   deleteSessions(project: Project, ids: string[], archivedOnly: boolean): Promise<void>;
   load(project: Project, id?: string, permission?: PermissionPreset): Promise<SessionPort>;

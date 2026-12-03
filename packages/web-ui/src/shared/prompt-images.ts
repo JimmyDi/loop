@@ -4,8 +4,12 @@ import type { PromptFile } from "./prompt-files";
 
 import { formContent } from "./prompt-form";
 import type { PromptForm } from "./prompt-form";
+import { artifactContent } from "./artifacts";
+import type { ArtifactAttachment } from "./artifacts";
 
-export type PromptImage = Extract<Exclude<PromptContent, string>[number], { type: "image" }>;
+export type PromptImage = Extract<Exclude<PromptContent, string>[number], { type: "image" }> & {
+  name?: string;
+};
 
 export const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"];
 export const MAX_IMAGES = 4;
@@ -37,12 +41,14 @@ export const promptContent = (
   images: PromptImage[] = [],
   files: PromptFile[] = [],
   form?: PromptForm,
+  artifacts: ArtifactAttachment[] = [],
 ): PromptContent =>
-  images.length || files.length || form
+  images.length || files.length || form || artifacts.length
     ? [
         ...(text ? [{ type: "text" as const, text }] : []),
         ...(form ? [{ type: "text" as const, text: formContent(form) }] : []),
-        ...images,
+        ...images.map(({ name: _name, ...image }) => image),
         ...files.map((file) => ({ type: "text" as const, text: fileContent(file) })),
+        ...artifacts.map((file) => ({ type: "text" as const, text: artifactContent(file) })),
       ]
     : text;

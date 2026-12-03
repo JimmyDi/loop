@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { Window } from "happy-dom";
 
 import { i18n } from "../../i18n/setup";
-import { ComposerAttachments } from "./ComposerAttachments";
+import { ChatAttachments } from "./ChatAttachments";
 
 test("attachments preview images, allow removal and disable interaction while sending", async () => {
   const window = new Window();
@@ -10,25 +10,41 @@ test("attachments preview images, allow removal and disable interaction while se
   Object.assign(globalThis, { window, document: window.document });
   const { render, fireEvent, cleanup } = await import("@testing-library/react/pure");
   const language = i18n.language;
-  const images = [{ type: "image" as const, mimeType: "image/png", data: "AAAA" }];
+  const images = [
+    { type: "image" as const, mimeType: "image/png", data: "AAAA", name: "cover.png" },
+  ];
   let removed = -1;
   let removedFile = -1;
+  let removedArtifact = -1;
   const files = [{ name: "example.ts", text: "<script>example</script>" }];
   try {
     await i18n.changeLanguage("en");
     const view = render(
-      <ComposerAttachments
+      <ChatAttachments
         images={images}
         files={files}
-        removeFile={(index) => {
-          removedFile = index;
-        }}
-        disabled={false}
-        remove={(index) => {
-          removed = index;
+        artifacts={[{ sessionId: "source", artifactId: "quiz", name: "quiz.pdf" }]}
+        draft={{
+          remove: (index) => {
+            removed = index;
+          },
+          removeFile: (index) => {
+            removedFile = index;
+          },
+          removeArtifact: (index) => {
+            removedArtifact = index;
+          },
         }}
       />,
     );
+    expect(view.getByTitle("cover.png").textContent).toBe("cover.png");
+    fireEvent.click(view.getByTitle("cover.png"));
+    expect(view.getByRole("link", { name: "quiz.pdf" }).className).toBe("chat-attachment-label");
+    expect(
+      view.getByRole("link", { name: "quiz.pdf" }).querySelector("svg")?.getAttribute("data-type"),
+    ).toBe("pdf");
+    fireEvent.click(view.getByRole("button", { name: "Remove file quiz.pdf" }));
+    expect(removedArtifact).toBe(0);
     expect(view.getByRole("img", { name: "Image attachment 1" }).getAttribute("src")).toBe(
       "data:image/png;base64,AAAA",
     );
@@ -40,12 +56,11 @@ test("attachments preview images, allow removal and disable interaction while se
     fireEvent.click(view.getByRole("button", { name: "Remove file example.ts" }));
     expect(removedFile).toBe(0);
     view.rerender(
-      <ComposerAttachments
+      <ChatAttachments
         images={images}
         files={files}
-        removeFile={() => {}}
+        draft={{ remove: () => {}, removeFile: () => {}, removeArtifact: () => {} }}
         disabled
-        remove={() => {}}
       />,
     );
     expect(
@@ -54,15 +69,7 @@ test("attachments preview images, allow removal and disable interaction while se
     expect(
       (view.getByRole("button", { name: "Remove file example.ts" }) as HTMLButtonElement).disabled,
     ).toBe(true);
-    view.rerender(
-      <ComposerAttachments
-        images={[]}
-        files={[]}
-        removeFile={() => {}}
-        disabled={false}
-        remove={() => {}}
-      />,
-    );
+    view.rerender(<ChatAttachments images={[]} files={[]} />);
     expect(view.container.firstChild).toBeNull();
   } finally {
     cleanup();

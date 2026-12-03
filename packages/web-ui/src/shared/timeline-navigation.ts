@@ -2,6 +2,7 @@ import type { Message } from "./protocol";
 import { messageText } from "./message-text";
 import { assistantTextPhase } from "./assistant-text-phase";
 import { readFileContent } from "./prompt-files";
+import { readArtifactContent } from "./artifacts";
 
 export type TimelinePreview = { index: number; user: string; reply: string };
 
@@ -13,7 +14,11 @@ export const timelinePreviews = (messages: readonly Message[], offset = 0): Time
       const content =
         typeof message.content === "string"
           ? message.content
-          : message.content.filter((part) => part.type !== "text" || !readFileContent(part.text));
+          : message.content.filter(
+              (part) =>
+                part.type !== "text" ||
+                (!readFileContent(part.text) && !readArtifactContent(part.text)),
+            );
       previews.push({
         index: index + offset,
         user: messageText({ ...message, content }).slice(0, 400),

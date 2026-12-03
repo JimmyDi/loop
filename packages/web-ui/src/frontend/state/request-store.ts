@@ -8,6 +8,8 @@ import type { PromptFile } from "../../shared/prompt-files";
 
 import { validPromptForm } from "../../shared/prompt-form";
 import type { PromptForm } from "../../shared/prompt-form";
+import { validArtifactRefs } from "../../shared/artifacts";
+import type { ArtifactRef } from "../../shared/artifacts";
 
 export type PendingRequest = {
   requestId: string;
@@ -15,6 +17,7 @@ export type PendingRequest = {
   streamId: string;
   images?: PromptImage[];
   files?: PromptFile[];
+  artifacts?: ArtifactRef[];
   form?: PromptForm;
   skills?: string[];
   steering?: boolean;
@@ -42,6 +45,7 @@ const pending = Object.fromEntries(
       (value.preserveDraft === undefined || typeof value.preserveDraft === "boolean") &&
       (value.images === undefined || validImages(value.images)) &&
       (value.files === undefined || validTextFiles(value.files)) &&
+      (value.artifacts === undefined || validArtifactRefs(value.artifacts)) &&
       (value.form === undefined || validPromptForm(value.form)) &&
       (value.skills === undefined ||
         (Array.isArray(value.skills) &&

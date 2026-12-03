@@ -22,7 +22,7 @@ test("attachment reads preserve drafts, reject invalid files and exclude duplica
       await Promise.all([result.current.add([file]), result.current.add([file])]);
     });
     expect(useWorkspace.getState().images.test).toEqual([
-      { type: "image", mimeType: "image/png", data: "aW1hZ2U=" },
+      { type: "image", name: "test.png", mimeType: "image/png", data: "aW1hZ2U=" },
     ]);
     expect(useWorkspace.getState().drafts.test).toBe("Keep");
     await act(() => result.current.add([new File(["bad"], "bad.svg", { type: "image/svg+xml" })]));
@@ -102,6 +102,54 @@ test("mixed selections are atomic and text reads remain owned by the starting se
   } finally {
     cleanup();
     useWorkspace.setState(workspace, true);
+    Object.assign(globalThis, previous);
+    await window.happyDOM.close();
+  }
+});
+
+test("uploads DOCX and ZIP bytes and keeps the returned references as draft cards", async () => {
+  const window = new Window();
+  const previous = {
+    window: globalThis.window,
+    document: globalThis.document,
+    fetch: globalThis.fetch,
+  };
+  const workspace = useWorkspace.getState();
+  const files = [new File(["first"], "report.docx"), new File(["second"], "source.zip")];
+  const refs = files.map(({ name }, index) => ({
+    sessionId: "test",
+    artifactId: "fixture-" + index,
+    name,
+    uploaded: true as const,
+  }));
+  const requests: { url: string; body: BodyInit | null | undefined }[] = [];
+  Object.assign(globalThis, {
+    window,
+    document: window.document,
+    fetch: async (url: string, init?: RequestInit) => {
+      requests.push({ url, body: init?.body });
+      return Response.json(refs[requests.length - 1], { status: 201 });
+    },
+  });
+  const { renderHook, act, cleanup } = await import("@testing-library/react/pure");
+  try {
+    useWorkspace.setState({ images: {}, files: {}, artifactAttachments: {} });
+    const { result } = renderHook(() => useComposerAttachments("test"));
+    await act(() => result.current.add(files));
+    expect(requests).toEqual(
+      files.map((file) => ({
+        url: "/api/sessions/test/attachment-uploads?name=" + file.name,
+        body: file,
+      })),
+    );
+    expect(result.current.error).toBeUndefined();
+    expect(useWorkspace.getState().artifactAttachments.test).toEqual(refs);
+    expect(useWorkspace.getState().files.test).toEqual([]);
+    act(() => result.current.removeArtifact(0));
+    expect(useWorkspace.getState().artifactAttachments.test).toEqual([refs[1]]);
+  } finally {
+    cleanup();
+    useWorkspace.setState(workspace);
     Object.assign(globalThis, previous);
     await window.happyDOM.close();
   }

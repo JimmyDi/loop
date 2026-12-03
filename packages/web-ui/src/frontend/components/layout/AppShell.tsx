@@ -19,13 +19,17 @@ const AutomationPage = lazy(() =>
   import("../automation/AutomationPage").then((module) => ({ default: module.AutomationPage })),
 );
 
+const ArtifactsPage = lazy(() =>
+  import("../artifacts/ArtifactsPage").then((module) => ({ default: module.ArtifactsPage })),
+);
+
 const SettingsPanel = lazy(() =>
   import("../settings/SettingsPanel").then((module) => ({ default: module.SettingsPanel })),
 );
 
 export const AppShell = () => {
   const { t } = useTranslation();
-  const { active, automation, sidebar, toggleSidebar } = useWorkspace();
+  const { active, automation, artifactsOpen, sidebar, toggleSidebar } = useWorkspace();
   const resize = useSidebarWidth();
   const settings = useSettings();
 
@@ -110,7 +114,11 @@ export const AppShell = () => {
           />
           <div className="app-shell-content" ref={content}>
             <PwaStatus />
-            {automation ? (
+            {artifactsOpen ? (
+              <Suspense fallback={<p role="status">{t("loading")}</p>}>
+                <ArtifactsPage />
+              </Suspense>
+            ) : automation ? (
               <Suspense fallback={<p role="status">{t("loading")}</p>}>
                 <AutomationPage />
               </Suspense>

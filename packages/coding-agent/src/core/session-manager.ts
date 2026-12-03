@@ -5,7 +5,7 @@ import { realpathSync } from "node:fs";
 import { readFile, readdir, stat } from "node:fs/promises";
 import type { Message } from "@earendil-works/pi-ai";
 
-import { getSessionDir } from "../config";
+import { getAgentDir, getSessionDir } from "../config";
 import {
   readSessionFiles,
   writeSessionFiles,
@@ -17,6 +17,19 @@ import { isModelEffort } from "./models/model-effort";
 import { fallbackTitle, titleInputs, validTitle } from "./titles/title-text";
 import type { SessionTitle } from "./titles/types";
 import type { ModelSelection, SessionData, SessionHeader, SessionInfo } from "./types/storage";
+import {
+  resolveArtifact,
+  stageArtifactRemoval,
+  stageArtifacts,
+  validateArtifacts,
+} from "./artifacts/session-artifacts";
+import {
+  discardUploadedAttachments,
+  findArtifactAttachment,
+  saveArtifactAttachment,
+  saveUploadedAttachment,
+} from "./artifacts/attachment-files";
+import type { SessionArtifact } from "./artifacts/session-artifacts";
 import { validateBookmarks } from "./session-bookmarks";
 import { DEFAULT_PERMISSION_PRESET, isPermissionPreset } from "./permissions/types";
 import type { PermissionPreset } from "./permissions/types";
@@ -168,6 +181,7 @@ export class SessionManager {
       throw new Error("Invalid session metadata");
 
     if (header.planning !== undefined) validatePlanning(header.planning);
+    validateArtifacts(header.artifacts);
 
     if (!(await stat(header.cwd)).isDirectory()) throw new Error("Session cwd is not a directory");
 
@@ -366,6 +380,114 @@ export class SessionManager {
 
   getSystemPromptCheckpoints(): SystemPromptCheckpoint[] {
     return structuredClone((this.pending ?? this.data).header.systemPromptCheckpoints ?? []);
+  }
+
+  registerArtifacts(
+    paths: string[],
+    protectedRoots: readonly string[] = [],
+  ): Promise<SessionArtifact[]> {
+    return this.serialize(async () => {
+      if (!this.sessionFile) throw new Error("Artifacts require a disk-backed session");
+      if (this.pending) throw new Error("Pending session save; call flush first");
+      const staged = await stageArtifacts(this.sessionFile, this.getCwd(), paths, [
+        getAgentDir(),
+        ...protectedRoots,
+      ]);
+      try {
+        await this.saveArtifacts([...(this.data.header.artifacts ?? []), ...staged.artifacts]);
+        return structuredClone(staged.artifacts);
+      } catch (error) {
+        await staged.discard();
+        throw error;
+      }
+    });
+  }
+
+  favoriteArtifact(id: string, favorite: boolean): Promise<SessionArtifact | undefined> {
+    return this.serialize(async () => {
+      const artifacts = structuredClone(this.data.header.artifacts ?? []);
+      const artifact = artifacts.find((item) => item.id === id);
+      if (!artifact) return;
+      if (favorite) artifact.favoritedAt ??= new Date().toISOString();
+      else delete artifact.favoritedAt;
+      await this.saveArtifacts(artifacts);
+      return artifact;
+    });
+  }
+
+  artifactFile(id: string): Promise<string> | undefined {
+    const artifact = this.data.header.artifacts?.find((item) => item.id === id);
+    if (artifact && this.sessionFile) return resolveArtifact(this.sessionFile, artifact);
+  }
+
+  deleteArtifact(id: string): Promise<boolean> {
+    return this.serialize(async () => {
+      const artifacts = this.data.header.artifacts ?? [];
+      const artifact = artifacts.find((item) => item.id === id);
+      if (!artifact || !this.sessionFile) return false;
+      const staged = await stageArtifactRemoval(this.sessionFile, artifact);
+      try {
+        await this.saveArtifacts(artifacts.filter((item) => item.id !== id));
+      } catch (error) {
+        await staged?.restore();
+        throw error;
+      }
+      // Metadata is committed. A failed unlink can only leave the hidden staging file.
+      await staged?.discard().catch(() => undefined);
+      return true;
+    });
+  }
+
+  async copyArtifactAttachment(source: SessionManager, id: string) {
+    if (!this.sessionFile) throw new Error("Attachments require a disk-backed session");
+    const artifact = source.data.header.artifacts?.find((item) => item.id === id);
+    const path = await source.artifactFile(id)?.catch(() => undefined);
+    if (!artifact || !path) return;
+    return saveArtifactAttachment(this.sessionFile, source.getSessionId(), id, {
+      name: artifact.name,
+      path,
+    });
+  }
+
+  async findArtifactAttachment(sourceId: string, id: string) {
+    if (this.sessionFile) return findArtifactAttachment(this.sessionFile, sourceId, id);
+  }
+
+  async saveUploadedAttachment(
+    name: string,
+    bytes: AsyncIterable<Uint8Array>,
+    signal: AbortSignal,
+  ) {
+    if (!this.sessionFile) throw new Error("Attachments require a disk-backed session");
+    const id = crypto.randomUUID();
+    const saved = await saveUploadedAttachment(
+      this.sessionFile,
+      this.getSessionId(),
+      id,
+      name,
+      bytes,
+      signal,
+    );
+    return { id, ...saved };
+  }
+
+  async copyUploadedAttachment(source: SessionManager, id: string, name: string) {
+    if (!this.sessionFile) throw new Error("Attachments require a disk-backed session");
+    const file = await source.findArtifactAttachment(source.getSessionId(), id);
+    if (file?.name !== name) return;
+    return saveArtifactAttachment(this.sessionFile, this.getSessionId(), id, file);
+  }
+
+  async discardDraftUploads(): Promise<void> {
+    if (this.draft && !this.pending && this.sessionFile)
+      await discardUploadedAttachments(this.sessionFile, this.getSessionId());
+  }
+
+  private async saveArtifacts(artifacts: SessionArtifact[]): Promise<void> {
+    const next = { ...this.data, header: { ...this.data.header, artifacts } };
+    await this.write(next);
+    this.data = next;
+    if (this.pending) this.pending.header.artifacts = artifacts;
   }
 
   getHeader(): SessionHeader {

@@ -7,6 +7,8 @@ import { projectRoutes } from "./routes/projects";
 import { sessionRoutes } from "./routes/sessions";
 import { sessionImageRoutes } from "./routes/session-images";
 import { sessionFileRoutes } from "./routes/session-files";
+import { artifactRoutes } from "./routes/artifacts";
+import { attachmentUploadRoutes } from "./routes/attachment-uploads";
 import { providerRoutes } from "./routes/providers";
 import { generalSettingsRoutes } from "./routes/settings";
 import type { WebSettings } from "./settings/web-settings";
@@ -35,6 +37,8 @@ export const createBusinessRouter = (
     projectRoutes(registry),
     sessionImageRoutes(registry),
     sessionFileRoutes(registry),
+    artifactRoutes(registry),
+    attachmentUploadRoutes(registry),
     sessionRoutes(registry),
   ];
   const handle: BusinessHandler = async (request, context = localContext): Promise<Response> => {

@@ -10,6 +10,7 @@ import { renderSystemPromptSection } from "../system-prompt";
 import { buildCapabilityPrompt } from "../capability-prompt";
 import { createSkillTool } from "../skills/skill-tool";
 import { createCodemodeTool } from "../codemode/tool";
+import { isBuiltinReadTool } from "../tools/read";
 
 import { createUserInputTool } from "../user-input/user-input-tool";
 
@@ -29,7 +30,19 @@ export const buildSessionModelContext = (
     createUserInputTool(options.userInputService),
     ...(planning.mode === "plan" ? (options.planner?.tools() ?? []) : options.tools),
     ...(options.skillManager ? [createSkillTool(options.skillManager, cwd)] : []),
-  ];
+  ].map((tool) =>
+    !isBuiltinReadTool(tool) || model.input.includes("image")
+      ? tool
+      : {
+          ...tool,
+          execute: async (args: Record<string, unknown>, signal: AbortSignal) => {
+            const result = await tool.execute(args, signal);
+            if (result.some((part) => part.type === "image"))
+              throw new Error("The current model does not support visual input for images");
+            return result;
+          },
+        },
+  );
   const scriptTools = planning.mode === "plan" ? [] : (options.codemodeTools ?? []);
   const hasCodemode = Boolean(scriptTools.length || mcp?.tools.length);
   if (hasCodemode && ordinaryTools.some((tool) => tool.name === "codemode"))

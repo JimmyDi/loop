@@ -1,6 +1,5 @@
 import { memo } from "react";
 import type { Ref } from "react";
-import { useTranslation } from "react-i18next";
 
 import type { Message } from "../../../shared/protocol";
 import type { LoadedSkill } from "../../../shared/skills";
@@ -8,9 +7,8 @@ import { queuedContent } from "../../../shared/queued-content";
 import { IMAGE_TYPES } from "../../../shared/prompt-images";
 import { copySkillMessage } from "../../lib/skill-clipboard";
 import { MarkdownText } from "./MarkdownText";
-import { MessageThumbnail } from "./MessageThumbnail";
 import { MessageFooter } from "./MessageFooter";
-import { TextFileAttachment } from "./TextFileAttachment";
+import { ChatAttachments } from "./ChatAttachments";
 import { UserMessageSkill } from "./UserMessageSkill";
 import "./UserMessage.css";
 
@@ -18,41 +16,22 @@ const UserMessageView = ({
   message,
   skills = [],
   workspaceId,
+  sessionId,
   ref,
 }: {
   message: Extract<Message, { role: "user" }>;
   skills?: Pick<LoadedSkill, "id" | "name" | "description">[];
   workspaceId?: string;
+  sessionId?: string;
   ref?: Ref<HTMLElement>;
 }) => {
-  const { text, files, images: attachedImages } = queuedContent(message.content);
-  const { t } = useTranslation();
+  const { text, files, artifacts, images: attachedImages } = queuedContent(message.content);
   const copied = copySkillMessage(text, skills);
   const images = attachedImages.filter((part) => IMAGE_TYPES.includes(part.mimeType));
 
   return (
     <article className="user-message" ref={ref}>
-      {images.length > 0 && (
-        <div className="user-images">
-          {images.map(
-            (image, index) =>
-              image.type === "image" && (
-                <MessageThumbnail
-                  key={index}
-                  src={"data:" + image.mimeType + ";base64," + image.data}
-                  alt={t("imageAttachment", { index: index + 1 })}
-                />
-              ),
-          )}
-        </div>
-      )}
-      {files.length > 0 && (
-        <div className="user-files">
-          {files.map((file, index) => (
-            <TextFileAttachment key={index} file={file} variant="pill" />
-          ))}
-        </div>
-      )}
+      <ChatAttachments images={images} files={files} artifacts={artifacts} sessionId={sessionId} />
       {(text || skills.length > 0) && (
         <div className="user-message-text">
           {skills.map((skill) => (

@@ -1,0 +1,3 @@
+.artifact-delete-dialog { width: min(440px, calc(100vw - 32px)); padding: 20px; }
+.artifact-delete-dialog p { overflow-wrap: anywhere; }
+.artifact-delete-dialog footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }

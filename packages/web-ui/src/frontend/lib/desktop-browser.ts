@@ -1,8 +1,10 @@
 import type { MouseEvent } from "react";
+import type { ArtifactRef } from "../../shared/artifacts";
 
 export type WorkspaceTabContent =
   | { kind: "plan"; planId: string }
-  | { kind: "browser"; url: string };
+  | { kind: "browser"; url: string }
+  | { kind: "artifact"; ref: ArtifactRef };
 
 type Bounds = { x: number; y: number; width: number; height: number };
 export type BrowserRequest =

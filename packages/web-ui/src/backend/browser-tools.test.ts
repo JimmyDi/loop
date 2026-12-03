@@ -4,6 +4,7 @@ import { join } from "node:path";
 import type { ApprovalResult, PermissionTool } from "@loop/coding-agent";
 import { expect, test, vi } from "vitest";
 
+import { browserObservationBudgetMs } from "./browser-observation";
 import { createBrowserTool } from "./browser-tools";
 import type { BrowserTransport } from "./browser-transport";
 
@@ -258,6 +259,33 @@ test("recovers a read interrupted by navigation without asking for approval agai
   expect(requestApproval).toHaveBeenCalledOnce();
 });
 
+test("waits through a slow initial navigation before trying a snapshot", async () => {
+  const { transport, requestApproval, tool } = setup("allowed-once");
+  let now = 0;
+  const clock = vi.spyOn(performance, "now").mockImplementation(() => now);
+  try {
+    transport.mockImplementationOnce(async () => {
+      now += 6_000;
+      throw new Error("Browser page is not ready");
+    });
+    transport.mockResolvedValueOnce(target);
+    transport.mockRejectedValueOnce(new Error("Browser operation timed out"));
+    transport.mockResolvedValueOnce({ text: "Ready" });
+    await expect(
+      tool.execute({ action: "snapshot" }, new AbortController().signal),
+    ).resolves.toEqual([{ type: "text", text: '{"text":"Ready"}' }]);
+    expect(transport.mock.calls.map(([request]) => request.operation)).toEqual([
+      "inspect",
+      "inspect",
+      "snapshot",
+      "snapshot",
+    ]);
+    expect(requestApproval).toHaveBeenCalledOnce();
+  } finally {
+    clock.mockRestore();
+  }
+});
+
 test.each([{}, { wait: false }])(
   "find returns no matches without waiting (%j)",
   async (options) => {
@@ -358,13 +386,16 @@ test("shares observation budget across inspect and read while excluding approval
       return approve(...args);
     });
     transport.mockImplementationOnce(async () => {
-      now += 4_000;
+      now += browserObservationBudgetMs - 1_000;
       return { controls: [] };
     });
     await expect(
       tool.execute({ action: "snapshot" }, new AbortController().signal),
     ).rejects.toThrow("Timed out waiting for the browser page");
-    expect(transport.mock.calls.map(([request]) => request.timeoutMs)).toEqual([5_000, 4_000]);
+    expect(transport.mock.calls.map(([request]) => request.timeoutMs)).toEqual([
+      browserObservationBudgetMs,
+      browserObservationBudgetMs - 1_000,
+    ]);
   } finally {
     clock.mockRestore();
   }

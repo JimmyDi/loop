@@ -50,7 +50,7 @@ Use `typeText` with a fresh fillable `ref` and a non-empty `value` to type plain
 
 After a known action, the agent can await a verification read in the same Codemode script, then return only the fields needed by the model. The model uses the user’s goal and observed state to choose the next action when the page presents an unexpected or ambiguous state. It repeats this sequence until it can verify the outcome or explain what blocked progress.
 
-Each `snapshot`, `find`, or `query` call uses a five-second budget across tab inspection, page reads, and retries during navigation. Time spent waiting for approval is excluded. Reads stay on the approved tab and origin. Once the page is readable, `find` returns zero matches immediately when `wait` is omitted or `false`. With `wait: true`, control lookups repeat at progressively longer intervals within the same budget. For asynchronous updates, pass `waitForText` to `snapshot` with expected visible text.
+Each `snapshot`, `find`, or `query` call uses a 12-second budget across tab inspection, page reads, and retries. A newly opened tab can be inspected after the WebView commits its first navigation. Time spent waiting for approval is excluded. Reads stay on the approved tab and origin. Once the page is readable, `find` returns zero matches immediately when `wait` is omitted or `false`. With `wait: true`, control lookups repeat at progressively longer intervals within the same budget. For asynchronous updates, pass `waitForText` to `snapshot` with expected visible text.
 
 Codemode lists `browser` by name. Call `describeTool("browser")` for its full instructions and argument schema.
 

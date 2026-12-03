@@ -44,7 +44,7 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 - Website: use authored English search and social descriptions for documentation, reuse them across releases for unchanged pages, and report pages that need review. Declare the document language as English and use Getting Started as the canonical URL for the Docs landing page.
 
-- Desktop: reduce repeated work when waiting for browser controls, apply one timeout budget to page inspection and reads, and load detailed browser instructions only when requested.
+- Desktop: wait for a new browser tab to commit its first navigation before reading it, and give slow pages up to 12 seconds per read. Control lookups share that budget, and detailed browser instructions load on request.
 
 - Desktop: find visible, custom browser controls by text, including tabs and pointer-styled controls, without requiring a button role.
 

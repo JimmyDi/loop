@@ -2,7 +2,7 @@ import { setTimeout as delay } from "node:timers/promises";
 
 import type { BrowserTransport } from "./browser-transport";
 
-export const browserObservationBudgetMs = 5_000;
+export const browserObservationBudgetMs = 12_000;
 const pollIntervalMs = 200;
 const maxControlPollIntervalMs = 1_000;
 
@@ -10,6 +10,8 @@ const transientErrors = new Set([
   "Browser address is unavailable",
   "Browser page is not ready",
   "Browser operation was interrupted",
+  "Browser operation timed out",
+  "Desktop browser did not respond",
   "Browser page changed",
 ]);
 

@@ -88,8 +88,10 @@ pub fn close_tabs(window: &tauri::Window) {
         .into_iter()
         .filter(|tab| tab.label().starts_with("browser-"))
     {
-        window.state::<BrowserTargets>().hide(tab.label());
+        let targets = window.state::<BrowserTargets>();
+        targets.hide(tab.label());
         if tab.close().is_ok() {
+            targets.forget(tab.label());
             window
                 .state::<BrowserTitles>()
                 .0
@@ -137,6 +139,11 @@ pub async fn browser_tab(
                     .devtools(false)
                     .disable_drag_drop_handler()
                     .on_navigation(allowed)
+                    .on_page_load(|view, payload| {
+                        if matches!(payload.event(), tauri::webview::PageLoadEvent::Started) {
+                            view.state::<BrowserTargets>().committed(view.label());
+                        }
+                    })
                     .on_document_title_changed(move |view, title| {
                         let title = title.split_whitespace().collect::<Vec<_>>().join(" ");
                         title_store
@@ -155,10 +162,15 @@ pub async fn browser_tab(
                 #[cfg(target_os = "windows")]
                 let builder = builder
                     .data_directory(app.path().app_data_dir().map_err(native)?.join("browser"));
-                webview
+                let targets = app.state::<BrowserTargets>();
+                targets.creating(&label);
+                if let Err(error) = webview
                     .window()
                     .add_child(builder, bounds.position, bounds.size)
-                    .map_err(native)?;
+                {
+                    targets.forget(&label);
+                    return Err(native(error));
+                }
             }
             if let Some(session) = session {
                 app.state::<BrowserTargets>().show(&label, session);
@@ -173,8 +185,10 @@ pub async fn browser_tab(
                         tab.hide().map_err(native)?;
                     }
                     Request::Close => {
-                        app.state::<BrowserTargets>().hide(&label);
+                        let targets = app.state::<BrowserTargets>();
+                        targets.hide(&label);
                         tab.close().map_err(native)?;
+                        targets.forget(&label);
                         titles.0.lock().unwrap().remove(&label);
                     }
                     Request::Title => return Ok(titles.0.lock().unwrap().get(&label).cloned()),

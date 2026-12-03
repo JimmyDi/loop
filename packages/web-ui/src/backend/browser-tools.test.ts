@@ -49,42 +49,50 @@ const setup = (outcome: "allowed-once" | "rejected") => {
   return { transport, requestApproval, tool: { ...tool, execute } };
 };
 
-test("an authorized fill binds the inspected tab, page, and control", async () => {
-  const { transport, requestApproval, tool } = setup("allowed-once");
-  const signal = new AbortController().signal;
-  await expect(tool.execute({ action: "fill", ref, value: "demo" }, signal)).resolves.toEqual([
-    { type: "text", text: '{"performed":"fill"}' },
-  ]);
-  expect(requestApproval).toHaveBeenCalledWith(
-    {
-      kind: "browser-use",
-      action: "fill",
-      origin: target.origin,
-      arguments: { value: "demo" },
-    },
-    expect.any(String),
-    signal,
-    { timeoutMs: 120_000 },
-  );
-  expect(transport).toHaveBeenLastCalledWith(
-    {
-      sessionId: "chat",
-      operation: "fill",
-      expected: { ...target, ...detail },
-      reference: ref,
-      value: "demo",
-    },
-    signal,
-  );
-});
+test.each(["fill", "typeText"] as const)(
+  "an authorized %s binds the inspected tab, page, and control",
+  async (action) => {
+    const { transport, requestApproval, tool } = setup("allowed-once");
+    const signal = new AbortController().signal;
+    await expect(tool.execute({ action, ref, value: "demo" }, signal)).resolves.toEqual([
+      { type: "text", text: JSON.stringify({ performed: action }) },
+    ]);
+    expect(requestApproval).toHaveBeenCalledWith(
+      {
+        kind: "browser-use",
+        action,
+        origin: target.origin,
+        arguments: { value: "demo" },
+      },
+      expect.any(String),
+      signal,
+      { timeoutMs: 120_000 },
+    );
+    expect(transport).toHaveBeenLastCalledWith(
+      {
+        sessionId: "chat",
+        operation: action,
+        expected: { ...target, ...detail },
+        reference: ref,
+        value: "demo",
+      },
+      signal,
+    );
+  },
+);
 
 test("denied reads and clicks never execute the browser action", async () => {
   const { transport, tool } = setup("rejected");
   const signal = new AbortController().signal;
   await expect(tool.execute({ action: "snapshot" }, signal)).rejects.toThrow("not approved");
   await expect(tool.execute({ action: "click", ref }, signal)).rejects.toThrow("not approved");
+  await expect(tool.execute({ action: "typeText", ref, value: "demo" }, signal)).rejects.toThrow(
+    "not approved",
+  );
   expect(transport.mock.calls.map(([request]) => request.operation)).toEqual([
     "inspect",
+    "inspect",
+    "describe",
     "inspect",
     "describe",
   ]);
@@ -248,6 +256,91 @@ test("recovers a read interrupted by navigation without asking for approval agai
     "find",
   ]);
   expect(requestApproval).toHaveBeenCalledOnce();
+});
+
+test.each([{}, { wait: false }])(
+  "find returns no matches without waiting (%j)",
+  async (options) => {
+    const { transport, tool } = setup("allowed-once");
+    transport.mockResolvedValueOnce(target);
+    transport.mockResolvedValueOnce({ waitingFor: "a matching visible control" });
+    await expect(
+      tool.execute(
+        { action: "find", locator: { text: "Missing" }, ...options },
+        new AbortController().signal,
+      ),
+    ).resolves.toEqual([{ type: "text", text: '{"controls":[]}' }]);
+    expect(transport).toHaveBeenCalledTimes(2);
+    expect(transport).toHaveBeenLastCalledWith(
+      expect.objectContaining({ operation: "find", wait: false }),
+      expect.any(AbortSignal),
+    );
+  },
+);
+
+test("find waits for a match when explicitly requested", async () => {
+  const { transport, tool } = setup("allowed-once");
+  transport.mockResolvedValueOnce(target);
+  transport.mockResolvedValueOnce({ waitingFor: "a matching visible control" });
+  const match = { ...detail, ref };
+  transport.mockResolvedValueOnce({ controls: [match] });
+  await expect(
+    tool.execute(
+      { action: "find", locator: { text: detail.name }, wait: true },
+      new AbortController().signal,
+    ),
+  ).resolves.toEqual([{ type: "text", text: JSON.stringify({ controls: [match] }) }]);
+  expect(transport.mock.calls.slice(1).map(([request]) => request)).toEqual([
+    expect.objectContaining({ operation: "find", wait: true }),
+    expect.objectContaining({ operation: "find", wait: true }),
+  ]);
+});
+
+test.each([
+  { action: "snapshot" },
+  { action: "find", locator: { text: "Results" } },
+  { action: "query", query: { selector: "main" } },
+])("retries $action on a navigation race within the approved scope", async (args) => {
+  const { transport, requestApproval, tool } = setup("allowed-once");
+  const page = { text: "Results" };
+  transport.mockResolvedValueOnce(target);
+  transport.mockRejectedValueOnce(new Error("Browser page changed"));
+  transport.mockResolvedValueOnce(page);
+  await expect(tool.execute(args, new AbortController().signal)).resolves.toEqual([
+    { type: "text", text: JSON.stringify(page) },
+  ]);
+  expect(requestApproval).toHaveBeenCalledOnce();
+  const read = expect.objectContaining({ operation: args.action, expected: target });
+  expect(transport.mock.calls.slice(1).map(([request]) => request)).toEqual([read, read]);
+});
+
+test("stops reading if navigation changes the approved tab or origin", async () => {
+  const { transport, requestApproval, tool } = setup("allowed-once");
+  const error = new Error("Browser tab or site changed. Take a new snapshot.");
+  transport.mockResolvedValueOnce(target);
+  transport.mockRejectedValueOnce(new Error("Browser page changed"));
+  transport.mockRejectedValueOnce(error);
+  await expect(tool.execute({ action: "snapshot" }, new AbortController().signal)).rejects.toBe(
+    error,
+  );
+  expect(transport).toHaveBeenCalledTimes(3);
+  expect(requestApproval).toHaveBeenCalledOnce();
+});
+
+test("does not replay a click when the browser page changes", async () => {
+  const { transport, tool } = setup("allowed-once");
+  const error = new Error("Browser page changed");
+  transport.mockResolvedValueOnce(target);
+  transport.mockResolvedValueOnce(detail);
+  transport.mockRejectedValueOnce(error);
+  await expect(tool.execute({ action: "click", ref }, new AbortController().signal)).rejects.toBe(
+    error,
+  );
+  expect(transport.mock.calls.map(([request]) => request.operation)).toEqual([
+    "inspect",
+    "describe",
+    "click",
+  ]);
 });
 
 test("shares observation budget across inspect and read while excluding approval time", async () => {
@@ -417,6 +510,9 @@ test.each([
   { action: "click", ref, value: "demo" },
   { action: "fill", ref },
   { action: "fill", value: "demo" },
+  { action: "typeText", ref, value: "" },
+  { action: "typeText", ref },
+  { action: "typeText", value: "demo" },
   { action: "evaluate", code: "1 + 1" },
 ])("rejects invalid action arguments before contacting the browser: %j", async (args) => {
   const { transport, requestApproval, tool } = setup("allowed-once");

@@ -1,6 +1,6 @@
 ({ origin, address, query }) => {
-  if (location.origin !== origin || location.href !== address)
-    return { error: "Browser page changed" };
+  if (location.origin !== origin) return { error: "Browser page changed" };
+  if (location.href !== address) return { ok: true, value: { waitingFor: "same-site navigation" } };
   if (!document.body || document.readyState === "loading") {
     return { ok: true, value: { waitingFor: "the document to become readable" } };
   }

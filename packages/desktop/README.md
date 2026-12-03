@@ -46,9 +46,11 @@ For an already open page, the agent can read the active tab or list and select a
 
 `fill` can replace the contents of a writable `contenteditable` editor with plain text, including line breaks. It uses the WebView editing path so the page receives an input event. Read the resulting page to verify the editor accepted the text.
 
+Use `typeText` with a fresh fillable `ref` and a non-empty `value` to type plain text into a custom editor that responds to browser input events. It focuses the field and inserts the text at the caret or replaces the selection. It supports up to 2,000 characters, including line breaks where the field accepts them. Read the editor or preview afterward to verify the change.
+
 After a known action, the agent can await a verification read in the same Codemode script, then return only the fields needed by the model. The model uses the user’s goal and observed state to choose the next action when the page presents an unexpected or ambiguous state. It repeats this sequence until it can verify the outcome or explain what blocked progress.
 
-`snapshot` and `find` share a five-second budget across tab inspection and page reads. Time spent waiting for approval is excluded. On a readable page, `find` returns zero matches immediately unless `wait: true` is supplied. Repeated control lookups use progressively longer intervals within the same budget. For asynchronous updates, pass `waitForText` to `snapshot` with expected visible text. Reads stay on the approved tab and origin.
+Each `snapshot`, `find`, or `query` call uses a five-second budget across tab inspection, page reads, and retries during navigation. Time spent waiting for approval is excluded. Reads stay on the approved tab and origin. Once the page is readable, `find` returns zero matches immediately when `wait` is omitted or `false`. With `wait: true`, control lookups repeat at progressively longer intervals within the same budget. For asynchronous updates, pass `waitForText` to `snapshot` with expected visible text.
 
 Codemode lists `browser` by name. Call `describeTool("browser")` for its full instructions and argument schema.
 
@@ -69,7 +71,7 @@ Pass `fields` to select the element fields you want. For example, `["classes"]` 
 
 A complete query returns a `queryId`. Pass it as `query.since` with the same query to request a smaller update. Use `elements` when present. Otherwise, check `baseQueryId` against the saved result and apply each `{ index, element }` in `changes` as a zero-based replacement. An empty `changes` array means the projected values stayed the same. A different page, missing baseline, changed set or order of elements, or a smaller full response yields a fresh `elements` array. A truncated result has no `queryId`. Use the latest ID in the next query.
 
-Queries follow the session's browser approvals and stay bound to the inspected tab and address. Each query shares a five-second budget between tab inspection and reading, excluding approval wait time. Queries read rendered elements in the top-level document and return a bounded result. An absent scope or a selector with no matches yields an empty list. Invalid selectors fail with an error.
+Queries read rendered elements in the top-level document and return a bounded result. An absent scope or a selector with no matches yields an empty list. Invalid selectors fail with an error.
 
 Use `press` with a standard DOM `key` value such as `"a"`, `"7"`, `"?"`, `"Tab"`, `"F12"`, or `"MediaPlayPause"`. `"Space"` is an alias for `" "`. Pass a physical `code` such as `"Numpad1"` or `"ShiftRight"` to distinguish key positions. For page shortcuts, pass `modifiers` such as `["Control"]` to set the corresponding event flags. The tool infers common physical codes from the US layout when omitted.
 

@@ -250,6 +250,62 @@ test("fills multiline plain text through the contenteditable editing path", () =
   expect(run({ operation: "fill", reference, expected, value }).error).toMatch(/changed/i);
 });
 
+test("types multiline text through the browser editing path and rejects a redirected focus", () => {
+  const location = new URL("https://example.com/");
+  const execCommand = vi.fn(() => true);
+  let redirectsFocus = false;
+  class TextArea {
+    tagName = "TEXTAREA";
+    isConnected = true;
+    value = "";
+    ownerDocument = document;
+    getAttribute = () => null;
+    getBoundingClientRect = () => ({ width: 1, height: 1 });
+    matches = () => false;
+    focus = () => {
+      document.activeElement = redirectsFocus ? null : this;
+    };
+  }
+  const document = {
+    URL: location.href,
+    body: { innerText: "" },
+    activeElement: null as TextArea | null,
+    querySelectorAll: (selector: string) => (selector === "iframe" ? [] : [input]),
+    execCommand,
+  };
+  const input = new TextArea();
+  const context = {
+    crypto,
+    location,
+    document,
+    getComputedStyle: () => ({ visibility: "visible" }),
+    HTMLAnchorElement: class {},
+    HTMLInputElement: class {},
+    HTMLTextAreaElement: TextArea,
+  };
+  const run = (args: object) =>
+    runInNewContext(
+      "(" +
+        source +
+        ")(" +
+        JSON.stringify({ address: location.href, origin: location.origin, ...args }) +
+        ")",
+      context,
+    );
+  const typeText = () => {
+    const [{ ref: reference }] = run({ operation: "find", locator: { role: "textbox" } }).value
+      .controls;
+    const expected = run({ operation: "describe", reference }).value;
+    return run({ operation: "typeText", reference, expected, value: "第一行\n第二行" });
+  };
+  expect(typeText().value).toEqual({ performed: "typeText" });
+  expect(execCommand).toHaveBeenCalledExactlyOnceWith("insertText", false, "第一行\n第二行");
+  expect(input.value).toBe("");
+  redirectsFocus = true;
+  expect(typeText().error).toMatch(/changed while focusing/);
+  expect(execCommand).toHaveBeenCalledTimes(1);
+});
+
 test("the embedded script snapshots a control and rejects stale or reused references", () => {
   const click = vi.fn();
   const element = {
@@ -297,6 +353,9 @@ test("the embedded script snapshots a control and rejects stale or reused refere
   context.document.readyState = "interactive";
   expect(run({ operation: "snapshot", waitForText: "Results" }).value).toHaveProperty("waitingFor");
   expect(run({ operation: "find", locator: { text: "Results" } }).value).toEqual({ controls: [] });
+  expect(run({ operation: "find", locator: { text: "Results" }, wait: false }).value).toEqual({
+    controls: [],
+  });
   expect(run({ operation: "find", locator: { text: "Results" }, wait: true }).value).toHaveProperty(
     "waitingFor",
   );

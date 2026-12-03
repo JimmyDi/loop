@@ -10,6 +10,7 @@ const transientErrors = new Set([
   "Browser address is unavailable",
   "Browser page is not ready",
   "Browser operation was interrupted",
+  "Browser page changed",
 ]);
 
 const openConfirmationErrors = new Set([
@@ -83,6 +84,8 @@ export const observeBrowserPage = async (
       return result;
 
     const matchingControl = result.waitingFor === "a matching visible control";
+    if (matchingControl && input.operation === "find" && input.wait !== true)
+      return { controls: [] };
     if (!matchingControl || result.waitingFor !== waitingFor)
       controlPollIntervalMs = pollIntervalMs;
     waitingFor = result.waitingFor;

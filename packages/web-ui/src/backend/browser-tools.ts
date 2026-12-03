@@ -91,7 +91,7 @@ export const createBrowserTool = (
       const detail = detailSchema.parse(
         await transport({ ...request, operation: "describe", expected }, signal),
       );
-      if (operation === "fill" && !detail.fillable)
+      if ((operation === "fill" || operation === "typeText") && !detail.fillable)
         throw new Error("This control cannot be filled");
       if ((operation === "setFiles" || operation === "chooseFiles") && !detail.file)
         throw new Error("Find a file input before selecting files");
@@ -135,7 +135,7 @@ export const createBrowserTool = (
           ...(query && { query }),
           ...(waitForText && { waitForText }),
           ...keyboard,
-          ...(wait && { wait }),
+          ...(wait !== undefined && { wait }),
           ...(tab && { tabId: tab.id, url: tab.url }),
           ...(operation === "submit" && { form: expected.form }),
         },
@@ -171,7 +171,7 @@ export const createBrowserTool = (
               ...(waitForText && { waitForText }),
               ...(since && { since }),
               ...keyboard,
-              ...(wait && { wait }),
+              ...(operation === "find" && { wait: wait === true }),
             };
     const result = observing
       ? await observeBrowserPage(transport, input, signal, deadline)

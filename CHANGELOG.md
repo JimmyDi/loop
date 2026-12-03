@@ -24,6 +24,8 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 - Desktop: send DOM keyboard events to the active browser page or a referenced control using standard key values, optional physical key codes and modifiers, and short holds with automatic release.
 
+- Desktop: use `typeText` to insert plain text through the browser input path, including in custom editors that keep their own document state.
+
 - Desktop: use Codemode to open websites, read pages, click and fill controls, and scroll in the current chat’s built-in browser. Restricted permissions require approval per action, and Full access authorizes each action automatically.
 
 - Coding-agent SDK: register script-only tools with `codemodeTools` to enable Codemode without an MCP server.
@@ -60,7 +62,7 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 - Desktop: shut down the development backend cleanly when the native app restarts while worker replies are pending.
 
-- Desktop: recover transient browser reads during navigation, return unmatched controls immediately by default, and wait for expected controls or text on request.
+- Desktop: return an empty result from browser control searches when waiting is off. Retry reads interrupted by navigation within the approved tab and origin, and wait for expected controls or text on request.
 
 - Desktop: guide the agent to act on the current browser page and verify each outcome. Snapshots expose control hints and expanded states. The agent can submit same-origin GET forms and send DOM keyboard events to observed controls.
 

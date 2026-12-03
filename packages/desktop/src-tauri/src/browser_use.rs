@@ -90,8 +90,9 @@ pub async fn execute(app: &AppHandle, input: Value) -> Result<Value, String> {
     }
     if !matches!(
         request.operation.as_str(),
-        "inspect" | "snapshot" | "describe" | "click" | "fill" | "press" | "submit" | "scroll" | "find"
-            | "back" | "forward" | "reload" | "query" | "setFiles" | "dropFiles" | "chooseFiles" | "fileSelection"
+        "inspect" | "snapshot" | "describe" | "click" | "fill" | "typeText" | "press" | "submit"
+            | "scroll" | "find" | "back" | "forward" | "reload" | "query" | "setFiles"
+            | "dropFiles" | "chooseFiles" | "fileSelection"
     ) {
         return Err("Unsupported browser operation".into());
     }
@@ -108,7 +109,7 @@ pub async fn execute(app: &AppHandle, input: Value) -> Result<Value, String> {
     if request.operation == "inspect" {
         return Ok(json!({"tab":label,"origin":origin,"address":address.as_str()}));
     }
-    let observe = matches!(request.operation.as_str(), "snapshot" | "find");
+    let observe = matches!(request.operation.as_str(), "snapshot" | "find" | "query");
     if request.expected.as_ref().and_then(|v| v["tab"].as_str()) != Some(label.as_str())
         || request.expected.as_ref().and_then(|v| v["origin"].as_str()) != Some(origin.as_str())
         || (!observe && request

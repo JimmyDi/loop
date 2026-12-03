@@ -24,20 +24,13 @@ test("reads 200 textless grid cells and optional styles in DOM order", () => {
     visibility: "visible",
     getPropertyValue: () => (element === filled ? "rgb(10, 20, 30)" : "rgba(0, 0, 0, 0)"),
   });
-  const run = (query: object, url = address) =>
-    runInNewContext(
-      "(" +
-        source +
-        ")(" +
-        JSON.stringify({ origin: "https://example.com", address: url, query }) +
-        ")",
-      {
-        crypto,
-        document,
-        location: new URL(address),
-        getComputedStyle,
-      },
-    );
+  const run = (query: object, url = address, origin = new URL(address).origin) =>
+    runInNewContext("(" + source + ")(" + JSON.stringify({ origin, address: url, query }) + ")", {
+      crypto,
+      document,
+      location: new URL(address),
+      getComputedStyle,
+    });
 
   const result = run({
     scope: ".grid",
@@ -66,7 +59,11 @@ test("reads 200 textless grid cells and optional styles in DOM order", () => {
     elements: [{ tag: "b", classes: ["filled"] }],
     truncated: true,
   });
-  expect(run({ selector: "b" }, address + "other").error).toMatch(/page changed/i);
+  expect(run({ selector: "b" }, address + "other").value).toEqual({
+    waitingFor: "same-site navigation",
+  });
+  expect(run({ selector: "b" }, address, "https://example.org").error).toMatch(/page changed/i);
+  expect(querySelectorAll).toHaveBeenCalledTimes(2);
   querySelectorAll.mockImplementationOnce(() => {
     throw new SyntaxError("invalid selector");
   });

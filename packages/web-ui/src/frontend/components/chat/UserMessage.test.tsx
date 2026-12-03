@@ -52,20 +52,31 @@ test("UserMessage renders sanitized Markdown and keeps its copy action", () => {
   client.clear();
 });
 
-test("mixed saved attachments show filename pills, extensions and safely escaped contents", () => {
+test("sent images, text files and artifacts share the composer attachment cards", () => {
   const files = [
     { name: "example.html", text: "<script>example</script>" },
     { name: "notes.md", text: "" },
     { name: "long-file-name-".repeat(12) + ".py", text: "example = 1" },
   ];
   const image = { type: "image" as const, mimeType: "image/png", data: "AAAA" };
+  const artifact = {
+    sessionId: "00000000-0000-0000-0000-000000000001",
+    artifactId: "00000000-0000-0000-0000-000000000002",
+    name: "answers.txt",
+    path: "attachments/answers.txt",
+  };
   const html = renderToStaticMarkup(
     <UserMessage
+      sessionId="receiving-chat"
       skills={[
         { id: "review-source", name: "Review" },
         { id: "escaped-source", name: "<script>skill</script>" },
       ]}
-      message={{ role: "user", timestamp: 0, content: promptContent("Review", [image], files) }}
+      message={{
+        role: "user",
+        timestamp: 0,
+        content: promptContent("Review", [image], files, undefined, [artifact]),
+      }}
     />,
   );
   expect(html).toContain("example.html");
@@ -75,15 +86,29 @@ test("mixed saved attachments show filename pills, extensions and safely escaped
   expect(html).not.toContain("reference content");
   expect(html).not.toContain("<script>");
   browser.document.body.innerHTML = html;
-  const pills = browser.document.querySelectorAll(".user-files .text-file-attachment-pill");
-  expect(pills).toHaveLength(3);
-  expect([...pills].map((pill) => pill.querySelector("summary")?.textContent)).toEqual(
-    files.map((file) => file.name),
+  const attachments = browser.document.querySelector(".chat-attachments[data-draft=false]")!;
+  const cards = [...attachments.querySelectorAll(".chat-attachment-card")];
+  expect(cards.map((card) => card.querySelector(".chat-attachment-label")?.textContent)).toEqual([
+    "Image attachment 1.png",
+    ...files.map((file) => file.name),
+    artifact.name,
+  ]);
+  expect(
+    cards.map((card) => card.querySelector(".chat-attachment-extension")?.textContent),
+  ).toEqual([".png", ".html", ".md", ".py", ".txt"]);
+  expect(cards[0]?.querySelector("summary svg")?.getAttribute("data-type")).toBe("image");
+  expect(cards[0]?.querySelector("details")?.open).toBe(false);
+  expect(cards[0]?.querySelector("details img")?.getAttribute("src")).toBe(
+    "data:image/png;base64,AAAA",
   );
-  expect([...pills].map((pill) => pill.querySelector(".text-file-extension")?.textContent)).toEqual(
-    [".html", ".md", ".py"],
+  expect(cards.at(-1)?.querySelector("a svg")?.getAttribute("data-type")).toBe("document");
+  expect(cards.at(-1)?.querySelector("a")?.getAttribute("href")).toBe(
+    "/api/sessions/receiving-chat/artifact-attachments/" +
+      artifact.sessionId +
+      "/" +
+      artifact.artifactId,
   );
-  expect(browser.document.querySelectorAll(".user-images img")).toHaveLength(1);
+  expect(attachments.querySelector("button")).toBeNull();
   const bubble = browser.document.querySelector(".user-message-text")!;
   const skills = bubble.querySelectorAll(".user-message-skill");
   expect([...skills].map((skill) => skill.textContent)).toEqual([

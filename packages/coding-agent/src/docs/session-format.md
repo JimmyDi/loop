@@ -26,6 +26,7 @@ The exported `SessionHeader` contains:
 | `unread` | Boolean, false for new sessions. New completed output or manual marking sets true. Reading the latest output sets false. Missing values read as false; nonboolean values reject. |
 | pinnedAt | Optional canonical ISO UTC timestamp of the pin. Missing means unpinned; nonstring, invalid or noncanonical values reject. |
 | bookmarks | Optional unique absolute user-message indexes. Missing means no bookmarks. Invalid, duplicate or non-user indexes reject. |
+| artifacts | Optional list of registered deliverables and their favorite timestamps. Files live under the session directory. See [session artifacts](artifacts.md). |
 | `model` | Optional `{ provider: string, id: string, effort?: ModelEffort }`. |
 | `title` | Optional `SessionTitle`: text, source, source message indices, and optional model identity. See [session titles](session-titles.md). |
 | permissionPreset | Required: read-only, workspace-write or danger-full-access. Invalid values reject. |

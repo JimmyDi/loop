@@ -30,6 +30,7 @@ The CLI is interactive by default. The SDK sample performs one request workflow 
 | Configuration files and environment | [Settings](src/docs/settings.md) |
 | Queue, reorder, steer, stop and resume inputs | [Message queue](src/docs/message-queue.md) |
 | Create, restore, replace, and save sessions | [Sessions](src/docs/sessions.md) |
+| Register session-owned workspace deliverables | [Session artifacts](src/docs/artifacts.md) |
 | Preserve and restore archive membership | [Session archive](src/docs/session-archive.md) |
 | Automatic titles, renaming and regeneration | [Session titles](src/docs/session-titles.md) |
 | On-disk JSONL schema | [Session format](src/docs/session-format.md) |

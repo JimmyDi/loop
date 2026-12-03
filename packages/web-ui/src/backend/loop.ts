@@ -17,6 +17,7 @@ import { openUiDocsTool } from "./openui-prompt";
 import { HttpError } from "./http/errors";
 
 import { createBrowserTool } from "./browser-tools";
+import { createArtifactTool } from "./artifact-tool";
 import type { BrowserTransport } from "./browser-transport";
 
 import type { LoopBridge } from "./loop-types";
@@ -100,6 +101,19 @@ export const createLoopBridge = (
         }),
       );
     },
+    artifacts: async (project) =>
+      (await listFor(project)).flatMap(({ id, title, artifacts }) =>
+        artifacts?.length
+          ? [
+              {
+                id,
+                workspaceId: project.id === "global" ? null : project.id,
+                title: title?.text,
+                artifacts: artifacts.map(({ path: _path, ...artifact }) => artifact),
+              },
+            ]
+          : [],
+      ),
     load: async (project, id, permission) => {
       const records = id ? await listFor(project) : [];
       const record = records.find((item) => item.id === id);
@@ -119,7 +133,7 @@ export const createLoopBridge = (
       const { session } = await createAgentSession({
         mcpManager,
         skillManager,
-        additionalTools: [openUiDocsTool],
+        additionalTools: [openUiDocsTool, createArtifactTool(sessionManager, agentDir)],
         codemodeTools: browser ? [createBrowserTool(browser, () => activeSession)] : [],
         cwd,
         agentDir,

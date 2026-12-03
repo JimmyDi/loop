@@ -66,6 +66,7 @@ export type {
 export type { ModelRuntime, ModelRuntimeOptions } from "./core/model-runtime";
 export type { SessionState, SessionEvent, SessionEventListener } from "./core/types/session";
 export type { SessionHeader, SessionInfo } from "./core/types/storage";
+export type { SessionArtifact } from "./core/artifacts/session-artifacts";
 export type { RuntimeContextSnapshot } from "./core/runtime-context";
 export type { CompactionCheckpoint } from "./core/context/compaction-checkpoint";
 export { NothingToCompactError } from "./core/context/compaction-error";

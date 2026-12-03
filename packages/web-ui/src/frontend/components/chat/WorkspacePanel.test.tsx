@@ -47,7 +47,13 @@ test("empty panel supports generic tabs, switching, closing and hide/reopen", as
             <WorkspacePanel
               {...tabs}
               renderContent={(content) => (
-                <p>{content.kind === "plan" ? content.planId : content.url}</p>
+                <p>
+                  {content.kind === "plan"
+                    ? content.planId
+                    : content.kind === "browser"
+                      ? content.url
+                      : content.ref.name}
+                </p>
               )}
             />
           </>

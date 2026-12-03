@@ -58,6 +58,7 @@ export const TimelineMessages = ({
           <Fragment key={key}>
             <UserMessage
               message={turn.message}
+              sessionId={snapshot.sessionId}
               skills={skillsByIndex.get(turn.index)}
               workspaceId={snapshot.workspaceId ?? undefined}
               ref={turn.index === userMessageIndex ? userMessageRef : undefined}

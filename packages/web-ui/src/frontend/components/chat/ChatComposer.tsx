@@ -15,7 +15,7 @@ import { ComposerInput } from "./ComposerInput";
 import { ComposerToolbar } from "./ComposerToolbar";
 import { ComposerSkills } from "./ComposerSkills";
 import { ComposerModelSettings } from "./ComposerModelSettings";
-import { ComposerAttachments } from "./ComposerAttachments";
+import { ChatAttachments } from "./ChatAttachments";
 import { useComposerAttachments } from "../../hooks/useComposerAttachments";
 import { useComposerProject } from "../../hooks/useComposerProject";
 import { ComposerProjectSelector } from "./ComposerProjectSelector";
@@ -23,7 +23,7 @@ import { useModels } from "../../hooks/useModels";
 import { useContextCompaction } from "../../hooks/useContextCompaction";
 import { ComposerCommands } from "./ComposerCommands";
 import { ComposerSendButton } from "./ComposerSendButton";
-import { composerError, composerBlocked } from "../../lib/composer-error";
+import { artifactImageNotice, composerError, composerBlocked } from "../../lib/composer-error";
 import { useQueuedComposer } from "../../hooks/useQueuedComposer";
 import { VoiceControls } from "./VoiceControls";
 import { ComposerSubmitActions } from "./ComposerSubmitActions";
@@ -54,7 +54,7 @@ export const ChatComposer = ({ snapshot, connected }: ChatComposerProps) => {
     ) ?? snapshot.model;
   const unsupportedImages = prompt.images.length > 0 && current.input?.includes("image") === false;
   const running = snapshot.operation === "prompt" || compact.running;
-  const hasContent = !!prompt.text.trim() || !!prompt.images.length || !!prompt.files.length;
+  const hasContent = prompt.hasContent;
   const queueing = snapshot.operation === "prompt" && !!snapshot.state.queue?.length && hasContent;
   const disabled =
     !connected ||
@@ -86,11 +86,10 @@ export const ChatComposer = ({ snapshot, connected }: ChatComposerProps) => {
       if ("compact".startsWith(slash[1]!.toLowerCase())) void compact.start();
       return;
     }
-    if (!prompt.text.trim() && !prompt.images.length && !prompt.files.length) return;
+    if (!hasContent) return;
     setFocusRequest((request) => request + 1);
     void prompt.submit();
   };
-
   const error = composerError([
     prompt.error,
     queue.error,
@@ -102,10 +101,10 @@ export const ChatComposer = ({ snapshot, connected }: ChatComposerProps) => {
     project.error,
     unsupportedImages ? new ApiError("model_images_unsupported", "", 400) : undefined,
   ]);
-
   return (
     <div className="composer-region" ref={region}>
       <ErrorNotice dismissible error={error} />
+      <ErrorNotice informational error={artifactImageNotice(current.input, prompt.artifacts)} />
       {prompt.uncertain && (
         <ComposerDeliveryNotice
           disabled={!connected || prompt.pending}
@@ -128,12 +127,12 @@ export const ChatComposer = ({ snapshot, connected }: ChatComposerProps) => {
           submit();
         }}
       >
-        <ComposerAttachments
+        <ChatAttachments
           images={prompt.images}
           files={prompt.files}
+          artifacts={prompt.artifacts}
+          draft={attachments}
           disabled={blocked}
-          remove={attachments.remove}
-          removeFile={attachments.removeFile}
         />
         <ComposerInput
           sessionId={snapshot.sessionId}
@@ -168,6 +167,7 @@ export const ChatComposer = ({ snapshot, connected }: ChatComposerProps) => {
             running={running}
             imageCount={prompt.images.length}
             fileCount={prompt.files.length}
+            attachmentCount={prompt.artifacts.length}
             add={(files) => void attachments.add(files)}
             planning={planning}
             permission={permission}

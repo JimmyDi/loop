@@ -25,11 +25,12 @@ export const useQueuedComposer = (snapshot: SessionSnapshot, focus: () => void) 
             .fetchQuery(skillQueryOptions(snapshot.workspaceId ?? undefined))
             .catch(() => undefined)
         : undefined;
-      const { text, images, files } = queuedContent(item.content);
+      const { text, images, files, artifacts } = queuedContent(item.content);
       useQueueEdits.getState().begin(sessionId, id, {
         text,
         images,
         files,
+        ...(artifacts.length ? { artifacts } : {}),
         skills: item.skills.map((id) => ({
           id,
           name: catalog?.skills.find((skill) => skill.id === id)?.name ?? id,
@@ -48,6 +49,7 @@ export const useQueuedComposer = (snapshot: SessionSnapshot, focus: () => void) 
         text: draft.text,
         images: draft.images,
         files: draft.files,
+        ...(edit.artifacts || draft.artifacts ? { artifacts: draft.artifacts ?? [] } : {}),
         skills: draft.skills.map((skill) => skill.id),
       });
       useQueueEdits.getState().finish(sessionId);

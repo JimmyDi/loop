@@ -4,11 +4,14 @@ import { HttpError } from "../http/errors";
 import { queuedContent } from "../../shared/queued-content";
 import { promptContent, validImages } from "../../shared/prompt-images";
 import { validTextFiles } from "../../shared/prompt-files";
+import { validArtifactRefs } from "../../shared/artifacts";
+import { resolveLocalUpload } from "../artifact-attachments";
 
 export const queueRoute = async (
   request: Request,
   action: string,
   controller: SessionController,
+  remote = false,
 ): Promise<Response> => {
   if (request.method !== "POST") throw new HttpError(405, "method_not_allowed");
   const session = controller.session;
@@ -33,6 +36,13 @@ export const queueRoute = async (
       const original = queuedContent(item.content);
       const images = body.images ?? original.images;
       const files = body.files ?? original.files;
+      const artifacts = body.artifacts ?? original.artifacts;
+      if (!validArtifactRefs(artifacts)) throw new HttpError(400, "invalid_artifacts");
+      const retained = original.artifacts.filter((item) =>
+        artifacts.some(
+          (ref) => ref.sessionId === item.sessionId && ref.artifactId === item.artifactId,
+        ),
+      );
       if (!validImages(images)) throw new HttpError(400, "invalid_images");
       if (!validTextFiles(files)) throw new HttpError(400, "invalid_text_files");
       const skills = body.skills;
@@ -43,9 +53,17 @@ export const queueRoute = async (
           skills.some((id) => typeof id !== "string" || !/^[a-f0-9]{24}$/.test(id)))
       )
         throw new HttpError(400, "invalid_skills");
+      const seen = new Set(retained.map((ref) => ref.sessionId + "/" + ref.artifactId));
+      for (const ref of artifacts) {
+        const key = ref.sessionId + "/" + ref.artifactId;
+        if (!ref.uploaded || seen.has(key)) continue;
+        if (remote) throw new HttpError(400, "invalid_artifacts");
+        retained.push(await resolveLocalUpload(controller, ref));
+        seen.add(key);
+      }
       session.editQueued(
         id,
-        promptContent(body.text, images, files, original.form),
+        promptContent(body.text, images, files, original.form, retained),
         skills as string[] | undefined,
       );
     } else if (body.action === "begin-edit" && session.beginQueuedEdit) session.beginQueuedEdit(id);

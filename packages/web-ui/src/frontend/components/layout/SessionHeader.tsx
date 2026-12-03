@@ -11,39 +11,47 @@ export const SessionHeader = ({
   snapshot,
   panel,
   tabs,
+  leading,
+  className,
 }: SessionHeaderProps & {
   panel?: { open: boolean; toggle(): void };
   tabs?: ReactNode;
+  leading?: ReactNode;
+  className?: string;
 }) => {
   const { t } = useTranslation();
   const toggle = useWorkspace((state) => state.toggleSidebar);
 
   return (
-    <header className="session-header">
+    <header className={className ? "session-header " + className : "session-header"}>
       {panel && <span className="session-header-panel-divider" aria-hidden="true" />}
-      <ActionButton
-        className="session-folder ghost"
-        aria-label={t("openSidebar")}
-        onClick={() => toggle(true)}
-      >
-        <svg
-          width="20"
-          height="20"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.6"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M3 9h18M3 19V5a2 2 0 0 1 2-2h4l3 3h7a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" />
-        </svg>
-      </ActionButton>
-      {snapshot ? (
-        <SessionName key={snapshot.sessionId} snapshot={snapshot} />
-      ) : (
-        <span className="session-name-placeholder">{t("newSession")}</span>
+      {leading ?? (
+        <>
+          <ActionButton
+            className="session-folder ghost"
+            aria-label={t("openSidebar")}
+            onClick={() => toggle(true)}
+          >
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.6"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M3 9h18M3 19V5a2 2 0 0 1 2-2h4l3 3h7a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" />
+            </svg>
+          </ActionButton>
+          {snapshot ? (
+            <SessionName key={snapshot.sessionId} snapshot={snapshot} />
+          ) : (
+            <span className="session-name-placeholder">{t("newSession")}</span>
+          )}
+        </>
       )}
       {panel && (
         <ActionButton

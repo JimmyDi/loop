@@ -56,26 +56,26 @@ When hasPendingSave is true, the status area offers **Retry save**. flush saves 
 
 ## Attachments
 
-Use the **+** button at the lower left of the composer to open the **Add** menu, then choose **Files** (the paperclip item). The picker allows selecting images and UTF-8 text/code files together. The menu supports keyboard navigation, Escape and outside-click dismissal. Images and text/code files can also be pasted into the input together. Preview and remove attachments before sending; attachment-only messages are supported.
+Use the **+** button at the lower left of the composer to open the **Add** menu, then choose **Files** (the paperclip item). The picker accepts images and UTF-8 text or code files. Local Web and Desktop chats also accept DOCX and ZIP uploads. The menu supports keyboard navigation, Escape, and outside-click dismissal. Each draft attachment appears as a compact card with a file-type icon, filename, and remove control. Open an image or text card to preview it before sending. Attachment-only messages are supported.
 
-The picker filters for supported image types and text/code extensions, excluding PDF, PowerPoint and other unsupported formats by default. Browsers may allow overriding this filter; attachment validation still rejects unsupported files. Extensionless files such as Makefile can be pasted when the system picker hides them.
+The picker filters for supported formats. PDF, legacy DOC, and PowerPoint uploads are excluded. Extensionless files such as Makefile can be pasted when the system picker hides them.
 
 - Images: up to four PNG, JPEG, WebP or GIF images per message, totaling at most 3 MiB. Known text-only models reject images before sending; custom gateways forward them to the service without a capability checkbox.
 - Text files: up to four files, with no application-imposed per-file or combined text byte limit. Supported extensions include TXT, Markdown, JSON, CSV, YAML and common source/configuration formats; extensionless files such as Makefile are also supported. See [the extension list](../../shared/prompt-files.ts).
 
-Text files are decoded as UTF-8 without a parser; an optional UTF-8 BOM is removed, and whitespace is preserved. Invalid UTF-8, binary control characters and unsupported extensions reject with a visible error; contents are never silently truncated. PDF, Office documents, archives and non-UTF-8 encodings are not supported. Prompt JSON bodies have no application-imposed byte limit; image-specific limits still apply.
+Text files are decoded as UTF-8. An optional UTF-8 BOM is removed, and whitespace is preserved. Invalid UTF-8, binary control characters, and unsupported extensions cause a visible error. Prompt JSON bodies have no application-imposed byte limit. Image and binary upload limits still apply.
 
-Loop sends the full text to the model without a local estimated-context rejection. Actual model/provider context limits and browser/server memory still apply; provider failures use the existing error flow and retain drafts and attachments. Files are read and serialized in memory, not stored separately for on-demand reading. Automatic compaction and chunked file retrieval are not implemented.
+Text and code attachments are serialized in memory and sent with their filenames. Model context limits and browser memory still apply. DOCX and ZIP uploads are limited to 64 MiB per file and share the 32-file limit with attachments from Artifacts. Loop saves the original bytes under the receiving chat’s attachments directory. Messages include file references for the [read tool](../../../../coding-agent/src/docs/tools.md#read-attachments-and-archives). Uploaded input files stay out of the Artifacts list.
 
-Click a text attachment's filename to expand its plain-text preview. Sent files appear as compact pills above the message, displaying a file icon, filename and extension; long names shorten while the extension stays visible. Pills wrap and align to the right, alongside right-aligned image previews. Filenames and contents are sent as native text blocks and stored with the session; restored history renders the same expandable pills. No original file is written into the project.
+Sent attachments use the same compact cards as the composer. Cards wrap and align to the right above the message. Each card shows a file-type icon, name and extension. Long names shorten while the extension stays visible. Open an image or text card to expand its preview. Uploaded images without a saved filename use a numbered label and their image extension. Artifact cards link to the copy in the receiving chat. Text filenames and contents are sent as native text blocks and stored with the session. Restored history uses the same cards. No original file is written into the project.
 
-Unsent attachments stay in memory across session switches; refreshing discards them. Unconfirmed requests retain the exact images and text files with their request identity for retry, subject to browser storage availability. Acceptance clears unchanged submitted attachments. Later failures do not restore them over the next draft. Queued text is editable; sent-history editing, regeneration and automatic retries are not supported.
+Unsent attachment selections stay in memory across session switches. Refreshing clears the composer selection. Unconfirmed requests retain the images, text files, and saved attachment references with their request identity for retry, subject to browser storage availability. Removing an uploaded file from the composer removes it from the message draft. Its saved copy is cleaned up with the chat, or when Loop shuts down normally and the chat was never saved. Acceptance clears unchanged submitted attachments. Queued messages can be edited before they run.
 
 ## Source and Tests
 
 - [ChatComposer](../components/chat/ChatComposer.tsx) / [tests](../components/chat/ChatComposer.test.tsx).
 - [useComposerInput](../hooks/useComposerInput.ts) / [tests](../hooks/useComposerInput.test.tsx).
-- [ComposerAttachments](../components/chat/ComposerAttachments.tsx) / [tests](../components/chat/ComposerAttachments.test.tsx).
+- [ChatAttachments](../components/chat/ChatAttachments.tsx) / [tests](../components/chat/ChatAttachments.test.tsx).
 - [ComposerAddMenu](../components/chat/ComposerAddMenu.tsx) / [tests](../components/chat/ComposerAddMenu.test.tsx).
 - [useComposerAttachments](../hooks/useComposerAttachments.ts) / [tests](../hooks/useComposerAttachments.test.tsx).
 - [Text file decoding](../lib/read-text-file.ts) / [tests](../lib/read-text-file.test.ts).

@@ -1,3 +1,4 @@
+import { promptRoute } from "./session-prompt";
 import { planningRoute } from "./session-planning";
 import type { UserInputAnswer } from "../../shared/protocol";
 import { revealSession } from "./session-reveal";
@@ -9,11 +10,8 @@ import { historyRoute } from "./session-history";
 import { HttpError } from "../http/errors";
 import type { SessionRegistry } from "../session-registry";
 import { isModelEffort, isPermissionPreset } from "@loop/coding-agent";
-import { validImages } from "../../shared/prompt-images";
-import { validTextFiles } from "../../shared/prompt-files";
 
 import { localContext } from "../http/business-context";
-import { validPromptForm } from "../../shared/prompt-form";
 
 export const sessionRoutes =
   (registry: SessionRegistry) =>
@@ -91,7 +89,8 @@ export const sessionRoutes =
       await revealSession(controller.session.sessionManager.getSessionFile());
       return new Response(null, { status: 204 });
     }
-    if (action === "queue" || action === "resume") return queueRoute(request, action, controller);
+    if (action === "queue" || action === "resume")
+      return queueRoute(request, action, controller, context.remote);
     if (!action && method === "GET") return Response.json(pageSnapshot(controller.snapshot));
     const history = historyRoute(request, url, action, controller);
     if (history) return history;
@@ -116,43 +115,8 @@ export const sessionRoutes =
       controller.approvals.respond(requestId!, body.decision, context.remote);
       return Response.json(pageSnapshot(controller.snapshot));
     }
-    if (action === "prompt" && method === "POST") {
-      const requestId = requiredString(body, "requestId");
-      if (requestId.length > 128) throw new HttpError(400, "invalid_requestId");
-      const images = body.images ?? [];
-      const files = body.files ?? [];
-      const skills = body.skills ?? [];
-      const form = body.form;
-      if (form !== undefined && !validPromptForm(form)) throw new HttpError(400, "invalid_form");
-      if (body.steering !== undefined && typeof body.steering !== "boolean")
-        throw new HttpError(400, "invalid_steering");
-      if (
-        !Array.isArray(skills) ||
-        skills.length > 8 ||
-        skills.some((id) => typeof id !== "string" || !/^[a-f0-9]{24}$/.test(id))
-      )
-        throw new HttpError(400, "invalid_skill_selection");
-      if (!validImages(images)) throw new HttpError(400, "invalid_images");
-      if (!validTextFiles(files)) throw new HttpError(400, "invalid_text_files");
-      if (
-        typeof body.text !== "string" ||
-        (!body.text.trim() && (form || (!images.length && !files.length)))
-      )
-        throw new HttpError(400, "invalid_text");
-      await controller.prepareSkills(requestId, skills as string[], request.signal);
-      if (body.streamId !== undefined && body.streamId !== controller.snapshot.streamId)
-        throw new HttpError(409, "delivery_unknown");
-      const runId = controller.prompt(
-        requestId,
-        body.text,
-        images,
-        files,
-        skills as string[],
-        body.steering === true,
-        form,
-      );
-      return Response.json({ runId }, { status: 202 });
-    }
+    if (action === "prompt" && method === "POST")
+      return promptRoute(request, body, controller, registry, context);
     const planning = await planningRoute(request, action, body, controller);
     if (planning) return planning;
     if (action === "permission" && method === "PUT") {

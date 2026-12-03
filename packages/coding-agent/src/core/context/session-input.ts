@@ -10,6 +10,7 @@ import { prepareRuntimeContexts } from "../runtime-context";
 import { resolveSkillSelection } from "../skills/selection";
 import type { LoadedSkill } from "../skills/types";
 import { createSessionStreamFn } from "../model-runtime";
+import { withAttachmentVision } from "../artifacts/attachment-vision";
 import { AutomaticCompaction } from "./automatic-compaction";
 import { buildSessionModelContext } from "./session-model-context";
 import { prepareSystemPromptState } from "./system-prompt-state";
@@ -123,16 +124,19 @@ export const createSessionRequest = ({
     configuration: {
       systemPrompt: prepared.systemPrompt,
       tools: bindTools(prepared.tools),
-      streamFn: createSessionStreamFn(
-        options.modelRuntime,
-        prepared.runtimeContexts,
-        (projection) => {
-          onRetained();
-          onRequest(projection);
-        },
-        (budget) => notify({ type: "context_budget", budget }),
-        options.sessionManager.getCompactions().at(-1),
-        (input) => compaction.prepare(input),
+      streamFn: withAttachmentVision(
+        options.sessionManager,
+        createSessionStreamFn(
+          options.modelRuntime,
+          prepared.runtimeContexts,
+          (projection) => {
+            onRetained();
+            onRequest(projection);
+          },
+          (budget) => notify({ type: "context_budget", budget }),
+          options.sessionManager.getCompactions().at(-1),
+          (input) => compaction.prepare(input),
+        ),
       ),
     },
   };

@@ -31,6 +31,12 @@ export const buildCapabilityPrompt = (options: CapabilityPromptOptions): string 
       "Discover and call undeclared MCP tools through codemode. Calls inside codemode execute sequentially, including those submitted with Promise.all.",
     );
   }
+  if (declaredNames.has("artifact")) {
+    usageRules.push(
+      'When the user asks you to create files as deliverables, including named text files, call artifact with action "register" after creating and verifying them and before your final reply. Do this even if the user does not mention Artifacts or the tool name. Register related deliverables together. Exclude ordinary repository edits, temporary files, and intermediate assets unless the user asks to keep them in Artifacts. Honor requests to skip registration. Report registration as complete only after the tool succeeds.',
+      'When the user explicitly asks to delete a registered artifact, call artifact with action "delete" for the current chat. Shell deletion of a workspace file does not remove its registered copy. Report the artifact as deleted only after the tool succeeds.',
+    );
+  }
   if (!declaredNames.has("multi_tool_use.parallel")) {
     usageRules.push(
       "multi_tool_use.parallel is NOT a registered tool in this run. Do not list it as available or call it, even if earlier assistant messages claimed it exists.",

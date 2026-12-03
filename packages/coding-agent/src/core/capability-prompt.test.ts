@@ -65,6 +65,24 @@ test("tool usage prompt size stays constant as ordinary declarations grow", () =
   expect(minimal).not.toContain("codemode");
 });
 
+test("provides registration and deletion rules only when the artifact tool is declared", () => {
+  const options = { systemPrompt: "Base", contextWindow: 32000 };
+  const withArtifact = buildCapabilityPrompt({
+    ...options,
+    tools: [{ name: "write" }, { name: "artifact" }],
+  });
+  expect(withArtifact).toContain(
+    'including named text files, call artifact with action "register"',
+  );
+  expect(withArtifact).toContain("even if the user does not mention Artifacts or the tool name");
+  expect(withArtifact).toContain("Exclude ordinary repository edits, temporary files");
+  expect(withArtifact).toContain(
+    'explicitly asks to delete a registered artifact, call artifact with action "delete"',
+  );
+  const withoutArtifact = buildCapabilityPrompt({ ...options, tools: [{ name: "write" }] });
+  expect(withoutArtifact).not.toContain("call artifact with action");
+});
+
 test("lists only invocable skill metadata with exact handles and sources, without bodies", () => {
   const skill: SkillSummary = {
     id: "synthetic-id",

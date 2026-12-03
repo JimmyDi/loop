@@ -15,7 +15,7 @@ SDK callers use `createAgentSession({ tools: ["read"] })` or `tools: []`. Duplic
 
 | Tool | Parameters | Result |
 | --- | --- | --- |
-| `read` | Required `path`; optional positive integer `offset` and `limit`. | Text starting at a 1-based line offset. NUL-containing files reject. |
+| `read` | Required `path`. Optional `entry` for an exact ZIP member or DOCX image name, and positive integer `offset` and `limit` for text. | UTF-8 text, Word body text and tables, a ZIP listing, or image content. Text offsets are 1-based. |
 | `bash` | Required `command`; optional `timeout` in seconds, at least 0.01; optional `sandbox_permissions`: use_default or require_escalated, with nonempty `justification` required for escalation. | Combined stdout/stderr, or an error containing failure output. |
 | `edit` | Required `path` and non-empty `edits: [{ oldText, newText }]`; optional `justification` (1–240 characters) for the approval explanation. | Applies unique, non-overlapping exact replacements. |
 | `write` | Required `path` and `content`; optional `justification` (1–240 characters) for the approval explanation. | Creates or replaces a file, creating parent directories. |
@@ -23,6 +23,12 @@ SDK callers use `createAgentSession({ tools: ["read"] })` or `tools: []`. Duplic
 When a write or edit needs approval, the model is instructed to supply a brief justification in the user's language. It is shown as plain text, with a policy-generated reason when omitted. It cannot change the permission preset or authorize execution; no extra model call is made to summarize it. Bash escalation already requires a justification and uses it as the approval explanation.
 
 Every edit matches against the original file. An absent or repeated `oldText`, overlapping matches, or an empty `oldText` fails. Mutations to the same canonical path are serialized within this process, including dangling symlink aliases. A waiting approval holds that path until it settles. Operations queued behind it can cancel immediately without executing later; active mutations still finish cleanup before releasing their slot.
+
+## Read attachments and archives
+
+- Call `read({ path: "report.docx" })` to extract the document body in order, including heading styles and table rows. The result lists supported embedded images. Read one with `read({ path: "report.docx", entry: "word/media/image1.png" })`. Legacy `.doc` files, encrypted documents, and Word layout rendering are unsupported.
+- Call `read({ path: "project.zip" })` to list entries and uncompressed sizes. Pass an exact name such as `entry: "docs/README.md"` to read a UTF-8 text or image entry. Read uses the archive directly without creating files. ZIPs with more than 10,000 entries and encrypted, ambiguous, or special-file entries cannot be read. Text entries and the DOCX body XML are capped at 8 MiB before decoding.
+- PNG, JPEG, WebP, and GIF files and entries return an image result, capped at 3 MiB. Managed sessions with a text-only model get a tool error. Other binary formats, including PDFs, require a separate parser.
 
 ## Output limits
 

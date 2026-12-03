@@ -1,16 +1,27 @@
 import { readFile } from "node:fs/promises";
+import { extname } from "node:path";
 import type { AgentTool } from "@loop/agent";
+
 import { resolveToCwd } from "./path-utils";
+import { readDocx } from "./readers/docx";
+import { imageContent, imageMimeType, readImageFile, readImageLimit } from "./readers/image";
+import { readZipEntry, withZip, zipEntryKind, zipTextLimit } from "./readers/zip";
 import { truncate } from "./truncate";
 
 export function createReadTool(cwd: string): AgentTool {
   return {
     name: "read",
-    description: "Read a text file. Offset is 1-based; use offset/limit to read long files.",
+    description:
+      "Read text, an image (PNG/JPEG/WebP/GIF), a Word DOCX document, or a ZIP archive. DOCX returns body text, tables and embedded image names. ZIP lists entries. Set entry to the exact ZIP member name to read text or an image, or to an embedded DOCX image name. Images return visual content. Offset is 1-based; use offset/limit to page through text or listings.",
     parameters: {
       type: "object",
       properties: {
         path: { type: "string" },
+        entry: {
+          type: "string",
+          minLength: 1,
+          description: "Exact member name in a ZIP or embedded image name in a DOCX",
+        },
         offset: { type: "integer", minimum: 1 },
         limit: { type: "integer", minimum: 1 },
       },
@@ -19,11 +30,56 @@ export function createReadTool(cwd: string): AgentTool {
     async execute(args, signal) {
       signal.throwIfAborted();
 
-      const text = await readFile(resolveToCwd(String(args.path), cwd), "utf8");
+      const path = resolveToCwd(String(args.path), cwd);
+      const extension = extname(path).toLowerCase();
+      const entry = args.entry === undefined ? undefined : String(args.entry);
+      if (extension === ".doc")
+        throw new Error("Legacy Word .doc is unsupported; convert it to .docx");
+      if (entry !== undefined && extension !== ".zip" && extension !== ".docx")
+        throw new Error("entry requires a ZIP archive or a Word DOCX document");
+      if (
+        extension === ".docx" &&
+        entry !== undefined &&
+        (!entry.startsWith("word/media/") || !imageMimeType(entry))
+      )
+        throw new Error("entry for DOCX must name a supported embedded image under word/media/");
+      if (imageMimeType(path)) return [await readImageFile(path, signal)];
+
+      let text: string;
+      if (entry !== undefined) {
+        const image = imageMimeType(entry);
+        const bytes = await withZip(path, signal, (entries, zip) =>
+          readZipEntry(zip, entries, entry, image ? readImageLimit : zipTextLimit, signal),
+        );
+        if (image) return [imageContent(entry, bytes)];
+        try {
+          text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+        } catch {
+          throw new Error("ZIP entry must be UTF-8 text or a supported image");
+        }
+      } else if (extension === ".zip") {
+        text = await withZip(path, signal, (entries) =>
+          entries
+            .map(
+              (item) =>
+                zipEntryKind(item) +
+                "\t" +
+                item.uncompressedSize +
+                " bytes\t" +
+                JSON.stringify(item.fileName),
+            )
+            .join("\n"),
+        );
+      } else {
+        text = extension === ".docx" ? await readDocx(path, signal) : await readFile(path, "utf8");
+      }
 
       signal.throwIfAborted();
 
-      if (text.includes("\0")) throw new Error("read supports text files only");
+      if (text.includes("\0"))
+        throw new Error(
+          "Unsupported binary content. read supports text, PNG/JPEG/WebP/GIF, DOCX and ZIP.",
+        );
 
       const lines = text.split("\n");
       const offset = Number(args.offset ?? 1) - 1;

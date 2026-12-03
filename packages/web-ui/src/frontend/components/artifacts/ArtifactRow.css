@@ -1,0 +1,68 @@
+.artifact-row, .artifact-columns { display: grid; grid-template-columns: minmax(140px, var(--artifact-name, 300px)) minmax(80px, var(--artifact-type, 112px)) minmax(96px, var(--artifact-date, 120px)) minmax(66px, var(--artifact-size, 82px)) 30px; gap: 8px; align-items: center; min-height: 40px; padding: 0 8px; border-radius: 6px; font-size: 13px; }
+.artifact-row > :is(span, time) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.artifact-row { height: var(--artifact-item-height, 40px); }
+.artifact-columns { font-weight: 600; }
+.artifact-row[data-checked="true"] { background: var(--surface-raised); }
+.artifact-name { display: flex; align-items: center; gap: 8px; min-width: 0; padding-inline-start: 24px; }
+.artifact-name a { color: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.artifact-select, .artifact-add, .artifact-menu-trigger { opacity: 0; }
+.artifact-row:is(:hover, :focus-within) :is(.artifact-select, .artifact-add, .artifact-menu-trigger), .artifacts-page[data-selecting="true"] .artifact-select, .artifact-menu-trigger[aria-expanded="true"] { opacity: 1; }
+.artifact-add { display: grid; place-items: center; flex: none; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: inherit; }
+.artifact-add:is(:hover, :focus-visible):not(:disabled) { background: var(--surface-hover); cursor: pointer; }
+.artifact-add svg { width: 17px; height: 17px; }
+.artifact-menu-trigger[aria-expanded="true"].action-button { color: var(--ink); background: var(--surface-selected); }
+.artifact-menu-panel {
+  position: fixed;
+  z-index: 60;
+  box-sizing: border-box;
+  width: 184px;
+  max-width: calc(100vw - 16px);
+  max-height: calc(100dvh - 16px);
+  overflow: auto;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-raised);
+  color: var(--ink);
+  box-shadow: 0 8px 28px var(--shadow);
+}
+.artifact-menu-panel button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 32px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  line-height: 20px;
+  text-align: start;
+  cursor: pointer;
+}
+.artifact-menu-panel button:is(:hover, :focus-visible):not(:disabled) {
+  outline: none;
+  background: var(--surface-selected);
+}
+.artifact-menu-panel button:disabled { opacity: 0.5; cursor: not-allowed; }
+.artifact-menu-panel svg {
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.artifact-menu-panel hr { margin: 4px; border: 0; border-top: 1px solid var(--line); }
+.artifact-menu-panel .artifact-menu-delete { color: var(--error-ink); }
+@container artifact-library (max-width: 640px) {
+  .artifact-row, .artifact-columns { grid-template-columns: minmax(0, 1fr) 52px 30px; }
+  .artifact-name { padding-inline-start: 16px; }
+  .artifact-row :is(time, .artifact-size) { display: none; }
+}
+@media (pointer: coarse) { .artifact-row :is(.artifact-select, .artifact-add, .artifact-menu-trigger) { opacity: 1; } }

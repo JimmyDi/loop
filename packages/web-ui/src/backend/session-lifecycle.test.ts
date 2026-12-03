@@ -5,6 +5,7 @@ import type { SessionController } from "./session-controller";
 
 test("lifecycle drains every close and reports failures without skipping siblings", async () => {
   const closed: number[] = [];
+  const discarded: number[] = [];
   const sessions = [0, 1].map(
     (id) =>
       ({
@@ -12,10 +13,18 @@ test("lifecycle drains every close and reports failures without skipping sibling
           closed.push(id);
           if (!id) throw new Error("Save failed");
         },
-      }) as SessionController,
+        session: {
+          sessionManager: {
+            discardDraftUploads: async () => {
+              discarded.push(id);
+            },
+          },
+        },
+      }) as unknown as SessionController,
   );
   await expect(closeSessions(sessions)).rejects.toBeInstanceOf(AggregateError);
   expect(closed).toEqual([0, 1]);
+  expect(discarded).toEqual([1]);
   expect(() => assertProjectIdle(1, [])).toThrow("project_busy");
   expect(() => assertProjectIdle(0, [{ busy: true } as SessionController])).toThrow("project_busy");
 });

@@ -4,6 +4,7 @@ import { removeSessionPanels } from "./panel-tabs-store";
 import { readPreference, writePreference } from "../lib/preferences";
 import type { PromptImage } from "../../shared/prompt-images";
 import type { PromptFile } from "../../shared/prompt-files";
+import type { ArtifactRef } from "../../shared/artifacts";
 
 type SessionSelection = { id: string; workspaceId: string | null };
 
@@ -14,6 +15,8 @@ type WorkspaceState = {
   drafts: Record<string, string>;
   images: Record<string, PromptImage[]>;
   files: Record<string, PromptFile[]>;
+  artifactAttachments: Record<string, ArtifactRef[]>;
+  attachArtifacts(id: string, files: ArtifactRef[]): void;
   skills: Record<string, Array<{ id: string; name: string }>>;
   selectSkill(id: string, skill: { id: string; name: string }): void;
   removeSkill(id: string, skillId?: string): void;
@@ -21,6 +24,9 @@ type WorkspaceState = {
   attach(id: string, images: PromptImage[]): void;
   automation: boolean;
   showAutomation(open: boolean): void;
+  artifactsOpen: boolean;
+  showArtifacts(): void;
+  hideArtifacts(): void;
   sidebar: boolean;
   open(session: SessionSelection): void;
   draft(id: string, text: string): void;
@@ -85,6 +91,11 @@ export const useWorkspace = create<WorkspaceState>((set) => ({
       },
     })),
   files: {},
+  artifactAttachments: {},
+  attachArtifacts: (id, files) =>
+    set((state) => ({
+      artifactAttachments: { ...state.artifactAttachments, [id]: files },
+    })),
   attachFiles: (id, files) => set((state) => ({ files: { ...state.files, [id]: files } })),
   attach: (id, images) =>
     set((state) => ({
@@ -96,17 +107,26 @@ export const useWorkspace = create<WorkspaceState>((set) => ({
       drafts: { ...state.drafts, [from]: "", [to.id]: state.drafts[from] ?? "" },
       images: { ...state.images, [from]: [], [to.id]: state.images[from] ?? [] },
       files: { ...state.files, [from]: [], [to.id]: state.files[from] ?? [] },
+      artifactAttachments: {
+        ...state.artifactAttachments,
+        [from]: [],
+        [to.id]: state.artifactAttachments[from] ?? [],
+      },
       skills: { ...state.skills, [from]: [], [to.id]: [] },
       draftProjects: { ...state.draftProjects, [to.id]: to.workspaceId },
     })),
   expanded: readPreference<Record<string, boolean>>("expanded", {}),
   expand: (id, expanded) => set((state) => ({ expanded: { ...state.expanded, [id]: expanded } })),
   automation: false,
-  showAutomation: (automation) => set({ automation, sidebar: false }),
+  showAutomation: (automation) => set({ automation, artifactsOpen: false, sidebar: false }),
+  artifactsOpen: false,
+  showArtifacts: () => set({ artifactsOpen: true, automation: false, sidebar: false }),
+  hideArtifacts: () => set({ artifactsOpen: false }),
   sidebar: false,
   open: (session) =>
     set((state) => ({
       automation: false,
+      artifactsOpen: false,
       active: { id: session.id, workspaceId: session.workspaceId },
       readReceiptPausedFor: undefined,
       sidebar: false,
@@ -135,6 +155,9 @@ export const useWorkspace = create<WorkspaceState>((set) => ({
         files: Object.fromEntries(
           Object.entries(state.files).filter(([key]) => !removed.includes(key)),
         ),
+        artifactAttachments: Object.fromEntries(
+          Object.entries(state.artifactAttachments).filter(([key]) => !removed.includes(key)),
+        ),
         skills: Object.fromEntries(
           Object.entries(state.skills).filter(([key]) => !removed.includes(key)),
         ),
@@ -150,6 +173,9 @@ export const useWorkspace = create<WorkspaceState>((set) => ({
       drafts: Object.fromEntries(Object.entries(state.drafts).filter(([id]) => !ids.includes(id))),
       images: Object.fromEntries(Object.entries(state.images).filter(([id]) => !ids.includes(id))),
       files: Object.fromEntries(Object.entries(state.files).filter(([id]) => !ids.includes(id))),
+      artifactAttachments: Object.fromEntries(
+        Object.entries(state.artifactAttachments).filter(([id]) => !ids.includes(id)),
+      ),
       skills: Object.fromEntries(Object.entries(state.skills).filter(([id]) => !ids.includes(id))),
       draftProjects: Object.fromEntries(
         Object.entries(state.draftProjects).filter(([id]) => !ids.includes(id)),

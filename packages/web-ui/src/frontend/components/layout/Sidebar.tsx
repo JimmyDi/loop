@@ -16,6 +16,7 @@ import { PinnedSessions } from "../projects/PinnedSessions";
 import { ActionButton } from "../ui/ActionButton";
 import { ErrorNotice } from "../ui/ErrorNotice";
 import { NewTaskButton } from "./NewTaskButton";
+import { SidebarUtilities } from "./SidebarUtilities";
 import "./Sidebar.css";
 
 export const Sidebar = () => {
@@ -29,7 +30,6 @@ export const Sidebar = () => {
   const [addedProjectId, setAddedProjectId] = useState<string>();
   const projectList = useRef<HTMLDivElement>(null);
   const scroll = useSidebarClipping();
-  const automation = useWorkspace((state) => state.automation);
   const toggle = useWorkspace((state) => state.toggleSidebar);
   const submissions = useManualScheduleSessions();
   const latest = submissions[0];
@@ -72,27 +72,7 @@ export const Sidebar = () => {
         </ActionButton>
       </div>
       <NewTaskButton projects={projects.data ?? []} />
-      {!isRemoteClient() && (
-        <div className="sidebar-new-task sidebar-automation">
-          <ActionButton
-            className="ghost"
-            aria-current={automation ? "page" : undefined}
-            onClick={() => useWorkspace.getState().showAutomation(true)}
-          >
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.6"
-              aria-hidden="true"
-            >
-              <circle cx="12" cy="12" r="9" />
-              <path d="M12 6v6l4 2" />
-            </svg>
-            Automation
-          </ActionButton>
-        </div>
-      )}
+      <SidebarUtilities />
       <div className="sidebar-scroll" ref={scroll}>
         <PinnedSessions projects={projects.data ?? []} />
         <SidebarSessionSection

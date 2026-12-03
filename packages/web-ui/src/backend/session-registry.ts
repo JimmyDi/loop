@@ -218,10 +218,7 @@ export class SessionRegistry {
     return this.loop.standaloneProject();
   }
 
-  private withProject<T>(
-    id: string | null,
-    operation: (project: Project) => Promise<T>,
-  ): Promise<T> {
+  withProject<T>(id: string | null, operation: (project: Project) => Promise<T>): Promise<T> {
     this.assertAvailable(id);
     this.pending.set(id, (this.pending.get(id) ?? 0) + 1);
 

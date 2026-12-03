@@ -9,7 +9,7 @@
   scrollbar-gutter: stable;
   overflow-anchor: none;
   overscroll-behavior: contain;
-  padding: 20px 32px 30px 56px;
+  padding: 20px 32px 30px 60px;
 }
 .timeline-content {
   --assistant-content-gap: 8px;
@@ -27,7 +27,19 @@
 }
 @media (max-width: 767px), (pointer: coarse) and (max-width: 1024px) {
   .message-timeline {
-    padding: 16px 14px 16px 32px;
+    padding: 16px 14px 16px 40px;
+  }
+}
+
+@media (min-width: 768px) and (hover: hover) and (pointer: fine), (min-width: 1025px) {
+  .message-timeline {
+    padding-inline: 24px;
+    scrollbar-gutter: auto;
+  }
+  .timeline-content {
+    --timeline-content-width: 860px;
+    max-width: var(--timeline-content-width);
+    margin-left: max(36px, (100% - var(--timeline-content-width)) / 2);
   }
 }
 

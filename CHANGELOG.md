@@ -38,6 +38,8 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ### Fixed
 
+- Web and Desktop: add space between the conversation navigation rail and messages when the chat area is narrow.
+
 - Web and Desktop: display sent images, text files, and Artifacts as compact attachment cards matching the composer. Image and text previews expand from their cards, and Artifact cards link to the receiving chat's saved copy.
 
 - Website: use authored English search and social descriptions for documentation, reuse them across releases for unchanged pages, and report pages that need review. Declare the document language as English and use Getting Started as the canonical URL for the Docs landing page.

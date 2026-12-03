@@ -8,8 +8,12 @@ import { imageContent, imageMimeType, readImageFile, readImageLimit } from "./re
 import { readZipEntry, withZip, zipEntryKind, zipTextLimit } from "./readers/zip";
 import { truncate } from "./truncate";
 
+const builtinRead = Symbol("Loop read tool");
+
+export const isBuiltinReadTool = (tool: AgentTool): boolean => builtinRead in tool;
+
 export function createReadTool(cwd: string): AgentTool {
-  return {
+  const tool: AgentTool = {
     name: "read",
     description:
       "Read text, an image (PNG/JPEG/WebP/GIF), a Word DOCX document, or a ZIP archive. DOCX returns body text, tables and embedded image names. ZIP lists entries. Set entry to the exact ZIP member name to read text or an image, or to an embedded DOCX image name. Images return visual content. Offset is 1-based; use offset/limit to page through text or listings.",
@@ -95,4 +99,5 @@ export function createReadTool(cwd: string): AgentTool {
       return [{ type: "text", text: output + note }];
     },
   };
+  return Object.assign(tool, { [builtinRead]: true });
 }

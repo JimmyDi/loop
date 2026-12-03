@@ -10,6 +10,7 @@ import { renderSystemPromptSection } from "../system-prompt";
 import { buildCapabilityPrompt } from "../capability-prompt";
 import { createSkillTool } from "../skills/skill-tool";
 import { createCodemodeTool } from "../codemode/tool";
+import { isBuiltinReadTool } from "../tools/read";
 
 import { createUserInputTool } from "../user-input/user-input-tool";
 
@@ -30,7 +31,7 @@ export const buildSessionModelContext = (
     ...(planning.mode === "plan" ? (options.planner?.tools() ?? []) : options.tools),
     ...(options.skillManager ? [createSkillTool(options.skillManager, cwd)] : []),
   ].map((tool) =>
-    tool.name !== "read" || model.input.includes("image")
+    !isBuiltinReadTool(tool) || model.input.includes("image")
       ? tool
       : {
           ...tool,

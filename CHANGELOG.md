@@ -6,6 +6,8 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ### Added
 
+- Repository and release workflows: scan outgoing commits and generated npm and website files for common sensitive data, with an optional local pre-push hook.
+
 - Web and Desktop: attach DOCX and ZIP files from the local composer. Uploaded files retain their original names, are stored in the receiving chat, and can be read by the model on demand.
 
 - Web and Desktop: register requested file deliverables and explicitly delete registered copies in chat through one `artifact` tool. Browse, favorite, preview, reveal, delete, or attach saved files to a new independent chat from Artifacts. Supported image attachments reach vision-capable models as images. Deletion removes the registered copy, refreshes the list, and closes its preview. Coding-agent preserves original filenames in session-owned storage.

@@ -1,5 +1,7 @@
 import type { Message } from "@earendil-works/pi-ai";
 
+import type { ModelRetry } from "./models/model-retry";
+
 /** Prompt wall time, independent of model content phases and presentation. */
 export type PromptTiming = {
   id?: string;
@@ -9,6 +11,7 @@ export type PromptTiming = {
   startedAt: number;
   finishedAt?: number;
   stopped?: boolean;
+  modelRetries?: Array<ModelRetry & { messageIndex: number; partialText?: string }>;
 };
 
 export const validatePromptTimings = (value: unknown, messages: readonly Message[]): void => {
@@ -54,6 +57,32 @@ export const validatePromptTimings = (value: unknown, messages: readonly Message
       timing.stopped !== undefined
     ) {
       throw new Error("Invalid prompt timings");
+    }
+
+    if (timing.modelRetries !== undefined) {
+      if (!Array.isArray(timing.modelRetries) || timing.messageStartIndex === undefined)
+        throw new Error("Invalid model retry history");
+      let previousRetry = timing.messageStartIndex - 1;
+      let previousAttempt = 0;
+      for (const retry of timing.modelRetries) {
+        if (
+          !retry ||
+          !Number.isSafeInteger(retry.messageIndex) ||
+          retry.messageIndex < timing.messageStartIndex ||
+          retry.messageIndex < previousRetry ||
+          (retry.messageIndex === previousRetry &&
+            (retry.attempt <= previousAttempt || !retry.partialText)) ||
+          (retry.partialText !== undefined && typeof retry.partialText !== "string") ||
+          retry.messageIndex > timing.messageEndIndex ||
+          !Number.isSafeInteger(retry.attempt) ||
+          !Number.isSafeInteger(retry.maxRetries) ||
+          retry.attempt < 1 ||
+          retry.attempt > retry.maxRetries
+        )
+          throw new Error("Invalid model retry history");
+        previousRetry = retry.messageIndex;
+        previousAttempt = retry.attempt;
+      }
     }
 
     previous = timing.userMessageIndex;

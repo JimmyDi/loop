@@ -40,6 +40,8 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ### Fixed
 
+- Coding-agent, Web, and Desktop: retry transient model request and stream failures up to five times without repeating completed tool calls. The interactive CLI and chat timeline show the current reconnection attempt. Web and Desktop keep reconnection markers in place after the interrupted text and hide final model failure notices. Consecutive retries without new text update the same marker.
+
 - Web and Desktop: add space between the conversation navigation rail and messages when the chat area is narrow.
 
 - Web and Desktop: display sent images, text files, and Artifacts as compact attachment cards matching the composer. Image and text previews expand from their cards, and Artifact cards link to the receiving chat's saved copy.

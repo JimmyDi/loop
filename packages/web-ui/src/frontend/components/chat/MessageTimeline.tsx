@@ -11,6 +11,7 @@ import { useReadReceipt } from "../../hooks/useReadReceipt";
 import { useTimelineHistory } from "../../hooks/useTimelineHistory";
 import { HistoryMediaContext } from "../../lib/history-media-context";
 import { MessageImageContext } from "../../lib/message-image-context";
+import { ModelRetryStatus } from "./ModelRetryStatus";
 import { LoopingIndicator } from "./LoopingIndicator";
 import { JumpToLatestButton } from "./JumpToLatestButton";
 import { CompactionStatus } from "./CompactionStatus";
@@ -67,6 +68,11 @@ export const MessageTimeline = ({
     navigating: window.navigating,
   });
   const automatic = snapshot.state.activeCompaction;
+  const modelRetry = snapshot.state.modelRetry;
+  const lastRetry = snapshot.state.promptTimings?.at(-1)?.modelRetries?.at(-1);
+  const retryInTimeline =
+    lastRetry?.messageIndex === projection.offset + snapshot.state.messages.length &&
+    lastRetry.attempt === modelRetry?.attempt;
   const bindViewport = useCallback(
     (node: HTMLDivElement | null) => {
       scroll.ref.current = node;
@@ -152,7 +158,13 @@ export const MessageTimeline = ({
                   />
                 </OpenUiActionContext>
                 <ErrorNotice error={prompt.error} />
-                {looping && !window.detached && <LoopingIndicator />}
+                {looping &&
+                  !window.detached &&
+                  (modelRetry ? (
+                    !retryInTimeline && <ModelRetryStatus {...modelRetry} />
+                  ) : (
+                    <LoopingIndicator />
+                  ))}
                 {compacting && (
                   <CompactionStatus
                     key={`${snapshot.sessionId}:${compactStartedAt}`}

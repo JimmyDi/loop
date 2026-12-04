@@ -91,6 +91,12 @@ Custom provider models inherit thinkingLevelMap from an exact model catalog prov
 
 Web composes isolated runtimes and persists their configuration through its [provider service](../../../web-ui/src/backend/docs/providers.md). These functions alone do not write files, discover models or modify CLI defaults.
 
+## Model request retries
+
+Session prompts retry a transient model request up to five times after the initial attempt. The policy covers connection failures, timeouts, interrupted streams, temporary throttling, and server failures. Authentication, quota exhaustion, and invalid requests surface immediately. Retries reuse the same request and completed tool results. The session clears the active draft and retains its visible text with the retry record. The retained text stays outside model history.
+
+Retries use exponential backoff starting around 500 ms, with jitter. A valid provider retry delay takes precedence up to 60 seconds by default. A longer delay surfaces the provider error. Stop generating or use CLI `/abort` to cancel the request or backoff. SDK listeners receive `model_retry` events with `attempt` and `maxRetries`, and the session snapshot exposes those counts in `modelRetry` until output resumes or the prompt settles. Saved prompt timings retain retry activity at its history position. Consecutive retries without visible output update the same record. Direct runtime streams and auxiliary requests follow their provider adapter configuration.
+
 ## Source
 
-[model-runtime.ts](../core/model-runtime.ts), [sdk.ts](../core/sdk.ts), and [model-runtime.test.ts](../core/model-runtime.test.ts).
+[model-runtime.ts](../core/model-runtime.ts), [sdk.ts](../core/sdk.ts), and [model-runtime.test.ts](../core/model-runtime.test.ts). Retry policy lives in [model-retry.ts](../core/models/model-retry.ts) with [colocated tests](../core/models/model-retry.test.ts).

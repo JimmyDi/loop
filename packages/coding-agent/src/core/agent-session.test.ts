@@ -594,6 +594,88 @@ test("each tool continuation retains the caller cap and observes final payload l
   }
 });
 
+test("a tool continuation retries the model, preserves interrupted text outside model history", async () => {
+  const contexts: Context[] = [];
+  const execute = vi.fn(() => [{ type: "text" as const, text: "Fixture result" }]);
+  const session = new AgentSession({
+    model,
+    modelRuntime: runtime(async (selected, context, options) => {
+      contexts.push(structuredClone(context));
+      if (contexts.length === 1) {
+        return stream(
+          answer(
+            [{ type: "toolCall", id: "fixture-call", name: "fixture", arguments: {} }],
+            "toolUse",
+          ),
+        );
+      }
+      if (contexts.length === 2) {
+        await options?.onResponse?.({ status: 200, headers: {} }, selected);
+        const failed = answer([{ type: "text", text: "Interrupted draft" }], "error");
+        return stream({ ...failed, errorMessage: "Stream ended without finish_reason" });
+      }
+      if (contexts.length === 3) {
+        await options?.onResponse?.({ status: 503, headers: { "retry-after-ms": "1" } }, selected);
+        const failed = createAssistantMessageEventStream();
+        failed.push({
+          type: "error",
+          reason: "error",
+          error: { ...answer([], "error"), errorMessage: "503 unavailable" },
+        });
+        return failed;
+      }
+      if (contexts.length === 4) {
+        await options?.onResponse?.({ status: 200, headers: {} }, selected);
+        return stream({
+          ...answer([{ type: "text", text: "Second interrupted draft" }], "error"),
+          errorMessage: "Stream ended without finish_reason",
+        });
+      }
+      return stream();
+    }),
+    sessionManager: SessionManager.inMemory(),
+    systemPrompt: "Fixture instructions",
+    tools: [
+      {
+        name: "fixture",
+        description: "Read fixture",
+        parameters: { type: "object", properties: {} },
+        execute,
+      },
+    ],
+  });
+  const retryStates: unknown[] = [];
+  const drafts: unknown[] = [];
+  const assistantStarts: string[] = [];
+  session.subscribe((event) => {
+    if (event.type === "model_retry") {
+      retryStates.push(session.state.modelRetry);
+      drafts.push(session.state.draft);
+    } else if (event.type === "message_start" && event.message.role === "assistant") {
+      assistantStarts.push(event.message.stopReason);
+    }
+  });
+  try {
+    await session.prompt("Read the fixture");
+    expect(contexts).toHaveLength(5);
+    expect(contexts.slice(2)).toEqual([contexts[1], contexts[1], contexts[1]]);
+    expect(execute).toHaveBeenCalledTimes(1);
+    expect(retryStates).toEqual([1, 2, 3].map((attempt) => ({ attempt, maxRetries: 5 })));
+    expect(drafts).toEqual([undefined, undefined, undefined]);
+    expect(assistantStarts).toHaveLength(2);
+    expect(session.state.modelRetry).toBeUndefined();
+    expect(session.sessionManager.getPromptTimings().at(-1)?.modelRetries).toEqual([
+      { attempt: 2, maxRetries: 5, messageIndex: 3, partialText: "Interrupted draft" },
+      { attempt: 3, maxRetries: 5, messageIndex: 3, partialText: "Second interrupted draft" },
+    ]);
+    expect(session.state.outcome).toBe("success");
+    expect(JSON.stringify(session.state.messages)).not.toContain("Interrupted draft");
+  } finally {
+    session.dispose();
+    await session.flushTrace();
+  }
+});
+
 function answer(
   content: AssistantMessage["content"] = [{ type: "text", text: "done" }],
   reason: AssistantMessage["stopReason"] = "stop",

@@ -33,11 +33,12 @@ export const useTimelineProjection = (snapshot: SessionSnapshot) => {
   const breaks = useMemo(
     () => [
       ...(checkpointIndex === undefined ? [] : [checkpointIndex]),
-      ...timings.flatMap((timing) =>
-        timing.messageStartIndex === undefined ? [] : [timing.messageStartIndex],
-      ),
+      ...timings.flatMap((timing) => [
+        ...(timing.messageStartIndex === undefined ? [] : [timing.messageStartIndex]),
+        ...(timing.modelRetries ?? []).map(({ messageIndex }) => messageIndex - offset),
+      ]),
     ],
-    [checkpointIndex, timings],
+    [checkpointIndex, timings, offset],
   );
   const completedTurns = useMemo(() => groupTimelineTurns(completed, breaks), [completed, breaks]);
   const appendDraft = draftIndex !== undefined && draftIndex >= completed.length;

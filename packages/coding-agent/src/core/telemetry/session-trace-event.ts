@@ -45,8 +45,24 @@ export const adaptSessionTraceEvent = (
       };
     case "agent_settled":
       return { type: sessionTraceEventNames[event.type], data: event };
-    case "prompt_timing":
-      return { type: sessionTraceEventNames[event.type], data: event };
+    case "prompt_timing": {
+      const modelRetries = event.timing.modelRetries;
+      return {
+        type: sessionTraceEventNames[event.type],
+        data:
+          metadata && modelRetries
+            ? {
+                ...event,
+                timing: {
+                  ...event.timing,
+                  modelRetries: modelRetries.map(
+                    ({ partialText: _partialText, ...retry }) => retry,
+                  ),
+                },
+              }
+            : event,
+      };
+    }
     case "context_budget":
       return { type: sessionTraceEventNames[event.type], data: event };
     case "permission_changed":

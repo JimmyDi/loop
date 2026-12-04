@@ -1,8 +1,10 @@
 import {
+  createAssistantMessageEventStream,
   createModels,
   createProvider,
   envApiKeyAuth,
   getSupportedThinkingLevels,
+  isRetryableAssistantError,
   validateToolArguments,
 } from "@earendil-works/pi-ai";
 import type {
@@ -21,6 +23,8 @@ import { builtinModels } from "@earendil-works/pi-ai/providers/all";
 import type { AgentTool, ModelInputMetadata, StreamFn } from "@loop/agent";
 import { DEFAULT_MODEL, DEFAULT_PROVIDER } from "../config";
 import type { ProviderCatalogEntry, ProviderRuntimeConfig } from "./models/provider-config";
+import { withModelRetry } from "./models/model-retry";
+import type { ModelRetry } from "./models/model-retry";
 import type { ModelEffort } from "./models/model-effort";
 import { resolveOutputBudget, withOutputBudget } from "./models/output-budget";
 import { ContextBudgetExceededError } from "./context-budget";
@@ -57,6 +61,7 @@ export const createSessionStreamFn = (
     request: ReturnType<typeof assembleModelRequest>;
     signal: AbortSignal;
   }) => Promise<CompactionCheckpoint | undefined>,
+  onRetry?: (retry: ModelRetry) => void,
 ): StreamFn => {
   const retained = structuredClone([...snapshots]);
   let activeCheckpoint = checkpoint;
@@ -78,10 +83,16 @@ export const createSessionStreamFn = (
       options?.signal?.throwIfAborted();
       if (!selected.budget.fits) throw new ContextBudgetExceededError(selected.budget);
       onRequest(selected.projection);
-      return runtime.streamSimple(
-        model,
-        selected.context,
-        withOutputBudget(options, selected.budget, onBudget),
+      const requestOptions = withOutputBudget(options, selected.budget, onBudget);
+      const open = (attemptOptions: SimpleStreamOptions) =>
+        runtime.streamSimple(model, selected.context, attemptOptions);
+      if (requestOptions.maxRetries === 0) return open(requestOptions);
+      return withModelRetry(
+        open,
+        requestOptions,
+        createAssistantMessageEventStream(),
+        isRetryableAssistantError,
+        onRetry,
       );
     };
     if (!prepare) return dispatch(request);

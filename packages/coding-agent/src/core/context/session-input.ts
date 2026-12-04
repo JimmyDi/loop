@@ -136,6 +136,7 @@ export const createSessionRequest = ({
           (budget) => notify({ type: "context_budget", budget }),
           options.sessionManager.getCompactions().at(-1),
           (input) => compaction.prepare(input),
+          (retry) => notify({ type: "model_retry", ...retry }),
         ),
       ),
     },

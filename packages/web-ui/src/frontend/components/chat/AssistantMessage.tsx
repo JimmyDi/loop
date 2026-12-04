@@ -14,7 +14,6 @@ const AssistantMessageView = ({
   generating = streaming,
   showFooter = true,
   timing,
-  hideError = false,
 }: {
   message: Extract<Message, { role: "assistant" }>;
   tools: Record<string, ToolView>;
@@ -22,7 +21,6 @@ const AssistantMessageView = ({
   generating?: boolean;
   showFooter?: boolean;
   timing?: PromptTiming;
-  hideError?: boolean;
 }) => (
   <article className="assistant-message" aria-busy={streaming}>
     {timing && <PromptDuration timing={timing} />}
@@ -32,7 +30,6 @@ const AssistantMessageView = ({
         tools={tools}
         streaming={streaming}
         generating={generating}
-        hideError={hideError}
       />
       {!streaming && showFooter && (
         <MessageFooter
@@ -51,8 +48,7 @@ export const AssistantMessage = memo(AssistantMessageView, (previous, next) => {
     previous.streaming !== next.streaming ||
     previous.generating !== next.generating ||
     previous.showFooter !== next.showFooter ||
-    previous.timing !== next.timing ||
-    previous.hideError !== next.hideError
+    previous.timing !== next.timing
   )
     return false;
   return previous.message.content.every(

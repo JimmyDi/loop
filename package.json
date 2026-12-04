@@ -35,6 +35,7 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "check": "biome check . && pnpm check:architecture",
+    "check:sensitive": "node scripts/check-sensitive.ts",
     "check:architecture": "vitest run scripts/architecture.test.ts packages/web-ui/src/architecture.test.ts",
     "check:distribution": "node --import tsx scripts/check-distribution.ts",
     "format": "biome format --write .",

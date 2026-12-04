@@ -7,6 +7,9 @@ on:
       - releases/**
       - scripts/release-content/**
       - scripts/published-release-versions.mjs
+      - scripts/check-sensitive.ts
+      - scripts/sensitive-data/**
+      - .gitleaks.toml
       - .github/workflows/website.yml
       - package.json
       - pnpm-lock.yaml
@@ -19,6 +22,9 @@ on:
       - releases/**
       - scripts/release-content/**
       - scripts/published-release-versions.mjs
+      - scripts/check-sensitive.ts
+      - scripts/sensitive-data/**
+      - .gitleaks.toml
       - .github/workflows/website.yml
       - package.json
       - pnpm-lock.yaml
@@ -54,8 +60,13 @@ jobs:
       - run: pnpm --filter @loop/website test
       - name: Build static assets and SEO metadata for GitHub Pages
         env:
+          NODE_ENV: production
           WEBSITE_ORIGIN: https://codewithloop.com
         run: pnpm --filter @loop/website build --base=/
+      - name: Scan built website before upload
+        env:
+          LOOP_SENSITIVE_GITLEAKS_DOCKER: '1'
+        run: pnpm check:sensitive --artifacts website/dist
       - if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v5.0.0
         with:

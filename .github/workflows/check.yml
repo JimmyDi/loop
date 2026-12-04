@@ -1,6 +1,7 @@
 name: Check
 on:
   pull_request:
+  merge_group:
   workflow_call:
     inputs:
       upload_package:
@@ -10,6 +11,24 @@ on:
 permissions:
   contents: read
 jobs:
+  sensitive:
+    name: Sensitive data
+    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 24
+      - name: Scan outgoing commits
+        env:
+          LOOP_SENSITIVE_GITLEAKS_DOCKER: '1'
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}
+        run: node scripts/check-sensitive.ts --range "$BASE_SHA" "$HEAD_SHA"
   verify:
     # Preserve the required check context while Linux runs on the pinned image.
     name: verify (${{ matrix.os == 'ubuntu-24.04' && 'ubuntu-latest' || matrix.os }})
@@ -73,6 +92,15 @@ jobs:
           scripts/check-release.test.ts
       - run: pnpm --config.ignore-scripts=true pack --out loop.tgz
       - run: pnpm verify:package loop.tgz
+      - name: Scan verified package before upload
+        if: inputs.upload_package && runner.os == 'Linux'
+        env:
+          LOOP_SENSITIVE_GITLEAKS_DOCKER: '1'
+        run: |
+          scan_dir=$(mktemp -d .package-check-XXXXXX)
+          trap 'rm -rf "$scan_dir"' EXIT
+          tar -xzf loop.tgz -C "$scan_dir"
+          pnpm check:sensitive --artifacts "$scan_dir/package"
       - if: inputs.upload_package && runner.os == 'Linux'
         uses: actions/upload-artifact@v7.0.2
         with:

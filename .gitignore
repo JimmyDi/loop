@@ -1,5 +1,10 @@
 node_modules/
 .env
+.env.*
+!.env.example
+.DS_Store
+/output/
+/reports/
 .loop/
 dist/
 *.log

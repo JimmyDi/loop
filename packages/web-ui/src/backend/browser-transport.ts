@@ -18,6 +18,7 @@ export type BrowserTransport = (
           | "describe"
           | "click"
           | "fill"
+          | "typeText"
           | "setFiles"
           | "dropFiles"
           | "chooseFiles"

@@ -1,6 +1,6 @@
 use serde::Deserialize;
 use serde_json::{json, Value};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Mutex;
 use tauri::{AppHandle, Manager, Url};
 use tokio::sync::oneshot;
@@ -31,19 +31,39 @@ fn browser_script(operation: &str) -> Result<std::borrow::Cow<'static, str>, Str
 }
 
 #[derive(Default)]
-pub struct BrowserTargets(Mutex<HashMap<String, String>>);
+pub struct BrowserTargets {
+    visible: Mutex<HashMap<String, String>>,
+    awaiting_commit: Mutex<HashSet<String>>,
+}
 
 impl BrowserTargets {
+    pub fn creating(&self, label: &str) {
+        self.awaiting_commit.lock().unwrap().insert(label.into());
+    }
+
+    pub fn committed(&self, label: &str) {
+        self.awaiting_commit.lock().unwrap().remove(label);
+    }
+
+    fn ready(&self, label: &str) -> bool {
+        !self.awaiting_commit.lock().unwrap().contains(label)
+    }
+
     pub fn show(&self, label: &str, session: String) {
-        self.0.lock().unwrap().insert(label.into(), session);
+        self.visible.lock().unwrap().insert(label.into(), session);
     }
 
     pub fn hide(&self, label: &str) {
-        self.0.lock().unwrap().remove(label);
+        self.visible.lock().unwrap().remove(label);
+    }
+
+    pub fn forget(&self, label: &str) {
+        self.hide(label);
+        self.awaiting_commit.lock().unwrap().remove(label);
     }
 
     fn target(&self, session: &str) -> Result<String, String> {
-        let targets = self.0.lock().unwrap();
+        let targets = self.visible.lock().unwrap();
         let mut matches = targets.iter().filter(|(_, owner)| *owner == session);
         let (label, _) = matches
             .next()
@@ -90,13 +110,18 @@ pub async fn execute(app: &AppHandle, input: Value) -> Result<Value, String> {
     }
     if !matches!(
         request.operation.as_str(),
-        "inspect" | "snapshot" | "describe" | "click" | "fill" | "press" | "submit" | "scroll" | "find"
-            | "back" | "forward" | "reload" | "query" | "setFiles" | "dropFiles" | "chooseFiles" | "fileSelection"
+        "inspect" | "snapshot" | "describe" | "click" | "fill" | "typeText" | "press" | "submit"
+            | "scroll" | "find" | "back" | "forward" | "reload" | "query" | "setFiles"
+            | "dropFiles" | "chooseFiles" | "fileSelection"
     ) {
         return Err("Unsupported browser operation".into());
     }
     let targets = app.state::<BrowserTargets>();
     let label = targets.target(&request.session_id)?;
+    // WKWebView evaluations queued by Wry before the first commit lose their callbacks.
+    if !targets.ready(&label) {
+        return Err("Browser page is not ready".into());
+    }
     let view = app
         .get_webview(&label)
         .ok_or("Browser tab is no longer available")?;
@@ -108,7 +133,7 @@ pub async fn execute(app: &AppHandle, input: Value) -> Result<Value, String> {
     if request.operation == "inspect" {
         return Ok(json!({"tab":label,"origin":origin,"address":address.as_str()}));
     }
-    let observe = matches!(request.operation.as_str(), "snapshot" | "find");
+    let observe = matches!(request.operation.as_str(), "snapshot" | "find" | "query");
     if request.expected.as_ref().and_then(|v| v["tab"].as_str()) != Some(label.as_str())
         || request.expected.as_ref().and_then(|v| v["origin"].as_str()) != Some(origin.as_str())
         || (!observe && request
@@ -310,6 +335,23 @@ fn open_reply(response: &str) -> Result<uuid::Uuid, &'static str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn browser_target_waits_for_the_first_commit_even_if_hidden_and_shown() {
+        let targets = BrowserTargets::default();
+        targets.creating("browser-a");
+        targets.show("browser-a", "chat".into());
+        assert_eq!(targets.target("chat").unwrap(), "browser-a");
+        assert!(!targets.ready("browser-a"));
+        targets.hide("browser-a");
+        targets.show("browser-a", "chat".into());
+        assert!(!targets.ready("browser-a"));
+        targets.committed("browser-a");
+        assert!(targets.ready("browser-a"));
+        targets.creating("browser-b");
+        targets.forget("browser-b");
+        assert!(targets.ready("browser-b"));
+    }
 
     #[test]
     fn open_reply_decodes_tab_id_and_distinguishes_failure_types() {

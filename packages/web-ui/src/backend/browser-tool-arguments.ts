@@ -20,6 +20,7 @@ export const browserArguments = z
       "query",
       "click",
       "fill",
+      "typeText",
       "setFiles",
       "dropFiles",
       "chooseFiles",
@@ -92,7 +93,7 @@ export const browserArguments = z
       .regex(/^[a-f0-9]{36}:\d{1,2}$/i)
       .describe("Fresh control reference. Optional for press, which can target the current page.")
       .optional(),
-    value: z.string().max(2000).describe("Text to enter. Required for fill only.").optional(),
+    value: z.string().max(2000).describe("Required for fill and typeText.").optional(),
     paths: z
       .array(z.string().min(1).max(4096))
       .min(1)
@@ -122,17 +123,21 @@ export const browserArguments = z
   .refine(
     ({ action, ref }) =>
       action === "press" ||
-      ["click", "fill", "submit", "setFiles", "dropFiles", "chooseFiles"].includes(action) ===
+      ["click", "fill", "typeText", "submit", "setFiles", "dropFiles", "chooseFiles"].includes(
+        action,
+      ) ===
         (ref !== undefined),
     {
       path: ["ref"],
-      message: "Provide a control reference for click, fill, press, submit or file selection only.",
+      message:
+        "Provide a control reference for click, fill, typeText, press, submit or file selection only.",
     },
   )
-  .refine(({ action, value }) => (action === "fill") === (value !== undefined), {
-    path: ["value"],
-    message: "Provide text for fill only.",
-  })
+  .refine(
+    ({ action, value }) =>
+      action === "typeText" ? Boolean(value) : (action === "fill") === (value !== undefined),
+    { path: ["value"], message: "Provide text for fill or non-empty text for typeText only." },
+  )
   .refine(
     ({ action, paths }) => ["setFiles", "dropFiles"].includes(action) === (paths !== undefined),
     {

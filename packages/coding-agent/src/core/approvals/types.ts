@@ -14,6 +14,7 @@ export type ApprovalOperation =
         | "query"
         | "click"
         | "fill"
+        | "typeText"
         | "setFiles"
         | "dropFiles"
         | "chooseFiles"

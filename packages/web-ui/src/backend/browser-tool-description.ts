@@ -4,6 +4,7 @@ export const browserApprovalReasons = {
   query: "Read rendered DOM elements on the active browser page",
   click: "Click a browser control",
   fill: "Fill a browser field",
+  typeText: "Type text into a browser field",
   setFiles: "Share local files with the active website",
   dropFiles: "Drop local files onto the observed browser control",
   chooseFiles: "Open the file picker and wait for the user to select files",
@@ -34,4 +35,5 @@ export const browserDescription =
   "For uploads, call {action: 'find', locator: {role: 'file'}} before clicking a generic upload label. This finds hidden file inputs and inputs in open shadow roots. The generic query action intentionally omits file inputs; an empty query is not evidence that an input is absent. Use setFiles with a file ref and user-specified absolute paths, or chooseFiles with a file ref to wait for manual selection. File selection may start an upload. A selected result confirms selection; verify upload completion on the page. Back, forward and reload operate on the active tab. " +
   "Use list to discover chat tabs, and select or close with a tabId from list. " +
   "If no relevant file input is found and the page visibly invites file drops, call find with locator {role: 'dropzone', text: the observed drop label} and use dropFiles with the unique ref and user-specified absolute paths. Confirm that the site accepted the drop using page state. " +
+  "Use typeText with a fresh fillable ref and value to insert plain text at the active caret or replace the selection. Prefer it for custom editors that react to browser input events, including when fill leaves the editor content unchanged. Read back the editor or preview to verify. " +
   "Use press with a DOM key value (e.g. a, ?, Tab, F12), optional physical code and modifier state. Omit ref for page-level input. Use holdMs for a short hold (up to 2000 ms) with automatic release. Use click with ref, fill with ref and value, submit with a ref marked submittable, or scroll with deltaY. Verify the effect in the next observation. Ask the user to enter secrets manually.";

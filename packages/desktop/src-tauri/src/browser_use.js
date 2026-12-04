@@ -275,7 +275,7 @@
         collect(discoverTextControls(doc, text), chain, "pointer");
       }
     }
-    if (operation === "find" && wait && !matches.length)
+    if (operation === "find" && wait === true && !matches.length)
       return success({ waitingFor: "a matching visible control" });
     const baseline = document[baselineKey];
     const previous = baseline?.page.url === location.href ? baseline : undefined;
@@ -707,6 +707,27 @@
     Object.getOwnPropertyDescriptor(prototype, "value").set.call(el, value);
     el.dispatchEvent(new realm.Event("input", { bubbles: true }));
     el.dispatchEvent(new realm.Event("change", { bubbles: true }));
+  } else if (operation === "typeText") {
+    if (!info.fillable || typeof value !== "string" || !value || value.length > 2000)
+      return failure("This control cannot receive text");
+    const doc = el.ownerDocument;
+    const ownerAddress = doc.URL;
+    consume();
+    el.focus();
+    if (
+      location.href !== address ||
+      doc.URL !== ownerAddress ||
+      !el.isConnected ||
+      doc.activeElement !== el ||
+      !visible(el) ||
+      blocked(el) ||
+      JSON.stringify(describe(el)) !== JSON.stringify(info)
+    )
+      return failure("Text control changed while focusing. Take a new snapshot.");
+    // Let the WebView edit the control so input listeners see the actual edit.
+    if (!doc.execCommand("insertText", false, value))
+      return failure("The browser could not insert text. Take a new snapshot.");
+    return success({ performed: "typeText" });
   } else if (operation === "press") {
     el.focus();
     if (!el.isConnected || el.ownerDocument.activeElement !== el || !visible(el) || blocked(el))

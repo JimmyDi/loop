@@ -656,7 +656,17 @@ test("prompt timings retain the original snapshot through save retry and validat
   try {
     const manager = SessionManager.draft(root, storage);
     const messages = [{ role: "user" as const, content: "Request", timestamp: 1000 }];
-    const timings = [{ userMessageIndex: 0, startedAt: 1000, finishedAt: 30000 }];
+    const timings = [
+      {
+        id: "prompt",
+        userMessageIndex: 0,
+        messageStartIndex: 1,
+        messageEndIndex: 1,
+        startedAt: 1000,
+        finishedAt: 30000,
+        modelRetries: [{ messageIndex: 1, attempt: 5, maxRetries: 5 }],
+      },
+    ];
     await writeFile(storage, "Block storage");
     await expect(manager.commit(messages, [], timings)).rejects.toThrow();
     timings[0]!.finishedAt = 90000;
@@ -667,6 +677,21 @@ test("prompt timings retain the original snapshot through save retry and validat
     await manager.flush();
     const restored = await SessionManager.open(manager.sessionFile!);
     expect(restored.getPromptTimings()).toEqual(manager.getPromptTimings());
+    expect(restored.getPromptTimings()[0]?.modelRetries).toEqual([
+      { messageIndex: 1, attempt: 5, maxRetries: 5 },
+    ]);
+    await expect(
+      restored.commit(
+        messages,
+        [],
+        [
+          {
+            ...timings[0]!,
+            modelRetries: [{ messageIndex: 2, attempt: 5, maxRetries: 5 }],
+          },
+        ],
+      ),
+    ).rejects.toThrow("Invalid model retry history");
     await restored.commit(messages);
     expect((await SessionManager.open(manager.sessionFile!)).getPromptTimings()).toEqual(
       manager.getPromptTimings(),

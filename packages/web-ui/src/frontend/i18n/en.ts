@@ -372,6 +372,7 @@ export const en = {
   result: "Result",
   waiting: "Waiting",
   running: "Running",
+  modelReconnecting: "Reconnecting {{attempt}}/{{maxRetries}}",
   looping: "Looping...",
   workingFor: "Working for {{duration}}",
   workedFor: "Worked for {{duration}}",

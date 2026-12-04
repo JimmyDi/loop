@@ -77,6 +77,7 @@ export class AgentSession {
   private promptTiming?: PromptTiming;
   private contextBudget?: ContextBudget;
   private compactionAvailable = false;
+  private modelRetry?: SessionState["modelRetry"];
   private activeCompaction?: SessionState["activeCompaction"];
   private inputProjection?: ModelInputProjection;
   private toolDisplayNames = new Map<string, string>();
@@ -373,6 +374,7 @@ export class AgentSession {
       listenerErrors: [...this.listenerErrors],
       contextBudget: this.contextBudget ? structuredClone(this.contextBudget) : undefined,
       compactionAvailable: this.compactionAvailable,
+      modelRetry: this.modelRetry ? { ...this.modelRetry } : undefined,
       activeCompaction: this.activeCompaction ? { ...this.activeCompaction } : undefined,
       ...(checkpoint
         ? {
@@ -854,10 +856,15 @@ export class AgentSession {
     if (
       (event.type === "message_start" || event.type === "message_update") &&
       event.message.role === "assistant"
-    )
+    ) {
+      this.modelRetry = undefined;
       this.draft = structuredClone(event.message);
+    }
 
-    if (event.type === "message_end" && event.message.role === "assistant") this.draft = undefined;
+    if (event.type === "message_end" && event.message.role === "assistant") {
+      this.modelRetry = undefined;
+      this.draft = undefined;
+    }
 
     if (event.type === "tool_execution_start" || event.type === "tool_execution_end") {
       this.emit({
@@ -991,6 +998,31 @@ export class AgentSession {
             };
           } else if (event.type === "compaction_end") this.activeCompaction = undefined;
           else if (event.type === "context_budget") this.contextBudget = event.budget;
+          else if (event.type === "model_retry") {
+            this.modelRetry = { attempt: event.attempt, maxRetries: event.maxRetries };
+            const partialText = this.draft?.content
+              .flatMap((part) => (part.type === "text" && part.text.trim() ? [part.text] : []))
+              .join("\n\n");
+            this.draft = undefined;
+            const timing = this.promptTiming;
+            if (timing && this.agent) {
+              const messageIndex = this.agent.messages.length;
+              const prior = timing.modelRetries ?? [];
+              const last = prior.at(-1);
+              const advance = last?.messageIndex === messageIndex && !partialText;
+              this.promptTiming = {
+                ...timing,
+                modelRetries: advance
+                  ? [...prior.slice(0, -1), { ...last, ...this.modelRetry }]
+                  : [
+                      ...prior,
+                      { ...this.modelRetry, messageIndex, ...(partialText ? { partialText } : {}) },
+                    ],
+              };
+            }
+            this.emit({ ...event, timing: this.promptTiming });
+            return;
+          }
           this.emit(event);
         },
       });
@@ -1144,6 +1176,7 @@ export class AgentSession {
         this.agent = undefined;
         this.draft = undefined;
         this.activeCompaction = undefined;
+        this.modelRetry = undefined;
         this.controller = undefined;
         this.promptTiming = undefined;
         this.busy = false;

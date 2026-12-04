@@ -380,7 +380,7 @@ test("tool-only turns and standalone results do not invent replies, and partial 
       const message = {
         ...draft,
         stopReason,
-        errorMessage: "Response interrupted",
+        errorMessage: "Raw provider error",
         content: [{ type: "text" as const, text: "Partial response" }],
       };
       const html = renderToStaticMarkup(
@@ -398,8 +398,10 @@ test("tool-only turns and standalone results do not invent replies, and partial 
         />,
       );
       expect(html).toContain("Partial response");
-      expect(html).toContain("Response interrupted");
-      expect(html).toContain('role="alert"');
+      expect(html).not.toContain("Response interrupted");
+      expect(html).not.toContain("Raw provider error");
+      expect(html).not.toContain('data-informational="true"');
+      expect(html).not.toContain('role="alert"');
     }
     const orphan: Message = {
       role: "toolResult",
@@ -430,7 +432,8 @@ test("tool-only turns and standalone results do not invent replies, and partial 
     const html = renderToStaticMarkup(view);
     expect(html.match(/class="tool-card"/g)).toHaveLength(2);
     expect(html).not.toContain("Operation cancelled");
-    expect(html).toContain("Connection failed");
+    expect(html).not.toContain("Response interrupted");
+    expect(html).not.toContain("Connection failed");
     expect(html).not.toContain("Copy response");
     const { render, cleanup, act, fireEvent } = await import("@testing-library/react/pure");
     try {

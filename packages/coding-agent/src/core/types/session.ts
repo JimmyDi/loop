@@ -4,6 +4,7 @@ import type { Api, AssistantMessage, Message, Model } from "@earendil-works/pi-a
 import type { TraceRecorder } from "@loop/telemetry";
 
 import type { AgentEvent, AgentTool } from "@loop/agent";
+import type { ModelRetry } from "../models/model-retry";
 import type { ModelRuntime } from "../model-runtime";
 import type { QueuedMessage } from "../message-queue";
 import type { SessionManager } from "../session-manager";
@@ -31,6 +32,7 @@ export type SessionEvent =
   | { type: "agent_settled" }
   | { type: "queue_changed" }
   | { type: "prompt_timing"; timing: PromptTiming }
+  | ({ type: "model_retry"; timing?: PromptTiming } & ModelRetry)
   | { type: "context_budget"; budget: ContextBudget }
   | { type: "compaction_start"; startedAt: number; historyMessageCount: number }
   | {
@@ -53,6 +55,7 @@ export type SessionState = {
   queue?: QueuedMessage[];
   canResume?: boolean;
   draft?: AssistantMessage;
+  modelRetry?: ModelRetry;
   isRunning: boolean;
   hasPendingSave: boolean;
   unread?: boolean;

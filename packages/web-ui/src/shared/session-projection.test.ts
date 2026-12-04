@@ -24,7 +24,23 @@ test("cumulative drafts replace rather than append and full snapshots replace hi
     { role: "assistant" }
   >;
   const started = applyEvent(initial, { type: "message_start", message }, 0);
-  const ended = applyEvent(started, { type: "message_end", message }, 0);
+  const retryTiming = {
+    userMessageIndex: 0,
+    startedAt: 1000,
+    modelRetries: [{ messageIndex: 1, attempt: 1, maxRetries: 5, partialText: "hello" }],
+  };
+  const retrying = applyEvent(started, {
+    type: "model_retry",
+    attempt: 1,
+    maxRetries: 5,
+    timing: retryTiming,
+  });
+  expect(retrying.state.promptTimings).toEqual([retryTiming]);
+  expect(retrying.state.draft).toBeUndefined();
+  expect(retrying.draftIndex).toBeUndefined();
+  expect(retrying.state.modelRetry).toEqual({ attempt: 1, maxRetries: 5 });
+  const ended = applyEvent(retrying, { type: "message_end", message }, 0);
+  expect(ended.state.modelRetry).toBeUndefined();
   const repeated = applyEvent(ended, { type: "message_end", message }, 0);
 
   expect(started.state.messages).toHaveLength(0);

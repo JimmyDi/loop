@@ -52,6 +52,8 @@ Prompt delivery and read-only API checks time out after 30 seconds, including re
 
 While a connected session is generating a response, **Looping...** appears after the latest content in the conversation with a highlight sweeping from left to right. It remains visible while waiting for the model, streaming text or thinking, and executing tools, then disappears when the prompt ends or the connection is lost. Reduced-motion and forced-color preferences use a static label. Routine session labels such as Ready, Running and Completed no longer appear above the input. Reconnection, errors and save recovery remain visible when needed. Provider configuration and the current session's model are separate choices; see [model settings](models.md) for troubleshooting.
 
+A transient model failure shows a network icon and the current retry count, such as **Reconnecting 1/5**. A retry stays where the interruption occurred, including after reopening the chat. Streamed text remains above the retry row. Consecutive retries with no new text update the same count. The timeline omits model failure notices. Stop generating cancels a pending retry.
+
 When hasPendingSave is true, the status area offers **Retry save**. flush saves existing results without requesting the model or executing tools again. Sending and model changes remain blocked until saving succeeds.
 
 ## Attachments

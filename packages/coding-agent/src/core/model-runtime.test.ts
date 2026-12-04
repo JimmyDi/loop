@@ -73,7 +73,7 @@ test("session dispatch emits budgets before the model, blocks overflow and respe
     historyMessageCount: 1,
     sources: [{ type: "history" as const, messageIndex: 0 }],
   };
-  expect(await dispatch(model, context, undefined, metadata)).toBe(nativeStream);
+  expect(await dispatch(model, context, { maxRetries: 0 }, metadata)).toBe(nativeStream);
   expect(order).toEqual(["budget", "used", "model"]);
   expect(captured[0]?.messages[1]?.content).toBe("Host context");
   expect(budgets[0]?.reservedOutputTokens).toBe(512);
@@ -95,6 +95,56 @@ test("session dispatch emits budgets before the model, blocks overflow and respe
   expect(order).toEqual([]);
   expect(captured).toHaveLength(1);
   expect(context.messages).toHaveLength(1);
+});
+
+test("the provider adapter and session share one retry budget after a failed fetch", async () => {
+  const runtime = createProviderRuntime({
+    id: "fixture",
+    name: "Fixture",
+    kind: "custom",
+    api: "openai-completions",
+    baseUrl: "https://example.invalid/v1",
+    authentication: "none",
+    models: [{ id: "fixture" }],
+  });
+  const model = runtime.getModel("fixture", "fixture")!;
+  const retries: number[] = [];
+  let requests = 0;
+  const dispatch = createSessionStreamFn(
+    runtime,
+    [],
+    () => {},
+    () => {},
+    undefined,
+    undefined,
+    ({ attempt }) => retries.push(attempt),
+  );
+  const body =
+    'data: {"id":"fixture","choices":[{"index":0,"delta":{"content":"Recovered"},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n';
+  const stream = await dispatch(
+    model,
+    { messages: [{ role: "user", content: "Hello", timestamp: 0 }] },
+    {
+      fetch: async () => {
+        requests++;
+        if (requests === 1) throw new TypeError("fetch failed");
+        if (requests === 2) {
+          return new Response('{"error":{"message":"Service unavailable"}}', {
+            status: 503,
+            headers: { "content-type": "application/json", "retry-after": "0" },
+          });
+        }
+        return new Response(body, { headers: { "content-type": "text/event-stream" } });
+      },
+    },
+    { historyMessageCount: 1, sources: [{ type: "history", messageIndex: 0 }] },
+  );
+  expect(await stream.result()).toMatchObject({
+    stopReason: "stop",
+    content: [{ type: "text", text: "Recovered" }],
+  });
+  expect(requests).toBe(3);
+  expect(retries).toEqual([1, 2]);
 });
 
 test("native adapters report payload caps while retaining preflight reasoning capacity", async () => {

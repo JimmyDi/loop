@@ -370,6 +370,7 @@ export const zh = {
   result: "结果",
   waiting: "等待中",
   running: "运行中",
+  modelReconnecting: "正在重连 {{attempt}}/{{maxRetries}}",
   looping: "Looping...",
   workingFor: "Working for {{duration}}",
   workedFor: "Worked for {{duration}}",

@@ -97,7 +97,7 @@ test("persistent disconnection shows retry after a grace period and resets on se
   }
 });
 
-test("a failed model connection leaves the running state and shows configuration guidance", () => {
+test("a failed run does not show error text above the composer", () => {
   const html = renderToStaticMarkup(
     <SessionStatus
       snapshot={{
@@ -114,10 +114,47 @@ test("a failed model connection leaves the running state and shows configuration
     />,
   );
 
-  expect(html).toContain("Connection error.");
-  expect(html).toContain('aria-label="Close"');
-  expect(html).toContain("Open Settings → Models");
-  expect(html).not.toContain("Looping...");
+  expect(html).toBe("");
+});
+
+test("an error already shown on the latest reply is not duplicated above the composer", () => {
+  const error = "Provider stopped with: OTHER";
+  const current: SessionSnapshot = {
+    ...snapshot,
+    operation: "idle",
+    commandError: error,
+    state: {
+      ...snapshot.state,
+      outcome: "error",
+      isRunning: false,
+      error,
+      messages: [
+        {
+          role: "assistant",
+          api: "openai-completions",
+          provider: "fixture",
+          model: "fixture",
+          content: [{ type: "text", text: "Partial response" }],
+          stopReason: "error",
+          errorMessage: error,
+          timestamp: 0,
+          usage: {
+            input: 0,
+            output: 0,
+            cacheRead: 0,
+            cacheWrite: 0,
+            totalTokens: 0,
+            cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+          },
+        },
+      ],
+    },
+  };
+  expect(renderToStaticMarkup(<SessionStatus snapshot={current} connected />)).toBe("");
+  const command = { ...current, commandError: "Could not save" };
+  const html = renderToStaticMarkup(<SessionStatus snapshot={command} connected />);
+  expect(html).toContain("Could not save");
+  expect(html).toContain('role="alert"');
 });
 
 test("legacy no-work state does not duplicate the local notice or hide real errors", () => {
@@ -133,10 +170,7 @@ test("legacy no-work state does not duplicate the local notice or hide real erro
       <SessionStatus
         snapshot={{
           ...current,
-          state: {
-            ...current.state,
-            error: "Disk full",
-          },
+          commandError: "Disk full",
         }}
         connected
       />,

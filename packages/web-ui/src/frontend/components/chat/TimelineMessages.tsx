@@ -10,6 +10,9 @@ import { UserMessage } from "./UserMessage";
 import { AssistantTurn } from "./AssistantTurn";
 import { PromptDuration } from "./PromptDuration";
 import { CompactionStatus } from "./CompactionStatus";
+import { ModelRetryStatus } from "./ModelRetryStatus";
+import { MarkdownText } from "./MarkdownText";
+import { retryActivities } from "./timeline-retries";
 import { onlyToolCalls, projectAssistantTurn } from "./timeline-turns";
 import { plansForTimelineEntry } from "./timeline-plans";
 
@@ -40,10 +43,44 @@ export const TimelineMessages = ({
     ? turns.findLastIndex((turn) => turn.index + offset < checkpoint.historyMessageCount)
     : -1;
   const rows: VirtualRow[] = [];
+  const lastIndex = offset + snapshot.state.messages.length;
+  const firstVisible = turns[start]?.index;
+  const activities = retryActivities(snapshot.state.promptTimings ?? [], offset, lastIndex).filter(
+    ({ messageIndex }) => firstVisible === undefined || messageIndex >= firstVisible + offset,
+  );
+  let activityIndex = 0;
+  const appendActivities = (through: number) => {
+    for (
+      ;
+      activities[activityIndex] && activities[activityIndex]!.messageIndex <= through;
+      activityIndex++
+    ) {
+      const entry = activities[activityIndex]!;
+      const active =
+        entry === activities.at(-1) &&
+        entry.type === "retry" &&
+        entry.messageIndex === lastIndex &&
+        snapshot.operation === "prompt" &&
+        entry.attempt === snapshot.state.modelRetry?.attempt;
+      rows.push({
+        key: entry.key,
+        render: () =>
+          entry.type === "duration" ? (
+            <PromptDuration timing={entry.timing} />
+          ) : (
+            <>
+              {entry.partialText && <MarkdownText text={entry.partialText} />}
+              <ModelRetryStatus {...entry} active={active} />
+            </>
+          ),
+      });
+    }
+  };
   let resolvedTarget = target;
   turns.slice(start).forEach((turn, visiblePosition) => {
     const position = start + visiblePosition;
-    const timing = turnTimings[position];
+    const currentTiming = turnTimings[position];
+    const timing = currentTiming?.modelRetries?.length ? undefined : currentTiming;
     const neighborPosition = position + (timing?.stopped ? -1 : 1);
     const assistantTiming =
       turns[neighborPosition]?.type === "assistant" && turnTimings[neighborPosition] === timing
@@ -52,6 +89,7 @@ export const TimelineMessages = ({
     const key = `${snapshot.sessionId}:${turn.index + offset}`;
 
     if (turn.type === "user") {
+      appendActivities(turn.index + offset);
       rows.push({
         key,
         render: () => (
@@ -82,6 +120,7 @@ export const TimelineMessages = ({
     let batchKey: string | undefined;
     for (const entry of entries) {
       const entryKey = key + ":" + (entry.index + offset);
+      appendActivities(entry.index + offset);
       if (onlyToolCalls(entry)) {
         if (batchKey) {
           if (target?.key === entryKey) resolvedTarget = { ...target, key: batchKey };
@@ -125,6 +164,8 @@ export const TimelineMessages = ({
       });
     }
   });
+
+  appendActivities(lastIndex);
 
   const pinned = rows.flatMap((row, index) =>
     row.key === snapshot.sessionId + ":" + (userMessageIndex + offset) ? [index] : [],

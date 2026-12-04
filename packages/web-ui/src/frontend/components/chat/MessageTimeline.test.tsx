@@ -49,6 +49,97 @@ test("MessageTimeline renders the session state without unsupported controls", (
   expect(html).toContain("message-timeline");
 });
 
+test("the current model retry replaces the normal progress indicator", () => {
+  const retrying = {
+    ...snapshot,
+    state: { ...snapshot.state, modelRetry: { attempt: 3, maxRetries: 5 } },
+  };
+  const html = renderToStaticMarkup(<MessageTimeline snapshot={retrying} connected />);
+  expect(html).toContain("Reconnecting 3/5");
+  expect(html).not.toContain("Looping...");
+  const done = renderToStaticMarkup(
+    <MessageTimeline snapshot={{ ...snapshot, operation: "idle" }} connected />,
+  );
+  expect(done).not.toContain("Reconnecting");
+});
+
+test("saved retries stay at their model steps and replace final errors in restored history", () => {
+  const messages: Message[] = [
+    { role: "user", content: "Current task", timestamp: 1 },
+    {
+      role: "assistant",
+      api: "openai-completions",
+      provider: "fixture",
+      model: "fixture",
+      timestamp: 2,
+      stopReason: "error",
+      errorMessage: "503: raw provider response",
+      content: [{ type: "text", text: "Partial reply" }],
+      usage: {
+        input: 0,
+        output: 0,
+        cacheRead: 0,
+        cacheWrite: 0,
+        totalTokens: 0,
+        cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+      },
+    },
+  ];
+  const render = (operation: SessionSnapshot["operation"], committed: Message[]) =>
+    renderToStaticMarkup(
+      <MessageTimeline
+        connected
+        snapshot={{
+          ...snapshot,
+          operation,
+          state: {
+            ...snapshot.state,
+            messages: committed,
+            modelRetry: operation === "prompt" ? { attempt: 5, maxRetries: 5 } : undefined,
+            promptTimings: [
+              {
+                id: "prompt",
+                userMessageIndex: 0,
+                messageStartIndex: 1,
+                startedAt: 1,
+                finishedAt: operation === "idle" ? 2001 : undefined,
+                messageEndIndex: operation === "idle" ? committed.length : undefined,
+                modelRetries: [
+                  {
+                    attempt: 2,
+                    maxRetries: 5,
+                    messageIndex: 1,
+                    partialText: "First interrupted text",
+                  },
+                  {
+                    attempt: 5,
+                    maxRetries: 5,
+                    messageIndex: 1,
+                    partialText: "Second interrupted text",
+                  },
+                ],
+              },
+            ],
+          },
+        }}
+      />,
+    );
+  const live = render("prompt", messages.slice(0, 1));
+  const history = render("idle", messages);
+  for (const html of [live, history]) {
+    expect(html.match(/Reconnecting 5\/5/g)).toHaveLength(1);
+    expect(html.indexOf("First interrupted text")).toBeLessThan(html.indexOf("Reconnecting 2/5"));
+    expect(html.indexOf("Reconnecting 2/5")).toBeLessThan(html.indexOf("Second interrupted text"));
+    expect(html.indexOf("Second interrupted text")).toBeLessThan(html.indexOf("Reconnecting 5/5"));
+  }
+  expect(live.indexOf("Working for")).toBeLessThan(live.indexOf("First interrupted text"));
+  expect(history.indexOf("Worked for")).toBeLessThan(history.indexOf("First interrupted text"));
+  expect(history.indexOf("Reconnecting 5/5")).toBeLessThan(history.indexOf("Partial reply"));
+  expect(history).not.toContain("503:");
+  expect(history).not.toContain("Response interrupted");
+  expect(render("idle", messages.slice(0, 1))).toContain("Reconnecting 5/5");
+});
+
 test("opening long history renders the latest three user rounds", () => {
   const messages: Message[] = Array.from({ length: 8 }, (_, index) => ({
     role: "user",

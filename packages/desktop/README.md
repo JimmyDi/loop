@@ -161,6 +161,8 @@ Keep signing material outside the repository. Preserve the update signing key ac
 
 ## Verification
 
+The npm distribution check accepts the shared browser interface chunk and checks the JavaScript for native client and updater references. It rejects desktop-only files and installer formats.
+
 Run pnpm typecheck, pnpm check, and pnpm exec vitest run packages/desktop packages/web-ui/src/backend/server-maintenance.test.ts. After pnpm desktop:build, run pnpm exec tsx packages/desktop/scripts/smoke.ts.
 
 Run cargo test --locked from src-tauri after building resources. The native test launches the packaged backend and exercises maintenance and shutdown. Native installer execution and signed upgrades need each target operating system and valid signing configuration. Installation failures are reported after restarting the existing app when the platform installer permits recovery.

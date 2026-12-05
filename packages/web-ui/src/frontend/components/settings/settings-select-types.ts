@@ -1,13 +1,14 @@
-export interface VoiceSelectOption {
+export interface SettingsSelectOption {
   value: string;
   name: string;
   description?: string;
 }
 
-export interface VoiceSelectProps {
+export interface SettingsSelectProps {
   label: string;
+  descriptionId?: string;
   value: string;
   disabled?: boolean;
-  options: VoiceSelectOption[];
+  options: SettingsSelectOption[];
   onChange(value: string): void;
 }

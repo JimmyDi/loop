@@ -10,6 +10,7 @@ type SessionSelection = { id: string; workspaceId: string | null };
 
 type WorkspaceState = {
   active?: SessionSelection;
+  messageJump?: { id: string; index: number };
   /** The current selection object changes whenever the user opens a chat. */
   readReceiptPausedFor?: SessionSelection;
   drafts: Record<string, string>;
@@ -28,7 +29,7 @@ type WorkspaceState = {
   showArtifacts(): void;
   hideArtifacts(): void;
   sidebar: boolean;
-  open(session: SessionSelection): void;
+  open(session: SessionSelection, messageIndex?: number): void;
   draft(id: string, text: string): void;
   removeProject(id: string): void;
   removeSessions(ids: string[]): void;
@@ -123,11 +124,12 @@ export const useWorkspace = create<WorkspaceState>((set) => ({
   showArtifacts: () => set({ artifactsOpen: true, automation: false, sidebar: false }),
   hideArtifacts: () => set({ artifactsOpen: false }),
   sidebar: false,
-  open: (session) =>
+  open: (session, messageIndex) =>
     set((state) => ({
       automation: false,
       artifactsOpen: false,
       active: { id: session.id, workspaceId: session.workspaceId },
+      messageJump: messageIndex === undefined ? undefined : { id: session.id, index: messageIndex },
       readReceiptPausedFor: undefined,
       sidebar: false,
       draftProjects: { ...state.draftProjects, [session.id]: session.workspaceId },
@@ -187,7 +189,6 @@ export const useWorkspace = create<WorkspaceState>((set) => ({
 
 useWorkspace.subscribe((state, previous) => {
   if (state.active !== previous.active) writePreference("activeSession", state.active ?? null);
-
   if (state.drafts !== previous.drafts) writePreference("drafts", state.drafts);
   if (state.skills !== previous.skills) writePreference("draftSkills", state.skills);
 

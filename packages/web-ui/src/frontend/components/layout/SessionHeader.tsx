@@ -12,11 +12,13 @@ export const SessionHeader = ({
   panel,
   tabs,
   leading,
+  trailing,
   className,
 }: SessionHeaderProps & {
   panel?: { open: boolean; toggle(): void };
   tabs?: ReactNode;
   leading?: ReactNode;
+  trailing?: ReactNode;
   className?: string;
 }) => {
   const { t } = useTranslation();
@@ -53,29 +55,32 @@ export const SessionHeader = ({
           )}
         </>
       )}
+      {trailing && <div className="session-header-trailing">{trailing}</div>}
       {panel && (
-        <ActionButton
-          className="session-panel-toggle ghost"
-          aria-label={t(panel.open ? "closePanel" : "openPanel")}
-          title={t(panel.open ? "closePanel" : "openPanel")}
-          aria-expanded={panel.open}
-          onClick={panel.toggle}
-        >
-          <svg
-            width="20"
-            height="20"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.6"
-            aria-hidden="true"
+        <div className="session-header-actions">
+          {panel.open && <div className="session-header-panel-tabs">{tabs}</div>}
+          <ActionButton
+            className="session-panel-toggle ghost"
+            aria-label={t(panel.open ? "closePanel" : "openPanel")}
+            title={t(panel.open ? "closePanel" : "openPanel")}
+            aria-expanded={panel.open}
+            onClick={panel.toggle}
           >
-            <rect x="3" y="4" width="18" height="16" rx="3" />
-            <path d="M15 4v16" />
-          </svg>
-        </ActionButton>
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.6"
+              aria-hidden="true"
+            >
+              <rect x="3" y="4" width="18" height="16" rx="3" />
+              <path d="M15 4v16" />
+            </svg>
+          </ActionButton>
+        </div>
       )}
-      {panel?.open && <div className="session-header-panel-tabs">{tabs}</div>}
     </header>
   );
 };

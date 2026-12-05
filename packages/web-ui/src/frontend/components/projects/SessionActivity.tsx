@@ -1,7 +1,10 @@
+import { useContext } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { SessionSnapshot, SessionSummary } from "../../../shared/protocol";
+import { HeadlessBrowserSessions } from "../../hooks/useHeadlessBrowserSessions";
 import { SessionPlanBadge } from "./SessionPlanBadge";
+import "../ui/SessionStatusBadge.css";
 import "./SessionActivity.css";
 
 export const SessionActivity = ({
@@ -16,6 +19,8 @@ export const SessionActivity = ({
   generating: boolean;
 }) => {
   const { t } = useTranslation();
+  const browser = useContext(HeadlessBrowserSessions).find(({ id }) => id === session.id);
+  const browserLabel = browser && t("headlessBrowserStatus." + browser.status);
   return (
     <>
       {!waiting && <SessionPlanBadge session={session} snapshot={snapshot} />}
@@ -26,6 +31,11 @@ export const SessionActivity = ({
           aria-label={t("looping", "Looping...")}
           title={t("looping", "Looping...")}
         />
+      )}
+      {browserLabel && browser?.status !== "error" && (
+        <span className="session-status-badge" role="status" title={browserLabel}>
+          {t("browsing")}
+        </span>
       )}
     </>
   );

@@ -213,9 +213,17 @@ test("fills multiline plain text through the contenteditable editing path", () =
   const document = {
     body: { innerText: "" },
     activeElement: null as object | null,
-    querySelectorAll: (selector: string) => (selector === "iframe" ? [] : [editor]),
+    querySelectorAll: (selector: string) => (selector === "iframe" ? [] : [editor, apply]),
     getSelection: () => ({ selectAllChildren }),
     execCommand,
+  };
+  const apply = {
+    ...editor,
+    tagName: "BUTTON",
+    isContentEditable: false,
+    innerText: "Apply",
+    getAttribute: () => null,
+    click: vi.fn(),
   };
   const context = {
     crypto,
@@ -240,6 +248,9 @@ test("fills multiline plain text through the contenteditable editing path", () =
     { ref: expect.any(String), role: "textbox", name: "Write here", fillable: true },
   ]);
   const reference = controls[0].ref;
+  const findApply = () =>
+    run({ operation: "find", locator: { text: "Apply" } }).value.controls[0].ref;
+  const oldApply = findApply();
   const expected = run({ operation: "describe", reference }).value;
   const value = ["First line", "<second line>"].join(String.fromCharCode(10));
   expect(run({ operation: "fill", reference, expected, value }).value).toEqual({
@@ -248,6 +259,13 @@ test("fills multiline plain text through the contenteditable editing path", () =
   expect(selectAllChildren).toHaveBeenCalledExactlyOnceWith(editor);
   expect(execCommand).toHaveBeenCalledExactlyOnceWith("insertText", false, value);
   expect(run({ operation: "fill", reference, expected, value }).error).toMatch(/changed/i);
+  expect(run({ operation: "describe", reference: oldApply }).error).toMatch(/changed/i);
+  const freshApply = findApply();
+  const applyDetails = run({ operation: "describe", reference: freshApply }).value;
+  expect(run({ operation: "click", reference: freshApply, expected: applyDetails }).value).toEqual({
+    performed: "click",
+  });
+  expect(apply.click).toHaveBeenCalledOnce();
 });
 
 test("types multiline text through the browser editing path and rejects a redirected focus", () => {

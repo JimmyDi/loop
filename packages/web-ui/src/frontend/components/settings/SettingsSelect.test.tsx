@@ -2,7 +2,7 @@ import { Window } from "happy-dom";
 import { expect, test, vi } from "vitest";
 
 import { i18n } from "../../i18n/setup";
-import { VoiceSelect } from "./VoiceSelect";
+import { SettingsSelect } from "./SettingsSelect";
 
 test("options contain names and descriptions, with keyboard selection and Escape", async () => {
   const window = new Window();
@@ -12,7 +12,7 @@ test("options contain names and descriptions, with keyboard selection and Escape
   const onChange = vi.fn();
   try {
     const view = render(
-      <VoiceSelect
+      <SettingsSelect
         label={i18n.t("voice.chooseProfile")}
         value="conversation"
         onChange={onChange}

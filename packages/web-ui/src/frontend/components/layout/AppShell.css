@@ -201,7 +201,7 @@
     border-radius: 6px;
   }
   .app-shell[data-sidebar-collapsed="true"] .web-sidebar-toggle svg { width: 18px; height: 18px; }
-  .app-shell[data-sidebar-collapsed="true"] .session-header { padding-left: 44px; }
+  .app-shell[data-sidebar-collapsed="true"] .session-header { --session-header-start: 44px; }
   .app-shell:has(.sidebar-resizer:active) .app-shell-home,
   .app-shell:has(.sidebar-resizer:active)::before,
   .app-shell:has(.sidebar-resizer:active) .web-sidebar-toggle { transition: none; }

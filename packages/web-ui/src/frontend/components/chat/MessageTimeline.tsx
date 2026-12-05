@@ -19,6 +19,7 @@ import { useTimelineProjection } from "../../hooks/useTimelineProjection";
 import { TimelineDisclosures } from "../../lib/timeline-disclosures";
 import { MessageNavigation } from "./MessageNavigation";
 import { useTimelineWindow } from "../../hooks/useTimelineWindow";
+import { useWorkspaceMessageJump } from "../../hooks/useWorkspaceMessageJump";
 import { TimelineMessages } from "./TimelineMessages";
 import "./MessageTimeline.css";
 
@@ -96,6 +97,13 @@ export const MessageTimeline = ({
     snapshot,
     window.prepend,
   );
+  const selectMessage = (index: number) => {
+    scroll.releaseAnchor();
+    history.cancel();
+    history.show(index);
+    window.select(index);
+  };
+  useWorkspaceMessageJump(live.sessionId, selectMessage);
 
   return (
     <TimelineDisclosures value={disclosures}>
@@ -107,12 +115,7 @@ export const MessageTimeline = ({
               snapshot={live}
               hasLaterMessages={window.detached}
               viewport={scroll.ref}
-              onSelect={(index) => {
-                scroll.releaseAnchor();
-                history.cancel();
-                history.show(index);
-                window.select(index);
-              }}
+              onSelect={selectMessage}
             />
             {(history.loading || window.loading) && (
               <div className="timeline-history-loading" role="status">

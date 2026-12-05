@@ -26,10 +26,12 @@ import type { ServerMaintenance } from "./server-maintenance";
 import type { BusinessHandler } from "./http/business-context";
 
 import type { BrowserTransport } from "./browser-transport";
+import type { BrowserHost } from "./browser-host";
 
 export type ServerOptions = {
   development?: boolean;
   browser?: BrowserTransport;
+  browserHost?: BrowserHost;
   assetsDir?: string;
   onMaintenance?: (maintenance: ServerMaintenance) => void;
   authorize?: (request: Request) => boolean;
@@ -49,7 +51,15 @@ export const startServer = async (port = 3080, options: ServerOptions = {}) => {
   skills.view(agentDir);
   const registry = new SessionRegistry(
     projects,
-    createLoopBridge(agentDir, providers, settings, mcp, skills, options.browser),
+    createLoopBridge(
+      agentDir,
+      providers,
+      settings,
+      mcp,
+      skills,
+      options.browser,
+      options.browserHost,
+    ),
   );
   const assetsDir =
     options.assetsDir ??
@@ -82,6 +92,7 @@ export const startServer = async (port = 3080, options: ServerOptions = {}) => {
     devices,
     voice,
     business,
+    options.browserHost,
   );
   const server = createHttpServer((request) =>
     options.authorize && !options.authorize(request)
@@ -125,6 +136,7 @@ export const startServer = async (port = 3080, options: ServerOptions = {}) => {
           await remoteAccess.close();
           await registry.close();
         } finally {
+          await options.browserHost?.shutdown();
           await mcp.close();
           await skills.close();
           await frontend?.close();
@@ -146,6 +158,7 @@ export const startServer = async (port = 3080, options: ServerOptions = {}) => {
     await skills.close();
     await frontend?.close();
     await registry.close();
+    await options.browserHost?.shutdown();
     server.closeAllConnections();
     server.close();
     throw error;

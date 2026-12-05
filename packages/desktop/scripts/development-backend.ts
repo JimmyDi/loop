@@ -116,6 +116,7 @@ export const startBackend = async (reload: () => void, send: (message: object) =
     "../../coding-agent/src",
     "../../agent/src",
     "../../telemetry/src",
+    "../src",
   ];
   const watchers = roots.map((path) =>
     watch(resolve(import.meta.dirname, path), { recursive: true }, (_, file) => {

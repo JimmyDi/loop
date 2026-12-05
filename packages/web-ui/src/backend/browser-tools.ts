@@ -10,6 +10,8 @@ import {
 } from "./browser-observation";
 import { browserApprovalReasons, browserDescription } from "./browser-tool-description";
 import type { BrowserTransport } from "./browser-transport";
+import { prepareBrowserAction } from "./browser-action";
+import type { BrowserHost } from "./browser-host";
 import { inspectBrowserFiles, readBrowserFiles, waitForBrowserFiles } from "./browser-upload";
 
 const targetSchema = z.object({ tab: z.string(), origin: z.url(), address: z.url() });
@@ -27,13 +29,14 @@ const detailSchema = z.object({
 const tabList = z.object({ tabs: z.array(z.object({ id: z.uuid(), url: websiteUrl })) });
 
 export const createBrowserTool = (
-  transport: BrowserTransport,
+  desktop: BrowserTransport,
   getSession: () => Pick<AgentSession, "sessionId" | "state">,
+  select?: BrowserHost["select"],
 ): PermissionTool => ({
   name: "browser",
   description: browserDescription,
   parameters: browserParameters,
-  execute: async (args, signal, approval) => {
+  execute: async (args, outerSignal, approval) => {
     const {
       action: operation,
       ref,
@@ -65,6 +68,14 @@ export const createBrowserTool = (
       throw new Error("Browser interactions are unavailable in Plan mode");
     const request = { sessionId: session.sessionId, reference: ref };
     const url = address ? new URL(address) : undefined;
+    const { transport, signal } = await prepareBrowserAction(
+      select,
+      desktop,
+      operation === "open" ? { ...request, operation, url: url!.href } : { ...request, operation },
+      outerSignal,
+      approval,
+      session.state.planning?.mode === "plan",
+    );
     const tabOperation = operation === "list" || operation === "select" || operation === "close";
     const tab = tabId
       ? tabList

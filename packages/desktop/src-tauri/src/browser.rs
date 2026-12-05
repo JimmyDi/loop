@@ -89,7 +89,7 @@ pub fn close_tabs(window: &tauri::Window) {
         .filter(|tab| tab.label().starts_with("browser-"))
     {
         let targets = window.state::<BrowserTargets>();
-        targets.hide(tab.label());
+        targets.hide(tab.label(), None);
         if tab.close().is_ok() {
             targets.forget(tab.label());
             window
@@ -181,12 +181,12 @@ pub async fn browser_tab(
             if let Some(tab) = tab {
                 match request {
                     Request::Hide => {
-                        app.state::<BrowserTargets>().hide(&label);
+                        app.state::<BrowserTargets>().hide(&label, tab.url().ok());
                         tab.hide().map_err(native)?;
                     }
                     Request::Close => {
                         let targets = app.state::<BrowserTargets>();
-                        targets.hide(&label);
+                        targets.hide(&label, tab.url().ok());
                         tab.close().map_err(native)?;
                         targets.forget(&label);
                         titles.0.lock().unwrap().remove(&label);

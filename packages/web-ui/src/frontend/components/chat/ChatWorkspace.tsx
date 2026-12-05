@@ -1,5 +1,4 @@
-import { Suspense, useState } from "react";
-import type { CSSProperties } from "react";
+import { type CSSProperties, Suspense, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useChatWorkspaceSession } from "../../hooks/useChatWorkspaceSession";
@@ -7,6 +6,7 @@ import { SessionHeader } from "../layout/SessionHeader";
 import { ActionButton } from "../ui/ActionButton";
 import { ErrorNotice } from "../ui/ErrorNotice";
 import { LoopIcon } from "../ui/LoopIcon";
+import { ChatBrowserControls } from "./ChatBrowserControls";
 import { MessageTimeline } from "./MessageTimeline";
 import { SessionStatus } from "./SessionStatus";
 import { PlanPanelContext } from "../../lib/plan-panel-context";
@@ -25,9 +25,9 @@ import {
 } from "../../lib/lazy-session-interactions";
 import { ChatComposer } from "../../lib/lazy-composer";
 import { PlanContentPanel } from "../../lib/lazy-plan-content";
-import { browserLink } from "../../lib/desktop-browser";
-import { useDesktopBrowserTabs } from "../../hooks/useDesktopBrowserTabs";
+import { browserLink, hasDesktopBrowser } from "../../lib/desktop-browser";
 import type { WorkspaceTabContent } from "../../lib/desktop-browser";
+import { useDesktopBrowserTabs } from "../../hooks/useDesktopBrowserTabs";
 import "./WorkspacePanelLayout.css";
 import "./ChatWorkspace.css";
 
@@ -38,7 +38,7 @@ export const ChatWorkspace = ({ id }: { id?: string }) => {
   const { snapshot, connected, error, retry } = useChatWorkspaceSession(id);
   const sessionId = id ?? snapshot?.sessionId;
   const panel = usePanelTabs(sessionId ?? "new");
-  const addTab = panel.add;
+  const browserId = hasDesktopBrowser() ? sessionId : undefined;
   useDesktopBrowserTabs(sessionId, panel);
   const panelOpen = panel.open && panel.tabs.length > 0;
   const empty =
@@ -67,6 +67,7 @@ export const ChatWorkspace = ({ id }: { id?: string }) => {
       >
         <SessionHeader
           snapshot={snapshot}
+          trailing={browserId && <ChatBrowserControls key={browserId} sessionId={browserId} />}
           panel={panel.tabs.length ? { ...panel, open: panelOpen } : undefined}
           tabs={
             !!panel.tabs.length && (
@@ -95,7 +96,7 @@ export const ChatWorkspace = ({ id }: { id?: string }) => {
             onClick={(event) => {
               const url = browserLink(event);
               if (url)
-                addTab({
+                panel.add({
                   id:
                     panel.tabs.find(
                       (tab) => tab.content.kind === "browser" && tab.content.url === url.href,

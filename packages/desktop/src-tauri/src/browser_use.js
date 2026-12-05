@@ -306,10 +306,16 @@
         ...(chain.length && { frameDepth: chain.length }),
       };
     });
-    document[key] = {
-      matches: new Map(matches.map((entry) => [entry.ref, entry])),
-      href: location.href,
-    };
+    const observed = document[key];
+    const references =
+      operation === "find" && observed?.href === location.href ? observed.matches : new Map();
+    for (const entry of matches) {
+      references.delete(entry.ref);
+      references.set(entry.ref, entry);
+    }
+    // Keep up to two full batches of references across read-only lookups.
+    while (references.size > 120) references.delete(references.keys().next().value);
+    document[key] = { matches: references, href: location.href };
     if (operation === "find") return success({ controls });
     const page = {
       title: clean(document.title),

@@ -11,15 +11,15 @@ import {
 import type { AgentSession, ModelRuntime, McpManager, SkillManager } from "@loop/coding-agent";
 
 import type { Project } from "../shared/protocol";
+import { timelinePreviews } from "../shared/timeline-navigation";
 import { ProviderSettings } from "./providers/provider-settings";
 import { WebSettings } from "./settings/web-settings";
 import { openUiDocsTool } from "./openui-prompt";
 import { HttpError } from "./http/errors";
-
 import { createBrowserTool } from "./browser-tools";
 import { createArtifactTool } from "./artifact-tool";
 import type { BrowserTransport } from "./browser-transport";
-
+import type { BrowserHost } from "./browser-host";
 import type { LoopBridge } from "./loop-types";
 export type { LoopBridge, SessionPort } from "./loop-types";
 
@@ -30,6 +30,7 @@ export const createLoopBridge = (
   mcpManager?: McpManager,
   skillManager?: SkillManager,
   browser?: BrowserTransport,
+  browserHost?: BrowserHost,
 ): LoopBridge => {
   let runtime: Promise<ModelRuntime> | undefined;
   const archives = new Map<string, SessionArchive>();
@@ -63,10 +64,12 @@ export const createLoopBridge = (
   return {
     standaloneProject: async () => ({ id: "global", name: "Chats", cwd: standaloneRoot }),
     models: () => providers.models(),
-    deleteSessions: (project, ids, archivedOnly) =>
-      archiveFor(project).delete(project.id === "global" ? undefined : project.cwd, ids, {
+    deleteSessions: async (project, ids, archivedOnly) => {
+      await archiveFor(project).delete(project.id === "global" ? undefined : project.cwd, ids, {
         archivedOnly,
-      }),
+      });
+      if (browserHost) await Promise.all(ids.map((id) => browserHost.closeSession(id, true)));
+    },
     archive: async (project, ids, archived) => {
       const records = await listFor(project);
       if (ids.some((id) => !records.some((record) => record.id === id)))
@@ -134,7 +137,9 @@ export const createLoopBridge = (
         mcpManager,
         skillManager,
         additionalTools: [openUiDocsTool, createArtifactTool(sessionManager, agentDir)],
-        codemodeTools: browser ? [createBrowserTool(browser, () => activeSession)] : [],
+        codemodeTools: browser
+          ? [createBrowserTool(browser, () => activeSession, browserHost?.select)]
+          : [],
         cwd,
         agentDir,
         sessionManager,
@@ -152,6 +157,30 @@ export const createLoopBridge = (
       });
 
       activeSession = session;
+      if (browserHost) {
+        const workspaceId = project.id === "global" ? null : project.id;
+        session.subscribe((event) => {
+          if (event.type === "prompt_timing" && event.timing.finishedAt === undefined) {
+            const message = sessionManager.messages[event.timing.userMessageIndex];
+            const prompt =
+              message?.role === "user" ? timelinePreviews([message])[0]?.user : undefined;
+            browserHost.taskStarted(
+              session.sessionId,
+              workspaceId,
+              prompt,
+              message?.role === "user" ? event.timing.userMessageIndex : undefined,
+            );
+          } else if (event.type === "message_end" && event.message.role === "user") {
+            const prompt = timelinePreviews([event.message])[0]?.user ?? "";
+            browserHost.taskStarted(
+              session.sessionId,
+              workspaceId,
+              prompt,
+              session.state.messages.length - 1,
+            );
+          } else if (event.type === "agent_settled") browserHost.taskSettled(session.sessionId);
+        });
+      }
       return session;
     },
     setModel: async (session, choice) => {

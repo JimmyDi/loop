@@ -1,3 +1,4 @@
+import { hasDesktopBrowser } from "../../lib/desktop-browser";
 import { environment } from "../../lib/environment";
 
 export const settingsGroups = [
@@ -8,6 +9,7 @@ export const settingsGroups = [
       "models",
       "appearance",
       "voice",
+      ...(hasDesktopBrowser() ? (["browser"] as const) : []),
       ...(environment === "local-dev" ? (["debug"] as const) : []),
     ],
   },

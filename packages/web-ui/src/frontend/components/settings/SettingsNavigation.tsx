@@ -96,6 +96,8 @@ export const SettingsNavigation = ({
                         <rect x="7" y="2" width="10" height="20" rx="2" />
                         <path d="M11 18h2" />
                       </>
+                    ) : item === "browser" ? (
+                      <path d="M3 5h18v14H3zM3 9h18M6 7h.01M9 7h.01" />
                     ) : item === "voice" ? (
                       <>
                         <rect x="9" y="2" width="6" height="13" rx="3" />

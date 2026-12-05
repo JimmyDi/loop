@@ -2,7 +2,7 @@ import { useTranslation } from "react-i18next";
 
 import { useVoiceDevices } from "../../hooks/useVoiceDevices";
 import type { VoiceDevicesProps } from "./voice-devices-types";
-import { VoiceSelect } from "./VoiceSelect";
+import { SettingsSelect } from "./SettingsSelect";
 import "./VoiceDevices.css";
 
 export const VoiceDevices = ({ onChange }: VoiceDevicesProps) => {
@@ -21,7 +21,7 @@ export const VoiceDevices = ({ onChange }: VoiceDevicesProps) => {
     <div className="voice-devices">
       <div className="voice-device-field">
         <span className="voice-device-label">{t("voice.inputDevice")}</span>
-        <VoiceSelect
+        <SettingsSelect
           label={t("voice.inputDevice")}
           value={options.some((option) => option.value === selected) ? selected : ""}
           options={options}

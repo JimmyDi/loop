@@ -4,6 +4,10 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ## [Unreleased]
 
+### Fixed
+
+- Desktop release workflow: accept the shared browser interface chunk when checking the npm package for desktop-only assets.
+
 ## [0.11.0] - 2026-12-05
 
 ### Added

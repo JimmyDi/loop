@@ -1,10 +1,11 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import "../../i18n/setup";
 import { ComposerInput } from "./ComposerInput";
 import { Window } from "happy-dom";
+import { useState } from "react";
 import { useWorkspace } from "../../state/workspace-store";
 
 test("mixed pasted files all become attachments without inserting clipboard HTML", async () => {
@@ -107,6 +108,192 @@ test("selected skills appear beside text and Backspace removes them only at the 
     expect(useWorkspace.getState().skills.example).toEqual([]);
     expect(view.queryByText("Review")).toBeNull();
     expect(input.textContent).toBe("Draft");
+  } finally {
+    cleanup();
+    useWorkspace.setState(state, true);
+    Object.assign(globalThis, previous);
+    await window.happyDOM.close();
+  }
+});
+
+test("select all and double-click span the entire draft including skill labels", async () => {
+  const window = new Window();
+  const previous = { window: globalThis.window, document: globalThis.document };
+  const state = useWorkspace.getState();
+  Object.assign(globalThis, { window, document: window.document });
+  const { render, fireEvent, cleanup } = await import("@testing-library/react/pure");
+  try {
+    useWorkspace.setState({
+      skills: { example: [{ id: "skill-one", name: "Vocabulary quiz", offset: 2 }] },
+    });
+    const Example = () => {
+      const [value, setValue] = useState("用 检查配置");
+      return (
+        <ComposerInput
+          sessionId="example"
+          value={value}
+          onChange={setValue}
+          onSubmit={() => {}}
+          disabled={false}
+          placeholder="Message"
+        />
+      );
+    };
+    const view = render(<Example />);
+    const [left, right] = view.getAllByRole("textbox");
+    const selection = document.getSelection()!;
+    const selectedText = "用 Vocabulary quiz检查配置";
+    expect(fireEvent.keyDown(right!, { key: "a", ctrlKey: true })).toBe(false);
+    expect(selection.toString()).toBe(selectedText);
+    const area = right!.parentElement!;
+    expect(area.dataset.selectAll).toBe("true");
+    // An editing host may narrow the native selection after the shortcut.
+    const partial = document.createRange();
+    partial.selectNodeContents(right!);
+    selection.removeAllRanges();
+    selection.addRange(partial);
+    const copy = vi.fn();
+    fireEvent.copy(right!, { clipboardData: { setData: copy } });
+    expect(copy).toHaveBeenCalledWith("text/plain", selectedText);
+    fireEvent.pointerDown(left!);
+    expect(area.dataset.selectAll).toBe("false");
+    selection.collapse(left!.firstChild!, 0);
+    fireEvent.doubleClick(left!);
+    expect(selection.toString()).toBe(selectedText);
+    expect(area.dataset.selectAll).toBe("true");
+    selection.collapse(right!.firstChild!, 0);
+    expect(fireEvent.keyDown(right!, { key: "a", metaKey: true })).toBe(false);
+    expect(selection.toString()).toBe(selectedText);
+    fireEvent.keyDown(right!, { key: "Backspace" });
+    expect(view.getByRole("textbox").textContent).toBe("");
+    expect(useWorkspace.getState().skills.example).toEqual([]);
+  } finally {
+    cleanup();
+    useWorkspace.setState(state, true);
+    Object.assign(globalThis, previous);
+    await window.happyDOM.close();
+  }
+});
+
+test("arrow keys cross selected skill labels and left-side edits preserve the draft", async () => {
+  const window = new Window();
+  const previous = { window: globalThis.window, document: globalThis.document };
+  const state = useWorkspace.getState();
+  Object.assign(globalThis, { window, document: window.document });
+  const { render, fireEvent, cleanup } = await import("@testing-library/react/pure");
+  try {
+    useWorkspace.setState({
+      drafts: { example: "后半句" },
+      skills: { example: [{ id: "skill-one", name: "Vocabulary quiz" }] },
+    });
+    let draft = "";
+    const Example = () => {
+      const [value, setValue] = useState("后半句");
+      draft = value;
+      return (
+        <ComposerInput
+          sessionId="example"
+          value={value}
+          onChange={(text, following) => {
+            useWorkspace.getState().draft("example", text, following);
+            setValue(text);
+          }}
+          onSubmit={() => {}}
+          disabled={false}
+          placeholder="Message"
+        />
+      );
+    };
+    const view = render(<Example />);
+    const right = view.getByRole("textbox");
+    const selection = document.getSelection()!;
+    selection.collapse(right.firstChild!, 0);
+    expect(fireEvent.keyDown(right, { key: "ArrowLeft" })).toBe(false);
+    const [left] = view.getAllByRole("textbox");
+    expect(document.activeElement).toBe(left);
+    expect(left!.dataset.emptyPrefix).toBe("true");
+    left!.textContent = "前半句 ";
+    selection.collapse(left!.firstChild!, 4);
+    fireEvent.input(left!);
+    expect(left!.dataset.emptyPrefix).toBe("false");
+    expect(left!.textContent).toBe("前半句 ");
+    expect(right.textContent).toBe("后半句");
+    expect(draft).toBe("前半句 后半句");
+    expect(fireEvent.keyDown(left!, { key: "ArrowRight" })).toBe(false);
+    expect(document.activeElement).toBe(right);
+    expect(selection.anchorOffset).toBe(0);
+    expect(fireEvent.keyDown(right, { key: "Backspace" })).toBe(false);
+    expect(view.getByRole("textbox").textContent).toBe(draft);
+  } finally {
+    cleanup();
+    useWorkspace.setState(state, true);
+    Object.assign(globalThis, previous);
+    await window.happyDOM.close();
+  }
+});
+
+test("repeated arrow input beside a selected skill rejects native function-key codes", async () => {
+  const window = new Window();
+  const previous = { window: globalThis.window, document: globalThis.document };
+  const state = useWorkspace.getState();
+  Object.assign(globalThis, { window, document: window.document });
+  const { render, fireEvent, cleanup } = await import("@testing-library/react/pure");
+  const changes: string[] = [];
+  try {
+    useWorkspace.setState({ skills: { example: [{ id: "skill-one", name: "Vocabulary quiz" }] } });
+    const view = render(
+      <ComposerInput
+        sessionId="example"
+        value=""
+        onChange={(text) => changes.push(text)}
+        onSubmit={() => {}}
+        disabled={false}
+        placeholder="Message"
+      />,
+    );
+    const input = view.getByRole("textbox");
+    const insert = (data: string, inputType: string) =>
+      fireEvent(
+        input,
+        new window.InputEvent("beforeinput", {
+          bubbles: true,
+          cancelable: true,
+          data,
+          inputType,
+        }) as unknown as Event,
+      );
+
+    const selection = document.getSelection()!;
+    input.append(" ");
+    selection.collapse(input.firstChild!, 1);
+    const move = vi.fn();
+    selection.modify = move;
+    for (let repeat = 0; repeat < 3; repeat++) {
+      expect(fireEvent.keyDown(input, { key: "ArrowLeft", repeat: repeat > 0 })).toBe(false);
+      expect(fireEvent.keyDown(input, { key: "\uF702", repeat: repeat > 0 })).toBe(false);
+      expect(insert("\uF702", "insertText")).toBe(false);
+    }
+    input.textContent = "";
+    for (let repeat = 0; repeat < 3; repeat++) {
+      input.append("\uF702");
+      fireEvent.input(input);
+    }
+    expect(move.mock.calls).toEqual(Array.from({ length: 3 }, () => ["move", "left", "character"]));
+    expect(fireEvent.keyDown(input, { key: "ArrowLeft", shiftKey: true })).toBe(true);
+    expect(fireEvent.keyDown(input, { key: "ArrowLeft", isComposing: true, keyCode: 229 })).toBe(
+      true,
+    );
+    expect(input.textContent).toBe("");
+    expect(changes).toEqual([]);
+    expect(view.getByText("Vocabulary quiz")).toBeTruthy();
+    expect(insert("←", "insertText")).toBe(true);
+    expect(insert("左", "insertCompositionText")).toBe(true);
+
+    fireEvent.compositionStart(input);
+    input.innerHTML = "中文\uF702<div>←下一行</div>";
+    fireEvent.compositionEnd(input);
+    expect(input.innerHTML).toBe("中文<div>←下一行</div>");
+    expect(changes).toEqual(["中文\n←下一行"]);
   } finally {
     cleanup();
     useWorkspace.setState(state, true);

@@ -32,6 +32,7 @@ test("MCPs supports search, Add dropdown, persisted toggles, editing and deletio
       cwd: "",
       status: "disabled",
       toolCount: 0,
+      toolNames: [],
     },
   ];
   client.setQueryData(["mcp-settings"], { servers });

@@ -4,6 +4,10 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ## [Unreleased]
 
+### Added
+
+- Web and Desktop: view tool descriptions in the MCP catalog in Settings and expand individual tools to see input parameters with types in parentheses beside their names and required or optional labels.
+
 ### Fixed
 
 - Desktop: recover Loop-owned headless Chromium when the backend exits, stops responding, or leaves the browser inactive, including after development supervisor failures.
@@ -11,6 +15,10 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 - Desktop release workflow: accept the shared browser interface chunk when checking the npm package for desktop-only assets.
 
 - Web and Desktop: keep rendered Mermaid diagrams visible while the rest of the response streams, and wait for an unfinished diagram's closing fence before previewing it.
+
+- Web and Desktop: prevent held arrow keys from inserting stray characters in the chat composer.
+
+- Web and Desktop: move the caret across selected skill labels without shifting them and type on either side. Open the skill picker from a query at the caret and insert the selected label in its place, preserving surrounding text. Select the entire draft, including skill labels, with Select All or a double-click.
 
 ## [0.11.0] - 2026-12-05
 

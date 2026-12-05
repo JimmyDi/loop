@@ -28,6 +28,7 @@ export const en = {
     servings: "Servings: {{count}}",
     expandMap: "Expand map",
     collapseMap: "Collapse map",
+    openMapInPanel: "Open map in side panel",
     mapUnavailable: "Map unavailable. The stops are listed below.",
     searchImages: "Find images on Wikimedia Commons",
     searchingImages: "Searching…",

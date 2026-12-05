@@ -52,7 +52,9 @@ test("empty panel supports generic tabs, switching, closing and hide/reopen", as
                     ? content.planId
                     : content.kind === "browser"
                       ? content.url
-                      : content.ref.name}
+                      : content.kind === "artifact"
+                        ? content.ref.name
+                        : content.map.title}
                 </p>
               )}
             />

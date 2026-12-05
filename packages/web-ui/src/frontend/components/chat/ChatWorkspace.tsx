@@ -9,11 +9,13 @@ import { LoopIcon } from "../ui/LoopIcon";
 import { ChatBrowserControls } from "./ChatBrowserControls";
 import { MessageTimeline } from "./MessageTimeline";
 import { SessionStatus } from "./SessionStatus";
+import { MapPanelContext } from "../../lib/map-panel-context";
 import { PlanPanelContext } from "../../lib/plan-panel-context";
 import { usePanelTabs } from "../../hooks/usePanelTabs";
 import { PlanIcon } from "./PlanIcon";
 import {
   BrowserContentPanel,
+  MapContentPanel,
   WorkspacePanel,
   PanelResizer,
   PanelTabs,
@@ -26,8 +28,8 @@ import {
 import { ChatComposer } from "../../lib/lazy-composer";
 import { PlanContentPanel } from "../../lib/lazy-plan-content";
 import { browserLink, hasDesktopBrowser } from "../../lib/desktop-browser";
-import type { WorkspaceTabContent } from "../../lib/desktop-browser";
 import { useDesktopBrowserTabs } from "../../hooks/useDesktopBrowserTabs";
+import type { WorkspaceTabContent } from "../../lib/workspace-tab-content";
 import "./WorkspacePanelLayout.css";
 import "./ChatWorkspace.css";
 
@@ -125,7 +127,9 @@ export const ChatWorkspace = ({ id }: { id?: string }) => {
                     <h1>Loop everything</h1>
                   </div>
                 ) : (
-                  <MessageTimeline snapshot={snapshot} connected={connected} />
+                  <MapPanelContext value={panel.add}>
+                    <MessageTimeline snapshot={snapshot} connected={connected} />
+                  </MapPanelContext>
                 )}
                 <div className="chat-workspace-input">
                   <SessionStatus snapshot={snapshot} connected={connected} />
@@ -180,6 +184,7 @@ export const ChatWorkspace = ({ id }: { id?: string }) => {
                           onTitleChange={(title) => panel.rename(tabId, title)}
                         />
                       );
+                    if (content.kind === "map") return <MapContentPanel map={content.map} />;
                     if (content.kind !== "plan") return null;
                     const plan = snapshot?.state.planning?.plans.find(
                       (plan) => plan.id === content.planId,

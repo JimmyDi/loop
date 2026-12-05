@@ -6,6 +6,8 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ### Added
 
+- Web and Desktop: open interactive maps from chat cards in individual tabs in the resizable side panel.
+
 - Desktop: choose Built-in or Headless as the global browser mode and automatically switch unavailable WebView tasks to headless Chromium. The Browser settings tab uses the shared settings dropdown and switch, and lists running sessions in a table with a link to the triggering user message, status, idle countdowns, left-aligned icon actions, and a centered empty state with a browser icon. Each session can be closed or closed with its saved site data cleared. A Browsing badge in the sidebar marks chats with headless browser sessions. The chat header keeps the same Browsing badge and the Take control icon visible until its browser session closes, to the left of the divider when the side panel is open. The icon opens the manual control dialog when a tab is available, with a choice of tabs when multiple are available. The chat dialog shows input guidance beside its title and returns control to automation when closed. Idle sessions close five minutes after the task settles.
 
 - Repository and release workflows: scan outgoing commits and generated npm and website files for common sensitive data, with an optional local pre-push hook.

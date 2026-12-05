@@ -1,9 +1,10 @@
 .loop-openui-map-viewport {
   height: 18rem;
+  isolation: isolate;
   border-radius: 0.65rem;
 }
 
-.loop-openui-map-viewport[data-expanded="true"] {
+.loop-openui-route-map[data-expanded="true"] > .loop-openui-map-viewport {
   height: min(60vh, 30rem);
 }
 
@@ -15,7 +16,25 @@
   border-radius: 0.75rem;
 }
 
-.loop-openui-route-map > :is(h3, p, ol) {
+.loop-openui-map-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.loop-openui-map-header h3 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.loop-openui-map-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.loop-openui-route-map > :is(p, ol) {
   margin: 0;
 }
 

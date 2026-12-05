@@ -1,7 +1,7 @@
 import { create } from "zustand";
 
 import { browserTab } from "../lib/desktop-browser";
-import type { WorkspaceTabContent } from "../lib/desktop-browser";
+import type { WorkspaceTabContent } from "../lib/workspace-tab-content";
 
 export type PanelTab = { id: string; title: string; content: WorkspaceTabContent };
 export type PanelState = { open: boolean; active?: string; tabs: PanelTab[] };

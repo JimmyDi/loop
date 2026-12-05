@@ -1,17 +1,26 @@
 import { Button } from "@openuidev/react-ui";
-import { useIsStreaming } from "@openuidev/react-lang";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { z } from "zod";
 
-import type { mapViewProps } from "../../../shared/openui-scenarios";
+import type { RouteMapData } from "../../lib/workspace-tab-content";
+import { MapOpenButton } from "./MapOpenButton";
 import type { mountRouteMap } from "./route-map";
 import { findWalkingRoute, walkingRouteLinks } from "./walking-route";
 import "./MapView.css";
 
-const MapView = ({ title, stops: sourceStops, route }: z.infer<typeof mapViewProps>) => {
+const MapView = ({
+  title,
+  stops: sourceStops,
+  route,
+  streaming = false,
+  inPanel = false,
+  onOpenInPanel,
+}: RouteMapData & {
+  streaming?: boolean;
+  inPanel?: boolean;
+  onOpenInPanel?: () => void;
+}) => {
   const { t } = useTranslation();
-  const streaming = useIsStreaming();
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<ReturnType<typeof mountRouteMap>>(undefined);
   const [selected, setSelected] = useState<number>();
@@ -37,6 +46,8 @@ const MapView = ({ title, stops: sourceStops, route }: z.infer<typeof mapViewPro
   const displayedRoute = route ?? current?.route;
   const routeLinks = current?.failed ? walkingRouteLinks(stops) : [];
   const routing = !!current && !current.failed && !current.route;
+  const canFindRoute = !displayedRoute && stops.length > 1;
+  const routeLabel = current?.failed ? "openUi.retryWalkingRoute" : "openUi.walkingRoute";
   useEffect(() => () => routeRequest.current?.abort(), [key]);
 
   const search = async () => {
@@ -100,40 +111,41 @@ const MapView = ({ title, stops: sourceStops, route }: z.infer<typeof mapViewPro
 
   const stop = selected === undefined ? undefined : stops[selected];
   return (
-    <section className="loop-openui-route-map" aria-label={title}>
-      <h3>{title}</h3>
-      <div className="loop-openui-controls">
-        <Button
-          type="button"
-          size="small"
-          variant="secondary"
-          aria-expanded={expanded}
-          disabled={failed || streaming}
-          onClick={() => {
-            setNearViewport(true);
-            setExpanded(!expanded);
-          }}
-        >
-          {t(expanded ? "openUi.collapseMap" : "openUi.expandMap")}
-        </Button>
-        {!displayedRoute && stops.length > 1 && (
-          <Button
-            type="button"
-            size="small"
-            variant="secondary"
-            disabled={streaming || routing}
-            onClick={() => void search()}
-          >
-            {t(
-              routing
-                ? "openUi.routing"
-                : current?.failed
-                  ? "openUi.retryWalkingRoute"
-                  : "openUi.walkingRoute",
-            )}
-          </Button>
-        )}
-      </div>
+    <section className="loop-openui-route-map" aria-label={title} data-expanded={expanded}>
+      <header className="loop-openui-map-header">
+        <h3>{title}</h3>
+        {onOpenInPanel && <MapOpenButton disabled={streaming} onClick={onOpenInPanel} />}
+      </header>
+      {(!inPanel || canFindRoute) && (
+        <div className="loop-openui-map-controls">
+          {!inPanel && (
+            <Button
+              type="button"
+              size="small"
+              variant="secondary"
+              aria-expanded={expanded}
+              disabled={failed || streaming}
+              onClick={() => {
+                setNearViewport(true);
+                setExpanded(!expanded);
+              }}
+            >
+              {t(expanded ? "openUi.collapseMap" : "openUi.expandMap")}
+            </Button>
+          )}
+          {canFindRoute && (
+            <Button
+              type="button"
+              size="small"
+              variant="secondary"
+              disabled={streaming || routing}
+              onClick={() => void search()}
+            >
+              {t(routing ? "openUi.routing" : routeLabel)}
+            </Button>
+          )}
+        </div>
+      )}
       {current?.failed && (
         <p className="loop-openui-route-source" role="status">
           {t("openUi.routeUnavailable")}{" "}
@@ -146,12 +158,7 @@ const MapView = ({ title, stops: sourceStops, route }: z.infer<typeof mapViewPro
           ))}
         </p>
       )}
-      <div
-        className="loop-openui-map-viewport"
-        ref={container}
-        data-expanded={expanded}
-        hidden={failed}
-      />
+      <div className="loop-openui-map-viewport" ref={container} hidden={failed} />
       {failed && <p role="status">{t("openUi.mapUnavailable")}</p>}
       {current?.route && (
         <p className="loop-openui-route-source" role="status">

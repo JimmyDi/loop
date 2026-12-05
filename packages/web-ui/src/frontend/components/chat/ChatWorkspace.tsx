@@ -1,5 +1,4 @@
-import { Suspense, useState } from "react";
-import type { CSSProperties } from "react";
+import { type CSSProperties, Suspense, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useChatWorkspaceSession } from "../../hooks/useChatWorkspaceSession";
@@ -9,11 +8,13 @@ import { ErrorNotice } from "../ui/ErrorNotice";
 import { LoopIcon } from "../ui/LoopIcon";
 import { MessageTimeline } from "./MessageTimeline";
 import { SessionStatus } from "./SessionStatus";
+import { MapPanelContext } from "../../lib/map-panel-context";
 import { PlanPanelContext } from "../../lib/plan-panel-context";
 import { usePanelTabs } from "../../hooks/usePanelTabs";
 import { PlanIcon } from "./PlanIcon";
 import {
   BrowserContentPanel,
+  MapContentPanel,
   WorkspacePanel,
   PanelResizer,
   PanelTabs,
@@ -27,7 +28,7 @@ import { ChatComposer } from "../../lib/lazy-composer";
 import { PlanContentPanel } from "../../lib/lazy-plan-content";
 import { browserLink } from "../../lib/desktop-browser";
 import { useDesktopBrowserTabs } from "../../hooks/useDesktopBrowserTabs";
-import type { WorkspaceTabContent } from "../../lib/desktop-browser";
+import type { WorkspaceTabContent } from "../../lib/workspace-tab-content";
 import "./WorkspacePanelLayout.css";
 import "./ChatWorkspace.css";
 
@@ -38,7 +39,6 @@ export const ChatWorkspace = ({ id }: { id?: string }) => {
   const { snapshot, connected, error, retry } = useChatWorkspaceSession(id);
   const sessionId = id ?? snapshot?.sessionId;
   const panel = usePanelTabs(sessionId ?? "new");
-  const addTab = panel.add;
   useDesktopBrowserTabs(sessionId, panel);
   const panelOpen = panel.open && panel.tabs.length > 0;
   const empty =
@@ -95,7 +95,7 @@ export const ChatWorkspace = ({ id }: { id?: string }) => {
             onClick={(event) => {
               const url = browserLink(event);
               if (url)
-                addTab({
+                panel.add({
                   id:
                     panel.tabs.find(
                       (tab) => tab.content.kind === "browser" && tab.content.url === url.href,
@@ -124,7 +124,9 @@ export const ChatWorkspace = ({ id }: { id?: string }) => {
                     <h1>Loop everything</h1>
                   </div>
                 ) : (
-                  <MessageTimeline snapshot={snapshot} connected={connected} />
+                  <MapPanelContext value={panel.add}>
+                    <MessageTimeline snapshot={snapshot} connected={connected} />
+                  </MapPanelContext>
                 )}
                 <div className="chat-workspace-input">
                   <SessionStatus snapshot={snapshot} connected={connected} />
@@ -179,6 +181,7 @@ export const ChatWorkspace = ({ id }: { id?: string }) => {
                           onTitleChange={(title) => panel.rename(tabId, title)}
                         />
                       );
+                    if (content.kind === "map") return <MapContentPanel map={content.map} />;
                     if (content.kind !== "plan") return null;
                     const plan = snapshot?.state.planning?.plans.find(
                       (plan) => plan.id === content.planId,

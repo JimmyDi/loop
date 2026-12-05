@@ -6,8 +6,11 @@ import {
 } from "@openuidev/react-lang";
 import { type ReactNode, useContext, useLayoutEffect, useMemo, useRef, useState } from "react";
 
-import { ThemeProvider, useSystemThemeMode } from "@openuidev/react-ui";
+import { ThemeProvider } from "@openuidev/react-ui";
 
+import { useOpenUiThemeMode } from "../../hooks/useOpenUiThemeMode";
+import type { PanelTab } from "../../state/panel-tabs-store";
+import { MapPanelContext } from "../../lib/map-panel-context";
 import { openUiLibrary } from "../../lib/openui-render-library";
 import { demoSalesQuery, openUiQueries } from "../../../shared/openui-sales-data";
 import {
@@ -16,12 +19,11 @@ import {
   openUiActionUrl,
   openUiExternalLink,
 } from "../../lib/openui-actions";
-import { useTheme } from "../../state/theme-store";
-import "@openuidev/react-ui/layered/styles/index.css";
 import { normalizeOpenUiCardGap } from "./openui-card-gap";
 import { normalizeOpenUiIdentifiers } from "./openui-identifiers";
 import { normalizeOpenUiMetricValues } from "./openui-metric-values";
 import { normalizeOpenUiStackGap } from "./openui-stack-gap";
+import "@openuidev/react-ui/layered/styles/index.css";
 import "./OpenUiCard.css";
 
 const schema = openUiLibrary.toJSONSchema();
@@ -31,15 +33,24 @@ const OpenUiCard = ({
   response,
   streaming,
   fallback,
+  mapScope,
 }: {
   response: string;
   streaming: boolean;
   fallback: ReactNode;
+  mapScope?: string;
 }) => {
   const [failedResponse, setFailedResponse] = useState<string>();
   const send = useContext(OpenUiActionContext);
-  const theme = useTheme((state) => state.theme);
-  const systemTheme = useSystemThemeMode();
+  const themeMode = useOpenUiThemeMode();
+  const openMap = useContext(MapPanelContext);
+  const openScopedMap = useMemo(
+    () =>
+      openMap && mapScope !== undefined
+        ? (tab: PanelTab) => openMap({ ...tab, id: "map:" + mapScope + ":" + tab.id })
+        : undefined,
+    [openMap, mapScope],
+  );
   const streamingParser = useMemo(
     () => (streaming ? createStreamingParser(schema, openUiLibrary.root) : undefined),
     [streaming],
@@ -89,30 +100,32 @@ const OpenUiCard = ({
     (streaming && preview && response.startsWith(preview.response) ? preview.card : undefined);
 
   return prepared && failedResponse !== response ? (
-    <ThemeProvider mode={theme === "system" ? systemTheme : theme} cssSelector=".loop-openui">
-      <div className="loop-openui">
-        <Renderer
-          response={prepared.source}
-          library={openUiLibrary}
-          toolProvider={openUiQueries}
-          isStreaming={streaming}
-          onError={(errors) => {
-            if (!streaming && errors.some((error) => error.source === "runtime")) {
-              setFailedResponse(response);
-            }
-          }}
-          onAction={(event) => {
-            if (streaming) return;
-            if (event.type === BuiltinActionType.OpenUrl) {
-              const url = openUiActionUrl(event.params.url);
-              if (url) openUiExternalLink(url);
-            } else if (event.type === BuiltinActionType.ContinueConversation) {
-              const submission = openUiSubmission(event, prepared.parsed.root ?? undefined);
-              if (submission) void send?.(submission);
-            }
-          }}
-        />
-      </div>
+    <ThemeProvider mode={themeMode} cssSelector=".loop-openui">
+      <MapPanelContext value={openScopedMap}>
+        <div className="loop-openui">
+          <Renderer
+            response={prepared.source}
+            library={openUiLibrary}
+            toolProvider={openUiQueries}
+            isStreaming={streaming}
+            onError={(errors) => {
+              if (!streaming && errors.some((error) => error.source === "runtime")) {
+                setFailedResponse(response);
+              }
+            }}
+            onAction={(event) => {
+              if (streaming) return;
+              if (event.type === BuiltinActionType.OpenUrl) {
+                const url = openUiActionUrl(event.params.url);
+                if (url) openUiExternalLink(url);
+              } else if (event.type === BuiltinActionType.ContinueConversation) {
+                const submission = openUiSubmission(event, prepared.parsed.root ?? undefined);
+                if (submission) void send?.(submission);
+              }
+            }}
+          />
+        </div>
+      </MapPanelContext>
     </ThemeProvider>
   ) : (
     fallback

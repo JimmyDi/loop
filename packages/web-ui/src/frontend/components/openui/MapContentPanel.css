@@ -1,0 +1,14 @@
+.loop-openui.map-content-panel {
+  height: 100%;
+  margin: 0;
+  overflow: auto;
+}
+
+.map-content-panel .loop-openui-route-map {
+  border: 0;
+  border-radius: 0;
+}
+
+.map-content-panel .loop-openui-map-viewport {
+  height: clamp(18rem, 55dvh, 42rem);
+}

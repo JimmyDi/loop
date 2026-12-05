@@ -6,6 +6,8 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ### Added
 
+- Web and Desktop: open interactive maps from chat cards in individual tabs in the resizable side panel.
+
 - Repository and release workflows: scan outgoing commits and generated npm and website files for common sensitive data, with an optional local pre-push hook.
 
 - Web and Desktop: attach DOCX and ZIP files from the local composer. Uploaded files retain their original names, are stored in the receiving chat, and can be read by the model on demand.

@@ -101,6 +101,7 @@ const AssistantTurnView = ({
             <AssistantMessage
               key={index + offset}
               message={message}
+              messageIndex={index + offset}
               timing={!completed?.stopped && entry === final ? completed : undefined}
               tools={tools}
               streaming={index === draftIndex || (running && entry === entries.at(-1))}

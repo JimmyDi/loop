@@ -9,6 +9,7 @@ import "./AssistantMessage.css";
 
 const AssistantMessageView = ({
   message,
+  messageIndex,
   tools,
   streaming = false,
   generating = streaming,
@@ -16,6 +17,7 @@ const AssistantMessageView = ({
   timing,
 }: {
   message: Extract<Message, { role: "assistant" }>;
+  messageIndex?: number;
   tools: Record<string, ToolView>;
   streaming?: boolean;
   generating?: boolean;
@@ -27,6 +29,7 @@ const AssistantMessageView = ({
     <div className="assistant-body">
       <AssistantContent
         message={message}
+        messageIndex={messageIndex}
         tools={tools}
         streaming={streaming}
         generating={generating}
@@ -45,6 +48,7 @@ const AssistantMessageView = ({
 export const AssistantMessage = memo(AssistantMessageView, (previous, next) => {
   if (
     previous.message !== next.message ||
+    previous.messageIndex !== next.messageIndex ||
     previous.streaming !== next.streaming ||
     previous.generating !== next.generating ||
     previous.showFooter !== next.showFooter ||

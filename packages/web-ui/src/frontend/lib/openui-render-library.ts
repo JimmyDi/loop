@@ -1,10 +1,13 @@
-import { defineComponent } from "@openuidev/react-lang";
-import { type ComponentType, createElement, lazy, Suspense } from "react";
+import { defineComponent, useIsStreaming } from "@openuidev/react-lang";
+import { type ComponentType, createElement, lazy, Suspense, useContext } from "react";
 import { useTranslation } from "react-i18next";
 import type { z } from "zod";
 
 import { openUiLibrary as schemaLibrary } from "../../shared/openui-library";
 import { scenarioComponents } from "../../shared/openui-scenarios";
+import { MapPanelContext } from "./map-panel-context";
+
+const MapView = lazy(() => import("../components/openui/MapView"));
 
 const ScenarioLoading = () => {
   const { t } = useTranslation();
@@ -29,13 +32,36 @@ const withView = <Schema extends z.ZodObject>(
     },
   });
 
+const routeMapDefinition = scenarioComponents.RouteMap.definition;
+
+const routeMap = defineComponent({
+  ...routeMapDefinition,
+  component: ({ props, bindSource }) => {
+    const streaming = useIsStreaming();
+    const openMap = useContext(MapPanelContext);
+    const id = bindSource?.()["data-openui-source"];
+    const parsed = routeMapDefinition.props.safeParse(props);
+    if (!parsed.success) return null;
+    const map = parsed.data;
+    return createElement(
+      Suspense,
+      { fallback: createElement(ScenarioLoading) },
+      createElement(MapView, {
+        ...map,
+        streaming,
+        onOpenInPanel:
+          openMap && id
+            ? () => openMap({ id, title: map.title, content: { kind: "map", map } })
+            : undefined,
+      }),
+    );
+  },
+});
+
 export const openUiLibrary = schemaLibrary.extend!({
   components: {
     override: [
-      withView(
-        scenarioComponents.RouteMap.definition,
-        lazy(() => import("../components/openui/MapView")),
-      ),
+      routeMap,
       withView(
         scenarioComponents.StepGuide.definition,
         lazy(() => import("../components/openui/StepGuide")),

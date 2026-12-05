@@ -40,7 +40,14 @@ export const mountRouteMap = (
     button.addEventListener("click", () => select(index));
     return new Marker({ element: button }).setLngLat(coords).addTo(map);
   });
-  if (stops.length > 1) map.fitBounds(bounds, { padding: 48, maxZoom: 14, duration: 0 });
+  let fitted = stops.length === 1;
+  const fitInitialBounds = () => {
+    // The workspace panel can start at zero width while its opening transition runs.
+    if (fitted || Math.min(container.clientWidth, container.clientHeight) < 144) return;
+    map.fitBounds(bounds, { padding: 48, maxZoom: 14, duration: 0 });
+    fitted = true;
+  };
+  fitInitialBounds();
   let route: Props["route"];
   const drawRoute = () => {
     if (!styleLoaded) return;
@@ -72,7 +79,10 @@ export const mountRouteMap = (
     styleLoaded = true;
     drawRoute();
   });
-  const observer = new ResizeObserver(() => map.resize());
+  const observer = new ResizeObserver(() => {
+    map.resize();
+    fitInitialBounds();
+  });
   observer.observe(container);
   return {
     setRoute: (points: Props["route"]) => {

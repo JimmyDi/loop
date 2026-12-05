@@ -11,7 +11,6 @@ const map = vi.hoisted(() => ({
   mounted: vi.fn(),
   setRoute: vi.fn(),
 }));
-vi.mock("@openuidev/react-lang", () => ({ useIsStreaming: () => false }));
 vi.mock("./route-map", () => ({ mountRouteMap: map.mounted }));
 
 afterEach(() => {

@@ -13,11 +13,13 @@ const OpenUiCard = lazy(() => import("./OpenUiCard"));
 
 export const AssistantContent = ({
   message,
+  messageIndex,
   tools,
   streaming = false,
   generating = false,
 }: {
   message: Extract<Message, { role: "assistant" }>;
+  messageIndex?: number;
   tools: Record<string, ToolView>;
   streaming?: boolean;
   generating?: boolean;
@@ -53,6 +55,11 @@ export const AssistantContent = ({
                 <Suspense fallback={<p role="status">{t("openUi.loadingCard")}</p>}>
                   <OpenUiCard
                     response={block.response}
+                    mapScope={
+                      messageIndex === undefined
+                        ? undefined
+                        : JSON.stringify([messageIndex, message.timestamp, key])
+                    }
                     streaming={block.streaming}
                     fallback={fallback}
                   />

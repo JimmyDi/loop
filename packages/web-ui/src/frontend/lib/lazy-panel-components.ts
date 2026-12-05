@@ -2,7 +2,7 @@ import { lazy } from "react";
 import type { ComponentType } from "react";
 import type { ComponentProps } from "react";
 
-import type { WorkspaceTabContent } from "./desktop-browser";
+import type { WorkspaceTabContent } from "./workspace-tab-content";
 
 export const WorkspacePanel = lazy(() =>
   import("../components/chat/WorkspacePanel").then((module) => ({
@@ -23,5 +23,11 @@ export const PanelTabs = lazy(() =>
 export const BrowserContentPanel = lazy(() =>
   import("../components/chat/BrowserContentPanel").then((module) => ({
     default: module.BrowserContentPanel,
+  })),
+);
+
+export const MapContentPanel = lazy(() =>
+  import("../components/openui/MapContentPanel").then((module) => ({
+    default: module.MapContentPanel,
   })),
 );

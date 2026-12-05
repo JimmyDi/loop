@@ -28,6 +28,7 @@ export const zh = {
     servings: "份数：{{count}}",
     expandMap: "展开地图",
     collapseMap: "收起地图",
+    openMapInPanel: "在侧栏中打开地图",
     mapUnavailable: "地图暂不可用，下方仍可查看站点。",
     searchImages: "在维基共享资源中查找图片",
     searchingImages: "正在搜索…",

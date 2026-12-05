@@ -6,7 +6,7 @@ The Web server owns one coding-agent McpManager, supplies it to session factorie
 | --- | --- |
 | GET /api/settings/mcp | Redacted servers, status, toolCount and safe error code |
 | POST /api/settings/mcp | Create a server; duplicate IDs return 409 |
-| PUT /api/settings/mcp/:id | Replace config; body ID must match an existing server |
+| PUT /api/settings/mcp/:id | Replace config for the matching body ID. Saved STDIO environment values can be retained when editing arguments with the same command and working directory. |
 | PATCH /api/settings/mcp/:id/enabled | Persist `{ enabled: boolean }` |
 | POST /api/settings/mcp/:id/retry | Restart enabled server discovery |
 | DELETE /api/settings/mcp/:id | Remove config and stop its connection |

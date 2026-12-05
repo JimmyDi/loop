@@ -97,6 +97,18 @@ test("MCPs supports search, Add dropdown, persisted toggles, editing and deletio
     expect((view.getByLabelText("Environment variables Value 1") as HTMLInputElement).value).toBe(
       "",
     );
+    fireEvent.change(view.getByLabelText("Arguments Value 1"), { target: { value: "--example" } });
+    saveStatus = "error";
+    await act(async () => fireEvent.click(view.getByRole("button", { name: "Save" })));
+    expect(requests.at(-1)).toMatchObject({
+      method: "PUT",
+      body: {
+        args: ["--example"],
+        env: [{ key: "EXAMPLE", value: "", saved: true }],
+      },
+    });
+    expect(view.getByRole("button", { name: "Save" })).toBeTruthy();
+    saveStatus = "connecting";
     fireEvent.click(view.getByRole("button", { name: "Delete" }));
     await act(async () => fireEvent.click(view.getAllByRole("button", { name: "Delete" })[0]!));
     expect(view.getByText("No MCP servers yet. Add a server to get started.")).toBeTruthy();

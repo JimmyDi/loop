@@ -4,6 +4,8 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-05
+
 ### Added
 
 - Web and Desktop: open interactive maps from chat cards in individual tabs in the resizable side panel.

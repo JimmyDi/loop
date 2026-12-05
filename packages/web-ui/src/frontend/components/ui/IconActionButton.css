@@ -1,0 +1,31 @@
+.icon-action {
+  position: relative;
+  display: inline-flex;
+}
+
+.icon-action-tooltip {
+  position: absolute;
+  z-index: 1;
+  inset-block-end: calc(100% + 4px);
+  inset-inline-end: 0;
+  visibility: hidden;
+  padding: 4px 7px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface-raised);
+  box-shadow: 0 2px 8px var(--shadow);
+  color: var(--ink);
+  font-size: 12px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.icon-action:hover .icon-action-tooltip,
+.icon-action > button:focus-visible + .icon-action-tooltip {
+  visibility: visible;
+}
+
+.icon-action[data-tooltip-placement="bottom"] .icon-action-tooltip {
+  inset-block-start: calc(100% + 4px);
+  inset-block-end: auto;
+}

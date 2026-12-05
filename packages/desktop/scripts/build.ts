@@ -51,7 +51,7 @@ await bundle({
   inputOptions: { resolve: { conditionNames: ["loop-source"] } },
   deps: {
     alwaysBundle: [/^@loop\//],
-    neverBundle: [...Object.keys(manifest.dependencies), "vite"],
+    neverBundle: [...Object.keys(manifest.dependencies), "playwright-core", "vite"],
   },
   sourcemap: false,
 });
@@ -137,6 +137,12 @@ await writeFile(
   JSON.stringify({ type: "module", version: manifest.version }),
 );
 for (const name of Object.keys(manifest.dependencies)) await copyDependency(name, root, output);
+await copyDependency("playwright-core", desktop, output);
+const browserScripts = join(output, "browser-scripts");
+await mkdir(browserScripts);
+for (const name of ["browser_use.js", "browser_dom_query.js"]) {
+  await cp(join(desktop, "src-tauri/src", name), join(browserScripts, name));
+}
 await cp(join(root, "LICENSE"), join(output, "LICENSE"));
 const licenseFile = join(dirname(process.execPath), "../LICENSE");
 try {

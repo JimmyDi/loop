@@ -2,6 +2,7 @@
 
 mod backend;
 mod browser;
+mod browser_availability;
 mod browser_use;
 mod updater;
 #[cfg(target_os = "macos")]
@@ -24,6 +25,12 @@ fn main() {
             }
         }));
     }
+    #[cfg(target_os = "macos")]
+    let builder = builder.on_web_content_process_terminate(|view| {
+        if view.label().starts_with("browser-") {
+            view.state::<browser_use::BrowserTargets>().terminated(view.label());
+        }
+    });
     builder
         .plugin(tauri_plugin_window_state::Builder::default().build())
         .plugin(tauri_plugin_updater::Builder::new().build())

@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { BrowserSettings } from "./BrowserSettings";
 import { GeneralSettings } from "./GeneralSettings";
 import { AppearanceSettings } from "./AppearanceSettings";
 import { ModelsSettings } from "./ModelsSettings";
@@ -65,6 +66,8 @@ export const SettingsPanel = ({
                   <ModelsSettings />
                 ) : item === "voice" ? (
                   <VoiceSettings />
+                ) : item === "browser" ? (
+                  <BrowserSettings onOpen={onClose} />
                 ) : item === "debug" ? (
                   <DebugSettings />
                 ) : item === "appearance" ? (

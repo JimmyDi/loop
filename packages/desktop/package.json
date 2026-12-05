@@ -15,12 +15,13 @@
     "bundle:release": "node --import tsx scripts/bundle-release.ts"
   },
   "dependencies": {
-    "@loop/web-ui": "workspace:*"
+    "@loop/web-ui": "workspace:*",
+    "playwright-core": "^1.65.2"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.9.0",
-    "tsx": "^4.22.0",
     "tsdown": "^0.22.0",
+    "tsx": "^4.22.0",
     "vite": "^8.0.0"
   }
 }

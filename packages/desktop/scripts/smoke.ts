@@ -78,6 +78,21 @@ try {
   const providers = await (await fetch(ready.url + "/api/settings/providers", { headers })).json();
   assert.equal(providers.providers[0].id, "example");
   assert.equal(providers.providers[0].models[0].id, "example-model");
+  const browserSettingsUrl = ready.url + "/api/settings/browser";
+  assert.equal((await fetch(browserSettingsUrl)).status, 401);
+  const browserSettings = await (await fetch(browserSettingsUrl, { headers })).json();
+  assert.deepEqual(browserSettings, {
+    settings: { mode: "webview", autoSwitch: true },
+    sessions: [],
+  });
+  const savedBrowserSettings = await (
+    await fetch(browserSettingsUrl, {
+      method: "PUT",
+      headers: { ...headers, "content-type": "application/json" },
+      body: JSON.stringify({ mode: "headless", autoSwitch: false }),
+    })
+  ).json();
+  assert.deepEqual(savedBrowserSettings.settings, { mode: "headless", autoSwitch: false });
   const page = await fetch(ready.url, { headers });
   assert.equal(page.status, 200);
   assert.match(await page.text(), /__desktop\/client.js/);

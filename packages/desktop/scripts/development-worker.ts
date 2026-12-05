@@ -3,6 +3,7 @@ import type { ServerMaintenance } from "@loop/web-ui";
 import { resolve } from "node:path";
 
 import { createBrowserTransport } from "../src/browser-transport";
+import { createHeadlessBrowser } from "../src/headless-browser";
 
 const send = (message: object): Promise<void> =>
   new Promise((resolve, reject) => {
@@ -17,17 +18,26 @@ const send = (message: object): Promise<void> =>
   });
 
 const browser = createBrowserTransport(send);
+const data = process.env.LOOP_DESKTOP_STATE_DIR;
+if (!data) throw new Error("Desktop launch configuration is missing");
+const browserHost = await createHeadlessBrowser({
+  data,
+  desktop: browser.execute,
+  scripts: resolve(import.meta.dirname, "../src-tauri/src"),
+});
 
 let maintenance: ServerMaintenance;
 let closing: Promise<void> | undefined;
 const backend = await startServer(0, {
   browser: browser.execute,
+  browserHost,
   assetsDir: resolve(import.meta.dirname, "../../web-ui/dist/web"),
   authorize: (request) => request.headers.get("x-loop-desktop") === process.env.LOOP_DESKTOP_TOKEN,
   onMaintenance: (value) => {
     maintenance = value;
   },
 });
+browserHost.protect(backend.url);
 const close = () => (closing ??= backend.close());
 
 process.on("disconnect", () => {

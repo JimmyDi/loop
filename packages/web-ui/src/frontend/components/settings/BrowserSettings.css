@@ -1,0 +1,77 @@
+@import "./SettingsSection.css";
+@import "./PluginRow.css";
+
+.browser-settings {
+  display: grid;
+  gap: 12px;
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.browser-settings-preferences,
+.browser-settings-section {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.browser-settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 76px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface-subtle);
+}
+
+.browser-settings-description {
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+}
+
+.browser-settings small {
+  color: var(--ink-muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.browser-settings .settings-select {
+  --settings-select-width: 192px;
+  flex: 0 1 var(--settings-select-width);
+}
+
+.browser-settings .settings-select-trigger.action-button {
+  height: 38px;
+  min-width: 0;
+  border-radius: 10px;
+}
+
+.browser-settings-section {
+  margin-top: 12px;
+}
+
+.browser-settings-section h4,
+.browser-settings-section p {
+  margin: 0;
+}
+
+.browser-settings-section h4 {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+@container (max-width: 390px) {
+  .browser-settings-row:not(.browser-settings-switch-row) {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .browser-settings .settings-select {
+    flex-basis: auto;
+    width: 100%;
+  }
+}

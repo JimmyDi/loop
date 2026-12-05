@@ -8,6 +8,8 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 - Web and Desktop: open interactive maps from chat cards in individual tabs in the resizable side panel.
 
+- Desktop: choose Built-in or Headless as the global browser mode and automatically switch unavailable WebView tasks to headless Chromium. The Browser settings tab uses the shared settings dropdown and switch, and lists running sessions in a table with a link to the triggering user message, status, idle countdowns, left-aligned icon actions, and a centered empty state with a browser icon. Each session can be closed or closed with its saved site data cleared. A Browsing badge in the sidebar marks chats with headless browser sessions. The chat header keeps the same Browsing badge and the Take control icon visible until its browser session closes, to the left of the divider when the side panel is open. The icon opens the manual control dialog when a tab is available, with a choice of tabs when multiple are available. The chat dialog shows input guidance beside its title and returns control to automation when closed. Idle sessions close five minutes after the task settles.
+
 - Repository and release workflows: scan outgoing commits and generated npm and website files for common sensitive data, with an optional local pre-push hook.
 
 - Web and Desktop: attach DOCX and ZIP files from the local composer. Uploaded files retain their original names, are stored in the receiving chat, and can be read by the model on demand.
@@ -40,11 +42,19 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ### Changed
 
+- Desktop: reclaim idle headless browser sessions early under memory pressure, pause screenshots while the preview is hidden, and refresh unchanged pages less often.
+
 - Web and Desktop: use an archive box icon for Artifacts and add a back button, a fixed-width file-type filter with dark-mode hover highlighting, search, and a My favorites switch that starts off and uses the same gray and blue palette as Settings switches. Source chat rows are borderless with a transparent default background and match artifact rows in height and hover background. Filenames are indented beneath their chat, with file-type icons and a borderless add-to-chat button. Columns start with a narrower Name column and remember width adjustments locally. The row actions button sits next to the last visible data column. Its menu opens to the right when space permits and uses the same compact icon rows and keyboard navigation as other Loop menus. Previews open in the shared resizable side panel with tabs, and the Artifacts filters sit below the title bar on macOS. The composer shows attachments as compact cards with file-type icons and filenames.
 
 ### Fixed
 
 - Web and Desktop: restore the gap between project and first session highlights in the sidebar.
+
+- Desktop: support dragging, keep scrolling inside the preview, preserve keyboard focus, and forward digit keystrokes in Take control. Recover the preview after transient errors and offer a retry if needed.
+
+- Desktop: preserve recent control references across consecutive browser finds on the same page, and guide the agent to find form controls again after filling a field.
+
+- Desktop: close blank headless tabs left behind by failed navigation and restore the previously active tab.
 
 - Coding-agent, Web, and Desktop: preserve saved STDIO MCP environment values when editing arguments with the same launch command and working directory.
 

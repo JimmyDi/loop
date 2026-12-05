@@ -1,0 +1,55 @@
+.chat-browser-controls {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 4px;
+  padding-inline: 8px 4px;
+}
+
+.chat-browser-controls .icon-action svg {
+  /* The monitor body sits above the center because its stand extends below it. */
+  translate: 0 1px;
+}
+
+.modal.headless-browser-dialog {
+  box-sizing: border-box;
+  width: min(840px, calc(100vw - 32px));
+  overscroll-behavior: contain;
+}
+
+.headless-browser-dialog .modal-close {
+  flex-shrink: 0;
+}
+
+.headless-browser-dialog-hint {
+  display: flex;
+  flex: 1;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.headless-browser-dialog-hint svg {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+}
+
+.chat-browser-tabs {
+  display: grid;
+  gap: 8px;
+}
+
+.chat-browser-tabs p {
+  margin: 0;
+  color: var(--ink-muted);
+}
+
+.chat-browser-tabs .action-button {
+  justify-content: flex-start;
+  overflow-wrap: anywhere;
+  text-align: start;
+}

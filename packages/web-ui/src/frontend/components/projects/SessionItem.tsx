@@ -112,7 +112,7 @@ export const SessionItem = ({ session }: { session: SessionSummary }) => {
               <span className="session-list-title">{title}</span>
               {waiting && (
                 <span
-                  className={answering ? "session-list-needs-input" : "session-list-pending"}
+                  className={answering ? "session-status-badge" : "session-list-pending"}
                   role={answering ? "status" : "img"}
                   aria-label={t(answering ? "needsInput" : "permissions.waiting")}
                 >

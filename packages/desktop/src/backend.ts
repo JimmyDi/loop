@@ -6,6 +6,7 @@ import { startServer } from "@loop/web-ui";
 import type { ServerMaintenance } from "@loop/web-ui";
 
 import { createBrowserTransport } from "./browser-transport";
+import { createHeadlessBrowser } from "./headless-browser";
 import { createGateway } from "./gateway";
 import type { UpdateState } from "./gateway";
 
@@ -19,16 +20,23 @@ if (!data || !token) throw new Error("Desktop launch configuration is missing");
 if (Number(process.versions.node.split(".")[0]) < 24) throw new Error("Node 24 is required");
 await mkdir(data, { recursive: true });
 const assets = fileURLToPath(new URL("./web/", import.meta.url));
+const browserHost = await createHeadlessBrowser({
+  data,
+  desktop: browser.execute,
+  scripts: fileURLToPath(new URL("./browser-scripts/", import.meta.url)),
+});
 let maintenance: ServerMaintenance | undefined;
 let state: UpdateState = { phase: "idle" };
 const backend = await startServer(0, {
   authorize: (request) => request.headers.get("x-loop-desktop") === token,
   assetsDir: assets,
   browser: browser.execute,
+  browserHost,
   onMaintenance: (value) => {
     maintenance = value;
   },
 });
+browserHost.protect(backend.url);
 let port = 0;
 try {
   port = Number(await readFile(join(data, "desktop-port"), "utf8"));
@@ -44,6 +52,7 @@ const gateway = await createGateway({
   action: (action) => send({ event: action }),
 });
 port = (gateway.address() as { port: number }).port;
+browserHost.protect("http://127.0.0.1:" + port);
 await writeFile(join(data, "desktop-port"), String(port), { mode: 0o600 });
 send({ event: "ready", url: "http://127.0.0.1:" + port });
 

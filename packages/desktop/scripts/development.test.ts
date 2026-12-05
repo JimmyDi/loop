@@ -16,7 +16,12 @@ test("desktop worker exits cleanly if the supervisor disconnects during shutdown
       pathToFileURL(resolve(import.meta.dirname, "../node_modules/tsx/dist/loader.mjs")).href,
       "--conditions=loop-source",
     ],
-    env: { ...process.env, LOOP_DATA_DIR: directory, LOOP_DESKTOP_TOKEN: "synthetic-development" },
+    env: {
+      ...process.env,
+      LOOP_DATA_DIR: directory,
+      LOOP_DESKTOP_STATE_DIR: directory,
+      LOOP_DESKTOP_TOKEN: "synthetic-development",
+    },
     stdio: ["ignore", "ignore", "pipe", "ipc"],
   });
   const exited = once(child, "exit");

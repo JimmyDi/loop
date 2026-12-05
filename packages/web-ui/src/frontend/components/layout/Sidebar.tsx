@@ -2,6 +2,11 @@ import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { flushSync } from "react-dom";
 
+import {
+  HeadlessBrowserSessions,
+  useHeadlessBrowserSessions,
+} from "../../hooks/useHeadlessBrowserSessions";
+import { hasDesktopBrowser } from "../../lib/desktop-browser";
 import { isRemoteClient } from "../../lib/remote-session";
 import { useManualScheduleSessions } from "../../hooks/useManualScheduleSessions";
 import { useProjectSessions } from "../../hooks/useProjectSessions";
@@ -22,6 +27,8 @@ import "./Sidebar.css";
 export const Sidebar = () => {
   const { t } = useTranslation();
   const { projects } = useProjects();
+  const desktop = hasDesktopBrowser();
+  const browserSessions = useHeadlessBrowserSessions(desktop);
   const chats = useProjectSessions(null, true).sessions;
   const [visibleProjects, setVisibleProjects] = useState(5);
   const projectsId = useId();
@@ -59,7 +66,7 @@ export const Sidebar = () => {
     setAddedProjectId(undefined);
   }, [adding, projectsExpanded, addedProjectId, projects.data]);
 
-  return (
+  const sidebar = (
     <aside className="sidebar" aria-label={t("projects")}>
       <div className="sidebar-brand">
         <strong>Loop</strong>
@@ -175,5 +182,10 @@ export const Sidebar = () => {
         />
       )}
     </aside>
+  );
+  return (
+    <HeadlessBrowserSessions.Provider value={desktop ? (browserSessions.data ?? []) : []}>
+      {sidebar}
+    </HeadlessBrowserSessions.Provider>
   );
 };

@@ -6,6 +6,7 @@ import "./Modal.css";
 
 export const Modal = ({
   title,
+  headerAside,
   children,
   onClose,
   className = "",
@@ -13,6 +14,7 @@ export const Modal = ({
   closeDisabled = false,
 }: {
   title: string;
+  headerAside?: ReactNode;
   children: ReactNode;
   onClose(): void;
   className?: string;
@@ -49,6 +51,7 @@ export const Modal = ({
       {closeLabel ? (
         <header className="modal-header">
           <h2>{title}</h2>
+          {headerAside}
           <ActionButton
             className="modal-close ghost"
             aria-label={closeLabel}

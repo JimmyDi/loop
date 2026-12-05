@@ -4,6 +4,7 @@ import { join } from "node:path";
 import type { ApprovalResult, PermissionTool } from "@loop/coding-agent";
 import { expect, test, vi } from "vitest";
 
+import type { BrowserHost } from "./browser-host";
 import { browserObservationBudgetMs } from "./browser-observation";
 import { createBrowserTool } from "./browser-tools";
 import type { BrowserTransport } from "./browser-transport";
@@ -12,7 +13,7 @@ const target = { tab: "example", origin: "https://example.com", address: "https:
 const ref = "a".repeat(36) + ":0";
 const detail = { role: "input", name: "Search", destination: null, fillable: true };
 
-const setup = (outcome: "allowed-once" | "rejected") => {
+const setup = (outcome: "allowed-once" | "rejected", select?: BrowserHost["select"]) => {
   const transport = vi.fn<BrowserTransport>(async ({ operation }) => {
     if (operation === "inspect") return target;
     if (operation === "describe") return detail;
@@ -35,16 +36,20 @@ const setup = (outcome: "allowed-once" | "rejected") => {
       },
     }),
   );
-  const tool = createBrowserTool(transport, () => ({
-    sessionId: "chat",
-    state: {
-      messages: [],
-      isRunning: true,
-      hasPendingSave: false,
-      outcome: "idle",
-      listenerErrors: [],
-    },
-  }));
+  const tool = createBrowserTool(
+    transport,
+    () => ({
+      sessionId: "chat",
+      state: {
+        messages: [],
+        isRunning: true,
+        hasPendingSave: false,
+        outcome: "idle",
+        listenerErrors: [],
+      },
+    }),
+    select,
+  );
   const execute: PermissionTool["execute"] = (args, signal) =>
     tool.execute(args, signal, { arguments: args, request: requestApproval });
   return { transport, requestApproval, tool: { ...tool, execute } };
@@ -550,4 +555,33 @@ test.each([
   await expect(tool.execute(args, new AbortController().signal)).rejects.toThrow();
   expect(transport).not.toHaveBeenCalled();
   expect(requestApproval).not.toHaveBeenCalled();
+});
+
+test("an automatic switch asks permission to reopen the address and rejects old references", async () => {
+  const execute = vi.fn<BrowserTransport>(async ({ operation }) =>
+    operation === "inspect" ? target : { performed: operation },
+  );
+  const select = vi.fn(async () => ({ execute, resumeAddress: target.address }));
+  const denied = setup("rejected", select);
+  const signal = new AbortController().signal;
+  await expect(denied.tool.execute({ action: "snapshot" }, signal)).rejects.toThrow("not approved");
+  expect(execute).not.toHaveBeenCalled();
+
+  const allowed = setup("allowed-once", select);
+  await expect(allowed.tool.execute({ action: "click", ref }, signal)).rejects.toThrow(
+    "fresh snapshot",
+  );
+  expect(execute).not.toHaveBeenCalled();
+  await allowed.tool.execute({ action: "snapshot" }, signal);
+  expect(execute.mock.calls.map(([request]) => request.operation)).toEqual([
+    "open",
+    "inspect",
+    "snapshot",
+  ]);
+  expect(allowed.transport).not.toHaveBeenCalled();
+  expect(
+    allowed.requestApproval.mock.calls.map(
+      ([request]) => request.kind === "browser-use" && request.action,
+    ),
+  ).toEqual(["open", "snapshot"]);
 });

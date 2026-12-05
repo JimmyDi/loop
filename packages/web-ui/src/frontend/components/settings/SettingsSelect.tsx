@@ -2,21 +2,22 @@ import { useId } from "react";
 
 import { useComposerMenu } from "../../hooks/useComposerMenu";
 import { ActionButton } from "../ui/ActionButton";
-import type { VoiceSelectProps } from "./voice-select-types";
-import "./VoiceSelect.css";
+import type { SettingsSelectProps } from "./settings-select-types";
+import "./SettingsSelect.css";
 
-export const VoiceSelect = ({
+export const SettingsSelect = ({
   label,
+  descriptionId,
   value,
   disabled = false,
   options,
   onChange,
-}: VoiceSelectProps) => {
+}: SettingsSelectProps) => {
   const id = useId();
   const menu = useComposerMenu(disabled, false);
   return (
     <div
-      className="voice-select"
+      className="settings-select"
       ref={menu.root}
       onBlur={(event) => {
         if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget))
@@ -25,9 +26,10 @@ export const VoiceSelect = ({
     >
       <ActionButton
         ref={menu.trigger}
-        className="voice-select-trigger ghost"
+        className="settings-select-trigger ghost"
         disabled={disabled}
         aria-label={label}
+        aria-describedby={descriptionId}
         aria-haspopup="menu"
         aria-expanded={!!menu.page}
         aria-controls={menu.page ? id : undefined}
@@ -47,7 +49,7 @@ export const VoiceSelect = ({
       {menu.page && (
         <div
           id={id}
-          className="voice-select-options"
+          className="settings-select-options"
           role="menu"
           aria-label={label}
           ref={menu.panel}
@@ -69,7 +71,7 @@ export const VoiceSelect = ({
                 menu.close();
               }}
             >
-              <span className="voice-select-option-copy">
+              <span className="settings-select-option-copy">
                 <span id={id + index + "-name"}>{option.name}</span>
                 {option.description && (
                   <small id={id + index + "-hint"}>{option.description}</small>

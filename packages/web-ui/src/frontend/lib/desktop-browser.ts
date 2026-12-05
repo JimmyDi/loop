@@ -18,6 +18,8 @@ const bridge = () => {
   return desktop?.__LOOP_DESKTOP_BROWSER__ ? desktop.__TAURI_INTERNALS__ : undefined;
 };
 
+export const hasDesktopBrowser = () => Boolean(bridge());
+
 const browserUrl = (value: string) => {
   const url = URL.parse(value);
   if (

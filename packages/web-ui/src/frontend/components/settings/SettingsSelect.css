@@ -1,0 +1,15 @@
+.settings-select { position: relative; width: var(--settings-select-width, 240px); max-width: 100%; }
+.settings-select-trigger.action-button { width: 100%; justify-content: space-between; min-height: 34px; padding: 6px 10px; max-width: 100%; gap: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface-raised); text-align: left; }
+.settings-select-trigger svg { flex-shrink: 0; }
+.settings-select-options { position: absolute; top: calc(100% + 6px); left: 0; z-index: 10; width: 100%; box-sizing: border-box; padding: 4px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-raised); box-shadow: 0 6px 24px var(--shadow); }
+.settings-select-options button { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; padding: 8px; border: 0; border-radius: 6px; background: transparent; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.settings-select-options button:hover, .settings-select-options button:focus-visible { background: var(--surface-subtle); }
+.settings-select-option-copy { display: grid; gap: 2px; }
+.settings-select-option-copy small { color: var(--ink-muted); font-size: 12px; line-height: 1.4; }
+
+.settings-select-trigger > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.settings-select-options button[aria-checked="true"] { background: var(--surface-subtle); }
+
+.settings-select-options { max-height: min(320px, 45dvh); overflow-y: auto; }
+.settings-select-option-copy { min-width: 0; overflow-wrap: anywhere; }

@@ -2,6 +2,7 @@ import type { BrowserDomQuery } from "./browser-dom-query";
 
 export type BrowserTransport = (
   request: (
+    | { sessionId: string; operation: "availability" }
     | { sessionId: string; operation: "open"; url: string; newTab?: boolean }
     | {
         sessionId: string;

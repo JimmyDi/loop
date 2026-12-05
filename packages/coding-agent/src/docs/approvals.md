@@ -55,7 +55,7 @@ try {
 
 Eligible MCP requests also advertise `allowSession: true`. Requests have a generated `requestId`, the owning `sessionId`, the input fields, the effective `policy`, and a Unix-millisecond `createdAt` timestamp. `expiresAt` is null by default, or a Unix-millisecond deadline when the caller explicitly supplies a timeout. The result contains the original request snapshot, `outcome`, and `resolvedAt`. Requests without a deadline have no expiry timer. Explicit timeout enforcement uses elapsed monotonic time so delayed timer delivery cannot accept an expired response.
 
-Browser-use approval metadata records the site origin, action, and review arguments. With Read only or Workspace write, the core asks for a one-time decision. Full access authorizes browser operations automatically. The desktop host binds execution to its active browser tab and rechecks the approved operation before applying it.
+Browser-use approval metadata records the site origin, action, and review arguments. With Read only or Workspace write, the core asks for a one-time decision. Full access authorizes browser operations automatically. The desktop host binds each operation to its chosen browser backend and rechecks the approved tab and operation before applying it. Reopening a page in a different browser backend requires its own navigation approval when the session uses restricted permissions.
 
 Public exports include `ApprovalInput`, `ApprovalOperation`, `ApprovalRequestOptions`, `ApprovalRequest`, `ApprovalResponse`, `ApprovalDecision`, `ApprovalOutcome`, `ApprovalResult`, `ApprovalHandler`, `ApprovalEvent`, and `DEFAULT_APPROVAL_TIMEOUT_MS`. The underlying service is internal to coding-agent core.
 

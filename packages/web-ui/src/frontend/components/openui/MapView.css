@@ -1,5 +1,6 @@
 .loop-openui-map-viewport {
   height: 18rem;
+  isolation: isolate;
   border-radius: 0.65rem;
 }
 

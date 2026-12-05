@@ -23,13 +23,13 @@ STDIO spawns the command directly without a shell. Arguments are separate entrie
 
 HTTP accepts HTTP/HTTPS URLs without URL userinfo or fragments. bearerTokenEnv names an environment variable used for Authorization. envHeaders maps header keys to environment variable names. References are resolved from Loop's process environment on connection; missing variables fail discovery. Duplicate header names are case-insensitively rejected; a configured bearer reference cannot coexist with an Authorization header. Cross-origin redirects and automatic OAuth are not supported.
 
-Literal env/header values are write-only in list(): their values are empty and `saved: true`. Retain the same key and saved marker with an empty value to preserve it. Remove the row to delete it. New literal values replace old values. Changing a STDIO command, arguments or cwd, or an HTTP URL, requires re-entering preserved secrets. Do not put credentials in command arguments or URLs, which remain readable configuration fields.
+Literal env/header values are write-only in list(). Their values are empty and marked `saved: true`. Retain the same key and saved marker with an empty value to preserve it, including when editing STDIO arguments. Remove the row to delete it. New literal values replace old values. Changes to the STDIO command or working directory or to the HTTP URL require re-entering saved values. Command arguments and URLs remain readable configuration fields and should contain no credentials.
 
 | McpManager method | Behavior |
 | --- | --- |
 | constructor(file) | Schedule asynchronous config loading and discovery |
 | list() | Await local config writes, return redacted status snapshots |
-| save(config, create?) | Persist a validated new/update config; create rejects duplicate IDs; STDIO setup gets an extended discovery deadline |
+| save(config, create?) | Persist a validated config. Create rejects duplicate IDs. STDIO setup gets an extended discovery deadline. |
 | setEnabled(id, enabled) | Persist enabled state and invalidate changed connections |
 | remove(id) | Remove config and invalidate connection |
 | retry(id) | Start fresh discovery for an enabled server |

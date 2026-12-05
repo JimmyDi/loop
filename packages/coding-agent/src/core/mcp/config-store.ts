@@ -60,8 +60,7 @@ export const mergeMcpSecrets = (
     const same =
       previous?.transport === "stdio" &&
       previous.command === next.command &&
-      previous.cwd === next.cwd &&
-      JSON.stringify(previous.args) === JSON.stringify(next.args);
+      previous.cwd === next.cwd;
     return { ...next, env: merge(next.env, same ? previous.env : []) };
   }
   const same = previous?.transport === "http" && previous.url === next.url;

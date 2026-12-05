@@ -42,6 +42,8 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ### Fixed
 
+- Coding-agent, Web, and Desktop: preserve saved STDIO MCP environment values when editing arguments with the same launch command and working directory.
+
 - Coding-agent, Web, and Desktop: retry transient model request and stream failures up to five times without repeating completed tool calls. The interactive CLI and chat timeline show the current reconnection attempt. Web and Desktop keep reconnection markers in place after the interrupted text and hide final model failure notices. Consecutive retries without new text update the same marker.
 
 - Web and Desktop: add space between the conversation navigation rail and messages when the chat area is narrow.

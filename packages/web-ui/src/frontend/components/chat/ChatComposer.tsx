@@ -150,7 +150,6 @@ export const ChatComposer = ({ snapshot, connected }: ChatComposerProps) => {
           sessionId={snapshot.sessionId}
           workspaceId={snapshot.workspaceId ?? undefined}
           text={prompt.text}
-          onText={prompt.setText}
           disabled={blocked}
         />
         <ComposerCommands

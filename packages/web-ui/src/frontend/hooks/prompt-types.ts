@@ -19,7 +19,7 @@ export interface PromptControl {
   files: PromptFile[];
   artifacts: ArtifactRef[];
   hasContent?: boolean;
-  setText(value: string): void;
+  setText(value: string, followingSkills?: string[]): void;
   submit(retry?: boolean): Promise<void>;
   submitText(value: string, steering?: boolean, form?: PromptForm): Promise<PromptSubmission>;
   pending: boolean;

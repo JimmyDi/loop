@@ -138,7 +138,8 @@ export const usePrompt = (snapshot: SessionSnapshot, hasProject = true): PromptC
     files,
     artifacts,
     hasContent,
-    setText: (value: string) => useWorkspace.getState().draft(id, value),
+    setText: (value: string, followingSkills?: string[]) =>
+      useWorkspace.getState().draft(id, value, followingSkills),
     submit: async (retry = false): Promise<void> => {
       await submit(retry);
     },

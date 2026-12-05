@@ -1,4 +1,7 @@
 .composer-input-area {
+  position: relative;
+  -webkit-user-select: text;
+  user-select: text;
   display: flex;
   align-items: flex-start;
   flex-wrap: wrap;
@@ -25,6 +28,16 @@
 }
 .composer-input[aria-disabled="true"] {
   color: var(--ink-muted);
+}
+::highlight(loop-composer-selection) {
+  background-color: Highlight;
+  color: HighlightText;
+}
+@supports not selector(::highlight(loop-composer-selection)) {
+  .composer-input-area[data-select-all="true"] > * {
+    background-color: Highlight;
+    color: HighlightText;
+  }
 }
 @media (max-width: 767px), (pointer: coarse) and (max-width: 1024px) {
   .composer-input-area {

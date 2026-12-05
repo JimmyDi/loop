@@ -28,7 +28,7 @@ Literal env/header values are write-only in list(). Their values are empty and m
 | McpManager method | Behavior |
 | --- | --- |
 | constructor(file) | Schedule asynchronous config loading and discovery |
-| list() | Await local config writes, return redacted status snapshots |
+| list() | Await local config writes, return redacted status snapshots with the count, original names, descriptions and top-level input parameter summaries of tools in the ready catalog |
 | save(config, create?) | Persist a validated config. Create rejects duplicate IDs. STDIO setup gets an extended discovery deadline. |
 | setEnabled(id, enabled) | Persist enabled state and invalidate changed connections |
 | remove(id) | Remove config and invalidate connection |

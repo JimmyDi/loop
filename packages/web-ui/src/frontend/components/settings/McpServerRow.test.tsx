@@ -22,6 +22,7 @@ test("row routes exact server actions and blocks them while pending", async () =
     envHeaders: [],
     status: "error",
     toolCount: 0,
+    toolNames: [],
     error: "missing_environment",
   };
   const actions = { onEdit: vi.fn(), onRetry: vi.fn(), onToggle: vi.fn() };
@@ -45,12 +46,45 @@ test("row routes exact server actions and blocks them while pending", async () =
     expect(actions.onToggle).toHaveBeenCalledOnce();
     view.rerender(
       <McpServerRow
-        server={{ ...server, status: "ready", error: undefined, toolCount: 2 }}
+        server={{
+          ...server,
+          status: "ready",
+          error: undefined,
+          toolCount: 2,
+          toolNames: ["list_media", "read_metadata"],
+          toolDetails: [
+            { name: "list_media", description: "List available media", parameters: [] },
+            {
+              name: "read_metadata",
+              description: "Read metadata for a file",
+              parameters: [
+                { name: "id", description: "File identifier", types: ["string"], required: true },
+                { name: "limit", types: ["integer"], required: false },
+              ],
+            },
+          ],
+        }}
         pending={false}
         {...actions}
       />,
     );
-    expect(view.getByText(/Connected.*2 tools/)).toBeTruthy();
+    expect(view.getByText("Connected")).toBeTruthy();
+    const count = view.getByRole("button", { name: "2 tools" });
+    fireEvent.mouseEnter(count);
+    expect(view.getByRole("region", { name: "Available tools" })).toBeTruthy();
+    expect(view.getByText("List available media")).toBeTruthy();
+    expect(view.queryByRole("button", { name: "list_media" })).toBeNull();
+    const readMetadata = view.getByRole("button", { name: "read_metadata" });
+    expect(readMetadata.getAttribute("aria-expanded")).toBe("false");
+    expect(view.getByText("Read metadata for a file")).toBeTruthy();
+    expect(view.queryByText("File identifier")).toBeNull();
+    fireEvent.click(readMetadata);
+    expect(readMetadata.getAttribute("aria-expanded")).toBe("true");
+    expect(view.getByText("id")).toBeTruthy();
+    expect(view.getByText("id").nextElementSibling?.textContent).toBe("(string)");
+    expect(view.getByText("Required")).toBeTruthy();
+    expect(view.getByText("File identifier")).toBeTruthy();
+    expect(view.getByText("limit").closest("dt")?.nextElementSibling).toBeNull();
     expect(view.queryByRole("button", { name: "Retry" })).toBeNull();
   } finally {
     cleanup();

@@ -104,6 +104,7 @@ export type {
   McpServerConfig,
   McpServerView,
   McpStatus,
+  McpToolDetails,
   McpValue,
 } from "./core/mcp/types";
 export { VoiceRuntime } from "./core/voice/voice-runtime";

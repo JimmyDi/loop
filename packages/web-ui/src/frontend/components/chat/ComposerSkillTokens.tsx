@@ -8,7 +8,12 @@ export const ComposerSkillTokens = ({
   disabled: boolean;
 }) => {
   return skills.map((skill) => (
-    <span key={skill.id} className="composer-skill-token" data-disabled={disabled}>
+    <span
+      key={skill.id}
+      className="composer-skill-token"
+      data-disabled={disabled}
+      data-skill-id={skill.id}
+    >
       <svg
         viewBox="0 0 24 24"
         fill="none"

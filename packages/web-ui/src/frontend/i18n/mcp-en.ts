@@ -15,6 +15,9 @@ export const mcpEn = {
   enable: "Enable {{name}}",
   toolCount_one: "{{count}} tool",
   toolCount_other: "{{count}} tools",
+  toolCatalog: "Available tools",
+  required: "Required",
+  optional: "Optional",
   status: {
     disabled: "Disabled",
     queued: "Waiting for a connection slot…",

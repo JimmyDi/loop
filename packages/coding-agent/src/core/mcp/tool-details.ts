@@ -1,0 +1,25 @@
+import type { Tool } from "@modelcontextprotocol/sdk/types.js";
+
+import type { McpToolDetails } from "./types";
+
+export const describeMcpTool = ({ name, description, inputSchema }: Tool): McpToolDetails => {
+  const properties = new Map(Object.entries(inputSchema.properties ?? {}));
+  const required = new Set(inputSchema.required ?? []);
+  const parameterNames = new Set([...properties.keys(), ...required]);
+  const parameters = [...parameterNames].map((name) => {
+    const property = properties.get(name);
+    const schema =
+      property && typeof property === "object"
+        ? (property as { type?: unknown; description?: unknown })
+        : undefined;
+    const type = schema?.type;
+    const types = (Array.isArray(type) ? type : [type]).filter((item) => typeof item === "string");
+    return {
+      name,
+      types,
+      required: required.has(name),
+      ...(typeof schema?.description === "string" ? { description: schema.description } : {}),
+    };
+  });
+  return { name, description, parameters };
+};

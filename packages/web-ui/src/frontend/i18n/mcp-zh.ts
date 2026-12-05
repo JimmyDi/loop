@@ -13,6 +13,9 @@ export const mcpZh = {
   configure: "配置 {{name}}",
   enable: "启用 {{name}}",
   toolCount: "{{count}} 个工具",
+  toolCatalog: "可用工具",
+  required: "必填",
+  optional: "可选",
   status: {
     disabled: "已禁用",
     queued: "等待连接名额…",

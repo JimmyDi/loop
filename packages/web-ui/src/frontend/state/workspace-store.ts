@@ -1,5 +1,13 @@
 import { create } from "zustand";
 
+import {
+  type DraftSkill,
+  insertDraftSkill,
+  readDraftSkills,
+  shiftDraftSkills,
+} from "./draft-skills";
+
+import { readActiveSession, readDrafts } from "./workspace-preferences";
 import { removeSessionPanels } from "./panel-tabs-store";
 import { readPreference, writePreference } from "../lib/preferences";
 import type { PromptImage } from "../../shared/prompt-images";
@@ -18,8 +26,9 @@ type WorkspaceState = {
   files: Record<string, PromptFile[]>;
   artifactAttachments: Record<string, ArtifactRef[]>;
   attachArtifacts(id: string, files: ArtifactRef[]): void;
-  skills: Record<string, Array<{ id: string; name: string }>>;
-  selectSkill(id: string, skill: { id: string; name: string }): void;
+  skills: Record<string, DraftSkill[]>;
+  selectSkill(id: string, skill: DraftSkill): void;
+  insertSkill(id: string, skill: DraftSkill, start: number, end: number): boolean;
   removeSkill(id: string, skillId?: string): void;
   attachFiles(id: string, files: PromptFile[]): void;
   attach(id: string, images: PromptImage[]): void;
@@ -30,7 +39,7 @@ type WorkspaceState = {
   hideArtifacts(): void;
   sidebar: boolean;
   open(session: SessionSelection, messageIndex?: number): void;
-  draft(id: string, text: string): void;
+  draft(id: string, text: string, followingSkills?: string[]): void;
   removeProject(id: string): void;
   removeSessions(ids: string[]): void;
   draftProjects: Record<string, string | null>;
@@ -40,50 +49,27 @@ type WorkspaceState = {
   toggleSidebar(open: boolean): void;
 };
 
-const savedActive = readPreference<unknown>("activeSession", undefined);
-const active: SessionSelection | undefined =
-  savedActive &&
-  typeof savedActive === "object" &&
-  "id" in savedActive &&
-  typeof savedActive.id === "string" &&
-  savedActive.id &&
-  "workspaceId" in savedActive &&
-  (savedActive.workspaceId === null ||
-    (typeof savedActive.workspaceId === "string" && savedActive.workspaceId))
-    ? { id: savedActive.id, workspaceId: savedActive.workspaceId }
-    : undefined;
-const savedDrafts = readPreference<Record<string, unknown>>("drafts", {});
-const drafts = Object.fromEntries(
-  Object.entries(savedDrafts ?? {}).filter(
-    (entry): entry is [string, string] => typeof entry[1] === "string",
-  ),
-);
-
-export const useWorkspace = create<WorkspaceState>((set) => ({
-  active,
-  drafts,
+export const useWorkspace = create<WorkspaceState>((set, get) => ({
+  active: readActiveSession(),
+  drafts: readDrafts(),
   images: {},
-  skills: Object.fromEntries(
-    Object.entries(readPreference<Record<string, unknown>>("draftSkills", {}) ?? {}).filter(
-      (entry): entry is [string, Array<{ id: string; name: string }>] =>
-        Array.isArray(entry[1]) &&
-        entry[1].length <= 8 &&
-        entry[1].every(
-          (row) =>
-            row &&
-            typeof row.name === "string" &&
-            typeof row.id === "string" &&
-            /^[a-f0-9]{24}$/.test(row.id),
-        ),
-    ),
-  ),
+  skills: readDraftSkills(),
   selectSkill: (id, skill) =>
     set((state) => ({
       skills: {
         ...state.skills,
-        [id]: [...(state.skills[id] ?? []).filter((row) => row.id !== skill.id), skill].slice(0, 8),
+        [id]: (state.skills[id] ?? []).some((row) => row.id === skill.id)
+          ? (state.skills[id] ?? [])
+          : [...(state.skills[id] ?? []), skill].slice(0, 8),
       },
     })),
+  insertSkill: (id, skill, start, end) => {
+    const { drafts, skills } = get();
+    const result = insertDraftSkill(drafts[id] ?? "", skills[id] ?? [], skill, start, end);
+    if (!result) return false;
+    set({ drafts: { ...drafts, [id]: result.text }, skills: { ...skills, [id]: result.skills } });
+    return true;
+  },
   removeSkill: (id, skillId) =>
     set((state) => ({
       skills: {
@@ -134,9 +120,21 @@ export const useWorkspace = create<WorkspaceState>((set) => ({
       sidebar: false,
       draftProjects: { ...state.draftProjects, [session.id]: session.workspaceId },
     })),
-  draft: (id, text) =>
+  draft: (id, text, followingSkills) =>
     set((state) => ({
       drafts: { ...state.drafts, [id]: text },
+      ...(followingSkills?.length
+        ? {
+            skills: {
+              ...state.skills,
+              [id]: shiftDraftSkills(
+                state.skills[id] ?? [],
+                followingSkills,
+                text.length - (state.drafts[id]?.length ?? 0),
+              ),
+            },
+          }
+        : {}),
     })),
   removeProject: (id) =>
     set((state) => {

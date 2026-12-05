@@ -34,10 +34,23 @@ export type McpFailureCode =
   | "invalid_catalog"
   | "refresh_failed";
 
+export type McpToolDetails = {
+  name: string;
+  description?: string;
+  parameters: {
+    name: string;
+    description?: string;
+    types: string[];
+    required: boolean;
+  }[];
+};
+
 /** Literal environment/header values are write-only in management snapshots. */
 export type McpServerView = McpServerConfig & {
   status: McpStatus;
   toolCount: number;
+  toolNames: string[];
+  toolDetails?: McpToolDetails[];
   error?: McpFailureCode;
 };
 

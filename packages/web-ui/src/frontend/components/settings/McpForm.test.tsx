@@ -197,6 +197,7 @@ test.each(["stdio", "http"] as const)(
       tools: [{ name: "example" }],
       status: "ready",
       toolCount: 1,
+      toolNames: ["example"],
       error: "connection_closed",
     };
     const save = vi.fn(async (_value: McpServerConfig) => {});

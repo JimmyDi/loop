@@ -17,7 +17,11 @@ export const PanelResizer = lazy(() =>
 );
 
 export const PanelTabs = lazy(() =>
-  import("../components/chat/PanelTabs").then((module) => ({ default: module.PanelTabs })),
+  import("../components/chat/PanelTabs").then((module) => ({
+    default: module.PanelTabs as ComponentType<
+      ComponentProps<typeof module.PanelTabs<WorkspaceTabContent>>
+    >,
+  })),
 );
 
 export const BrowserContentPanel = lazy(() =>

@@ -29,7 +29,6 @@ import { ChatComposer } from "../../lib/lazy-composer";
 import { PlanContentPanel } from "../../lib/lazy-plan-content";
 import { browserLink, hasDesktopBrowser } from "../../lib/desktop-browser";
 import { useDesktopBrowserTabs } from "../../hooks/useDesktopBrowserTabs";
-import type { WorkspaceTabContent } from "../../lib/workspace-tab-content";
 import "./WorkspacePanelLayout.css";
 import "./ChatWorkspace.css";
 
@@ -79,9 +78,7 @@ export const ChatWorkspace = ({ id }: { id?: string }) => {
                   active={panel.active}
                   select={panel.select}
                   close={panel.close}
-                  renderIcon={(content: WorkspaceTabContent) =>
-                    content.kind === "plan" ? <PlanIcon /> : null
-                  }
+                  renderIcon={(content) => (content.kind === "plan" ? <PlanIcon /> : null)}
                 />
               </Suspense>
             )

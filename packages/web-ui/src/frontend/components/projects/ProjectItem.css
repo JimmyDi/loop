@@ -8,6 +8,9 @@
   padding: 1px 6px 1px 10px;
   border-radius: 12px;
 }
+.project-content > .session-list {
+  padding-top: 2px;
+}
 .project-heading:hover,
 .project-heading:focus-within,
 .project-heading:has(.project-actions[data-open="true"]) {

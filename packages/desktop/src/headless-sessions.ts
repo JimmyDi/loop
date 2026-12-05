@@ -1,13 +1,28 @@
 import { rm } from "node:fs/promises";
 import type { HeadlessBrowserSession } from "@loop/web-ui";
-import { chromium } from "playwright-core";
-import type { Browser, BrowserContext } from "playwright-core";
+import type { BrowserContext } from "playwright-core";
 
+import type { ChromiumInstance } from "./chromium-guard";
 import { watchBrowserMemory } from "./browser-memory-pressure";
 import { browserProfileFile, readBrowserFile, writeBrowserFile } from "./browser-storage";
 import { HeadlessPages, website } from "./headless-page";
 
 const idleMs = 5 * 60_000;
+const cleanupMs = 5_000;
+
+const withinCleanup = async <T>(work: Promise<T>): Promise<T> => {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      work,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error("Browser cleanup timed out")), cleanupMs).unref();
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+};
 
 type Entry = {
   state: HeadlessBrowserSession;
@@ -21,30 +36,14 @@ type Entry = {
   discard?: boolean;
 };
 
-export const launchChromium = async () => {
-  for (const channel of ["chrome", "msedge"] as const) {
-    try {
-      return await chromium.launch({
-        channel,
-        headless: true,
-        chromiumSandbox: true,
-        timeout: 7_000,
-      });
-    } catch {
-      // A desktop can have only one of these channels installed.
-    }
-  }
-  throw new Error("Install Google Chrome or Microsoft Edge to use headless browser mode.");
-};
-
 export const createHeadlessSessions = (
   data: string,
   scripts: string,
-  launch: () => Promise<Browser>,
+  launch: (reason: string) => Promise<ChromiumInstance>,
   canReclaim: (id: string) => boolean,
   pressured: () => Promise<boolean>,
 ) => {
-  let browser: Promise<Browser> | undefined;
+  let browser: Promise<ChromiumInstance> | undefined;
   let stopping: Promise<void> | undefined;
   const entries = new Map<string, Entry>();
   const protectedOrigins = new Set<string>();
@@ -72,12 +71,12 @@ export const createHeadlessSessions = (
     }
   };
 
-  const getBrowser = () => {
+  const getBrowser = (reason: string) => {
     if (!browser) {
-      const starting = Promise.resolve(stopping).then(launch);
+      const starting = Promise.resolve(stopping).then(() => launch(reason));
       browser = starting;
       void starting.then(
-        (instance) => {
+        ({ browser: instance }) => {
           instance.once("disconnected", () => {
             if (browser === starting) browser = undefined;
             for (const entry of entries.values()) {
@@ -126,11 +125,18 @@ export const createHeadlessSessions = (
           if (pages) {
             try {
               if (usable && !entry.discard && pages.context.browser()?.isConnected()) {
-                const state = await pages.context.storageState({ indexedDB: true });
-                if (!entry.discard) await writeBrowserFile(profile, state);
+                const state = await withinCleanup(pages.context.storageState({ indexedDB: true }));
+                if (!entry.discard) await withinCleanup(writeBrowserFile(profile, state));
               }
             } finally {
-              await pages.context.close();
+              try {
+                await withinCleanup(pages.context.close());
+              } catch (error) {
+                const instance = await browser?.catch(() => undefined);
+                if (instance && instance.browser === pages.context.browser())
+                  await instance.close();
+                throw error;
+              }
             }
           }
         } finally {
@@ -182,7 +188,7 @@ export const createHeadlessSessions = (
           | Awaited<ReturnType<BrowserContext["storageState"]>>
           | undefined;
         entry.cancel.signal.throwIfAborted();
-        const instance = await getBrowser();
+        const { browser: instance } = await getBrowser(entry.state.reason ?? "headless");
         entry.cancel.signal.throwIfAborted();
         const context = await instance.newContext({
           acceptDownloads: false,
@@ -218,6 +224,11 @@ export const createHeadlessSessions = (
   return {
     entries,
     allowed,
+    touch: () =>
+      void browser?.then(
+        (instance) => instance.touch?.(),
+        () => {},
+      ),
     stopTimer,
     startTimer,
     startPages,

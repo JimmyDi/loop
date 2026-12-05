@@ -7,7 +7,20 @@ import type { Browser } from "playwright-core";
 import { afterEach, expect, test, vi } from "vitest";
 
 import { browserProfileFile, readBrowserFile } from "./browser-storage";
-import { createHeadlessBrowser } from "./headless-browser";
+import { createChromiumGuard } from "./chromium-guard";
+import { createHeadlessBrowser as createBrowserHost } from "./headless-browser";
+
+const createHeadlessBrowser = ({
+  launch,
+  ...options
+}: Omit<Parameters<typeof createBrowserHost>[0], "launch"> & { launch: () => Promise<Browser> }) =>
+  createBrowserHost({
+    ...options,
+    launch: async () => {
+      const browser = await launch();
+      return { browser, close: () => browser.close() };
+    },
+  });
 
 const directories: string[] = [];
 const directory = async () => {
@@ -176,10 +189,14 @@ test.runIf(process.env.LOOP_TEST_CHROMIUM === "1")(
     const address = server.address();
     if (!address || typeof address === "string") throw new Error("Missing test server address");
     const url = "http://127.0.0.1:" + address.port + "/";
-    const host = await createHeadlessBrowser({
+    const guardian = createChromiumGuard(new URL("./chromium-guardian.ts", import.meta.url), {
+      execArgv: ["--import", import.meta.resolve("tsx")],
+    });
+    const host = await createBrowserHost({
       data: await directory(),
       scripts,
       desktop: async () => ({ reason: "locked" }),
+      launch: guardian.launch,
     });
     try {
       const request = { ...open, url };

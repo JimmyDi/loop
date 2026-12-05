@@ -41,7 +41,7 @@ const output = join(desktop, "dist");
 await rm(output, { recursive: true, force: true });
 await bundle({
   config: false,
-  entry: [join(desktop, "src/backend.ts")],
+  entry: [join(desktop, "src/backend.ts"), join(desktop, "src/chromium-guardian.ts")],
   outDir: output,
   clean: false,
   platform: "node",

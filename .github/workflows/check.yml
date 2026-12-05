@@ -70,6 +70,11 @@ jobs:
       - run: pnpm build
       - if: runner.os != 'Windows'
         run: pnpm test
+      - if: runner.os == 'macOS'
+        name: Verify headless Chromium recovery
+        env:
+          LOOP_TEST_CHROMIUM: '1'
+        run: pnpm exec vitest run packages/desktop/src/chromium-guardian.test.ts packages/desktop/src/headless-browser.test.ts
       # Windows currently covers portable behavior; POSIX PTY and confined Bash need Unix.
       - if: runner.os == 'Windows'
         name: Test Windows portable behavior

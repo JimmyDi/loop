@@ -5,13 +5,13 @@ import type {
   BrowserSwitchReason,
   BrowserTransport,
 } from "@loop/web-ui";
-import type { Browser } from "playwright-core";
+import type { ChromiumInstance } from "./chromium-guard";
 
 import { browserSettingsFile, readBrowserSettings, writeBrowserFile } from "./browser-storage";
 import { browserMemoryPressure } from "./browser-memory-pressure";
 import { createHeadlessControl } from "./headless-control";
 import { website } from "./headless-page";
-import { createHeadlessSessions, launchChromium } from "./headless-sessions";
+import { createHeadlessSessions } from "./headless-sessions";
 
 const unconfirmedDesktopReply = new Set([
   "Browser operation was interrupted",
@@ -54,13 +54,13 @@ export const createHeadlessBrowser = async ({
   data,
   scripts,
   desktop,
-  launch = launchChromium,
+  launch,
   pressured = browserMemoryPressure,
 }: {
   data: string;
   scripts: string;
   desktop: BrowserTransport;
-  launch?: () => Promise<Browser>;
+  launch: (reason: string) => Promise<ChromiumInstance>;
   pressured?: () => Promise<boolean>;
 }): Promise<BrowserHost & { protect(address: string): void }> => {
   let settings = await readBrowserSettings(data);
@@ -240,6 +240,7 @@ export const createHeadlessBrowser = async ({
         const pages = await (selected.ready ?? startPages(selected));
         actionSignal.throwIfAborted();
         if (control.active(id)) throw new Error("The user is controlling the browser");
+        sessions.touch();
         selected.executing = true;
         const result = await pages
           .execute(operation, actionSignal)
@@ -272,14 +273,20 @@ export const createHeadlessBrowser = async ({
       };
     },
     closeSession,
-    control(id, command) {
+    async control(id, command) {
       const entry = entries.get(id);
       if (
         command.action !== "end" &&
         (entry?.closing || entry?.executing || entry?.cancel.signal.aborted)
       )
         throw new Error("The browser is busy or unavailable");
-      return control.handle(id, (tabId) => entry?.pages?.controlledPage(tabId), command);
+      const result = await control.handle(
+        id,
+        (tabId) => entry?.pages?.controlledPage(tabId),
+        command,
+      );
+      sessions.touch();
+      return result;
     },
     async shutdown() {
       shutdown = true;

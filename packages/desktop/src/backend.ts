@@ -6,6 +6,7 @@ import { startServer } from "@loop/web-ui";
 import type { ServerMaintenance } from "@loop/web-ui";
 
 import { createBrowserTransport } from "./browser-transport";
+import { createChromiumGuard } from "./chromium-guard";
 import { createHeadlessBrowser } from "./headless-browser";
 import { createGateway } from "./gateway";
 import type { UpdateState } from "./gateway";
@@ -20,7 +21,9 @@ if (!data || !token) throw new Error("Desktop launch configuration is missing");
 if (Number(process.versions.node.split(".")[0]) < 24) throw new Error("Node 24 is required");
 await mkdir(data, { recursive: true });
 const assets = fileURLToPath(new URL("./web/", import.meta.url));
+const guardian = createChromiumGuard(new URL("./chromium-guardian.js", import.meta.url));
 const browserHost = await createHeadlessBrowser({
+  launch: guardian.launch,
   data,
   desktop: browser.execute,
   scripts: fileURLToPath(new URL("./browser-scripts/", import.meta.url)),
@@ -60,12 +63,15 @@ let closing = false;
 const close = async () => {
   if (closing) return;
   closing = true;
+  guardian.shutdown();
+  setTimeout(() => process.exit(1), 10_000).unref();
   await backend.close();
   gateway.closeAllConnections();
   await new Promise<void>((resolve, reject) =>
     gateway.close((error) => (error ? reject(error) : resolve())),
   );
 };
+process.stdin.once("end", guardian.shutdown);
 const lines = createInterface({ input: process.stdin });
 for await (const line of lines) {
   let id: unknown;

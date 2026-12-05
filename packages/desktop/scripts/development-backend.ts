@@ -50,7 +50,17 @@ export const startBackend = async (reload: () => void, send: (message: object) =
           pathToFileURL(resolve(import.meta.dirname, "../node_modules/tsx/dist/loader.mjs")).href,
           "--conditions=loop-source",
         ],
-        stdio: ["ignore", "inherit", "inherit", "ipc"],
+        stdio: [
+          "ignore",
+          "inherit",
+          "inherit",
+          "ipc",
+          ...(process.platform === "win32" ? [] : ["pipe" as const]),
+        ],
+        env: {
+          ...process.env,
+          LOOP_DESKTOP_SUPERVISOR_PIPE: process.platform === "win32" ? "0" : "1",
+        },
       });
       child = current;
       const timeout = setTimeout(() => {

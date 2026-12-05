@@ -3,6 +3,7 @@ import type { ServerMaintenance } from "@loop/web-ui";
 import { resolve } from "node:path";
 
 import { createBrowserTransport } from "../src/browser-transport";
+import { createChromiumGuard } from "../src/chromium-guard";
 import { createHeadlessBrowser } from "../src/headless-browser";
 
 const send = (message: object): Promise<void> =>
@@ -20,7 +21,12 @@ const send = (message: object): Promise<void> =>
 const browser = createBrowserTransport(send);
 const data = process.env.LOOP_DESKTOP_STATE_DIR;
 if (!data) throw new Error("Desktop launch configuration is missing");
+const guardian = createChromiumGuard(new URL("../src/chromium-guardian.ts", import.meta.url), {
+  supervisorPipe: process.env.LOOP_DESKTOP_SUPERVISOR_PIPE === "1" ? 4 : undefined,
+  execArgv: ["--import", import.meta.resolve("tsx")],
+});
 const browserHost = await createHeadlessBrowser({
+  launch: guardian.launch,
   data,
   desktop: browser.execute,
   scripts: resolve(import.meta.dirname, "../src-tauri/src"),
@@ -38,7 +44,13 @@ const backend = await startServer(0, {
   },
 });
 browserHost.protect(backend.url);
-const close = () => (closing ??= backend.close());
+const close = () => {
+  if (closing) return closing;
+  guardian.shutdown();
+  const deadline = setTimeout(() => process.exit(1), 10_000).unref();
+  closing = backend.close().finally(() => clearTimeout(deadline));
+  return closing;
+};
 
 process.on("disconnect", () => {
   void close().then(

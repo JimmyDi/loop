@@ -8,6 +8,8 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 - Desktop release workflow: accept the shared browser interface chunk when checking the npm package for desktop-only assets.
 
+- Web and Desktop: keep rendered Mermaid diagrams visible while the rest of the response streams, and wait for an unfinished diagram's closing fence before previewing it.
+
 ## [0.11.0] - 2026-12-05
 
 ### Added

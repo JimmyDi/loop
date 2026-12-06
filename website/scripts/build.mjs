@@ -3,6 +3,7 @@ import { dirname, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { build } from "vite";
 
+import { resolveDesktopDownloads } from "../src/desktop-download.ts";
 import { publicOrigin, routeHead } from "./blog-head.mjs";
 import { inlineHomepageStyles } from "./homepage-styles.mjs";
 
@@ -15,15 +16,17 @@ if (origin && (base === "./" || !base.startsWith("/") || !base.endsWith("/"))) {
   throw new Error("Public SEO builds require an explicit root-relative --base ending in /.");
 }
 const serverOutput = ".prerender";
+const define = { __DESKTOP_DOWNLOADS__: JSON.stringify(await resolveDesktopDownloads()) };
 
 try {
-  await build({ base });
+  await build({ base, define });
   await copyFile(
     new URL("../../docs/assets/readme/social-preview.png", import.meta.url),
     "dist/social-preview.png",
   );
   await build({
     base,
+    define,
     build: {
       ssr: "src/prerender.tsx",
       outDir: serverOutput,

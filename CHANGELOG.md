@@ -4,6 +4,8 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ## [Unreleased]
 
+## [0.11.1] - 2026-12-06
+
 ### Added
 
 - Website: show the current desktop download version above the Gitee and GitHub choices for each platform. Link directly to matching published installers when available and fall back to the source release page.

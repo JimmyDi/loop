@@ -159,18 +159,6 @@ Optional platform certificate signing is available through pnpm bundle:release b
 
 Keep signing material outside the repository. Preserve the update signing key across releases. Certificate-free tag releases require the Tauri update key and public key. The earlier manually dispatched test installers have automatic updates disabled and require a manual installation to move to an update-enabled release.
 
-### Gitee installer mirror
-
-Set the repository Actions variables GITEE_REPO to the Gitee repository's owner/path and GITEE_USER to the Gitee username with write access. Set the Actions secret GITEE_TOKEN to that user's Gitee token with the projects scope. The [Sync to Gitee workflow](../../.github/workflows/gitee-sync.yml) pushes main and new GitHub tags without force and skips runs when no Gitee repository is configured.
-
-The Desktop publish job uploads its staged DMG and EXE installers and SHA256SUMS to GitHub and then uses those same files for Gitee. It checks their SHA-256 hashes against GitHub release metadata before upload. The automatic updater continues to use the GitHub stable channel.
-
-Gitee uploads allow up to 30 minutes per attempt. After a timeout or transient service failure, the mirror checks whether Gitee saved the attachment and retries once if it is still missing.
-
-During an upload, Actions logs the file size, the bytes read by the HTTP client every 15 seconds, and the time until Gitee returns an HTTP status. The byte count shows client-side progress. Gitee confirms the upload by returning a successful response or listing the attachment afterward.
-
-Run Sync to Gitee from Actions with a desktop_tag such as desktop-v0.11.0 to backfill an existing desktop release or retry a partial upload. That workflow downloads the published installers from GitHub Releases. Use it if a new build of an existing tag produces different bytes. Existing attachment names are preserved on retry. Leave desktop_tag empty to sync main only.
-
 ## Verification
 
 The npm distribution check accepts the shared browser interface chunk and checks the JavaScript for native client and updater references. It rejects desktop-only files and installer formats.

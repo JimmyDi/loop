@@ -1,4 +1,1 @@
-export const desktopReleases = {
-  github: "https://github.com/JimmyDi/loop/releases",
-  gitee: "https://gitee.com/JimmyDi/loop/releases",
-} as const;
+export const desktopReleasesUrl = "https://github.com/JimmyDi/loop/releases";

@@ -4,6 +4,10 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ## [Unreleased]
 
+### Removed
+
+- Release workflow: remove Gitee branch, tag, and desktop installer mirroring. The website offers desktop downloads from GitHub only.
+
 ## [0.11.1] - 2026-12-06
 
 ### Added

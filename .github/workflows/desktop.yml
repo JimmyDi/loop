@@ -107,31 +107,9 @@ jobs:
           merge-multiple: true
           path: packages/desktop/.tools/artifacts
       - name: Publish complete desktop update
-        id: publish_desktop
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
           DESKTOP_COMMIT: ${{ github.sha }}
         shell: bash
-        run: |
-          node --import tsx packages/desktop/scripts/publish.ts
-          version=$(node -p 'require("./package.json").version')
-          printf 'desktop_tag=desktop-v%s\n' "$version" >> "$GITHUB_OUTPUT"
-      - name: Publish the same desktop installers to Gitee
-        if: vars.GITEE_REPO != ''
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GITEE_REPO: ${{ vars.GITEE_REPO }}
-          GITEE_USER: ${{ vars.GITEE_USER }}
-          GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
-          DESKTOP_TAG: ${{ steps.publish_desktop.outputs.desktop_tag }}
-          DESKTOP_COMMIT: ${{ github.sha }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          upload_dir=packages/desktop/.tools/upload
-          metadata=$(mktemp "$RUNNER_TEMP/desktop-release.XXXXXX")
-          trap 'rm -f "$metadata"' EXIT
-          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$DESKTOP_TAG" > "$metadata"
-          bash scripts/push-gitee-ref.sh "refs/tags/$DESKTOP_TAG" "$DESKTOP_COMMIT"
-          node scripts/sync-gitee-desktop.ts "$DESKTOP_TAG" "$DESKTOP_COMMIT" "$upload_dir" "$metadata"
+        run: node --import tsx packages/desktop/scripts/publish.ts

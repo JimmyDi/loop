@@ -1,13 +1,8 @@
 import { useEffect, useId, useRef, useState } from "react";
 
-import { desktopReleases } from "../desktop-releases-url";
+import { desktopReleasesUrl } from "../desktop-releases-url";
 import { useLanguage } from "../i18n/useLanguage";
 import styles from "./DesktopDownload.module.css";
-
-const sources = [
-  { key: "gitee", name: "Gitee" },
-  { key: "github", name: "GitHub" },
-] as const;
 
 export const DesktopDownload = () => {
   const { language } = useLanguage();
@@ -19,6 +14,8 @@ export const DesktopDownload = () => {
   const menuId = useId();
   const downloads =
     typeof __DESKTOP_DOWNLOADS__ === "undefined" ? undefined : __DESKTOP_DOWNLOADS__;
+  const releasesLabel = zh ? "GitHub 发行版" : "GitHub releases";
+
   useEffect(() => {
     setWindows(/Windows/i.test(navigator.userAgent));
   }, []);
@@ -83,36 +80,31 @@ export const DesktopDownload = () => {
       {open && (
         <div id={menuId} className={styles.options}>
           {downloads?.version && <div className={styles.version}>v{downloads.version}</div>}
-          {options.map(({ target, title, requirement }) => (
-            <div
-              key={target}
-              role="group"
-              aria-labelledby={menuId + target}
-              className={styles.option}
-            >
-              <span id={menuId + target}>{title}</span>
-              <small>{requirement}</small>
-              <div className={styles.sources}>
-                {sources.map(({ key, name }) => {
-                  const installer = downloads?.[key][target];
-                  const direct = installer && installer.version === downloads?.version;
-                  const releasesLabel = name + (zh ? " 发行版" : " releases");
-                  return (
-                    <a
-                      key={key}
-                      href={direct ? installer.url : desktopReleases[key]}
-                      aria-label={
-                        (direct ? name + " " + installer.version : releasesLabel) + " · " + title
-                      }
-                      title={direct ? undefined : releasesLabel}
-                    >
-                      {name}
-                    </a>
-                  );
-                })}
+          {options.map(({ target, title, requirement }) => {
+            const installer = downloads?.installers[target];
+            const direct = installer && installer.version === downloads?.version;
+            return (
+              <div
+                key={target}
+                role="group"
+                aria-labelledby={menuId + target}
+                className={styles.option}
+              >
+                <span id={menuId + target}>{title}</span>
+                <small>{requirement}</small>
+                <a
+                  className={styles.source}
+                  href={direct ? installer.url : desktopReleasesUrl}
+                  aria-label={
+                    (direct ? "GitHub " + installer.version : releasesLabel) + " · " + title
+                  }
+                  title={direct ? undefined : releasesLabel}
+                >
+                  GitHub
+                </a>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>

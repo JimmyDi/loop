@@ -75,16 +75,11 @@
   font-weight: 400;
   line-height: 1.4;
 }
-.sources {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-  margin-top: 4px;
-}
-.sources a {
+.source {
   display: grid;
   place-items: center;
   min-height: 30px;
+  margin-top: 4px;
   padding: 3px 4px;
   border: 1px solid var(--line);
   border-radius: 8px;
@@ -94,7 +89,7 @@
   text-align: center;
   text-decoration: none;
 }
-.sources a:hover,
+.source:hover,
 .control:hover {
   background: var(--surface-hover);
 }

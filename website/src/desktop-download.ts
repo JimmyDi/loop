@@ -1,9 +1,9 @@
-import { desktopReleases } from "./desktop-releases-url.ts";
+import { desktopReleasesUrl } from "./desktop-releases-url.ts";
 
 export type DesktopTarget = "darwin-aarch64" | "darwin-x86_64" | "windows-x86_64";
-type Provider = keyof typeof desktopReleases;
 type Installer = { url: string; version: string };
-export type DesktopDownloads = Record<Provider, Partial<Record<DesktopTarget, Installer>>> & {
+export type DesktopDownloads = {
+  installers: Partial<Record<DesktopTarget, Installer>>;
   version?: string;
 };
 
@@ -15,18 +15,15 @@ type Release = {
   assets?: Asset[];
 };
 
-const endpoints = {
-  github: "https://api.github.com/repos/JimmyDi/loop/releases",
-  gitee: "https://gitee.com/api/v5/repos/JimmyDi/loop/releases",
-};
+const releasesEndpoint = "https://api.github.com/repos/JimmyDi/loop/releases";
 
 const newestFirst = (a: string, b: string) => b.localeCompare(a, "en", { numeric: true });
 
-const readReleases = async (provider: Provider): Promise<Release[]> => {
+const readReleases = async (): Promise<Release[]> => {
   const releases: Release[] = [];
   const signal = AbortSignal.timeout(8000);
   for (let page = 1; ; page += 1) {
-    const response = await fetch(endpoints[provider] + "?per_page=100&page=" + page, { signal });
+    const response = await fetch(releasesEndpoint + "?per_page=100&page=" + page, { signal });
     if (!response.ok) throw new Error("Desktop release lookup failed");
     const entries = await response.json();
     if (!Array.isArray(entries)) throw new Error("Invalid desktop release response");
@@ -35,10 +32,11 @@ const readReleases = async (provider: Provider): Promise<Release[]> => {
   }
 };
 
-const providerDownloads = async (provider: Provider): Promise<DesktopDownloads[Provider]> => {
-  const downloads: DesktopDownloads[Provider] = {};
+export const resolveDesktopDownloads = async (): Promise<DesktopDownloads> => {
+  const installers: DesktopDownloads["installers"] = {};
+  let latestVersion: string | undefined;
   try {
-    const releases = (await readReleases(provider))
+    const releases = (await readReleases())
       .flatMap((entry) => {
         const match = /^desktop-v(\d+\.\d+\.\d+)$/.exec(entry.tag_name);
         return match && !entry.draft && !entry.prerelease ? [{ entry, version: match[1] }] : [];
@@ -51,33 +49,24 @@ const providerDownloads = async (provider: Provider): Promise<DesktopDownloads[P
         "windows-x86_64": "windows-x86_64-Loop_" + version + "_x64-setup.exe",
       };
       for (const target of Object.keys(filenames) as DesktopTarget[]) {
-        if (downloads[target]) continue;
+        if (installers[target]) continue;
         const filename = filenames[target];
-        const url = desktopReleases[provider] + "/download/" + entry.tag_name + "/" + filename;
+        const url = desktopReleasesUrl + "/download/" + entry.tag_name + "/" + filename;
         if (
           entry.assets?.some(
             (asset) =>
               asset.name === filename &&
               asset.browser_download_url === url &&
-              (provider === "gitee" || asset.state === "uploaded"),
+              asset.state === "uploaded",
           )
-        )
-          downloads[target] = { url, version };
+        ) {
+          installers[target] = { url, version };
+          latestVersion ??= version;
+        }
       }
     }
   } catch {
-    // The menu links to the provider's releases page when its installer list is unavailable.
+    // The menu links to the GitHub releases page when its installer list is unavailable.
   }
-  return downloads;
-};
-
-export const resolveDesktopDownloads = async (): Promise<DesktopDownloads> => {
-  const [github, gitee] = await Promise.all([
-    providerDownloads("github"),
-    providerDownloads("gitee"),
-  ]);
-  const [version] = [...Object.values(github), ...Object.values(gitee)]
-    .map((installer) => installer.version)
-    .sort(newestFirst);
-  return { github, gitee, version };
+  return { installers, version: latestVersion };
 };

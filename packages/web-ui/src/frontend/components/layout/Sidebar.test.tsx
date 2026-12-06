@@ -181,6 +181,11 @@ test("pin actions move sessions above Projects without selecting them and work w
       sessions = sessions.map((item) => (item.id === "s1" ? { ...item, unread: true } : item));
       return Response.json({ unread: true });
     }
+    if (String(url) === "/api/sessions/s1/read" && init?.method === "PUT") {
+      expect(JSON.parse(String(init.body))).toEqual({ workspaceId: "p", messageCount: 2 });
+      sessions = sessions.map((item) => (item.id === "s1" ? { ...item, unread: false } : item));
+      return Response.json({ read: true });
+    }
     if (init?.method === "PUT") {
       requests++;
       const body = JSON.parse(String(init.body));
@@ -227,6 +232,16 @@ test("pin actions move sessions above Projects without selecting them and work w
     fireEvent.click(ui.getByRole("menuitem", { name: "Mark as unread" }));
     await waitFor(() =>
       expect(within(pinned.getByTitle("Chat 1")).getByRole("img", { name: "Unread" })).toBeTruthy(),
+    );
+    await waitFor(() =>
+      expect(
+        (pinned.getByRole("button", { name: "Unpin Chat 1" }) as HTMLButtonElement).disabled,
+      ).toBe(false),
+    );
+    fireEvent.contextMenu(pinned.getByTitle("Chat 1"));
+    fireEvent.click(ui.getByRole("menuitem", { name: "Mark as read" }));
+    await waitFor(() =>
+      expect(within(pinned.getByTitle("Chat 1")).queryByRole("img", { name: "Unread" })).toBeNull(),
     );
     expect(useWorkspace.getState().active?.id).toBe("other");
     // Shared project queries supply live titles while the Projects section is collapsed.

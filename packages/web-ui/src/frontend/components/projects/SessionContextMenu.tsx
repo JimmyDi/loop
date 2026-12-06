@@ -6,7 +6,7 @@ import type { useProjectMenu } from "../../hooks/useProjectMenu";
 import { SessionPinIcon } from "./SessionPinIcon";
 import "./SessionContextMenu.css";
 
-export type SessionMenuAction = "rename" | "pin" | "unread" | "reveal" | "archive" | "delete";
+export type SessionMenuAction = "rename" | "pin" | "readState" | "reveal" | "archive" | "delete";
 
 export const SessionContextMenu = ({
   menu,
@@ -45,7 +45,7 @@ export const SessionContextMenu = ({
         [
           ["rename", "rename", "M16 3a2.1 2.1 0 0 1 3 3L8 17l-5 1 1-5L16 3Zm-2 2 3 3"],
           ["pin", pinned ? "unpinSession" : "pinSession", ""],
-          ["unread", "markAsUnread", "M3 5h18v14H3zM3 6l9 7 9-7"],
+          ["readState", unread ? "markAsRead" : "markAsUnread", "M3 5h18v14H3zM3 6l9 7 9-7"],
           [
             "reveal",
             "revealSession",
@@ -59,7 +59,7 @@ export const SessionContextMenu = ({
           ["delete", "permanentlyDelete", "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 10v7m4-7v7"],
         ] as const
       )
-        .filter(([action]) => !isRemoteClient() || ["rename", "pin", "unread"].includes(action))
+        .filter(([action]) => !isRemoteClient() || ["rename", "pin", "readState"].includes(action))
         .map(([action, label, path]) => (
           <button
             key={action}
@@ -69,9 +69,7 @@ export const SessionContextMenu = ({
             disabled={
               action === "pin" || action === "reveal"
                 ? pinDisabled
-                : action === "unread"
-                  ? pinDisabled || unread
-                  : disabled
+                : action !== "readState" && disabled
             }
             onClick={() => onChoose(action)}
           >

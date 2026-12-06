@@ -25,6 +25,7 @@ export const projectsEn = {
   unpinChat: "Unpin {{name}}",
   showMoreSessions: "Show more",
   showMoreProjects: "Show more projects",
+  markAsRead: "Mark as read",
   markAsUnread: "Mark as unread",
   unread: "Unread",
   projectOptions: "Options for {{name}}",

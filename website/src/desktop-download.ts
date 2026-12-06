@@ -3,7 +3,9 @@ import { desktopReleases } from "./desktop-releases-url.ts";
 export type DesktopTarget = "darwin-aarch64" | "darwin-x86_64" | "windows-x86_64";
 type Provider = keyof typeof desktopReleases;
 type Installer = { url: string; version: string };
-export type DesktopDownloads = Record<Provider, Partial<Record<DesktopTarget, Installer>>>;
+export type DesktopDownloads = Record<Provider, Partial<Record<DesktopTarget, Installer>>> & {
+  version?: string;
+};
 
 type Asset = { name: string; state?: string; browser_download_url: string };
 type Release = {
@@ -17,6 +19,8 @@ const endpoints = {
   github: "https://api.github.com/repos/JimmyDi/loop/releases",
   gitee: "https://gitee.com/api/v5/repos/JimmyDi/loop/releases",
 };
+
+const newestFirst = (a: string, b: string) => b.localeCompare(a, "en", { numeric: true });
 
 const readReleases = async (provider: Provider): Promise<Release[]> => {
   const releases: Release[] = [];
@@ -36,17 +40,11 @@ const providerDownloads = async (provider: Provider): Promise<DesktopDownloads[P
   try {
     const releases = (await readReleases(provider))
       .flatMap((entry) => {
-        const match = /^desktop-v(\d+)\.(\d+)\.(\d+)$/.exec(entry.tag_name);
-        return match && !entry.draft && !entry.prerelease ? [{ entry, parts: match.slice(1) }] : [];
+        const match = /^desktop-v(\d+\.\d+\.\d+)$/.exec(entry.tag_name);
+        return match && !entry.draft && !entry.prerelease ? [{ entry, version: match[1] }] : [];
       })
-      .sort(
-        (a, b) =>
-          Number(b.parts[0]) - Number(a.parts[0]) ||
-          Number(b.parts[1]) - Number(a.parts[1]) ||
-          Number(b.parts[2]) - Number(a.parts[2]),
-      );
-    for (const { entry, parts } of releases) {
-      const version = parts.join(".");
+      .sort((a, b) => newestFirst(a.version, b.version));
+    for (const { entry, version } of releases) {
       const filenames: Record<DesktopTarget, string> = {
         "darwin-aarch64": "darwin-aarch64-Loop_" + version + "_aarch64.dmg",
         "darwin-x86_64": "darwin-x86_64-Loop_" + version + "_x64.dmg",
@@ -78,5 +76,8 @@ export const resolveDesktopDownloads = async (): Promise<DesktopDownloads> => {
     providerDownloads("github"),
     providerDownloads("gitee"),
   ]);
-  return { github, gitee };
+  const [version] = [...Object.values(github), ...Object.values(gitee)]
+    .map((installer) => installer.version)
+    .sort(newestFirst);
+  return { github, gitee, version };
 };

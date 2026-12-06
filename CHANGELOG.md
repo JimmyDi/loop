@@ -6,7 +6,7 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ### Added
 
-- Website: offer Gitee and GitHub desktop download choices for each platform. Link directly to published installers when available and fall back to the source release page.
+- Website: show the current desktop download version above the Gitee and GitHub choices for each platform. Link directly to matching published installers when available and fall back to the source release page.
 
 - Release workflow: mirror the main branch and pushed tags to a configured Gitee repository. Publish desktop installers and checksums to GitHub and Gitee from the same build, with timeout recovery for Gitee uploads and manual backfill for existing releases.
 

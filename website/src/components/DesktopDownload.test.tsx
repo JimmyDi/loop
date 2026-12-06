@@ -39,17 +39,27 @@ test("renders independent direct links and falls back to the provider releases p
   const gitee =
     desktopReleases.gitee + "/download/desktop-v0.11.0/darwin-x86_64-Loop_0.11.0_x64.dmg";
   const downloads: DesktopDownloads = {
+    version: "0.11.0",
     github: { "darwin-x86_64": { url: github, version: "0.11.0" } },
-    gitee: { "darwin-x86_64": { url: gitee, version: "0.11.0" } },
+    gitee: {
+      "darwin-x86_64": { url: gitee, version: "0.11.0" },
+      "darwin-aarch64": { url: gitee, version: "0.10.0" },
+    },
   };
   vi.stubGlobal("__DESKTOP_DOWNLOADS__", downloads);
   const fetchSpy = vi.fn();
   vi.stubGlobal("fetch", fetchSpy);
   render(<DesktopDownload />);
   fireEvent.click(screen.getByRole("button", { name: "下载 macOS" }));
+  expect(screen.getAllByText("v0.11.0")).toHaveLength(1);
+  expect(screen.getByText("v0.11.0").parentElement?.firstElementChild?.textContent).toBe("v0.11.0");
   const intel = within(screen.getByRole("group", { name: "macOS (Intel)" }));
-  expect(intel.getByRole("link", { name: /^Gitee 0.11.0/ }).getAttribute("href")).toBe(gitee);
-  expect(intel.getByRole("link", { name: /^GitHub 0.11.0/ }).getAttribute("href")).toBe(github);
+  const giteeLink = intel.getByRole("link", { name: /^Gitee 0.11.0/ });
+  const githubLink = intel.getByRole("link", { name: /^GitHub 0.11.0/ });
+  expect(giteeLink.getAttribute("href")).toBe(gitee);
+  expect(githubLink.getAttribute("href")).toBe(github);
+  expect(giteeLink.textContent).toBe("Gitee");
+  expect(githubLink.textContent).toBe("GitHub");
   expect(
     screen.getByRole("link", { name: "Gitee 发行版 · macOS (Apple silicon)" }).getAttribute("href"),
   ).toBe(desktopReleases.gitee);

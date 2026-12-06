@@ -5,6 +5,7 @@
 }
 .chat-composer {
   position: relative;
+  container: chat-composer / inline-size;
   --composer-content-inset: 12px;
 
   background: var(--surface-raised);
@@ -31,9 +32,10 @@
   background: #222;
 }
 .composer-toolbar {
+  --composer-button-max-width: 34px;
+
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 6px;
   padding: 4px var(--composer-content-inset) 10px;
   min-height: 48px;
@@ -49,11 +51,6 @@
     max-width: 100%;
     padding-inline: 4px;
   }
-  .composer-toolbar .composer-model-effort {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    min-width: 0;
-  }
   .composer-toolbar .permission-trigger {
     padding-inline: 6px;
     font-size: 14px;
@@ -67,13 +64,8 @@
   }
   .composer-toolbar {
     display: flex;
-    flex-wrap: wrap;
     gap: 4px;
     padding-bottom: 6px;
-  }
-  .composer-toolbar .session-permissions {
-    order: -1;
-    flex: 1 0 100%;
   }
   .composer-toolbar .composer-model-settings {
     flex: 1 1 0;
@@ -96,6 +88,8 @@
     border-radius: 15px;
   }
   .composer-toolbar {
+    --composer-button-max-width: 44px;
+
     min-height: 52px;
     gap: 6px;
     padding: 4px 8px 8px;
@@ -113,5 +107,59 @@
   .composer-toolbar .composer-send svg, .composer-toolbar .composer-add-trigger svg {
     width: 22px;
     height: 22px;
+  }
+}
+
+@container chat-composer (max-width: 480px) {
+  .composer-toolbar {
+    --composer-button-count: 6;
+    --composer-button-width: clamp(
+      26px,
+      calc((100cqi - 22px) / var(--composer-button-count)),
+      var(--composer-button-max-width)
+    );
+
+    gap: 2px;
+    padding-inline: 4px;
+  }
+  .composer-toolbar:has(.composer-plan-item, .composer-send.stop + .composer-send.primary) {
+    --composer-button-count: 7;
+  }
+  .composer-toolbar:has(.composer-plan-item):has(.composer-send.stop + .composer-send.primary) {
+    --composer-button-count: 8;
+  }
+  .composer-toolbar > .composer-model-settings,
+  .composer-toolbar > .session-permissions {
+    position: static;
+    flex: 0 0 auto;
+  }
+  .composer-toolbar :is(
+      .composer-add-trigger.action-button,
+      .permission-trigger.action-button,
+      .composer-model-trigger.action-button,
+      .composer-plan-item,
+      .composer-voice-actions-slot .action-button.icon,
+      .composer-send
+    ) {
+    flex: 0 0 var(--composer-button-width);
+    width: var(--composer-button-width);
+    padding-inline: 0;
+  }
+  .composer-toolbar .permission-popover,
+  .composer-toolbar .composer-model-popover {
+    bottom: calc(100% + 8px);
+    width: min(280px, calc(100% - 16px));
+  }
+  .composer-toolbar .permission-popover {
+    left: 8px;
+  }
+  .composer-toolbar .composer-model-popover {
+    right: 8px;
+  }
+  .composer-toolbar .composer-submit-actions[data-voice-active="false"],
+  .composer-toolbar .composer-submit-actions[data-voice-active="false"]
+    > :is(.composer-voice-actions-slot, .composer-send-slot) {
+    gap: inherit;
+    min-width: 0;
   }
 }

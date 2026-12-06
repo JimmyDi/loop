@@ -4,6 +4,10 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ## [Unreleased]
 
+### Fixed
+
+- Web UI: use icon-only permission and model controls to keep narrow chat composer buttons on one row.
+
 ### Removed
 
 - Release workflow: remove Gitee branch, tag, and desktop installer mirroring. The website offers desktop downloads from GitHub only.

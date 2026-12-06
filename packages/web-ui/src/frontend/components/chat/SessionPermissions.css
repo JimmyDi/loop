@@ -97,3 +97,7 @@
 @media (max-width: 767px), (pointer: coarse) and (max-width: 1024px) {
   .permission-trigger.action-button { font-size: 14px; }
 }
+
+@container chat-composer (max-width: 480px) {
+  .permission-trigger-label { display: none; }
+}

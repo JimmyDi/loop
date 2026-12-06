@@ -56,6 +56,7 @@ export const SessionPermissions = ({
           data-full-access={preset === "danger-full-access"}
           disabled={disabled || pending}
           aria-label={t("permissions.label") + ": " + t(`permissions.${preset}`)}
+          title={t(`permissions.${preset}`)}
           aria-haspopup="menu"
           aria-expanded={!!menu.page}
           aria-controls={menu.page ? id : undefined}
@@ -72,7 +73,7 @@ export const SessionPermissions = ({
           }}
         >
           <PermissionIcon preset={preset} />
-          <span>{t(`permissions.${preset}`)}</span>
+          <span className="permission-trigger-label">{t(`permissions.${preset}`)}</span>
         </ActionButton>
         {menu.page && (
           <div

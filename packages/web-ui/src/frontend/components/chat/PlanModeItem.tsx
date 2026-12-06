@@ -27,7 +27,7 @@ export const PlanModeItem = ({
         <PlanIcon />
         <span className="composer-plan-close">×</span>
       </span>
-      <span>Plan</span>
+      <span className="composer-plan-label">Plan</span>
     </button>
   );
 };

@@ -22,3 +22,7 @@
 .composer-plan-item:not(:disabled):focus-visible .plan-icon { visibility: hidden; }
 .composer-plan-item:not(:disabled):hover .composer-plan-close,
 .composer-plan-item:not(:disabled):focus-visible .composer-plan-close { visibility: visible; }
+
+@container chat-composer (max-width: 480px) {
+  .composer-plan-label { display: none; }
+}

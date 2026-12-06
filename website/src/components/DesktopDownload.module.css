@@ -51,6 +51,13 @@
   background: var(--surface);
   box-shadow: 0 12px 32px var(--shadow);
 }
+.version {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+}
 .option {
   display: grid;
   gap: 3px;

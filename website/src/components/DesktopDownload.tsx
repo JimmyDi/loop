@@ -82,6 +82,7 @@ export const DesktopDownload = () => {
       </button>
       {open && (
         <div id={menuId} className={styles.options}>
+          {downloads?.version && <div className={styles.version}>v{downloads.version}</div>}
           {options.map(({ target, title, requirement }) => (
             <div
               key={target}
@@ -94,16 +95,18 @@ export const DesktopDownload = () => {
               <div className={styles.sources}>
                 {sources.map(({ key, name }) => {
                   const installer = downloads?.[key][target];
-                  const label = installer
-                    ? name + " " + installer.version
-                    : name + (zh ? " 发行版" : " releases");
+                  const direct = installer && installer.version === downloads?.version;
+                  const releasesLabel = name + (zh ? " 发行版" : " releases");
                   return (
                     <a
                       key={key}
-                      href={installer?.url ?? desktopReleases[key]}
-                      aria-label={label + " · " + title}
+                      href={direct ? installer.url : desktopReleases[key]}
+                      aria-label={
+                        (direct ? name + " " + installer.version : releasesLabel) + " · " + title
+                      }
+                      title={direct ? undefined : releasesLabel}
                     >
-                      {label}
+                      {name}
                     </a>
                   );
                 })}

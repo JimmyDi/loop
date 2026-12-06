@@ -165,6 +165,8 @@ Set the repository Actions variables GITEE_REPO to the Gitee repository's owner/
 
 The Desktop publish job uploads its staged DMG and EXE installers and SHA256SUMS to GitHub and then uses those same files for Gitee. It checks their SHA-256 hashes against GitHub release metadata before upload. The automatic updater continues to use the GitHub stable channel.
 
+Gitee uploads allow up to 30 minutes per attempt. After a timeout or transient service failure, the mirror checks whether Gitee saved the attachment and retries once if it is still missing.
+
 Run Sync to Gitee from Actions with a desktop_tag such as desktop-v0.11.0 to backfill an existing desktop release or retry a partial upload. That workflow downloads the published installers from GitHub Releases. Use it if a new build of an existing tag produces different bytes. Existing attachment names are preserved on retry. Leave desktop_tag empty to sync main only.
 
 ## Verification

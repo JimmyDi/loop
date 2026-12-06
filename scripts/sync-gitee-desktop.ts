@@ -19,6 +19,9 @@ interface DesktopMirrorOptions {
   publishedMetadata?: string;
 }
 
+const uploadTimeoutMinutes = 30;
+const retryableStatuses = new Set([408, 500, 502, 503, 504]);
+
 const verifyInstallers = async (directory: string, installers: string[]) => {
   const checksumFile = await readFile(join(directory, "SHA256SUMS"), "utf8");
   const checksums = new Map<string, string>();
@@ -71,10 +74,18 @@ const verifyPublishedAssets = async (
 const request = (url: string, body?: URLSearchParams | FormData, timeout = 30_000) =>
   fetch(url, {
     body,
+    cache: "no-store",
     method: body ? "POST" : "GET",
     redirect: "error",
     signal: AbortSignal.timeout(timeout),
   });
+
+const lookupRelease = async (releases: string, tag: string): Promise<GiteeRelease | null> => {
+  const response = await request(releases + "/tags/" + tag);
+  if (response.ok) return response.json();
+  if (response.status === 404) return null;
+  throw new Error("Gitee release lookup returned HTTP " + response.status);
+};
 
 const getOrCreateRelease = async (
   releases: string,
@@ -83,13 +94,8 @@ const getOrCreateRelease = async (
   version: string,
   token: string,
 ): Promise<GiteeRelease | null> => {
-  const lookup = await request(releases + "/tags/" + tag);
-  if (lookup.ok) {
-    const existing = await lookup.json();
-    if (existing !== null) return existing;
-  } else if (lookup.status !== 404) {
-    throw new Error("Gitee release lookup returned HTTP " + lookup.status);
-  }
+  const existing = await lookupRelease(releases, tag);
+  if (existing !== null) return existing;
 
   const response = await request(
     releases,
@@ -104,6 +110,64 @@ const getOrCreateRelease = async (
   );
   if (!response.ok) throw new Error("Gitee release creation returned HTTP " + response.status);
   return response.json();
+};
+
+const uploadAttachment = async (
+  url: string,
+  directory: string,
+  filename: string,
+  token: string,
+) => {
+  const body = new FormData();
+  body.set("access_token", token);
+  body.set("file", await openAsBlob(join(directory, filename)), filename);
+
+  let response: Response;
+  try {
+    response = await request(url, body, uploadTimeoutMinutes * 60_000);
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "TimeoutError") {
+      return { problem: "timed out after " + uploadTimeoutMinutes + " minutes", retryable: true };
+    }
+    if (error instanceof TypeError) {
+      return { problem: "failed before receiving an HTTP response", retryable: true };
+    }
+    throw error;
+  }
+  await response.body?.cancel().catch(() => {});
+  if (!response.ok) {
+    return {
+      problem: "returned HTTP " + response.status,
+      retryable: retryableStatuses.has(response.status),
+    };
+  }
+};
+
+const syncAttachment = async (
+  releases: string,
+  release: GiteeRelease,
+  directory: string,
+  filename: string,
+  token: string,
+) => {
+  const url = releases + "/" + release.id + "/attach_files";
+  for (let attempt = 1; attempt <= 2; attempt += 1) {
+    process.stdout.write("Uploading " + filename + " to Gitee (attempt " + attempt + " of 2)\n");
+    const failure = await uploadAttachment(url, directory, filename, token);
+    if (!failure) return;
+
+    const message = "Gitee upload of " + filename + " " + failure.problem;
+    if (!failure.retryable) throw new Error(message);
+    const current = await lookupRelease(releases, release.tag_name).catch((cause: unknown) => {
+      throw new Error(message + " and the release could not be confirmed", { cause });
+    });
+    if (current?.id !== release.id || !Array.isArray(current.assets)) {
+      throw new Error(message + " and the release could not be confirmed");
+    }
+    if (current.assets.some((asset) => asset.name === filename)) return;
+    if (attempt === 2) throw new Error(message + " after 2 attempts");
+    process.stdout.write(message + ". The attachment is still missing, retrying.\n");
+  }
 };
 
 export const syncGiteeDesktop = async ({
@@ -149,14 +213,7 @@ export const syncGiteeDesktop = async ({
   const existingFiles = new Set(release.assets.map((asset) => asset.name));
   for (const filename of verified.keys()) {
     if (existingFiles.has(filename)) continue;
-    const body = new FormData();
-    body.set("access_token", token);
-    body.set("file", await openAsBlob(join(directory, filename)), filename);
-    process.stdout.write("Uploading " + filename + " to Gitee\n");
-    const response = await request(releases + "/" + release.id + "/attach_files", body, 300_000);
-    if (!response.ok)
-      throw new Error("Gitee upload of " + filename + " returned HTTP " + response.status);
-    await response.body?.cancel();
+    await syncAttachment(releases, release, directory, filename, token);
   }
 };
 

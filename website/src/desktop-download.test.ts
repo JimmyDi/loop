@@ -41,7 +41,8 @@ test("selects the newest valid installer per source across release pages", async
     }),
   );
 
-  const { github, gitee } = await resolveDesktopDownloads();
+  const { github, gitee, version } = await resolveDesktopDownloads();
+  expect(version).toBe("1.2.0");
   expect(github["darwin-aarch64"]).toEqual({
     version: "1.2.0",
     url: release("github", "1.2.0").assets[0].browser_download_url,
@@ -60,6 +61,7 @@ test("keeps Gitee usable when the GitHub lookup fails", async () => {
     ),
   );
   const downloads = await resolveDesktopDownloads();
+  expect(downloads.version).toBe("0.11.0");
   expect(downloads.github).toEqual({});
   expect(downloads.gitee["darwin-aarch64"]?.url).toContain("gitee.com");
 });

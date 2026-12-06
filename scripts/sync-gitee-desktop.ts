@@ -3,6 +3,8 @@ import { createReadStream, openAsBlob } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
+import { trackGiteeUpload } from "./gitee-upload-progress.ts";
+
 interface GiteeRelease {
   id: number;
   tag_name: string;
@@ -118,14 +120,17 @@ const uploadAttachment = async (
   filename: string,
   token: string,
 ) => {
+  const progress = trackGiteeUpload(await openAsBlob(join(directory, filename)), filename);
   const body = new FormData();
   body.set("access_token", token);
-  body.set("file", await openAsBlob(join(directory, filename)), filename);
+  body.set("file", progress.file);
 
   let response: Response;
   try {
     response = await request(url, body, uploadTimeoutMinutes * 60_000);
+    progress.response(response.status);
   } catch (error) {
+    progress.failed();
     if (error instanceof DOMException && error.name === "TimeoutError") {
       return { problem: "timed out after " + uploadTimeoutMinutes + " minutes", retryable: true };
     }
@@ -133,6 +138,8 @@ const uploadAttachment = async (
       return { problem: "failed before receiving an HTTP response", retryable: true };
     }
     throw error;
+  } finally {
+    progress.stop();
   }
   await response.body?.cancel().catch(() => {});
   if (!response.ok) {
@@ -158,15 +165,19 @@ const syncAttachment = async (
 
     const message = "Gitee upload of " + filename + " " + failure.problem;
     if (!failure.retryable) throw new Error(message);
+    process.stdout.write(message + ". Checking the Gitee release before retrying.\n");
     const current = await lookupRelease(releases, release.tag_name).catch((cause: unknown) => {
       throw new Error(message + " and the release could not be confirmed", { cause });
     });
     if (current?.id !== release.id || !Array.isArray(current.assets)) {
       throw new Error(message + " and the release could not be confirmed");
     }
-    if (current.assets.some((asset) => asset.name === filename)) return;
+    if (current.assets.some((asset) => asset.name === filename)) {
+      process.stdout.write(filename + " is already present on Gitee.\n");
+      return;
+    }
     if (attempt === 2) throw new Error(message + " after 2 attempts");
-    process.stdout.write(message + ". The attachment is still missing, retrying.\n");
+    process.stdout.write(filename + " is still missing on Gitee, retrying.\n");
   }
 };
 
@@ -198,6 +209,9 @@ export const syncGiteeDesktop = async ({
   ];
   const verified = await verifyInstallers(directory, installers);
   if (publishedMetadata) await verifyPublishedAssets(publishedMetadata, tag, verified);
+  process.stdout.write(
+    "Verified installer checksums for " + tag + ". Looking up the Gitee release.\n",
+  );
 
   const releases = "https://gitee.com/api/v5/repos/" + repository + "/releases";
   const release = await getOrCreateRelease(releases, tag, commit, version, token);
@@ -212,9 +226,13 @@ export const syncGiteeDesktop = async ({
   }
   const existingFiles = new Set(release.assets.map((asset) => asset.name));
   for (const filename of verified.keys()) {
-    if (existingFiles.has(filename)) continue;
+    if (existingFiles.has(filename)) {
+      process.stdout.write(filename + " is already present on Gitee.\n");
+      continue;
+    }
     await syncAttachment(releases, release, directory, filename, token);
   }
+  process.stdout.write("Gitee installer sync completed for " + tag + ".\n");
 };
 
 if (import.meta.main) {

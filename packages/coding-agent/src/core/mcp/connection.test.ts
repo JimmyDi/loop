@@ -18,13 +18,24 @@ test("STDIO initializes, discovers and calls tools with explicit environment and
 import { createInterface } from "node:readline";
 const lines = createInterface({ input: process.stdin });
 let catalogs = 0;
+let waitingId;
+let cancelled = false;
 lines.on("line", (line) => {
   const request = JSON.parse(line);
+  if (request.method === "notifications/cancelled") {
+    cancelled = request.params.requestId === waitingId;
+    return;
+  }
   if (request.id === undefined) return;
   let result;
   if (request.method === "initialize") result = { protocolVersion: request.params.protocolVersion, capabilities: { tools: {} }, serverInfo: { name: "fixture", version: "1" }, instructions: "Read synthetic fixture files." };
   else if (request.method === "tools/list") result = { tools: [{ name: "example", description: "Catalog " + (++catalogs), inputSchema: { type: "object", properties: { value: { type: "string" } }, required: ["value"] } }] };
-  else if (request.method === "tools/call") result = { content: [{ type: "text", text: JSON.stringify({ value: request.params.arguments.value, env: process.env.LOOP_MCP_SYNTHETIC, cwd: process.cwd() }) }] };
+  else if (request.method === "tools/call" && request.params.arguments.value === "wait") {
+    waitingId = request.id;
+    process.stdout.write(JSON.stringify({ jsonrpc: "2.0", method: "notifications/tools/list_changed" }) + String.fromCharCode(10));
+    return;
+  }
+  else if (request.method === "tools/call") result = { content: [{ type: "text", text: JSON.stringify({ value: request.params.arguments.value, env: process.env.LOOP_MCP_SYNTHETIC, cwd: process.cwd(), cancelled }) }] };
   process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: request.id, result }) + String.fromCharCode(10));
   if (request.method === "tools/call") process.stdout.write(JSON.stringify({ jsonrpc: "2.0", method: "notifications/tools/list_changed" }) + String.fromCharCode(10));
 });
@@ -33,6 +44,7 @@ lines.on("line", (line) => {
   const controller = new AbortController();
   const changed = vi.fn();
   const initialize = vi.spyOn(Client.prototype, "connect");
+  const callTool = vi.spyOn(Client.prototype, "callTool");
   const connection = await connectMcp(
     {
       id: "fixture",
@@ -41,6 +53,7 @@ lines.on("line", (line) => {
       transport: "stdio",
       command: process.execPath,
       args: [script],
+      toolTimeoutSeconds: 660,
       env: [{ key: "LOOP_MCP_SYNTHETIC", value: "test-value" }],
       envVars: [],
       cwd: directory,
@@ -54,17 +67,34 @@ lines.on("line", (line) => {
     expect(connection.tools[0]!.name).toBe("example");
     expect(connection.instructions).toBe("Read synthetic fixture files.");
     const result = await connection.call("example", { value: "input" }, controller.signal);
+    expect(callTool.mock.calls[0]![2]).toMatchObject({
+      timeout: 660_000,
+      maxTotalTimeout: 660_000,
+    });
     expect(result[0]).toMatchObject({ type: "text" });
     if (result[0]?.type !== "text") throw new Error();
     expect(JSON.parse(result[0].text)).toEqual({
       value: "input",
       env: "test-value",
       cwd: await realpath(directory),
+      cancelled: false,
     });
     await vi.waitFor(() => expect(changed).toHaveBeenCalledWith("catalog"));
     expect((await connection.refresh(controller.signal))[0]!.description).toBe("Catalog 2");
+    changed.mockClear();
+    const pending = new AbortController();
+    const waiting = connection.call("example", { value: "wait" }, pending.signal);
+    await vi.waitFor(() => expect(changed).toHaveBeenCalledWith("catalog"));
+    pending.abort(new Error("Cancelled fixture"));
+    await expect(waiting).rejects.toThrow("Cancelled fixture");
+    const next = await connection.call("example", { value: "next" }, controller.signal);
+    expect(next[0]).toMatchObject({
+      type: "text",
+      text: expect.stringContaining('"cancelled":true'),
+    });
   } finally {
     initialize.mockRestore();
+    callTool.mockRestore();
     await connection.close();
     await rm(directory, { recursive: true, force: true });
   }
@@ -120,6 +150,7 @@ test("Streamable HTTP sends configured headers, paginates discovery and preserve
   const signal = new AbortController().signal;
   const changed = vi.fn();
   const initialize = vi.spyOn(Client.prototype, "connect");
+  const callTool = vi.spyOn(Client.prototype, "callTool");
   const connection = await connectMcp(
     {
       id: "fixture",
@@ -143,8 +174,10 @@ test("Streamable HTTP sends configured headers, paginates discovery and preserve
       { type: "text", text: "synthetic result" },
     ]);
     expect(seen.filter((method) => method === "tools/call")).toHaveLength(1);
+    expect(callTool.mock.calls[0]![2]).toMatchObject({ timeout: 60_000, maxTotalTimeout: 60_000 });
   } finally {
     initialize.mockRestore();
+    callTool.mockRestore();
     await connection.close();
     await new Promise<void>((resolve) => {
       server.close(() => resolve());

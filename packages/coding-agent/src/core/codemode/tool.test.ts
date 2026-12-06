@@ -159,8 +159,11 @@ test("script call and output limits prevent runaway tool batches and oversized m
   const content = await run([], 'text("长".repeat(20000));');
   expect(Buffer.byteLength(JSON.stringify(content))).toBeLessThan(21 * 1024);
   expect(JSON.stringify(content)).toContain("Output truncated");
-  await expect(run([], '// @options: {"timeout_ms": 300001}\nreturn 1;')).rejects.toThrow(
-    "five minutes",
+  await expect(run([], '// @options: {"timeout_ms": 720000}\ntext("ready");')).resolves.toEqual([
+    { type: "text", text: "Script completed.\nready" },
+  ]);
+  await expect(run([], '// @options: {"timeout_ms": 3600001}\nreturn 1;')).rejects.toThrow(
+    "60 minutes",
   );
 });
 

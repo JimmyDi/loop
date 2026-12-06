@@ -6,6 +6,8 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ### Added
 
+- Coding-agent, Web, and Desktop: configure a tool call timeout of up to 31 minutes per MCP server. Codemode scripts can request up to 60 minutes for long-running workflows. The default timeouts remain 60 seconds per MCP call and five minutes per script.
+
 - Web and Desktop: view tool descriptions in the MCP catalog in Settings and expand individual tools to see input parameters with types in parentheses beside their names and required or optional labels.
 
 ### Fixed

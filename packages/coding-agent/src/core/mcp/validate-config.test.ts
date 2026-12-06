@@ -56,3 +56,13 @@ test("legacy server permission fields are ignored and omitted from normalized co
     }),
   ).toEqual(http);
 });
+
+test("validates optional tool timeouts while keeping existing configurations compatible", () => {
+  for (const toolTimeoutSeconds of [1, 180, 300, 1_860]) {
+    const config = { ...http, toolTimeoutSeconds };
+    expect(validateMcpConfig(config)).toEqual(config);
+  }
+  for (const toolTimeoutSeconds of [null, "120", 0, 1.5, 1861, Infinity]) {
+    expect(() => validateMcpConfig({ ...http, toolTimeoutSeconds })).toThrow("invalid_mcp_config");
+  }
+});

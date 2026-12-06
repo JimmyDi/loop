@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 
-import type { SessionSummary } from "../../shared/protocol";
+import type { SessionSnapshot, SessionSummary } from "../../shared/protocol";
 import { command } from "../lib/api";
 import { useWorkspace } from "../state/workspace-store";
 import { useRequests } from "../state/request-store";
@@ -31,21 +31,41 @@ export const useSessionActions = (session: SessionSummary) => {
       }
     });
   };
-  const markUnread = () =>
+  const setUnread = (unread: boolean, snapshot?: SessionSnapshot) =>
     action.run(async () => {
-      const { active } = useWorkspace.getState();
+      const { active, readReceiptPausedFor } = useWorkspace.getState();
       const current = active?.id === session.id ? active : undefined;
-      if (current) useWorkspace.setState({ readReceiptPausedFor: current });
-      let unread = false;
+      if (unread && current) useWorkspace.setState({ readReceiptPausedFor: current });
+      let shouldRestorePause = unread;
       try {
-        ({ unread } = await command<{ unread: boolean }>(
-          "/sessions/" + encodeURIComponent(session.id) + "/unread",
-          { workspaceId: session.workspaceId },
-          "PUT",
-        ));
+        const path = "/sessions/" + encodeURIComponent(session.id);
+        const workspaceId = session.workspaceId;
+        if (unread) {
+          const result = await command<{ unread: boolean }>(
+            path + "/unread",
+            { workspaceId },
+            "PUT",
+          );
+          shouldRestorePause = !result.unread;
+        } else {
+          const messageCount =
+            snapshot?.history?.total ?? snapshot?.state.messages.length ?? session.messageCount;
+          const { read } = await command<{ read: boolean }>(
+            path + "/read",
+            { workspaceId, messageCount },
+            "PUT",
+          );
+          if (read && current && useWorkspace.getState().readReceiptPausedFor === current) {
+            useWorkspace.setState({ readReceiptPausedFor: undefined });
+          }
+        }
       } finally {
-        if (!unread && current && useWorkspace.getState().readReceiptPausedFor === current) {
-          useWorkspace.setState({ readReceiptPausedFor: undefined });
+        if (
+          shouldRestorePause &&
+          current &&
+          useWorkspace.getState().readReceiptPausedFor === current
+        ) {
+          useWorkspace.setState({ readReceiptPausedFor });
         }
         await query.invalidateQueries({ queryKey: ["sessions", session.workspaceId] });
       }
@@ -93,7 +113,7 @@ export const useSessionActions = (session: SessionSummary) => {
     reveal,
     change,
     setPinned,
-    markUnread,
+    setUnread,
     pending: action.pending,
     error: action.error,
     clearError: action.clearError,

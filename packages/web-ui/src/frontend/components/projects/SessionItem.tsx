@@ -57,7 +57,7 @@ export const SessionItem = ({ session }: { session: SessionSummary }) => {
     action.clearError();
     if (next === "rename") setEditing(true);
     else if (next === "pin") void action.setPinned(!pinned);
-    else if (next === "unread") void action.markUnread();
+    else if (next === "readState") void action.setUnread(!unread, snapshot);
     else if (next === "reveal") void action.reveal();
     else if (next === "delete") setDeleting(true);
     else void action.change("archive");

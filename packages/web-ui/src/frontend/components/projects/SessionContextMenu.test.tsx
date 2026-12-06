@@ -5,7 +5,7 @@ import "../../i18n/setup";
 import { SessionContextMenu } from "./SessionContextMenu";
 import type { useProjectMenu } from "../../hooks/useProjectMenu";
 
-test("session menu places Mark as unread below Pin and supports Unpin while busy", async () => {
+test("session menu switches read actions below Pin and keeps them enabled", async () => {
   const window = new Window();
   const previous = { window: globalThis.window, document: globalThis.document };
   Object.assign(globalThis, { window, document: window.document });
@@ -35,21 +35,22 @@ test("session menu places Mark as unread below Pin and supports Unpin while busy
       "Permanently delete",
     ]);
     fireEvent.click(ui.getByRole("menuitem", { name: "Mark as unread" }));
-    expect(chosen.pop()).toBe("unread");
+    expect(chosen.pop()).toBe("readState");
     ui.rerender(
       <SessionContextMenu
         menu={menu}
         title="Example"
         disabled={false}
+        pinDisabled
         unread
         onChoose={(action) => chosen.push(action)}
       />,
     );
-    expect(
-      (ui.getByRole("menuitem", { name: "Mark as unread" }) as HTMLButtonElement).disabled,
-    ).toBe(true);
-    fireEvent.click(ui.getByRole("menuitem", { name: "Reveal" }));
-    expect(chosen.pop()).toBe("reveal");
+    expect((ui.getByRole("menuitem", { name: "Mark as read" }) as HTMLButtonElement).disabled).toBe(
+      false,
+    );
+    fireEvent.click(ui.getByRole("menuitem", { name: "Mark as read" }));
+    expect(chosen.pop()).toBe("readState");
     fireEvent.click(ui.getByRole("menuitem", { name: "Archive" }));
     expect(chosen).toEqual(["archive"]);
     ui.rerender(
@@ -64,8 +65,9 @@ test("session menu places Mark as unread below Pin and supports Unpin while busy
     fireEvent.click(ui.getByRole("menuitem", { name: "Permanently delete" }));
     expect(chosen).toEqual(["archive"]);
     fireEvent.click(ui.getByRole("menuitem", { name: "Unpin" }));
+    fireEvent.click(ui.getByRole("menuitem", { name: "Reveal" }));
     fireEvent.click(ui.getByRole("menuitem", { name: "Mark as unread" }));
-    expect(chosen).toEqual(["archive", "pin", "unread"]);
+    expect(chosen).toEqual(["archive", "pin", "reveal", "readState"]);
   } finally {
     cleanup();
     Object.assign(globalThis, previous);
@@ -73,7 +75,7 @@ test("session menu places Mark as unread below Pin and supports Unpin while busy
   }
 });
 
-test("remote session menu also exposes Mark as unread", async () => {
+test("remote session menu also exposes the read-state action", async () => {
   const window = new Window();
   window.document.head.innerHTML = '<meta name="loop-remote" content="1">';
   const previous = { window: globalThis.window, document: globalThis.document };
@@ -87,12 +89,18 @@ test("remote session menu also exposes Mark as unread", async () => {
   } as unknown as ReturnType<typeof useProjectMenu>;
   try {
     const ui = render(
-      <SessionContextMenu menu={menu} title="Example" disabled={false} onChoose={() => {}} />,
+      <SessionContextMenu
+        menu={menu}
+        title="Example"
+        disabled={false}
+        unread
+        onChoose={() => {}}
+      />,
     );
     expect(ui.getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
       "Rename",
       "Pin",
-      "Mark as unread",
+      "Mark as read",
     ]);
   } finally {
     cleanup();

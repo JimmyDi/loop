@@ -10,6 +10,8 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ### Fixed
 
+- Web and Desktop: switch the session menu between Mark as read and Mark as unread, with both actions available from the sidebar.
+
 - Desktop: recover Loop-owned headless Chromium when the backend exits, stops responding, or leaves the browser inactive, including after development supervisor failures.
 
 - Desktop release workflow: accept the shared browser interface chunk when checking the npm package for desktop-only assets.

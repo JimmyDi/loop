@@ -1,79 +1,65 @@
 import { afterEach, expect, test, vi } from "vitest";
 
-import { latestDesktopDownload } from "./desktop-download";
+import { resolveDesktopDownloads } from "./desktop-download";
+import { desktopReleases } from "./desktop-releases-url";
 
-const release = (version: string, prerelease = false) => ({
-  tag_name: "desktop-v" + version,
-  draft: false,
-  prerelease,
-  assets: [
-    ["darwin-aarch64", "aarch64.dmg"],
-    ["darwin-x86_64", "x64.dmg"],
-    ["windows-x86_64", "x64-setup.exe"],
-  ].map(([target, suffix]) => ({
-    name: target + "-Loop_" + version + "_" + suffix,
-    state: "uploaded",
-    browser_download_url:
-      "https://github.com/JimmyDi/loop/releases/download/desktop-v" +
-      version +
-      "/" +
-      target +
-      "-Loop_" +
-      version +
-      "_" +
-      suffix,
-  })),
-});
+const release = (provider: keyof typeof desktopReleases, version: string, state = "uploaded") => {
+  const tag_name = "desktop-v" + version;
+  const name = "darwin-aarch64-Loop_" + version + "_aarch64.dmg";
+  return {
+    tag_name,
+    assets: [
+      {
+        name,
+        state: provider === "github" ? state : undefined,
+        browser_download_url: desktopReleases[provider] + "/download/" + tag_name + "/" + name,
+      },
+    ],
+  };
+};
 
 afterEach(() => vi.unstubAllGlobals());
 
-test.each(["darwin-aarch64", "darwin-x86_64", "windows-x86_64"] as const)(
-  "finds the newest stable %s installer across pages",
-  async (target) => {
-    const fetcher = vi
-      .fn()
-      .mockResolvedValueOnce(
-        new Response(
-          JSON.stringify([release("0.9.0"), release("1.0.0", true), { tag_name: "v3.0.0" }]),
-          { headers: { Link: '<https://api.github.com/next>; rel="next"' } },
-        ),
-      )
-      .mockResolvedValueOnce(new Response(JSON.stringify([release("0.10.0"), release("0.8.0")])));
-    vi.stubGlobal("fetch", fetcher);
-    const url = await latestDesktopDownload(target);
-    expect(url).toContain("/desktop-v0.10.0/" + target + "-Loop_0.10.0_");
-    expect(fetcher.mock.calls[1]?.[0]).toContain("page=2");
-    expect(fetcher.mock.calls[0]?.[1].cache).toBe("no-store");
-  },
-);
-
-test("refreshes the release lookup on every download", async () => {
-  const fetcher = vi
-    .fn()
-    .mockResolvedValueOnce(new Response(JSON.stringify([release("0.9.0")])))
-    .mockResolvedValueOnce(new Response(JSON.stringify([release("0.9.1")])));
-  vi.stubGlobal("fetch", fetcher);
-  expect(await latestDesktopDownload("darwin-aarch64")).toContain("desktop-v0.9.0/");
-  expect(await latestDesktopDownload("darwin-aarch64")).toContain("desktop-v0.9.1/");
-});
-
-test("rejects unavailable assets, drafts, and unexpected download hosts", async () => {
-  const invalid = release("0.9.1");
-  invalid.assets.forEach((asset) => {
-    asset.browser_download_url = "https://example.com/installer";
-  });
+test("selects the newest valid installer per source across release pages", async () => {
   vi.stubGlobal(
     "fetch",
-    vi
-      .fn()
-      .mockResolvedValue(
-        new Response(JSON.stringify([invalid, { ...release("0.9.0"), draft: true }])),
-      ),
+    vi.fn(async (url: string) => {
+      if (url.startsWith("https://gitee.com")) return Response.json([release("gitee", "0.11.0")]);
+      if (new URL(url).searchParams.get("page") === "2")
+        return Response.json([release("github", "1.2.0")]);
+      const wrongHost = release("github", "2.0.0");
+      wrongHost.assets[0].browser_download_url = "https://example.com/installer";
+      return Response.json(
+        [
+          release("github", "1.10.0", "new"),
+          { ...release("github", "3.0.0"), draft: true },
+          wrongHost,
+          release("github", "1.0.0"),
+        ],
+        { headers: { Link: '<https://api.github.com/next>; rel="next"' } },
+      );
+    }),
   );
-  await expect(latestDesktopDownload("darwin-aarch64")).rejects.toThrow("unavailable");
+
+  const { github, gitee } = await resolveDesktopDownloads();
+  expect(github["darwin-aarch64"]).toEqual({
+    version: "1.2.0",
+    url: release("github", "1.2.0").assets[0].browser_download_url,
+  });
+  expect(gitee["darwin-aarch64"]?.version).toBe("0.11.0");
+  expect(gitee["darwin-x86_64"]).toBeUndefined();
 });
 
-test("reports API failures", async () => {
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 403 })));
-  await expect(latestDesktopDownload("windows-x86_64")).rejects.toThrow("lookup failed");
+test("keeps Gitee usable when the GitHub lookup fails", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) =>
+      url.startsWith("https://gitee.com")
+        ? Response.json([release("gitee", "0.11.0")])
+        : new Response(null, { status: 503 }),
+    ),
+  );
+  const downloads = await resolveDesktopDownloads();
+  expect(downloads.github).toEqual({});
+  expect(downloads.gitee["darwin-aarch64"]?.url).toContain("gitee.com");
 });

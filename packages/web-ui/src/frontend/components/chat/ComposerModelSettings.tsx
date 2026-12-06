@@ -73,10 +73,12 @@ export const ComposerModelSettings = ({
         <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">
           <path
             className="composer-model-compact-icon"
-            d="M6 6h12v12H6zM9 3v3m6-3v3M9 18v3m6-3v3M3 9h3m-3 6h3m12-6h3m-3 6h3"
+            d="m12 3 9 5-9 5-9-5 9-5ZM3 12l9 5 9-5M3 16l9 5 9-5"
             fill="none"
             stroke="currentColor"
             strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
           />
           <path
             className="composer-model-chevron"

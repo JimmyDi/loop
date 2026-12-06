@@ -62,8 +62,11 @@ jobs:
           set -euo pipefail
           work=$(mktemp -d "$RUNNER_TEMP/gitee-installers.XXXXXX")
           trap 'rm -rf "$work"' EXIT
+          echo "Checking GitHub release $DESKTOP_TAG"
           gh release view "$DESKTOP_TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease \
             | jq -e '.isDraft == false and .isPrerelease == false' >/dev/null
+          echo "Downloading the published installers and checksums from GitHub"
           gh release download "$DESKTOP_TAG" --repo "$GITHUB_REPOSITORY" --dir "$work" \
             --pattern '*.dmg' --pattern '*-setup.exe' --pattern SHA256SUMS
+          echo "GitHub downloads finished. Starting Gitee backfill."
           node scripts/sync-gitee-desktop.ts "$DESKTOP_TAG" "$DESKTOP_COMMIT" "$work"

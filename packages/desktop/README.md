@@ -167,6 +167,8 @@ The Desktop publish job uploads its staged DMG and EXE installers and SHA256SUMS
 
 Gitee uploads allow up to 30 minutes per attempt. After a timeout or transient service failure, the mirror checks whether Gitee saved the attachment and retries once if it is still missing.
 
+During an upload, Actions logs the file size, the bytes read by the HTTP client every 15 seconds, and the time until Gitee returns an HTTP status. The byte count shows client-side progress. Gitee confirms the upload by returning a successful response or listing the attachment afterward.
+
 Run Sync to Gitee from Actions with a desktop_tag such as desktop-v0.11.0 to backfill an existing desktop release or retry a partial upload. That workflow downloads the published installers from GitHub Releases. Use it if a new build of an existing tag produces different bytes. Existing attachment names are preserved on retry. Leave desktop_tag empty to sync main only.
 
 ## Verification

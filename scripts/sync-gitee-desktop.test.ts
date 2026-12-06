@@ -84,11 +84,41 @@ test("creates a missing release at the published commit and uploads installers b
   expect(uploadedFiles()).toEqual([...installers, "SHA256SUMS"]);
 });
 
-test("resumes a partial mirror and reports an upload failure", async () => {
-  fetchMock.mockResolvedValueOnce(Response.json({ ...release, assets: [{ name: installers[0] }] }));
-  fetchMock.mockResolvedValueOnce(new Response(null, { status: 503 }));
+test("resumes a partial mirror and reports an exhausted retry", async () => {
+  const partial = { ...release, assets: [{ name: installers[0] }] };
+  fetchMock.mockResolvedValueOnce(Response.json(partial));
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 503 }));
+    fetchMock.mockResolvedValueOnce(Response.json(partial));
+  }
 
-  await expect(mirror()).rejects.toThrow("Gitee upload of " + installers[1] + " returned HTTP 503");
+  await expect(mirror()).rejects.toThrow(
+    "Gitee upload of " + installers[1] + " returned HTTP 503 after 2 attempts",
+  );
+  expect(uploadedFiles()).toEqual([installers[1], installers[1]]);
+});
+
+test("continues without reuploading an attachment Gitee saved before the request timed out", async () => {
+  fetchMock.mockResolvedValueOnce(Response.json({ ...release, assets: [{ name: installers[0] }] }));
+  fetchMock.mockRejectedValueOnce(new DOMException("Request timed out", "TimeoutError"));
+  fetchMock.mockResolvedValueOnce(
+    Response.json({
+      ...release,
+      assets: [...installers.slice(0, 2)].map((name) => ({ name })),
+    }),
+  );
+  fetchMock.mockImplementation(async () => new Response(null, { status: 201 }));
+
+  await mirror();
+
+  expect(uploadedFiles()).toEqual([installers[1], installers[2], "SHA256SUMS"]);
+});
+
+test("reports a rejected attachment without retrying it", async () => {
+  fetchMock.mockResolvedValueOnce(Response.json({ ...release, assets: [{ name: installers[0] }] }));
+  fetchMock.mockResolvedValueOnce(new Response(null, { status: 413 }));
+
+  await expect(mirror()).rejects.toThrow("Gitee upload of " + installers[1] + " returned HTTP 413");
   expect(uploadedFiles()).toEqual([installers[1]]);
 });
 

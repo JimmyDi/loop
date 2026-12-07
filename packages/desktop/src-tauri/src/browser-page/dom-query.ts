@@ -1,4 +1,30 @@
-({ origin, address, query }) => {
+type Query = {
+  selector?: string;
+  scope?: string;
+  limit?: number;
+  text?: boolean;
+  rect?: boolean;
+  styles?: string[];
+  fields?: string[];
+  since?: string;
+};
+
+type QueryBaseline = {
+  queryId: string;
+  root: Element | null;
+  nodes: Element[];
+  serialized: string[];
+};
+
+const queryPage = ({
+  origin,
+  address,
+  query,
+}: {
+  origin: string;
+  address: string;
+  query?: Query | null;
+}) => {
   if (location.origin !== origin) return { error: "Browser page changed" };
   if (location.href !== address) return { ok: true, value: { waitingFor: "same-site navigation" } };
   if (!document.body || document.readyState === "loading") {
@@ -6,7 +32,8 @@
   }
 
   const { selector, scope, limit = 32, text, rect, styles = [], fields, since } = query ?? {};
-  const validSelector = (value) => typeof value === "string" && value.trim() && value.length <= 512;
+  const validSelector = (value: unknown): value is string =>
+    typeof value === "string" && value.trim().length > 0 && value.length <= 512;
   if (!validSelector(selector) || (scope !== undefined && !validSelector(scope))) {
     return { error: "Invalid DOM query selector" };
   }
@@ -51,12 +78,12 @@
     root = scope === undefined ? document.body : document.body.querySelector(scope);
     candidates = root?.querySelectorAll(selector) ?? [];
   } catch (error) {
-    if (error?.name !== "SyntaxError") throw error;
+    if ((error as { name?: string } | null)?.name !== "SyntaxError") throw error;
     return { error: "Invalid DOM query selector" };
   }
 
   const elements = [];
-  const nodes = [];
+  const nodes: Element[] = [];
   const serialized = [];
   let truncated = false;
   let remaining = 32_000;
@@ -86,7 +113,9 @@
             .slice(0, 16)
             .map((name) => name.slice(0, 96)),
         }),
-      ...(projection.has("text") && { text: (element.innerText ?? "").trim().slice(0, 160) }),
+      ...(projection.has("text") && {
+        text: ((element as HTMLElement).innerText ?? "").trim().slice(0, 160),
+      }),
       ...(projection.has("rect") && {
         rect: { x: bounds.x, y: bounds.y, width: bounds.width, height: bounds.height },
       }),
@@ -108,10 +137,13 @@
   }
 
   const baselineKey = "__loopBrowserDomQueryBaselines";
-  if (document[baselineKey]?.address !== address) {
-    document[baselineKey] = { address, queries: new Map() };
+  const state = document as Document & {
+    __loopBrowserDomQueryBaselines?: { address: string; queries: Map<string, QueryBaseline> };
+  };
+  if (state[baselineKey]?.address !== address) {
+    state[baselineKey] = { address, queries: new Map() };
   }
-  const { queries } = document[baselineKey];
+  const { queries } = state[baselineKey];
   const signature = JSON.stringify([selector, scope, limit, [...projection].sort(), properties]);
   const previous = queries.get(signature);
   queries.delete(signature);
@@ -122,7 +154,7 @@
     byte.toString(16).padStart(2, "0"),
   ).join("");
   queries.set(signature, { queryId, root, nodes, serialized });
-  if (queries.size > 4) queries.delete(queries.keys().next().value);
+  if (queries.size > 4) queries.delete(queries.keys().next().value!);
   const full = { queryId, elements, truncated };
   if (
     !since ||
@@ -144,3 +176,5 @@
     value: JSON.stringify(delta).length < JSON.stringify(full).length ? delta : full,
   };
 };
+
+export default queryPage;

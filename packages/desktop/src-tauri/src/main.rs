@@ -9,6 +9,7 @@ mod browser_hover;
 mod browser_screenshot;
 #[cfg(target_os = "macos")]
 mod browser_screenshot_color;
+mod browser_targets;
 mod browser_use;
 mod updater;
 #[cfg(target_os = "macos")]
@@ -34,14 +35,14 @@ fn main() {
     #[cfg(target_os = "macos")]
     let builder = builder.on_web_content_process_terminate(|view| {
         if view.label().starts_with("browser-") {
-            view.state::<browser_use::BrowserTargets>().terminated(view.label());
+            view.state::<browser_targets::BrowserTargets>().terminated(view.label());
         }
     });
     builder
         .plugin(tauri_plugin_window_state::Builder::default().build())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(browser::BrowserTitles::default())
-        .manage(browser_use::BrowserTargets::default())
+        .manage(browser_targets::BrowserTargets::default())
         .invoke_handler(tauri::generate_handler![browser::browser_tab])
         .setup(move |app| {
             let data = if smoke {

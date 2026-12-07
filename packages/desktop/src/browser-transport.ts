@@ -6,31 +6,32 @@ export const createBrowserTransport = (send: (message: object) => void | Promise
     signal.throwIfAborted();
     const id = crypto.randomUUID();
     return new Promise((resolve, reject) => {
-      const finish = (error?: unknown, value?: unknown) => {
+      const finish = (settle: () => void) => {
         if (!pending.delete(id)) return;
         clearTimeout(timer);
         signal.removeEventListener("abort", cancel);
-        if (error !== undefined) reject(error);
-        else resolve(value);
+        settle();
       };
-      const cancel = () => finish(signal.reason);
+      const fail = (error: unknown) =>
+        finish(() => reject(error ?? new Error("Desktop browser request could not be sent")));
+      const cancel = () => fail(signal.reason);
       const timer = setTimeout(
-        () => finish(new Error("Desktop browser did not respond")),
+        () => fail(new Error("Desktop browser did not respond")),
         Math.min(request.timeoutMs ?? 8000, 8000),
       );
       signal.addEventListener("abort", cancel, { once: true });
       pending.set(id, (reply) => {
-        if (reply.ok === true) finish(undefined, reply.value);
+        if (reply.ok === true) finish(() => resolve(reply.value));
         else
-          finish(
+          fail(
             new Error(typeof reply.error === "string" ? reply.error : "Browser operation failed"),
           );
       });
       try {
         const sent = send({ event: "browser_use", browserRequestId: id, request });
-        void sent?.catch((error) => finish(error));
+        void sent?.catch(fail);
       } catch (error) {
-        finish(error);
+        fail(error);
       }
     });
   };

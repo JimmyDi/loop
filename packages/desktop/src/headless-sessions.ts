@@ -4,6 +4,7 @@ import type { BrowserContext } from "playwright-core";
 
 import type { ChromiumInstance } from "./chromium-guard";
 import { watchBrowserMemory } from "./browser-memory-pressure";
+import { createHeadlessChromium } from "./headless-chromium";
 import { browserProfileFile, readBrowserFile, writeBrowserFile } from "./browser-storage";
 import { HeadlessPages, website } from "./headless-page";
 
@@ -43,11 +44,24 @@ export const createHeadlessSessions = (
   canReclaim: (id: string) => boolean,
   pressured: () => Promise<boolean>,
 ) => {
-  let browser: Promise<ChromiumInstance> | undefined;
-  let stopping: Promise<void> | undefined;
   const entries = new Map<string, Entry>();
   const protectedOrigins = new Set<string>();
   const allowed = (address: URL) => !protectedOrigins.has(address.origin);
+
+  const chromium = createHeadlessChromium(launch, (instance) => {
+    for (const entry of entries.values()) {
+      if (entry.pages?.context.browser() !== instance || entry.closing) continue;
+      entry.cancel.abort(new Error("Headless Chromium disconnected"));
+      entry.state = {
+        ...entry.state,
+        status: "error",
+        error: "disconnected",
+        closesAt: undefined,
+      };
+      if (entry.timer) clearTimeout(entry.timer);
+      entry.timer = undefined;
+    }
+  });
 
   const stopWhenIdle = async () => {
     if (
@@ -56,49 +70,7 @@ export const createHeadlessSessions = (
       )
     )
       return;
-    const current = browser;
-    if (!current) return stopping;
-    browser = undefined;
-    const stop = current.then(
-      (instance) => instance.close(),
-      () => {},
-    );
-    stopping = stop;
-    try {
-      await stop;
-    } finally {
-      if (stopping === stop) stopping = undefined;
-    }
-  };
-
-  const getBrowser = (reason: string) => {
-    if (!browser) {
-      const starting = Promise.resolve(stopping).then(() => launch(reason));
-      browser = starting;
-      void starting.then(
-        ({ browser: instance }) => {
-          instance.once("disconnected", () => {
-            if (browser === starting) browser = undefined;
-            for (const entry of entries.values()) {
-              if (entry.pages?.context.browser() !== instance || entry.closing) continue;
-              entry.cancel.abort(new Error("Headless Chromium disconnected"));
-              entry.state = {
-                ...entry.state,
-                status: "error",
-                error: "disconnected",
-                closesAt: undefined,
-              };
-              if (entry.timer) clearTimeout(entry.timer);
-              entry.timer = undefined;
-            }
-          });
-        },
-        () => {
-          if (browser === starting) browser = undefined;
-        },
-      );
-    }
-    return browser;
+    await chromium.stop();
   };
 
   const stopTimer = (entry: Entry) => {
@@ -132,7 +104,7 @@ export const createHeadlessSessions = (
               try {
                 await withinCleanup(pages.context.close());
               } catch (error) {
-                const instance = await browser?.catch(() => undefined);
+                const instance = await chromium.current()?.catch(() => undefined);
                 if (instance && instance.browser === pages.context.browser())
                   await instance.close();
                 throw error;
@@ -188,7 +160,7 @@ export const createHeadlessSessions = (
           | Awaited<ReturnType<BrowserContext["storageState"]>>
           | undefined;
         entry.cancel.signal.throwIfAborted();
-        const { browser: instance } = await getBrowser(entry.state.reason ?? "headless");
+        const { browser: instance } = await chromium.start(entry.state.reason ?? "headless");
         entry.cancel.signal.throwIfAborted();
         const context = await instance.newContext({
           acceptDownloads: false,
@@ -224,11 +196,7 @@ export const createHeadlessSessions = (
   return {
     entries,
     allowed,
-    touch: () =>
-      void browser?.then(
-        (instance) => instance.touch?.(),
-        () => {},
-      ),
+    touch: chromium.touch,
     stopTimer,
     startTimer,
     startPages,

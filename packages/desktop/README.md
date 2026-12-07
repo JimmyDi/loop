@@ -28,7 +28,7 @@ The desktop:dev command runs the backend source with the same Node installation 
 
 Frontend and application-backend edits keep the native window open. Restart desktop:dev after editing the desktop development launcher, supervisor or gateway. Tauri watches the native Rust project. When a native restart disconnects the development supervisor, the backend worker finishes shutting down and pending IPC sends fail cleanly. Resource builds write Cargo version files only when the version changes.
 
-In desktop:dev, each browser operation reads the latest [page script](src-tauri/src/browser_use.js) from disk. Changes take effect on the next operation in the open window. Tauri ignores this script and TypeScript test files for native restarts. Packaged apps embed the script at build time.
+The [browser page scripts](src-tauri/src/browser-page/) are written in TypeScript. Vite bundles them into self-contained JavaScript for WebView and Chromium. During desktop development, saving a page script rebuilds its browser bundle without restarting Tauri, and the next browser operation reads the updated bundle. Packaged apps embed the WebView bundles and ship the same bundles for Chromium. Run pnpm desktop:build before running Cargo directly.
 
 On macOS, the development build runs as the `Loop` executable so the Dock shows `Loop` on hover. Tauri uses `mainBinaryName` when packaging the release executable.
 
@@ -184,7 +184,7 @@ Keep signing material outside the repository. Preserve the update signing key ac
 
 The npm distribution check accepts the shared browser interface chunk and checks the JavaScript for native client and updater references. It rejects desktop-only files and installer formats.
 
-Run pnpm typecheck, pnpm check, and pnpm exec vitest run packages/desktop packages/web-ui/src/backend/server-maintenance.test.ts. After pnpm desktop:build, run pnpm exec tsx packages/desktop/scripts/smoke.ts.
+Run pnpm typecheck, pnpm check, and pnpm exec vitest run packages/desktop packages/web-ui/src/backend/server-maintenance.test.ts. After pnpm desktop:build, run pnpm exec tsx packages/desktop/scripts/smoke.ts. Set LOOP_TEST_CHROMIUM=1 when running Vitest with Chrome or Edge installed to include the real browser tests.
 
 Run cargo test --locked from src-tauri after building resources. The native test launches the packaged backend and exercises maintenance and shutdown. Native installer execution and signed upgrades need each target operating system and valid signing configuration. Installation failures are reported after restarting the existing app when the platform installer permits recovery.
 

@@ -3,6 +3,7 @@ import { once } from "node:events";
 import { loadEnvFile } from "node:process";
 import { resolve } from "node:path";
 
+import { watchBrowserPageScripts } from "./browser-page-watch";
 import { ensureDesktopIcons } from "./desktop-icons";
 
 try {
@@ -20,22 +21,29 @@ execFileSync(process.execPath, [pnpm, "--filter", "@loop/web-ui", "build:fronten
   stdio: "inherit",
 });
 
-const child = spawn(
-  process.execPath,
-  [
-    pnpm,
-    "tauri",
-    "dev",
-    "--no-dev-server",
-    "--config",
-    JSON.stringify({
-      bundle: { resources: [] },
-    }),
-  ],
-  {
-    stdio: "inherit",
-    cwd: desktop,
-    env: { ...process.env, LOOP_DESKTOP_DEV_NODE: process.execPath },
-  },
+const closeBrowserWatcher = await watchBrowserPageScripts(
+  resolve(desktop, ".tools/browser-scripts"),
 );
-process.exitCode = (await once(child, "exit"))[0] ?? 1;
+try {
+  const child = spawn(
+    process.execPath,
+    [
+      pnpm,
+      "tauri",
+      "dev",
+      "--no-dev-server",
+      "--config",
+      JSON.stringify({
+        bundle: { resources: [] },
+      }),
+    ],
+    {
+      stdio: "inherit",
+      cwd: desktop,
+      env: { ...process.env, LOOP_DESKTOP_DEV_NODE: process.execPath },
+    },
+  );
+  process.exitCode = (await once(child, "exit"))[0] ?? 1;
+} finally {
+  await closeBrowserWatcher();
+}

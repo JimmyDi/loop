@@ -1,4 +1,4 @@
-use crate::browser_use::BrowserTargets;
+use crate::browser_targets::BrowserTargets;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 

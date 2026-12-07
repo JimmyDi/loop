@@ -1,10 +1,9 @@
-import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import { expect, test, vi } from "vitest";
 
-const source = readFileSync(new URL("./browser_dom_query.js", import.meta.url), "utf8")
-  .trimEnd()
-  .replace(/;$/, "");
+import { buildBrowserPageSource } from "../../scripts/browser-page-build";
+
+const source = await buildBrowserPageSource("dom-query");
 
 test("reads 200 textless grid cells and optional styles in DOM order", () => {
   const address = "https://example.com/";

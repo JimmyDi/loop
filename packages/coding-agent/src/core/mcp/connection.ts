@@ -12,7 +12,7 @@ import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
 import type { AgentTool } from "@loop/agent";
 
-import { McpConnectionError, mcpFailureCode } from "./connection-errors";
+import { McpConnectionError, mcpFailureCode, McpToolResultError } from "./connection-errors";
 import { readMcpToolCatalog } from "./tool-catalog";
 import { DEFAULT_MCP_TOOL_TIMEOUT_SECONDS } from "./types";
 import type { McpFailureCode, McpServerConfig } from "./types";
@@ -116,7 +116,8 @@ export const connectMcp: McpConnector = async (
             maxTotalTimeout: toolTimeoutMs,
           }),
         );
-        if (result.isError) throw new Error("MCP tool reported an error");
+        if (result.isError)
+          throw McpToolResultError.fromStructuredContent(result.structuredContent);
         const content = result.content.map((content) => {
           if (content.type === "text") return { type: "text" as const, text: content.text };
           if (content.type === "image")

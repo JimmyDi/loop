@@ -132,6 +132,47 @@ test("skill-only user messages retain a bubble and copy action", () => {
   expect(message.content).toBe("");
 });
 
+test("leading skill invocations appear once when the corresponding skill labels are present", () => {
+  const content = [
+    "$review $publish-video",
+    "",
+    "## Request",
+    "",
+    "Keep the literal $review here.",
+  ].join("\n");
+  const html = renderToStaticMarkup(
+    <UserMessage
+      message={{ role: "user", content, timestamp: 0 }}
+      skills={[
+        { id: "review", name: "review" },
+        { id: "publish", name: "publish-video" },
+      ]}
+    />,
+  );
+  browser.document.body.innerHTML = html;
+  const labels = browser.document.querySelectorAll(".user-message-skill");
+  expect([...labels].map((label) => label.textContent)).toEqual(["review", "publish-video"]);
+  expect(browser.document.querySelector(".markdown-text")?.textContent).not.toContain(
+    "$publish-video",
+  );
+  expect(html).toContain("<h2>Request</h2>");
+  expect(html).toContain("Keep the literal $review here.");
+});
+
+test.each([
+  ["$review", []],
+  ["$review $unresolved", [{ id: "review", name: "review" }]],
+  ["    $review", [{ id: "review", name: "review" }]],
+])(
+  "preserves prompt text when the labels do not replace the whole invocation line (%s)",
+  (content, skills) => {
+    const html = renderToStaticMarkup(
+      <UserMessage message={{ role: "user", content, timestamp: 0 }} skills={skills} />,
+    );
+    expect(html).toContain("$review");
+  },
+);
+
 test("form submissions display only the message text", () => {
   const form = {
     name: "preferences",

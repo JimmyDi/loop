@@ -3,6 +3,7 @@
   origin,
   address,
   reference,
+  point: visualPoint,
   value,
   files,
   deltaY,
@@ -14,6 +15,7 @@
   code: physicalCode,
   modifiers,
   holdMs,
+  caret,
   expected,
 }) => {
   const failure = (error) => ({ error });
@@ -45,7 +47,7 @@
     setTimeout(() => history[operation](), 0);
     return success({ requested: operation });
   }
-  if (operation === "scroll") {
+  if (operation === "scroll" && !reference) {
     if (!Number.isInteger(deltaY) || Math.abs(deltaY) > 4000)
       return failure("Invalid scroll distance");
     const before = window.scrollY;
@@ -59,12 +61,80 @@
     return rect.width > 0 && rect.height > 0 && getComputedStyle(el).visibility === "visible";
   };
   const editableHost = (el) => el.isContentEditable && !el.parentElement?.isContentEditable;
+  // Recover a collapsed caret at the boundary of a non-editable region in the same editor.
+  const prepareInsertion = (editor) => {
+    if (!editableHost(editor)) return true;
+    const selection = editor.ownerDocument.getSelection();
+    if (!selection?.rangeCount) return false;
+    const elementAt = (node) => (node?.nodeType === 1 ? node : node?.parentElement);
+    const anchor = elementAt(selection.anchorNode);
+    const focus = elementAt(selection.focusNode);
+    if (!anchor || !focus || !editor.contains(anchor) || !editor.contains(focus)) return false;
+    const blockedBoundary = (element) => {
+      let boundary;
+      for (let current = element; current !== editor; current = current.parentElement) {
+        if (!current.isContentEditable) boundary = current;
+      }
+      return boundary;
+    };
+    const boundary = blockedBoundary(anchor);
+    if (!boundary && !blockedBoundary(focus)) return true;
+    if (!selection.isCollapsed || !boundary) return false;
+    const parent = boundary.parentElement;
+    const offset = Array.prototype.indexOf.call(parent.childNodes, boundary);
+    if (offset < 0) return false;
+    selection.collapse(parent, offset + 1);
+    return selection.anchorNode === parent && selection.anchorOffset === offset + 1;
+  };
+  const positionCaret = (editor) => {
+    if (caret == null) return true;
+    if (!describe(editor).fillable || !["start", "end"].includes(caret)) return false;
+    if (editableHost(editor)) {
+      const selection = editor.ownerDocument.getSelection();
+      if (!selection) return false;
+      const offset = caret === "end" ? editor.childNodes.length : 0;
+      selection.collapse(editor, offset);
+      return selection.anchorNode === editor && selection.anchorOffset === offset;
+    }
+    if (typeof editor.selectionStart !== "number") return false;
+    const offset = caret === "end" ? editor.value.length : 0;
+    editor.setSelectionRange(offset, offset);
+    return editor.selectionStart === offset && editor.selectionEnd === offset;
+  };
   const controlSelector =
     'a[href], button, input, textarea, select, [contenteditable], [role="button"], [role="link"], [role="tab"], [role="menuitem"], [role="option"], [onclick], [tabindex]:not([tabindex="-1"])';
   const blocked = (el) =>
     el.matches('input[type="password"], :disabled, [aria-disabled="true"]') ||
     Boolean(el.closest?.('[inert], [aria-disabled="true"]'));
   const isFileInput = (el) => el.tagName === "INPUT" && el.type === "file";
+  if (operation === "clickAt") {
+    const width = window.innerWidth;
+    const height = window.innerHeight;
+    const { x: relativeX, y: relativeY } = visualPoint ?? {};
+    if (!(relativeX >= 0 && relativeX < 1 && relativeY >= 0 && relativeY < 1))
+      return failure("Invalid browser screenshot coordinates");
+    const x = width * relativeX;
+    const y = height * relativeY;
+    let hit = document.elementFromPoint(x, y);
+    for (let depth = 0; hit?.shadowRoot && depth < 8; depth++) {
+      const inner = hit.shadowRoot.elementFromPoint(x, y);
+      if (!inner || inner === hit) break;
+      hit = inner;
+    }
+    if (!hit || blocked(hit) || hit.matches('iframe, frame, input[type="file"]'))
+      return failure("The screenshot point does not target an available page control");
+    const anchor = hit.closest("a[href]");
+    if (anchor && !["http:", "https:"].includes(new URL(anchor.href, location.href).protocol))
+      return failure("Unsupported link destination");
+    delete document[key];
+    delete document[baselineKey];
+    return success({ x, y, width, height });
+  }
+  const sameFileInput = (actual, approved) =>
+    Boolean(actual) === Boolean(approved) &&
+    actual?.accept === approved?.accept &&
+    actual?.multiple === approved?.multiple &&
+    actual?.directory === approved?.directory;
   const fileInputs = (root) => {
     const inputs = [];
     const roots = [root];
@@ -80,6 +150,11 @@
   const pointerControl = (el) =>
     getComputedStyle(el).cursor === "pointer" &&
     (!el.parentElement || getComputedStyle(el.parentElement).cursor !== "pointer");
+  const selectorControl = (el) =>
+    typeof el.click === "function" &&
+    !isFileInput(el) &&
+    !isFileInput(el.closest("label")?.control ?? el) &&
+    !el.parentElement?.closest("a[href]");
   const findDropLabels = (doc, text) => {
     const matches = new Set();
     if (!text || !doc.createTreeWalker) return matches;
@@ -220,9 +295,11 @@
     const matches = [];
     const role = locator?.role?.toLowerCase();
     const text = locator?.text?.toLowerCase();
+    const selector = operation === "find" ? locator?.selector : undefined;
     const collect = (candidates, chain, interaction) => {
       for (const el of candidates) {
         if (matches.length >= 60) break;
+        if (selector && !selectorControl(el)) continue;
         if (blocked(el) || (!visible(el) && !(isFileInput(el) && role === "file"))) continue;
         const info =
           interaction === "dropzone" ? { ...describe(el), role: "dropzone" } : describe(el);
@@ -233,10 +310,25 @@
           !info.hint?.toLowerCase().includes(text)
         )
           continue;
-        matches.push({ el, info: interaction ? { ...info, interaction } : info, chain });
+        matches.push({
+          el,
+          info: { ...info, ...(interaction && { interaction }), ...(selector && { selector }) },
+          chain,
+        });
       }
     };
-    for (const { doc, chain } of frames) {
+    if (selector !== undefined) {
+      if (typeof selector !== "string" || !selector.trim() || selector.length > 256 || role || text)
+        return failure("Provide a CSS selector on its own");
+      let candidates;
+      try {
+        candidates = document.body.querySelectorAll(selector);
+      } catch {
+        return failure("Invalid CSS selector");
+      }
+      collect(candidates, []);
+    }
+    for (const { doc, chain } of selector ? [] : frames) {
       if (matches.length >= 60) break;
       if (chain.length < 4) {
         for (const frame of doc.querySelectorAll("iframe")) {
@@ -283,7 +375,7 @@
     const controls = matches.map((entry, index) => {
       const {
         el,
-        info: { role, name, fillable, hint, expanded, interaction, file },
+        info: { role, name, fillable, hint, expanded, interaction, file, selector },
         chain,
       } = entry;
       const prior = priorEntries.get(el);
@@ -301,8 +393,9 @@
         ...(file && { file }),
         ...(hint && { hint }),
         ...(interaction && { interaction }),
+        ...(selector && { selector }),
         ...(expanded !== undefined && { expanded }),
-        ...(fillable && describeForm(el) && { submittable: true }),
+        ...(!selector && fillable && describeForm(el) && { submittable: true }),
         ...(chain.length && { frameDepth: chain.length }),
       };
     });
@@ -343,7 +436,7 @@
       ...(Object.keys(changes).length ? changes : { unchanged: true }),
     });
   }
-  const press = (target) => {
+  const press = (target, edit = false) => {
     const duration = holdMs ?? 0;
     if (!Number.isInteger(duration) || duration < 0 || duration > 2000)
       return failure("Invalid key hold duration");
@@ -449,7 +542,7 @@
         modifiers.some((modifier) => !modifierKeys.includes(modifier)))
     )
       return failure("Invalid key modifiers");
-    const location = code.startsWith("Numpad")
+    const keyLocation = code.startsWith("Numpad")
       ? 3
       : modifierKeys.some((name) => code === name + "Right")
         ? 2
@@ -477,7 +570,7 @@
         new realm.KeyboardEvent(type, {
           key,
           code,
-          location,
+          location: keyLocation,
           keyCode,
           charCode,
           which: charCode || keyCode,
@@ -491,15 +584,47 @@
         }),
       );
     };
+    const printable = [...key].length === 1;
+    const owner = target.ownerDocument;
+    const ownerAddress = owner.URL;
+    const stillFocused = () =>
+      location.href === address &&
+      owner.URL === ownerAddress &&
+      target.ownerDocument === owner &&
+      target.isConnected &&
+      owner.activeElement === target &&
+      visible(target) &&
+      !blocked(target) &&
+      describe(target).fillable;
+    const canEdit = edit && !modifiers?.some((value) => value !== "Shift");
+    const wantsEdit = canEdit && (printable || key === "Backspace");
+    if (wantsEdit && printable && (!stillFocused() || !prepareInsertion(target)))
+      return failure("No editable caret in this control. Find it again before typing.");
     const down = dispatch("keydown", target);
-    if (down && target.isConnected && (key === "Enter" || [...key].length === 1))
-      dispatch("keypress", target);
-    const release = () => dispatch("keyup", target.isConnected ? target : target.ownerDocument);
+    const accepted = !down
+      ? false
+      : target.isConnected && (key === "Enter" || printable)
+        ? dispatch("keypress", target)
+        : true;
+    const changedFocus = wantsEdit && accepted && !stillFocused();
+    let editStatus;
+    if (wantsEdit && !changedFocus) {
+      if (!accepted) editStatus = "cancelled_by_page";
+      else {
+        const applied = printable
+          ? owner.execCommand("insertText", false, key)
+          : owner.execCommand("delete");
+        if (!applied) editStatus = "not_applied";
+      }
+    }
+    const release = () => dispatch("keyup", target.isConnected ? target : owner);
     if (duration) realm.setTimeout(release, duration);
     else release();
-    return success({ performed: "press" });
+    if (changedFocus) return failure("Editor changed during the key press. Find it again.");
+    return success({ performed: "press", ...(editStatus && { editStatus }) });
   };
   if (operation === "press" && !reference) {
+    if (caret != null) return failure("Caret placement requires an editable control reference.");
     const active = document.activeElement;
     const target =
       active &&
@@ -535,13 +660,19 @@
   )
     return failure("Element changed. Take a new snapshot.");
   const interaction = entry.info.interaction;
+  const selector = entry.info.selector;
+  const matchesSelector = () =>
+    !selector || (selectorControl(el) && owner.body.contains(el) && el.matches(selector));
+  if (!matchesSelector()) return failure("Control changed. Find it again by CSS selector.");
   if (interaction === "pointer" && !pointerControl(el))
     return failure("Control changed. Find it again by visible text.");
-  const info = {
+  const readControl = () => ({
     ...describe(el),
     ...(interaction === "dropzone" && { role: "dropzone" }),
     ...(interaction && { interaction }),
-  };
+    ...(selector && { selector }),
+  });
+  const info = readControl();
   if (JSON.stringify(info) !== JSON.stringify(entry.info))
     return failure("Element changed. Take a new snapshot.");
   const form = info.fillable ? describeForm(el) : undefined;
@@ -553,10 +684,19 @@
     info.expanded !== expected?.expanded ||
     info.destination !== expected?.destination ||
     info.fillable !== expected?.fillable ||
-    JSON.stringify(info.file) !== JSON.stringify(expected?.file) ||
-    info.interaction !== expected?.interaction
+    !sameFileInput(info.file, expected?.file) ||
+    info.interaction !== expected?.interaction ||
+    selector !== expected?.selector
   )
     return failure("Element changed after approval. Take a new snapshot.");
+  if (
+    selector &&
+    !["click", "hover", "scroll"].includes(operation) &&
+    !(info.fillable && ["fill", "typeText", "press"].includes(operation))
+  )
+    return failure(
+      "This selector reference supports click and hover. Text input requires an editable target.",
+    );
   const consume = () => {
     const prior = document[baselineKey]?.matches.find((candidate) => candidate.ref === reference);
     if (prior) prior.consumed = true;
@@ -577,28 +717,79 @@
       return failure("Find a visible drop region by its label before dropping files");
     const realm = el.ownerDocument.defaultView;
     const ownerAddress = realm.location.href;
-    const bounds = el.getBoundingClientRect();
-    const clientX = bounds.left + bounds.width / 2;
-    const clientY = bounds.top + bounds.height / 2;
-    const hit = el.ownerDocument.elementFromPoint(clientX, clientY);
-    if (!hit || !el.contains(hit)) return failure("Drop region is covered or outside the viewport");
+    const doc = el.ownerDocument;
+    const visibleBounds = () => {
+      const bounds = el.getBoundingClientRect();
+      return {
+        left: Math.max(bounds.left, 0),
+        top: Math.max(bounds.top, 0),
+        right: Math.min(bounds.right, doc.documentElement.clientWidth),
+        bottom: Math.min(bounds.bottom, doc.documentElement.clientHeight),
+      };
+    };
+    const outsideViewport = ({ left, top, right, bottom }) => left >= right || top >= bottom;
+    const hitAt = (x, y) => {
+      const hit = doc.elementFromPoint(x, y);
+      if (!hit?.isConnected || blocked(hit)) return;
+      if (el.contains(hit)) return hit;
+      // A visual label can opt out of hit testing and let its own container receive drops.
+      let receiver = el;
+      while (receiver && getComputedStyle(receiver).pointerEvents === "none") {
+        receiver = receiver.parentElement;
+      }
+      if (hit === receiver && hit !== doc.body && hit !== doc.documentElement) return hit;
+    };
+    const findDropPoint = ({ left, top, right, bottom }) => {
+      if (outsideViewport({ left, top, right, bottom })) return;
+      // Prefer the center of the visible portion, then sample around a partial obstruction.
+      for (const y of [0.5, 0.25, 0.75]) {
+        for (const x of [0.5, 0.25, 0.75]) {
+          const clientX = left + (right - left) * x;
+          const clientY = top + (bottom - top) * y;
+          if (hitAt(clientX, clientY)) return { clientX, clientY };
+        }
+      }
+    };
+    let bounds = visibleBounds();
+    if (outsideViewport(bounds)) {
+      consume();
+      el.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+      if (
+        !el.isConnected ||
+        el.ownerDocument !== doc ||
+        location.href !== address ||
+        realm.location.href !== ownerAddress ||
+        !visible(el) ||
+        blocked(el) ||
+        JSON.stringify({ ...describe(el), role: "dropzone", interaction }) !== JSON.stringify(info)
+      )
+        return failure("Drop region changed while scrolling. Find it again before dropping files.");
+      bounds = visibleBounds();
+    }
+    const point = findDropPoint(bounds);
+    if (!point) {
+      return failure(
+        outsideViewport(bounds)
+          ? "Drop region is still outside the viewport after scrolling. Widen the browser panel or use a file input."
+          : "Drop region has no unobstructed hit target in its visible area. Check for overlays before retrying.",
+      );
+    }
     const dataTransfer = transferFiles(realm);
     const options = {
       bubbles: true,
       cancelable: true,
       composed: true,
-      clientX,
-      clientY,
+      ...point,
       dataTransfer,
     };
     consume();
     for (const type of ["dragenter", "dragover", "drop"]) {
+      const hit = hitAt(point.clientX, point.clientY);
       if (
         !el.isConnected ||
-        !hit.isConnected ||
+        !hit ||
         location.href !== address ||
-        realm.location.href !== ownerAddress ||
-        !el.contains(hit)
+        realm.location.href !== ownerAddress
       )
         return failure("Drop region changed during the operation. Check the page before retrying.");
       hit.dispatchEvent(new realm.DragEvent(type, options));
@@ -637,7 +828,7 @@
           el.isConnected &&
           location.href === address &&
           realm.location.href === ownerAddress &&
-          JSON.stringify(describe(el).file) === JSON.stringify(info.file) &&
+          sameFileInput(describe(el).file, info.file) &&
           !blocked(el)
         )
           el.click();
@@ -664,20 +855,79 @@
     return success(result);
   }
   if (info.file) return failure("Use setFiles or chooseFiles on this file input");
-  if (operation === "click") {
-    if (interaction) {
-      const rect = el.getBoundingClientRect();
-      const hit = el.ownerDocument.elementFromPoint(
-        rect.left + rect.width / 2,
-        rect.top + rect.height / 2,
-      );
-      if (!hit || !el.contains(hit))
-        return failure(
-          "Control is covered or outside the viewport. Observe it again before clicking.",
-        );
+  if (operation === "scroll") {
+    if (deltaY != null) return failure("Provide either a scroll target or a vertical delta");
+    el.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
+    consume();
+    return success({ performed: "scroll" });
+  }
+  if (operation === "hover") {
+    if (owner !== document) return failure("Hover requires a target in the top-level page");
+    const width = window.innerWidth;
+    const height = window.innerHeight;
+    const hoverPoint = () => {
+      const { left, right, top, bottom } = el.getBoundingClientRect();
+      const x0 = Math.max(0, left);
+      const x1 = Math.min(width, right);
+      const y0 = Math.max(0, top);
+      const y1 = Math.min(height, bottom);
+      if (x0 >= x1 || y0 >= y1) return;
+      const x = (x0 + x1) / 2;
+      const y = (y0 + y1) / 2;
+      const hit = owner.elementFromPoint(x, y);
+      if (hit && el.contains(hit)) return { x, y, width, height };
+    };
+    let point = hoverPoint();
+    if (!point) {
+      el.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
+      if (
+        location.href !== address ||
+        !el.isConnected ||
+        el.ownerDocument !== owner ||
+        !visible(el) ||
+        blocked(el) ||
+        !matchesSelector() ||
+        (interaction === "pointer" && !pointerControl(el)) ||
+        JSON.stringify(readControl()) !== JSON.stringify(info)
+      )
+        return failure("Control changed while scrolling. Find it again before hovering.");
+      point = hoverPoint();
     }
+    if (!point)
+      return failure("Control is covered or outside the viewport. Find it again before hovering.");
+    consume();
+    return success(point);
+  }
+  if (operation === "click") {
     if (info.destination && !["http:", "https:"].includes(new URL(info.destination).protocol))
       return failure("Unsupported link destination");
+    if (interaction || selector) {
+      const ownerAddress = owner.URL;
+      const hitTarget = () => {
+        const rect = el.getBoundingClientRect();
+        const hit = owner.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+        return hit && el.contains(hit);
+      };
+      if (!hitTarget()) {
+        el.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
+        if (
+          location.href !== address ||
+          owner.URL !== ownerAddress ||
+          el.ownerDocument !== owner ||
+          !el.isConnected ||
+          !visible(el) ||
+          blocked(el) ||
+          !matchesSelector() ||
+          (interaction === "pointer" && !pointerControl(el)) ||
+          JSON.stringify(readControl()) !== JSON.stringify(info)
+        )
+          return failure("Control changed while scrolling. Find it again before clicking.");
+        if (!hitTarget())
+          return failure(
+            "Control is covered or outside the viewport. Observe it again before clicking.",
+          );
+      }
+    }
     el.click();
   } else if (operation === "fill") {
     if (!info.fillable || typeof value !== "string" || value.length > 2000)
@@ -690,7 +940,8 @@
         doc.activeElement !== el ||
         !editableHost(el) ||
         !visible(el) ||
-        JSON.stringify(describe(el)) !== JSON.stringify(info)
+        !matchesSelector() ||
+        JSON.stringify(readControl()) !== JSON.stringify(info)
       )
         return failure("Editor changed while focusing. Take a new snapshot.");
       const selection = doc.getSelection();
@@ -727,19 +978,30 @@
       doc.activeElement !== el ||
       !visible(el) ||
       blocked(el) ||
-      JSON.stringify(describe(el)) !== JSON.stringify(info)
+      !matchesSelector() ||
+      JSON.stringify(readControl()) !== JSON.stringify(info)
     )
       return failure("Text control changed while focusing. Take a new snapshot.");
     // Let the WebView edit the control so input listeners see the actual edit.
+    if (!positionCaret(el) || !prepareInsertion(el))
+      return failure("No editable caret in this control. Find it again before typing.");
     if (!doc.execCommand("insertText", false, value))
       return failure("The browser could not insert text. Take a new snapshot.");
     return success({ performed: "typeText" });
   } else if (operation === "press") {
     el.focus();
-    if (!el.isConnected || el.ownerDocument.activeElement !== el || !visible(el) || blocked(el))
+    if (
+      !el.isConnected ||
+      el.ownerDocument.activeElement !== el ||
+      !visible(el) ||
+      blocked(el) ||
+      !matchesSelector()
+    )
       return failure("Control could not be focused. Take a new snapshot.");
+    if (caret != null && (location.href !== address || !positionCaret(el)))
+      return failure("Unable to position the caret in this control. Find it again.");
     consume();
-    return press(el);
+    return press(el, info.fillable);
   } else if (operation === "submit") {
     if (!form || form.address !== expected?.form?.address || form.method !== expected.form.method)
       return failure("Form changed. Take a new snapshot.");

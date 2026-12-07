@@ -2,11 +2,13 @@ import type { PermissionTool } from "@loop/coding-agent";
 
 import type { BrowserHost } from "./browser-host";
 import type { BrowserTransport } from "./browser-transport";
+import { tabList } from "./browser-page-schemas";
+import { visualBrowserAction } from "./browser-visual";
 
 export const prepareBrowserAction = async (
   select: BrowserHost["select"] | undefined,
   desktop: BrowserTransport,
-  request: Parameters<BrowserTransport>[0],
+  request: Parameters<BrowserHost["select"]>[0],
   outerSignal: AbortSignal,
   approval: NonNullable<Parameters<PermissionTool["execute"]>[2]>,
   planning: boolean,
@@ -32,5 +34,21 @@ export const prepareBrowserAction = async (
     signal.throwIfAborted();
     await transport({ sessionId, operation: "open", url: address }, signal);
   }
-  return { transport, signal };
+  return {
+    transport: operation === "clickAt" ? visualBrowserAction(transport) : transport,
+    signal,
+  };
+};
+
+export const findBrowserTab = async (
+  transport: BrowserTransport,
+  sessionId: string,
+  tabId: string | undefined,
+  signal: AbortSignal,
+) => {
+  if (!tabId) return;
+  const result = await transport({ sessionId, operation: "list" }, signal);
+  const tab = tabList.parse(result).tabs.find((entry) => entry.id === tabId);
+  if (!tab) throw new Error("This browser tab is no longer available in the active chat");
+  return tab;
 };

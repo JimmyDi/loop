@@ -89,7 +89,7 @@ export const ComposerInput = ({
     focusComposerEdge(input, "end");
   }, [disabled, focusRequest]);
 
-  const navigate = (event: KeyboardEvent<HTMLDivElement>, index: number) => {
+  const navigate = (event: KeyboardEvent<HTMLSpanElement>, index: number) => {
     if (
       disabled ||
       event.shiftKey ||
@@ -129,7 +129,7 @@ export const ComposerInput = ({
   };
 
   const paste = (
-    event: ClipboardEvent<HTMLDivElement>,
+    event: ClipboardEvent<HTMLSpanElement>,
     pasteText: () => void,
     update: () => void,
   ) => {
@@ -166,7 +166,6 @@ export const ComposerInput = ({
       key={key}
       text={value.slice(from, to)}
       offset={from}
-      primary={primary}
       disabled={disabled}
       placeholder={placeholder}
       empty={primary && !value && !visible.length}

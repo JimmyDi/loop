@@ -9,13 +9,25 @@ const arrowKeyText = /[\uF700-\uF703]/g;
 
 export const isArrowKeyText = (text: string): boolean => /^[\uF700-\uF703]+$/.test(text);
 
-export const atComposerEdge = (element: HTMLElement, edge: "start" | "end"): boolean => {
+export const getComposerCaret = (element: HTMLElement) => {
   const selection = element.ownerDocument.getSelection();
-  if (!selection?.isCollapsed || !element.contains(selection.anchorNode)) return false;
+  const node = selection?.anchorNode;
+  if (!selection?.isCollapsed || !node || !element.contains(node)) return;
+
+  const offset = selection.anchorOffset;
+  const length = node.nodeType === 3 ? (node as Text).length : node.childNodes.length;
+  // A draft update can shorten the editing host before WebKit updates its selection.
+  if (!Number.isInteger(offset) || offset < 0 || offset > length) return;
+  return { node, offset };
+};
+
+export const atComposerEdge = (element: HTMLElement, edge: "start" | "end"): boolean => {
+  const caret = getComposerCaret(element);
+  if (!caret) return false;
   const range = element.ownerDocument.createRange();
   range.selectNodeContents(element);
-  if (edge === "start") range.setEnd(selection.anchorNode!, selection.anchorOffset);
-  else range.setStart(selection.anchorNode!, selection.anchorOffset);
+  if (edge === "start") range.setEnd(caret.node, caret.offset);
+  else range.setStart(caret.node, caret.offset);
   return !range.toString() && !range.cloneContents().querySelector("br, div, p");
 };
 

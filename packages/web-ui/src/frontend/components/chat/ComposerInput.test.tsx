@@ -211,11 +211,11 @@ test("arrow keys cross selected skill labels and left-side edits preserve the dr
     expect(fireEvent.keyDown(right, { key: "ArrowLeft" })).toBe(false);
     const [left] = view.getAllByRole("textbox");
     expect(document.activeElement).toBe(left);
-    expect(left!.dataset.emptyPrefix).toBe("true");
+    expect(left!.dataset.emptySegment).toBe("true");
     left!.textContent = "前半句 ";
     selection.collapse(left!.firstChild!, 4);
     fireEvent.input(left!);
-    expect(left!.dataset.emptyPrefix).toBe("false");
+    expect(left!.dataset.emptySegment).toBe("false");
     expect(left!.textContent).toBe("前半句 ");
     expect(right.textContent).toBe("后半句");
     expect(draft).toBe("前半句 后半句");

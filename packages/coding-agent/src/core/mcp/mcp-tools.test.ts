@@ -1,5 +1,6 @@
 import { expect, test, vi } from "vitest";
 
+import { McpToolResultError } from "./connection-errors";
 import type { McpConnection } from "./connection";
 import { createMcpTools } from "./mcp-tools";
 import { ToolApprovals } from "../approvals/tool-approvals";
@@ -65,6 +66,25 @@ test("restricted external calls require exact approval and expire after configur
   await tool.execute({ value: "test" }, new AbortController().signal);
   expect(call).toHaveBeenCalledOnce();
   expect(call).toHaveBeenCalledWith("example", { value: "test" }, expect.any(AbortSignal));
+  for (const [error, expected] of [
+    [
+      McpToolResultError.fromStructuredContent({
+        error: {
+          code: "output_unwritable",
+          stage: "prepare",
+          message: "synthetic private diagnostic",
+        },
+      }),
+      /^MCP tool reported output_unwritable [(]prepare[)].*No retry was performed[.]$/,
+    ],
+    [new Error("synthetic private diagnostic"), /^MCP tool failed or was interrupted;/],
+  ] as const) {
+    call.mockRejectedValueOnce(error);
+    start();
+    await expect(tool.execute({ value: "test" }, new AbortController().signal)).rejects.toThrow(
+      expected,
+    );
+  }
   detach();
   service.registerHandler(() => {
     current = false;
@@ -73,7 +93,7 @@ test("restricted external calls require exact approval and expire after configur
   start();
   await expect(tool.execute({ value: "test" }, new AbortController().signal)).rejects.toThrow();
   expect(service.pending).toEqual([]);
-  expect(call).toHaveBeenCalledOnce();
+  expect(call).toHaveBeenCalledTimes(3);
   service.dispose();
 });
 

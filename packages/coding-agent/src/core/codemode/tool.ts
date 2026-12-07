@@ -21,7 +21,7 @@ export const createCodemodeTool = (
   name: "codemode",
   displayName: "Codemode",
   description:
-    'Run JavaScript in an isolated QuickJS worker to discover, call and filter tools, including MCPs. Submit {code: raw JavaScript}; top-level await and return work. No Node, filesystem, fetch, imports or timers. Helpers: await searchTools(query, {limit?, namespace?}) returns names and descriptions; await describeTool(name) returns parameters; await describeNamespace(serverId) lists tools; ALL_TOOLS lists all names/descriptions. Call await tools[name]({args}); general tools return text, MCP tools return {content: text/image blocks}. Use text(value), image(block), or return to emit only needed results. Every nested call follows existing permissions and runs sequentially. Await calls; pending calls are cancelled when the script ends. Maximum 64 calls per script. Default script deadline is 5 minutes. For long-running tools, set the first line to // @options: {"timeout_ms": 720000} or another value up to 3600000 ms. Leave enough time for the tool call and approvals. Scripts start fresh; store/load are not persisted. Failures never retry or roll back earlier effects.' +
+    'Run JavaScript in an isolated QuickJS worker to discover, call and filter tools, including MCPs. Submit {code: raw JavaScript}; top-level await and return work. No Node, filesystem, fetch, imports or timers. Helpers: await searchTools(query, {limit?, namespace?}) returns names and descriptions (limit 1–50, default 10); await describeTool(name) returns parameters; await describeNamespace(serverId) lists tools; ALL_TOOLS lists all names/descriptions. Call await tools[name]({args}); MCP tools and built-in image results return {content: text/image blocks}. Other built-in results return text. Use text(value), image(block), or return to emit only needed results. Every nested call follows existing permissions and runs sequentially. Await calls; pending calls are cancelled when the script ends. Maximum 64 calls per script. Default script deadline is 5 minutes. For long-running tools, set the first line to // @options: {"timeout_ms": 720000} or another value up to 3600000 ms. Leave enough time for the tool call and approvals. Scripts start fresh; store/load are not persisted. Failures never retry or roll back earlier effects.' +
     (scriptTools.length
       ? "\nScript-only tools: " +
         scriptTools.map((tool) => tool.name).join(", ") +
@@ -69,7 +69,7 @@ export const createCodemodeTool = (
             );
             const content = await approval.executeNested!(tool, args, nestedSignal);
             nestedSignal.throwIfAborted();
-            return mcp.has(tool.name)
+            return mcp.has(tool.name) || content.some((block) => block.type === "image")
               ? { content }
               : content
                   .filter((block) => block.type === "text")

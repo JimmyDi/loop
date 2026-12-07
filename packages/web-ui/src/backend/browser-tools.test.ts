@@ -40,6 +40,7 @@ const setup = (outcome: "allowed-once" | "rejected", select?: BrowserHost["selec
     transport,
     () => ({
       sessionId: "chat",
+      model: { input: ["text", "image"] },
       state: {
         messages: [],
         isRunning: true,
@@ -87,15 +88,285 @@ test.each(["fill", "typeText"] as const)(
   },
 );
 
+test.each(["click", "hover", "scroll"] as const)(
+  "selector find and %s retain approval and bind the target",
+  async (action) => {
+    const { transport, requestApproval, tool } = setup("allowed-once");
+    const signal = new AbortController().signal;
+    const locator = { selector: ".settings-toggle" };
+    const selectorDetail = {
+      role: "div",
+      name: "",
+      destination: null,
+      fillable: false,
+      ...locator,
+    };
+    transport.mockImplementation(async ({ operation }) => {
+      if (operation === "inspect") return target;
+      if (operation === "describe") return selectorDetail;
+      if (operation === "find") return { controls: [{ ref, ...selectorDetail }] };
+      return { performed: operation };
+    });
+    await tool.execute({ action: "find", locator }, signal);
+    expect(transport).toHaveBeenLastCalledWith(
+      expect.objectContaining({ operation: "find", locator, expected: target }),
+      expect.any(AbortSignal),
+    );
+    await tool.execute({ action, ref }, signal);
+    expect(requestApproval).toHaveBeenLastCalledWith(
+      expect.objectContaining({ action, origin: target.origin }),
+      expect.stringContaining(locator.selector),
+      signal,
+      expect.any(Object),
+    );
+    expect(transport).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        operation: action,
+        reference: ref,
+        expected: { ...target, ...selectorDetail },
+      }),
+      signal,
+    );
+    await expect(tool.execute({ action: "press", key: "Enter", ref }, signal)).rejects.toThrow(
+      "Text input requires an editable target",
+    );
+    if (action === "scroll") {
+      await expect(tool.execute({ action, ref, deltaY: 100 }, signal)).rejects.toThrow(
+        "either deltaY",
+      );
+    }
+  },
+);
+
+test.each([
+  { action: "fill", value: "Example" },
+  { action: "press", key: "#" },
+])("allows $action on a selector reference for an editable control", async (args) => {
+  const { transport, tool } = setup("allowed-once");
+  const signal = new AbortController().signal;
+  const selectorDetail = { ...detail, selector: ".editor" };
+  transport.mockImplementation(async ({ operation }) => {
+    if (operation === "inspect") return target;
+    if (operation === "describe") return selectorDetail;
+    return { performed: operation };
+  });
+  await tool.execute({ ...args, ref }, signal);
+  expect(transport).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      reference: ref,
+      operation: args.action,
+      expected: { ...target, ...selectorDetail },
+    }),
+    signal,
+  );
+});
+
+test("passes the explicit WebView requirement to the browser host for the first list", async () => {
+  const execute = vi.fn<BrowserTransport>(async () => ({ tabs: [] }));
+  const select = vi.fn<BrowserHost["select"]>(async () => ({ execute }));
+  const { tool } = setup("allowed-once", select);
+  const signal = new AbortController().signal;
+  await tool.execute({ action: "list", requireWebView: true }, signal);
+  expect(select).toHaveBeenCalledWith(
+    expect.objectContaining({ operation: "list", requireWebView: true }),
+    signal,
+  );
+  expect(execute).toHaveBeenCalledWith(
+    { sessionId: "chat", operation: "list", tabId: undefined },
+    signal,
+  );
+});
+
+test("screenshot captures only the approved page and returns an image block", async () => {
+  const { transport, requestApproval, tool } = setup("allowed-once");
+  const signal = new AbortController().signal;
+  const data = "/9j/2Q==";
+  transport.mockImplementation(async ({ operation }) =>
+    operation === "inspect" ? target : { data },
+  );
+  const content = await tool.execute({ action: "screenshot" }, signal);
+  expect(content).toEqual([
+    { type: "image", mimeType: "image/jpeg", data },
+    { type: "text", text: expect.stringContaining("screenshotId") },
+  ]);
+  expect(requestApproval).toHaveBeenCalledWith(
+    { kind: "browser-use", action: "screenshot", origin: target.origin, arguments: {} },
+    expect.any(String),
+    signal,
+    expect.any(Object),
+  );
+  expect(transport).toHaveBeenLastCalledWith(
+    expect.objectContaining({ operation: "screenshot", expected: target }),
+    signal,
+  );
+});
+
+test("clickAt rechecks the screenshot after approval and only dispatches on an unchanged page", async () => {
+  const { transport, requestApproval, tool } = setup("allowed-once");
+  const signal = new AbortController().signal;
+  const original = "/9j/2Q==";
+  let data = original;
+  transport.mockImplementation(async ({ operation }) => {
+    if (operation === "inspect") return target;
+    if (operation === "screenshot") return { data };
+    return { performed: operation };
+  });
+  const capture = await tool.execute({ action: "screenshot" }, signal);
+  const metadata = capture[1];
+  if (metadata?.type !== "text") throw new Error("Missing screenshot ID");
+  const { screenshotId } = JSON.parse(metadata.text) as { screenshotId: string };
+  const point = { screenshotId, x: 0.6, y: 0.8 };
+  data = "/9j/AA==";
+  await expect(tool.execute({ action: "clickAt", point }, signal)).rejects.toThrow(
+    "looks different",
+  );
+  expect(transport.mock.calls.some(([request]) => request.operation === "clickAt")).toBe(false);
+  data = original;
+  await expect(tool.execute({ action: "clickAt", point }, signal)).resolves.toEqual([
+    { type: "text", text: JSON.stringify({ performed: "clickAt" }) },
+  ]);
+  expect(requestApproval).toHaveBeenLastCalledWith(
+    expect.objectContaining({ action: "clickAt", arguments: { point } }),
+    expect.any(String),
+    signal,
+    expect.any(Object),
+  );
+  expect(transport).toHaveBeenLastCalledWith(
+    expect.objectContaining({ operation: "clickAt", expected: target, point }),
+    signal,
+  );
+});
+
+test("visual targeting focuses before rechecking the screenshot and blocks a mismatched pixel", async () => {
+  const { transport, tool } = setup("allowed-once");
+  const signal = new AbortController().signal;
+  const color = { rgb: [220, 24, 66], tolerance: 30, minY: 0.85 };
+  const colorPoint = { x: 0.48, y: 0.96 };
+  let pointMatches = false;
+  transport.mockImplementation(async (request) => {
+    if (request.operation === "inspect") return target;
+    if (request.operation === "screenshot") {
+      expect(request.color).toEqual(color);
+      return { data: "/9j/2Q==", visual: request.point ? { pointMatches } : { colorPoint } };
+    }
+    return { performed: request.operation };
+  });
+  const capture = await tool.execute({ action: "screenshot", color }, signal);
+  const metadata = capture[1];
+  if (metadata?.type !== "text") throw new Error("Missing screenshot metadata");
+  const shot = JSON.parse(metadata.text);
+  expect(shot.colorPoint).toEqual(colorPoint);
+  const point = { ...colorPoint, screenshotId: shot.screenshotId, expectedColor: color };
+
+  transport.mockClear();
+  await expect(tool.execute({ action: "clickAt", point }, signal)).rejects.toThrow(
+    "expected color",
+  );
+  expect(transport.mock.calls.map(([request]) => request.operation)).toEqual([
+    "inspect",
+    "focusPointer",
+    "screenshot",
+  ]);
+  pointMatches = true;
+  await expect(tool.execute({ action: "clickAt", point }, signal)).resolves.toEqual([
+    { type: "text", text: JSON.stringify({ performed: "clickAt" }) },
+  ]);
+  expect(transport.mock.calls.at(-1)?.[0].operation).toBe("clickAt");
+});
+
+test("color targeting tolerates unrelated animation but rejects a changed region or point", async () => {
+  const { transport, tool } = setup("allowed-once");
+  const signal = new AbortController().signal;
+  const color = { rgb: [220, 24, 66], tolerance: 30, minY: 0.85 };
+  const colorPoint = { x: 0.48, y: 0.96 };
+  let region = [850, 1280, [220, 24, 66]];
+  let currentPage = target;
+  transport.mockImplementation(async (request) => {
+    if (request.operation === "inspect") return currentPage;
+    if (request.operation === "screenshot") {
+      return request.point
+        ? { data: "/9j/AA==", visual: { pointMatches: true, region } }
+        : { data: "/9j/2Q==", visual: { colorPoint, region } };
+    }
+    return { performed: request.operation };
+  });
+  const capture = await tool.execute({ action: "screenshot", color }, signal);
+  const metadata = capture[1];
+  if (metadata?.type !== "text") throw new Error("Missing screenshot metadata");
+  const { screenshotId, regionId, region: samples } = JSON.parse(metadata.text);
+  expect(regionId).toMatch(/^[a-f0-9]{64}$/);
+  expect(samples).toBeUndefined();
+  const point = { ...colorPoint, screenshotId, regionId, expectedColor: color };
+  await expect(tool.execute({ action: "clickAt", point }, signal)).resolves.toEqual([
+    { type: "text", text: JSON.stringify({ performed: "clickAt" }) },
+  ]);
+
+  transport.mockClear();
+  await expect(
+    tool.execute({ action: "clickAt", point: { ...point, x: 0.49 } }, signal),
+  ).rejects.toThrow("target changed");
+  currentPage = { ...target, address: target.address + "other" };
+  await expect(tool.execute({ action: "clickAt", point }, signal)).rejects.toThrow(
+    "target changed",
+  );
+  currentPage = target;
+  region = [850, 1280, [221, 24, 66]];
+  await expect(tool.execute({ action: "clickAt", point }, signal)).rejects.toThrow(
+    "target changed",
+  );
+  expect(transport.mock.calls.some(([request]) => request.operation === "clickAt")).toBe(false);
+});
+
+test("WebView zoom requires an approved scale and operates on the inspected tab", async () => {
+  const { transport, requestApproval, tool } = setup("allowed-once");
+  const signal = new AbortController().signal;
+  for (const args of [
+    { action: "zoom" },
+    { action: "zoom", scale: 0.25 },
+    { action: "scroll", scale: 0.75, deltaY: 100 },
+  ]) {
+    await expect(tool.execute(args, signal)).rejects.toThrow();
+  }
+  expect(transport).not.toHaveBeenCalled();
+  expect(requestApproval).not.toHaveBeenCalled();
+
+  await expect(tool.execute({ action: "zoom", scale: 0.75 }, signal)).resolves.toEqual([
+    { type: "text", text: JSON.stringify({ performed: "zoom" }) },
+  ]);
+  expect(requestApproval).toHaveBeenLastCalledWith(
+    expect.objectContaining({ action: "zoom", origin: target.origin, arguments: { scale: 0.75 } }),
+    expect.any(String),
+    signal,
+    expect.any(Object),
+  );
+  expect(transport).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      operation: "zoom",
+      sessionId: "chat",
+      expected: target,
+      scale: 0.75,
+    }),
+    signal,
+  );
+
+  const denied = setup("rejected");
+  await expect(denied.tool.execute({ action: "zoom", scale: 0.75 }, signal)).rejects.toThrow(
+    "not approved",
+  );
+  expect(denied.transport.mock.calls.map(([request]) => request.operation)).toEqual(["inspect"]);
+});
+
 test("denied reads and clicks never execute the browser action", async () => {
   const { transport, tool } = setup("rejected");
   const signal = new AbortController().signal;
   await expect(tool.execute({ action: "snapshot" }, signal)).rejects.toThrow("not approved");
+  await expect(tool.execute({ action: "screenshot" }, signal)).rejects.toThrow("not approved");
   await expect(tool.execute({ action: "click", ref }, signal)).rejects.toThrow("not approved");
   await expect(tool.execute({ action: "typeText", ref, value: "demo" }, signal)).rejects.toThrow(
     "not approved",
   );
   expect(transport.mock.calls.map(([request]) => request.operation)).toEqual([
+    "inspect",
     "inspect",
     "inspect",
     "describe",
@@ -404,6 +675,23 @@ test("shares observation budget across inspect and read while excluding approval
   } finally {
     clock.mockRestore();
   }
+});
+
+test("binds explicit caret placement to the same approval and transport request", async () => {
+  const { transport, requestApproval, tool } = setup("allowed-once");
+  const signal = new AbortController().signal;
+  await tool.execute({ action: "typeText", value: "sample", ref, caret: "end" }, signal);
+  expect(requestApproval).toHaveBeenCalledWith(
+    expect.objectContaining({ arguments: { value: "sample", caret: "end" } }),
+    expect.any(String),
+    signal,
+    { timeoutMs: 120_000 },
+  );
+  expect(transport).toHaveBeenLastCalledWith(
+    expect.objectContaining({ operation: "typeText", reference: ref, caret: "end" }),
+    signal,
+  );
+  await expect(tool.execute({ action: "press", key: "a", caret: "end" }, signal)).rejects.toThrow();
 });
 
 test("approves the requested key and binds its control before dispatch", async () => {

@@ -12,8 +12,9 @@ import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
 import type { AgentTool } from "@loop/agent";
 
-import { McpConnectionError, mcpFailureCode } from "./connection-errors";
+import { McpConnectionError, mcpFailureCode, McpToolResultError } from "./connection-errors";
 import { readMcpToolCatalog } from "./tool-catalog";
+import { DEFAULT_MCP_TOOL_TIMEOUT_SECONDS } from "./types";
 import type { McpFailureCode, McpServerConfig } from "./types";
 
 export type McpConnection = {
@@ -77,6 +78,7 @@ export const connectMcp: McpConnector = async (
   changed,
   initializeTimeoutMs = 10_000,
 ) => {
+  const toolTimeoutMs = (config.toolTimeoutSeconds ?? DEFAULT_MCP_TOOL_TIMEOUT_SECONDS) * 1000;
   const transport = transportFor(config);
   const client = new Client({ name: "loop", version: "1.0.0" }, { capabilities: {} });
   let closing = false;
@@ -110,11 +112,12 @@ export const connectMcp: McpConnector = async (
         const result = CallToolResultSchema.parse(
           await client.callTool({ name, arguments: args }, CallToolResultSchema, {
             signal: callSignal,
-            timeout: 60_000,
-            maxTotalTimeout: 60_000,
+            timeout: toolTimeoutMs,
+            maxTotalTimeout: toolTimeoutMs,
           }),
         );
-        if (result.isError) throw new Error("MCP tool reported an error");
+        if (result.isError)
+          throw McpToolResultError.fromStructuredContent(result.structuredContent);
         const content = result.content.map((content) => {
           if (content.type === "text") return { type: "text" as const, text: content.text };
           if (content.type === "image")

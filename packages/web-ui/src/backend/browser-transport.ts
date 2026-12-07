@@ -1,3 +1,6 @@
+import type { z } from "zod";
+
+import type { visualColor } from "./browser-visual";
 import type { BrowserDomQuery } from "./browser-dom-query";
 
 export type BrowserTransport = (
@@ -15,9 +18,13 @@ export type BrowserTransport = (
         operation:
           | "inspect"
           | "snapshot"
+          | "screenshot"
+          | "focusPointer"
           | "query"
           | "describe"
           | "click"
+          | "clickAt"
+          | "hover"
           | "fill"
           | "typeText"
           | "setFiles"
@@ -27,6 +34,7 @@ export type BrowserTransport = (
           | "press"
           | "submit"
           | "scroll"
+          | "zoom"
           | "find"
           | "back"
           | "forward"
@@ -34,10 +42,13 @@ export type BrowserTransport = (
         expected?: Record<string, unknown>;
         query?: BrowserDomQuery;
         reference?: string;
+        point?: { screenshotId: string; x: number; y: number };
+        color?: z.infer<typeof visualColor>;
         value?: string;
         files?: { name: string; type: string; data: string }[];
         deltaY?: number;
-        locator?: { role?: string; text?: string };
+        scale?: number;
+        locator?: { role?: string; text?: string; selector?: string };
         waitForText?: string;
         since?: string;
         wait?: boolean;
@@ -45,6 +56,7 @@ export type BrowserTransport = (
         code?: string;
         modifiers?: string[];
         holdMs?: number;
+        caret?: "start" | "end";
       }
   ) & { timeoutMs?: number },
   signal: AbortSignal,

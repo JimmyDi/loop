@@ -8,7 +8,6 @@ test("publishes a segment's draft offset on the editable surface", () => {
       <ComposerTextSegment
         text="tail"
         offset={4}
-        primary
         disabled={false}
         empty={false}
         placeholder="Message"

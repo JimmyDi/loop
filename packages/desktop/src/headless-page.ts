@@ -123,9 +123,21 @@ export class HeadlessPages {
       throw new Error(
         "The system file picker needs a desktop browser. Use setFiles or dropFiles in Chromium.",
       );
+    if (operation === "focusPointer") return {};
+    if (operation === "screenshot" && request.color)
+      throw new Error("Screenshot color targeting requires the built-in macOS WebView.");
+    if (operation === "zoom") throw new Error("Page zoom requires the built-in WebView.");
     if (operation === "reload") {
       await page.reload({ waitUntil: "commit", timeout });
       return { performed: "reload" };
+    }
+    if (operation === "screenshot") {
+      const capture = await page.screenshot({ type: "jpeg", quality: 75, scale: "css", timeout });
+      signal.throwIfAborted();
+      if (page.url() !== href || "browser-" + this.active !== tab)
+        throw new Error("Browser tab or site changed. Take a new screenshot.");
+      if (capture.length > 2 * 1024 * 1024) throw new Error("Browser screenshot is too large");
+      return { data: capture.toString("base64") };
     }
     const script = await readFile(
       join(this.scripts, operation === "query" ? "browser_dom_query.js" : "browser_use.js"),
@@ -147,6 +159,23 @@ export class HeadlessPages {
       throw new Error("Browser page did not return a result");
     if (JSON.stringify(result).length > 128_000)
       throw new Error("Browser response exceeded its size limit");
+    if (operation === "hover" || operation === "clickAt") {
+      const point = result.value as { x?: number; y?: number } | null;
+      if (
+        !point ||
+        typeof point.x !== "number" ||
+        typeof point.y !== "number" ||
+        !Number.isFinite(point.x) ||
+        !Number.isFinite(point.y)
+      )
+        throw new Error("Invalid browser pointer position");
+      signal.throwIfAborted();
+      if (page.url() !== href || "browser-" + this.active !== tab)
+        throw new Error("Browser tab or site changed. Observe the target again.");
+      if (operation === "clickAt") await page.mouse.click(point.x, point.y);
+      else await page.mouse.move(point.x, point.y);
+      return { performed: operation };
+    }
     return result.value;
   }
 

@@ -58,6 +58,8 @@ export const mcpZh = {
   addRow: "添加{{label}}",
   removeRow: "删除{{label}}第 {{index}} 行",
   savedValue: "已保存 · 留空保留",
+  toolTimeout: "工具调用超时（秒）",
+  toolTimeoutHint: "留空时使用 60 秒。此设置适用于每次工具调用。",
   storage:
     "配置保存在此电脑的项目目录之外，仅当前系统用户可读取。环境变量与请求头值仅写入。更改启动命令、工作目录或 HTTP URL 时，需要重新填写已保存的值。启用 STDIO 会以主机权限启动配置的命令。工具调用遵循会话权限。",
   deleteConfirm: "删除 {{name}}？它的工具将不再可用。",

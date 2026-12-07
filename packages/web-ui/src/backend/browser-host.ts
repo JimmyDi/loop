@@ -11,8 +11,15 @@ export type BrowserSelection = {
   resumeAddress?: string;
 };
 
+export type BrowserToolSession = Pick<AgentSession, "sessionId" | "state"> & {
+  model: Pick<AgentSession["model"], "input">;
+};
+
 export type BrowserHost = {
-  select(request: Parameters<BrowserTransport>[0], signal: AbortSignal): Promise<BrowserSelection>;
+  select(
+    request: Parameters<BrowserTransport>[0] & { requireWebView?: true },
+    signal: AbortSignal,
+  ): Promise<BrowserSelection>;
   taskStarted(id: string, workspaceId: string | null, prompt?: string, messageIndex?: number): void;
   taskSettled(id: string): void;
   snapshot(): BrowserSettingsSnapshot;
@@ -21,3 +28,4 @@ export type BrowserHost = {
   control(id: string, command: BrowserControlCommand): Promise<unknown>;
   shutdown(): Promise<void>;
 };
+import type { AgentSession } from "@loop/coding-agent";

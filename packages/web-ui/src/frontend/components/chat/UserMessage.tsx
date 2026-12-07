@@ -12,6 +12,29 @@ import { ChatAttachments } from "./ChatAttachments";
 import { UserMessageSkill } from "./UserMessageSkill";
 import "./UserMessage.css";
 
+const visibleMessageText = (text: string, skills: { name: string }[]) => {
+  if (!skills.length) return text;
+
+  const invocations = new Set(skills.map(({ name }) => "$" + name));
+  const lines = text.split("\n");
+  let removedInvocation = false;
+  let index = 0;
+  for (const line of lines) {
+    if (line.trim()) {
+      if (
+        !line
+          .trimEnd()
+          .split(/[ \t]+/)
+          .every((token) => invocations.has(token))
+      )
+        break;
+      removedInvocation = true;
+    }
+    index++;
+  }
+  return removedInvocation ? lines.slice(index).join("\n") : text;
+};
+
 const UserMessageView = ({
   message,
   skills = [],
@@ -26,18 +49,19 @@ const UserMessageView = ({
   ref?: Ref<HTMLElement>;
 }) => {
   const { text, files, artifacts, images: attachedImages } = queuedContent(message.content);
+  const visibleText = visibleMessageText(text, skills);
   const copied = copySkillMessage(text, skills);
   const images = attachedImages.filter((part) => IMAGE_TYPES.includes(part.mimeType));
 
   return (
     <article className="user-message" ref={ref}>
       <ChatAttachments images={images} files={files} artifacts={artifacts} sessionId={sessionId} />
-      {(text || skills.length > 0) && (
+      {(visibleText || skills.length > 0) && (
         <div className="user-message-text">
           {skills.map((skill) => (
             <UserMessageSkill key={skill.id} skill={skill} workspaceId={workspaceId} />
           ))}
-          {text && <MarkdownText text={text} />}
+          {visibleText && <MarkdownText text={visibleText} />}
         </div>
       )}
       <MessageFooter

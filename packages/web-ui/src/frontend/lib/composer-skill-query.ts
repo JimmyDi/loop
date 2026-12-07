@@ -1,4 +1,4 @@
-import { readComposer } from "./composer-dom";
+import { getComposerCaret, readComposer } from "./composer-dom";
 
 const boundary = /^(?:BR|DIV|P)$/;
 
@@ -11,9 +11,9 @@ const queryText = (node: Node): string => {
 };
 
 export const findComposerSkillQuery = (editor: HTMLElement) => {
-  const selection = editor.ownerDocument.getSelection();
-  const caret = selection?.anchorNode;
-  if (!selection?.isCollapsed || !caret || !editor.contains(caret)) return;
+  const position = getComposerCaret(editor);
+  if (!position) return;
+  const { node: caret, offset: caretOffset } = position;
 
   let line = caret.nodeType === 1 ? (caret as Element) : caret.parentElement;
   while (line && line !== editor && !boundary.test(line.nodeName)) line = line.parentElement;
@@ -21,8 +21,8 @@ export const findComposerSkillQuery = (editor: HTMLElement) => {
   const before = editor.ownerDocument.createRange();
   before.selectNodeContents(line);
   const after = before.cloneRange();
-  before.setEnd(caret, selection.anchorOffset);
-  after.setStart(caret, selection.anchorOffset);
+  before.setEnd(caret, caretOffset);
+  after.setStart(caret, caretOffset);
   const match = queryText(before.cloneContents()).match(/(?:^|\s)\$([a-z0-9-]*)$/i);
   if (!match) return;
 

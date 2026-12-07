@@ -57,6 +57,7 @@ export const McpForm = ({
   );
   const [transport, setTransport] = useState(initial.transport);
   const [name, setName] = useState(initial.name);
+  const [timeout, setTimeoutValue] = useState(initial.toolTimeoutSeconds?.toString() ?? "");
   const [deleting, setDeleting] = useState(false);
   const [saving, setSaving] = useState(false);
   const action = useAsyncAction();
@@ -65,12 +66,16 @@ export const McpForm = ({
   );
   const value = transport === "stdio" ? stdio : http;
   const filledRows = (rows: McpValue[]) => rows.filter((row) => row.key || row.value || row.saved);
+  const common = {
+    id: value.id,
+    name: name.trim(),
+    enabled: value.enabled,
+    ...(timeout ? { toolTimeoutSeconds: Number(timeout) } : {}),
+  };
   const submitValue: McpServerConfig =
     value.transport === "stdio"
       ? {
-          id: value.id,
-          name,
-          enabled: value.enabled,
+          ...common,
           transport: value.transport,
           command: value.command,
           args: value.args,
@@ -79,9 +84,7 @@ export const McpForm = ({
           cwd: value.cwd,
         }
       : {
-          id: value.id,
-          name,
-          enabled: value.enabled,
+          ...common,
           transport: value.transport,
           url: value.url,
           bearerTokenEnv: value.bearerTokenEnv,
@@ -97,7 +100,7 @@ export const McpForm = ({
         void action.run(async () => {
           setSaving(true);
           try {
-            await save({ ...submitValue, name: name.trim() });
+            await save(submitValue);
           } finally {
             setSaving(false);
           }
@@ -149,6 +152,17 @@ export const McpForm = ({
             onChange={(config) =>
               config.transport === "stdio" ? setStdio(config) : setHttp(config)
             }
+          />
+          <SettingsField
+            label={t("mcp.toolTimeout")}
+            hint={t("mcp.toolTimeoutHint")}
+            type="number"
+            min={1}
+            max={1860}
+            step={1}
+            placeholder="60"
+            value={timeout}
+            onChange={(event) => setTimeoutValue(event.target.value)}
           />
           <p className="mcp-storage-hint">{t("mcp.storage")}</p>
           <ErrorNotice error={action.error} />

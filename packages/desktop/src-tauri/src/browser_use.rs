@@ -97,9 +97,13 @@ struct Request {
     new_tab: Option<bool>,
     expected: Option<Value>,
     reference: Option<String>,
+    point: Option<Value>,
+    #[cfg(target_os = "macos")]
+    color: Option<crate::browser_screenshot_color::VisualColor>,
     value: Option<String>,
     files: Option<Value>,
     delta_y: Option<i32>,
+    scale: Option<f64>,
     locator: Option<Value>,
     query: Option<Value>,
     wait_for_text: Option<String>,
@@ -109,6 +113,7 @@ struct Request {
     code: Option<String>,
     modifiers: Option<Vec<String>>,
     hold_ms: Option<u64>,
+    caret: Option<String>,
     tab_id: Option<uuid::Uuid>,
     timeout_ms: Option<u64>,
 }
@@ -126,11 +131,19 @@ pub async fn execute(app: &AppHandle, input: Value) -> Result<Value, String> {
     }
     if !matches!(
         request.operation.as_str(),
-        "inspect" | "snapshot" | "describe" | "click" | "fill" | "typeText" | "press" | "submit"
-            | "scroll" | "find" | "back" | "forward" | "reload" | "query" | "setFiles"
+        "inspect" | "snapshot" | "screenshot" | "focusPointer" | "describe" | "click" | "clickAt" | "hover" | "fill" | "typeText" | "press" | "submit"
+            | "scroll" | "zoom" | "find" | "back" | "forward" | "reload" | "query" | "setFiles"
             | "dropFiles" | "chooseFiles" | "fileSelection"
     ) {
         return Err("Unsupported browser operation".into());
+    }
+    #[cfg(not(target_os = "macos"))]
+    if request.operation == "hover" {
+        return Err("Hover is unavailable in this WebView. Use Chromium to hover.".into());
+    }
+    #[cfg(not(target_os = "macos"))]
+    if request.operation == "clickAt" {
+        return Err("Screenshot clicks are unavailable in this WebView. Use Chromium to click.".into());
     }
     let targets = app.state::<BrowserTargets>();
     let label = targets.target(&request.session_id)?;
@@ -160,16 +173,51 @@ pub async fn execute(app: &AppHandle, input: Value) -> Result<Value, String> {
     {
         return Err("Browser tab or site changed. Take a new snapshot.".into());
     }
+    if request.operation == "focusPointer" {
+        #[cfg(target_os = "macos")]
+        crate::browser_hover::focus_pointer(&view).await?;
+        return Ok(json!({}));
+    }
+    #[cfg(target_os = "macos")]
+    if request.operation == "hover" {
+        crate::browser_hover::focus_pointer(&view).await?;
+        if targets.target(&request.session_id)? != label || view.url().ok().as_ref() != Some(&address) {
+            return Err("Browser tab or site changed. Observe the target again.".into());
+        }
+    }
+    if request.operation == "zoom" {
+        let scale = request
+            .scale
+            .filter(|scale| (0.5..=2.0).contains(scale))
+            .ok_or("Browser page zoom must be between 50% and 200%")?;
+        view.set_zoom(scale).map_err(|error| error.to_string())?;
+        return Ok(json!({"performed": "zoom", "scale": scale}));
+    }
     if request.operation == "reload" {
         view.reload().map_err(|error| error.to_string())?;
         return Ok(json!({"performed": "reload"}));
     }
+    if request.operation == "screenshot" {
+        #[cfg(not(target_os = "macos"))]
+        return Err("Screenshots are unavailable in this WebView. Use Chromium to capture the page.".into());
+        #[cfg(target_os = "macos")]
+        {
+            let budget = Duration::from_millis(request.timeout_ms.unwrap_or(5_000).min(5_000));
+            let point = request.point.as_ref().map(|value| (value["x"].as_f64(), value["y"].as_f64()))
+                .and_then(|(x, y)| Some((x?, y?)));
+            let data = crate::browser_screenshot::screenshot(&view, budget, request.color, point).await?;
+            if targets.target(&request.session_id)? != label || view.url().ok().as_ref() != Some(&address) {
+                return Err("Browser tab or site changed. Take a new screenshot.".into());
+            }
+            return Ok(data);
+        }
+    }
     let args = json!({"operation": request.operation, "origin": origin,
-        "address": address.as_str(), "reference": request.reference, "value": request.value,
+        "address": address.as_str(), "reference": request.reference, "value": request.value, "point": request.point,
         "files": request.files,
         "deltaY": request.delta_y, "locator": request.locator, "query": request.query,
         "waitForText": request.wait_for_text, "since": request.since, "wait": request.wait, "key": request.key,
-        "code": request.code, "modifiers": request.modifiers, "holdMs": request.hold_ms,
+        "code": request.code, "modifiers": request.modifiers, "holdMs": request.hold_ms, "caret": request.caret,
         "expected": request.expected});
     let source = browser_script(&request.operation)?;
     let source = source.trim_end().trim_end_matches(';');
@@ -197,6 +245,16 @@ pub async fn execute(app: &AppHandle, input: Value) -> Result<Value, String> {
     }
     if result["ok"] != true {
         return Err("Browser page did not return a result".into());
+    }
+    #[cfg(target_os = "macos")]
+    if matches!(request.operation.as_str(), "hover" | "clickAt") {
+        let point = serde_json::from_value(result["value"].clone())
+            .map_err(|_| "Invalid browser pointer position")?;
+        if targets.target(&request.session_id)? != label || view.url().ok().as_ref() != Some(&address) {
+            return Err("Browser tab or site changed. Observe the target again.".into());
+        }
+        crate::browser_hover::pointer(&view, point, request.operation == "clickAt").await?;
+        return Ok(json!({"performed": request.operation}));
     }
     Ok(result["value"].clone())
 }

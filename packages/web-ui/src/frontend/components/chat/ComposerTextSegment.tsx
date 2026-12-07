@@ -5,7 +5,6 @@ import "./ComposerTextSegment.css";
 export const ComposerTextSegment = ({
   text,
   offset,
-  primary,
   disabled,
   placeholder,
   empty,
@@ -16,21 +15,20 @@ export const ComposerTextSegment = ({
 }: {
   text: string;
   offset: number;
-  primary: boolean;
   disabled: boolean;
   placeholder: string;
   empty: boolean;
   onChange(text: string): void;
   onSubmit(): void;
-  onNavigate(event: KeyboardEvent<HTMLDivElement>): boolean;
-  onPaste(event: ClipboardEvent<HTMLDivElement>, pasteText: () => void, update: () => void): void;
+  onNavigate(event: KeyboardEvent<HTMLSpanElement>): boolean;
+  onPaste(event: ClipboardEvent<HTMLSpanElement>, pasteText: () => void, update: () => void): void;
 }) => {
-  const editor = useComposerInput(text, onChange, onSubmit);
+  const editor = useComposerInput<HTMLSpanElement>(text, onChange, onSubmit);
   return (
-    <div
+    <span
       {...editor}
-      className={primary ? "composer-input" : "composer-input composer-input-before-skills"}
-      data-empty-prefix={!primary && text.length === 0}
+      className="composer-input"
+      data-empty-segment={text.length === 0}
       data-draft-offset={offset}
       data-empty={empty}
       data-placeholder={placeholder}

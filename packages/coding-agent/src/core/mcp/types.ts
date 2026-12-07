@@ -1,9 +1,13 @@
+export const DEFAULT_MCP_TOOL_TIMEOUT_SECONDS = 60;
+export const MAX_MCP_TOOL_TIMEOUT_SECONDS = 1_860;
+
 export type McpValue = { key: string; value: string; saved?: boolean };
 
 export type McpServerConfig = {
   id: string;
   name: string;
   enabled: boolean;
+  toolTimeoutSeconds?: number;
 } & (
   | {
       transport: "stdio";

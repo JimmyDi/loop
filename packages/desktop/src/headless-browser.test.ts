@@ -89,6 +89,9 @@ test("switches at the next browser action after lock and keeps task mode fixed",
     expect(selected.resumeAddress).toBe(open.url);
     expect(launch).not.toHaveBeenCalled();
     await selected.execute(open, signal);
+    await expect(host.select({ ...open, requireWebView: true }, signal)).rejects.toThrow(
+      "This run already uses Chromium",
+    );
     locked = false;
     expect((await host.select(inspect, signal)).resumeAddress).toBeUndefined();
     expect(host.snapshot().sessions[0]).toMatchObject({
@@ -109,6 +112,35 @@ test("switches at the next browser action after lock and keeps task mode fixed",
     expect((await host.select(inspect, signal)).resumeAddress).toBeUndefined();
     expect(host.snapshot().sessions[0]?.prompt).toBe("Open the example page");
     expect(launch).toHaveBeenCalledTimes(1);
+  } finally {
+    await host.shutdown();
+  }
+});
+
+test("pins an explicit WebView request for the run and never launches Chromium on lock", async () => {
+  const data = await directory();
+  const { launch } = simulateBrowser();
+  let locked = false;
+  const desktop = vi.fn<BrowserTransport>(async ({ operation }) => ({
+    address: open.url,
+    ...(operation === "availability" && locked && { reason: "locked" }),
+  }));
+  const host = await createHeadlessBrowser({ data, scripts, desktop, launch });
+  try {
+    await host.configure({ mode: "headless", autoSwitch: true });
+    host.taskStarted(open.sessionId, null);
+    await (await host.select({ ...open, requireWebView: true }, signal)).execute(open, signal);
+    expect(desktop).toHaveBeenLastCalledWith(open, signal);
+    locked = true;
+    await expect(host.select(open, signal)).rejects.toThrow(
+      "Built-in browser unavailable (locked)",
+    );
+    expect(launch).not.toHaveBeenCalled();
+
+    host.taskSettled(open.sessionId);
+    host.taskStarted(open.sessionId, null);
+    await (await host.select(open, signal)).execute(open, signal);
+    expect(launch).toHaveBeenCalledOnce();
   } finally {
     await host.shutdown();
   }
@@ -181,7 +213,9 @@ test.runIf(process.env.LOOP_TEST_CHROMIUM === "1")(
       response.end(
         '<title>Browser fixture</title><label for="example">Example</label><input id="example"><button onclick="document.title = document.querySelector(\'#example\').value">Apply</button>' +
           '<input type="range" value="0" style="position:fixed;left:40px;top:80px;width:200px;height:20px;margin:0" onchange="document.title = Number(this.value) > 50 ? &quot;Dragged&quot; : &quot;Unchanged&quot;">' +
-          '<input type="tel" style="position:fixed;left:40px;top:120px;width:200px;height:30px" onkeyup="if (this.value === &quot;74&quot;) document.title += &quot; and typed&quot;">',
+          '<input type="tel" style="position:fixed;left:40px;top:120px;width:200px;height:30px" onkeyup="if (this.value === &quot;74&quot;) document.title += &quot; and typed&quot;">' +
+          '<style>#card{position:absolute;top:1200px;width:160px;height:80px}#card button{visibility:hidden}#card:hover button{visibility:visible}</style><div id="card"><button onclick="document.title = &quot;Cover opened&quot;">Edit cover</button></div>' +
+          '<div id="shell" style="position:fixed;left:75vw;top:75vh;width:20vw;height:15vh"></div><script>const button=document.createElement("button");button.textContent="Confirm";button.style="width:100%;height:100%";button.onclick=(e)=>{if(e.isTrusted)document.title="Shadow button activated"};document.querySelector("#shell").attachShadow({mode:"closed"}).append(button)</script>',
       );
     });
     server.listen(0, "127.0.0.1");
@@ -225,7 +259,23 @@ test.runIf(process.env.LOOP_TEST_CHROMIUM === "1")(
       };
       const first = await snapshot();
       expect(first.title).toBe("Browser fixture");
-      const field = first.controls?.find((control) => control.name === "Example")?.ref;
+      const capture = await selected.execute(
+        { ...snapshotRequest, operation: "screenshot" },
+        signal,
+      );
+      expect(capture).toMatchObject({ data: expect.stringContaining("/9j/") });
+      expect(first.controls?.some(({ name }) => name === "Confirm")).toBe(false);
+      await selected.execute(
+        {
+          ...snapshotRequest,
+          operation: "clickAt",
+          point: { screenshotId: "a".repeat(64), x: 0.85, y: 0.8 },
+        },
+        signal,
+      );
+      expect((await snapshot()).title).toBe("Shadow button activated");
+      const editSnapshot = await snapshot();
+      const field = editSnapshot.controls?.find((control) => control.name === "Example")?.ref;
       expect(field).toBeTruthy();
       const describe = async (reference: string | undefined) =>
         (await selected.execute(
@@ -253,6 +303,30 @@ test.runIf(process.env.LOOP_TEST_CHROMIUM === "1")(
         signal,
       );
       expect((await snapshot()).title).toBe("Filled value");
+      expect((await snapshot()).controls?.some(({ name }) => name === "Edit cover")).toBe(false);
+      const {
+        controls: [card],
+      } = (await selected.execute(
+        { ...snapshotRequest, operation: "find", locator: { selector: "#card" } },
+        signal,
+      )) as { controls: { ref: string }[] };
+      await expect(
+        selected.execute(
+          {
+            ...snapshotRequest,
+            operation: "hover",
+            reference: card!.ref,
+            expected: { ...target, ...(await describe(card!.ref)) },
+          },
+          signal,
+        ),
+      ).resolves.toEqual({ performed: "hover" });
+      await vi.waitFor(async () => {
+        const state = await snapshot();
+        expect(state.title).toBe("Filled value");
+        expect(state.controls?.some(({ name }) => name === "Edit cover")).toBe(true);
+      });
+      await selected.execute({ ...snapshotRequest, operation: "scroll", deltaY: -2000 }, signal);
       await selected.execute({ ...request, url: url + "?second", newTab: true }, signal);
       const [firstTab, secondTab] = host.snapshot().sessions[0]?.tabDetails ?? [];
       expect(firstTab?.site).toBe(address.address + ":" + address.port);

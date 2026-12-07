@@ -7,7 +7,12 @@ import type { ApprovalRequest } from "../approvals/types";
 import { createMcpTools } from "../mcp/mcp-tools";
 import { createCodemodeTool } from "./tool";
 
-const run = (tools: AgentTool[], code: string, signal = new AbortController().signal) => {
+const run = (
+  tools: AgentTool[],
+  code: string,
+  signal = new AbortController().signal,
+  mcp = true,
+) => {
   const bridge = new ToolApprovals(async () => {
     throw new Error("Unexpected approval");
   });
@@ -18,9 +23,10 @@ const run = (tools: AgentTool[], code: string, signal = new AbortController().si
     args: { code },
   });
   const tool = bridge.bind([
-    createCodemodeTool(tools, [
-      { id: "fixture", name: "Fixture", toolNames: tools.map((tool) => tool.name) },
-    ]),
+    createCodemodeTool(
+      tools,
+      mcp ? [{ id: "fixture", name: "Fixture", toolNames: tools.map((tool) => tool.name) }] : [],
+    ),
   ])[0]!;
   return tool.execute({ code }, signal);
 };
@@ -78,6 +84,25 @@ test.each(['describeNamespace("fixture")', 'searchTools("read", { namespace: "fi
     expect(execute).not.toHaveBeenCalled();
   },
 );
+
+test("built-in visual results can be emitted as images while text still resolves to a string", async () => {
+  const screenshot = { type: "image" as const, mimeType: "image/jpeg", data: "/9j/2Q==" };
+  const tool: AgentTool = {
+    name: "browser",
+    description: "Inspect the browser fixture",
+    parameters: { type: "object", properties: { action: { type: "string" } } },
+    execute: ({ action }) =>
+      action === "screenshot" ? [screenshot] : [{ type: "text", text: "page state" }],
+  };
+  const result = await run(
+    [tool],
+    'const result = await tools.browser({action:"screenshot"}); image(result.content[0]); text(await tools.browser({action:"snapshot"}));',
+    undefined,
+    false,
+  );
+  expect(result).toContainEqual(screenshot);
+  expect(result[0]).toMatchObject({ text: expect.stringContaining("page state") });
+});
 
 test("nested invalid arguments do not dispatch and failures preserve partial output", async () => {
   const call = vi.fn(() => []);
@@ -159,8 +184,11 @@ test("script call and output limits prevent runaway tool batches and oversized m
   const content = await run([], 'text("长".repeat(20000));');
   expect(Buffer.byteLength(JSON.stringify(content))).toBeLessThan(21 * 1024);
   expect(JSON.stringify(content)).toContain("Output truncated");
-  await expect(run([], '// @options: {"timeout_ms": 300001}\nreturn 1;')).rejects.toThrow(
-    "five minutes",
+  await expect(run([], '// @options: {"timeout_ms": 720000}\ntext("ready");')).resolves.toEqual([
+    { type: "text", text: "Script completed.\nready" },
+  ]);
+  await expect(run([], '// @options: {"timeout_ms": 3600001}\nreturn 1;')).rejects.toThrow(
+    "60 minutes",
   );
 });
 

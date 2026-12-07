@@ -1,45 +1,35 @@
-import type { AgentSession, PermissionTool } from "@loop/coding-agent";
+import type { PermissionTool } from "@loop/coding-agent";
 import { setTimeout as delay } from "node:timers/promises";
-import { z } from "zod";
 
-import { browserArguments, browserParameters, websiteUrl } from "./browser-tool-arguments";
+import { browserArguments } from "./browser-tool-arguments";
 import {
   browserObservationBudgetMs,
   observeBrowserPage,
   openBrowserPage,
 } from "./browser-observation";
-import { browserApprovalReasons, browserDescription } from "./browser-tool-description";
+import { browserApprovalReasons, browserToolDefinition } from "./browser-tool-description";
 import type { BrowserTransport } from "./browser-transport";
-import { prepareBrowserAction } from "./browser-action";
-import type { BrowserHost } from "./browser-host";
+import { findBrowserTab, prepareBrowserAction } from "./browser-action";
+import type { BrowserHost, BrowserToolSession } from "./browser-host";
 import { inspectBrowserFiles, readBrowserFiles, waitForBrowserFiles } from "./browser-upload";
-
-const targetSchema = z.object({ tab: z.string(), origin: z.url(), address: z.url() });
-const detailSchema = z.object({
-  role: z.string(),
-  hint: z.string().optional(),
-  interaction: z.enum(["pointer", "dropzone"]).optional(),
-  expanded: z.boolean().optional(),
-  name: z.string(),
-  destination: z.string().nullable(),
-  fillable: z.boolean(),
-  file: z.object({ accept: z.string(), multiple: z.boolean(), directory: z.boolean() }).optional(),
-  form: z.object({ address: z.url(), method: z.literal("get") }).optional(),
-});
-const tabList = z.object({ tabs: z.array(z.object({ id: z.uuid(), url: websiteUrl })) });
+import { detailSchema, selectorActionAllowed, targetSchema } from "./browser-page-schemas";
+import { screenshotContent } from "./browser-visual";
 
 export const createBrowserTool = (
   desktop: BrowserTransport,
-  getSession: () => Pick<AgentSession, "sessionId" | "state">,
+  getSession: () => BrowserToolSession,
   select?: BrowserHost["select"],
 ): PermissionTool => ({
   name: "browser",
-  description: browserDescription,
-  parameters: browserParameters,
+  ...browserToolDefinition,
   execute: async (args, outerSignal, approval) => {
     const {
       action: operation,
       ref,
+      point,
+      color,
+      scale,
+      requireWebView,
       url: address,
       value,
       paths,
@@ -55,35 +45,32 @@ export const createBrowserTool = (
       code,
       modifiers,
       holdMs,
+      caret,
     } = browserArguments.parse(args);
     if (!approval) throw new Error("Browser tool approval context is unavailable");
     const session = getSession();
+    if (operation === "screenshot" && !session.model.input.includes("image"))
+      throw new Error("Select a model that accepts images to inspect browser screenshots");
     if (
-      operation !== "snapshot" &&
-      operation !== "find" &&
-      operation !== "query" &&
-      operation !== "list" &&
-      session.state.planning?.mode === "plan"
+      session.state.planning?.mode === "plan" &&
+      !["snapshot", "screenshot", "find", "query", "list"].includes(operation)
     )
       throw new Error("Browser interactions are unavailable in Plan mode");
     const request = { sessionId: session.sessionId, reference: ref };
+    const selectionRequest = { ...request, ...(requireWebView && { requireWebView }) };
     const url = address ? new URL(address) : undefined;
     const { transport, signal } = await prepareBrowserAction(
       select,
       desktop,
-      operation === "open" ? { ...request, operation, url: url!.href } : { ...request, operation },
+      operation === "open"
+        ? { ...selectionRequest, operation, url: url!.href }
+        : { ...selectionRequest, operation },
       outerSignal,
       approval,
       session.state.planning?.mode === "plan",
     );
     const tabOperation = operation === "list" || operation === "select" || operation === "close";
-    const tab = tabId
-      ? tabList
-          .parse(await transport({ sessionId: session.sessionId, operation: "list" }, signal))
-          .tabs.find((entry) => entry.id === tabId)
-      : undefined;
-    if (tabId && !tab)
-      throw new Error("This browser tab is no longer available in the active chat");
+    const tab = await findBrowserTab(transport, session.sessionId, tabId, signal);
     const observing = operation === "snapshot" || operation === "find" || operation === "query";
     let deadline = performance.now() + browserObservationBudgetMs;
     const inspect = { ...request, operation: "inspect" } as const;
@@ -102,7 +89,9 @@ export const createBrowserTool = (
       const detail = detailSchema.parse(
         await transport({ ...request, operation: "describe", expected }, signal),
       );
-      if ((operation === "fill" || operation === "typeText") && !detail.fillable)
+      if (detail.selector && !selectorActionAllowed(operation, detail.fillable))
+        throw new Error("Text input requires an editable target for CSS selector references.");
+      if ((operation === "fill" || operation === "typeText" || caret) && !detail.fillable)
         throw new Error("This control cannot be filled");
       if ((operation === "setFiles" || operation === "chooseFiles") && !detail.file)
         throw new Error("Find a file input before selecting files");
@@ -120,7 +109,7 @@ export const createBrowserTool = (
         );
       expected = { ...target, ...detail };
       const destination = detail.destination && URL.parse(detail.destination);
-      subject += " · " + (detail.name || detail.hint || detail.role);
+      subject += " · " + (detail.name || detail.hint || detail.selector || detail.role);
       if (destination) subject += " → " + destination.origin;
     }
     const files = paths && (await inspectBrowserFiles(paths, signal));
@@ -146,14 +135,16 @@ export const createBrowserTool = (
           ...(query && { query }),
           ...(waitForText && { waitForText }),
           ...keyboard,
+          ...(caret && { caret }),
           ...(wait !== undefined && { wait }),
           ...(tab && { tabId: tab.id, url: tab.url }),
+          ...(point && { point }),
+          ...(color && { color }),
+          ...(scale !== undefined && { scale }),
           ...(operation === "submit" && { form: expected.form }),
         },
       },
-      subject
-        ? browserApprovalReasons[operation] + " · " + subject
-        : browserApprovalReasons[operation],
+      browserApprovalReasons[operation] + (subject ? " · " + subject : ""),
       signal,
       { timeoutMs: 120_000 },
     );
@@ -174,6 +165,9 @@ export const createBrowserTool = (
               ...request,
               operation,
               expected,
+              ...(point && { point }),
+              ...(color && { color }),
+              ...(scale !== undefined && { scale }),
               value,
               ...(files && { files: await readBrowserFiles(files, signal) }),
               ...(deltaY !== undefined && { deltaY }),
@@ -182,6 +176,7 @@ export const createBrowserTool = (
               ...(waitForText && { waitForText }),
               ...(since && { since }),
               ...keyboard,
+              ...(caret && { caret }),
               ...(operation === "find" && { wait: wait === true }),
             };
     const result = observing
@@ -190,6 +185,7 @@ export const createBrowserTool = (
         ? await openBrowserPage(transport, input, signal)
         : await transport(input, signal);
     if (holdMs) await delay(holdMs, undefined, { signal });
+    if (operation === "screenshot") return screenshotContent(result, target, color);
     if (operation === "chooseFiles") {
       const selection = await waitForBrowserFiles(transport, { ...request, expected }, signal);
       return [{ type: "text", text: JSON.stringify(selection) }];

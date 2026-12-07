@@ -96,6 +96,7 @@ test("forms retain both transport drafts and failed saves, then submit only the 
     ).toBeTruthy();
     fireEvent.change(view.getByLabelText("Arguments Value 1"), { target: { value: "--version" } });
     expect(view.queryByRole("combobox", { name: "Call permissions" })).toBeNull();
+    fireEvent.change(view.getByLabelText("Tool timeout (seconds)"), { target: { value: "180" } });
     fireEvent.click(view.getByRole("button", { name: "Streamable HTTP" }));
     expect(view.getByRole("button", { name: "STDIO" }).getAttribute("aria-pressed")).toBe("false");
     expect(view.getByRole("button", { name: "Streamable HTTP" }).getAttribute("aria-pressed")).toBe(
@@ -115,6 +116,7 @@ test("forms retain both transport drafts and failed saves, then submit only the 
       name: "Example",
       transport: "http",
       url: "https://example.com/mcp",
+      toolTimeoutSeconds: 180,
     });
     expect(saved[0]).not.toHaveProperty("command");
     expect(saved[0]).not.toHaveProperty("approvalMode");
@@ -136,13 +138,16 @@ test("forms retain both transport drafts and failed saves, then submit only the 
     expect(saved.at(-1)).toMatchObject({
       transport: "stdio",
       args: ["--version", ""],
+      toolTimeoutSeconds: 180,
       env: [{ key: "EXAMPLE", value: "synthetic-value" }],
       envVars: [],
     });
     expect((view.getByLabelText("Environment variables Value 1") as HTMLInputElement).value).toBe(
       "",
     );
+    fireEvent.change(view.getByLabelText("Tool timeout (seconds)"), { target: { value: "" } });
     await act(async () => fireEvent.submit(view.container.querySelector("form")!));
+    expect(saved.at(-1)).not.toHaveProperty("toolTimeoutSeconds");
     expect(saved.at(-1)).toMatchObject({
       env: [{ key: "EXAMPLE", value: "", saved: true }],
     });

@@ -4,6 +4,52 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ## [Unreleased]
 
+### Added
+
+- Desktop: zoom the current WebView tab to reveal clipped page controls without reloading.
+
+- Desktop: click visible page controls by position in a verified screenshot, including controls inside Shadow DOM, with optional screenshot color targeting and a matching-pixel check on macOS.
+
+- Desktop: require the built-in WebView for a browser run and report when it is unavailable instead of falling back to Chromium.
+
+- Desktop: capture the visible browser viewport for visual inspection in macOS WebView and Chromium, including canvas previews.
+
+- Desktop: hover over page elements to reveal controls in the macOS WebView and Chromium browser modes.
+
+- Desktop: find unlabeled browser controls by an observed CSS selector and click them after scrolling them into view.
+
+- Coding-agent, Web, and Desktop: configure a tool call timeout of up to 31 minutes per MCP server. Codemode scripts can request up to 60 minutes for long-running workflows. The default timeouts remain 60 seconds per MCP call and five minutes per script.
+
+### Fixed
+
+- Desktop: activate the visible Loop window for approved WebView pointer actions and verify color-guided click targets without rejecting unrelated animation elsewhere in the viewport.
+
+- Web and Desktop: show recognized leading skill invocations only once in sent messages when blue skill labels are present.
+
+- Desktop: scroll a referenced browser control into view through nested containers without activating it.
+
+- Desktop: allow filling and typing into editable controls found by CSS selector after the usual checks and approval.
+
+- Web and Desktop: keep the chat open when a draft update leaves a stale composer caret offset during skill lookup.
+
+- Desktop: accept approved file uploads and file pickers when the WebView host reorders unchanged input metadata.
+
+- Desktop: drop files onto a visible part of an upload region when the region extends beyond the browser viewport, including labels that pass pointer events to their container. Scroll offscreen drop labels into view before checking where to drop.
+
+- Desktop: let browser input actions explicitly place the caret at the start or end of an editable control.
+
+- Desktop: scroll custom browser controls into view before clicking and recheck that they are reachable.
+
+- Desktop: apply printable keys and Backspace to referenced browser editors so autocomplete menus can respond to key presses and text edits. Recover a rich-text caret at the boundary of a non-editable region and report when the page cancels the key or the WebView declines the edit.
+
+- Web and Desktop: fit videos within the Artifacts preview panel and reduce the gap below the download bar.
+
+- Coding-agent: surface recognized MCP shared-directory and Media asset-path rejections with recovery guidance while keeping raw server diagnostics private.
+
+- Coding-agent: show the supported search result limit in the Codemode tool instructions.
+
+- Web and Desktop: align skill labels with message text and wrap them across the composer width.
+
 ### Removed
 
 - Release workflow: remove Gitee branch, tag, and desktop installer mirroring. The website offers desktop downloads from GitHub only.

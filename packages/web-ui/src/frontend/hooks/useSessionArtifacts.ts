@@ -17,7 +17,7 @@ export const useSessionArtifacts = (
       api<SessionArtifactEntry[]>("/sessions/" + sessionId + "/artifacts", { signal }),
     enabled,
   });
-  const artifacts = enabled ? query.data : undefined;
+  const artifacts = enabled && Array.isArray(query.data) ? query.data : undefined;
 
   useEffect(() => {
     if (!artifacts) return;

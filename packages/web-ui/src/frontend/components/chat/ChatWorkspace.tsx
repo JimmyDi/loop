@@ -8,14 +8,13 @@ import { ActionButton } from "../ui/ActionButton";
 import { ErrorNotice } from "../ui/ErrorNotice";
 import { IconActionButton } from "../ui/IconActionButton";
 import { LoopIcon } from "../ui/LoopIcon";
-import { ChatBrowserControls } from "./ChatBrowserControls";
-import { ChatWorkspacePanel } from "./ChatWorkspacePanel";
 import { MessageTimeline } from "./MessageTimeline";
 import { SessionStatus } from "./SessionStatus";
 import { MapPanelContext } from "../../lib/map-panel-context";
 import { PlanPanelContext } from "../../lib/plan-panel-context";
 import { usePanelTabs } from "../../hooks/usePanelTabs";
 import { PlanIcon } from "./PlanIcon";
+import { ChatBrowserControls, ChatWorkspacePanel } from "../../lib/lazy-chat-workspace";
 import { PanelResizer, PanelTabs } from "../../lib/lazy-panel-components";
 import {
   SessionApprovals,
@@ -39,33 +38,24 @@ export const ChatWorkspace = ({ id }: { id?: string }) => {
   const artifacts = useSessionArtifacts(snapshot?.sessionId, panel);
   const browserId = hasDesktopBrowser() ? sessionId : undefined;
   useDesktopBrowserTabs(sessionId, panel);
-  const panelOpen = panel.open;
   const showPanelToggle =
-    panelOpen ||
+    panel.open ||
     panel.tabs.some(
       ({ content }) => content.kind !== "session-artifacts" && content.kind !== "artifact",
     );
   const empty =
-    snapshot &&
-    !snapshot.state.messages.length &&
-    !snapshot.state.draft &&
-    snapshot.operation !== "prompt";
+    !snapshot?.state.messages.length && !snapshot?.state.draft && snapshot?.operation !== "prompt";
 
   return (
     <PlanPanelContext
       value={(id) => {
-        const plan = snapshot?.state.planning?.plans.find((plan) => plan.id === id);
-        if (plan)
-          panel.add({
-            id,
-            title: "Plan",
-            content: { kind: "plan", planId: id },
-          });
+        if (!snapshot?.state.planning?.plans.some((plan) => plan.id === id)) return;
+        panel.add({ id, title: "Plan", content: { kind: "plan", planId: id } });
       }}
     >
       <div
         className="chat-panel-workspace"
-        data-panel={panelOpen}
+        data-panel={panel.open}
         data-resizing={resizing}
         style={{ "--panel-ratio": panelRatio * 100 + "%" } as CSSProperties}
       >
@@ -74,7 +64,11 @@ export const ChatWorkspace = ({ id }: { id?: string }) => {
           trailing={
             browserId || artifacts?.length ? (
               <>
-                {browserId && <ChatBrowserControls key={browserId} sessionId={browserId} />}
+                {browserId && (
+                  <Suspense fallback={null}>
+                    <ChatBrowserControls key={browserId} sessionId={browserId} />
+                  </Suspense>
+                )}
                 {!!artifacts?.length && (
                   <IconActionButton
                     label={t("artifacts.openSession")}
@@ -105,8 +99,8 @@ export const ChatWorkspace = ({ id }: { id?: string }) => {
             </Suspense>
           }
         />
-        <div className="chat-plan-layout" data-panel={panelOpen} data-resizing={resizing}>
-          {panelOpen && (
+        <div className="chat-plan-layout" data-panel={panel.open} data-resizing={resizing}>
+          {panel.open && (
             <Suspense fallback={null}>
               <PanelResizer ratio={panelRatio} change={setPanelRatio} dragging={setResizing} />
             </Suspense>
@@ -185,13 +179,17 @@ export const ChatWorkspace = ({ id }: { id?: string }) => {
               </div>
             )}
           </main>
-          <ChatWorkspacePanel
-            panel={panel}
-            open={panelOpen}
-            sessionId={sessionId}
-            plans={snapshot?.state.planning?.plans}
-            artifacts={artifacts}
-          />
+          {!!panel.tabs.length && (
+            <Suspense fallback={null}>
+              <ChatWorkspacePanel
+                panel={panel}
+                open={panel.open}
+                sessionId={sessionId}
+                plans={snapshot?.state.planning?.plans}
+                artifacts={artifacts}
+              />
+            </Suspense>
+          )}
         </div>
       </div>
     </PlanPanelContext>

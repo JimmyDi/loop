@@ -9,6 +9,8 @@ import {
 import { hasDesktopBrowser } from "../../lib/desktop-browser";
 import { isRemoteClient } from "../../lib/remote-session";
 import { useManualScheduleSessions } from "../../hooks/useManualScheduleSessions";
+import { useProjectDrag } from "../../hooks/useProjectDrag";
+import { useProjectOrder } from "../../hooks/useProjectOrder";
 import { useProjectSessions } from "../../hooks/useProjectSessions";
 import { SidebarSessionSection } from "../projects/SidebarSessionSection";
 import { useProjects } from "../../hooks/useProjects";
@@ -33,6 +35,9 @@ export const Sidebar = () => {
   const [visibleProjects, setVisibleProjects] = useState(5);
   const projectsId = useId();
   const [projectsExpanded, setProjectsExpanded] = useState(true);
+  const { ordered, move } = useProjectOrder(projects.data);
+  const shown = ordered.slice(0, visibleProjects);
+  const bindProjectDrag = useProjectDrag(projectsExpanded ? shown : [], move);
   const [adding, setAdding] = useState(false);
   const [addedProjectId, setAddedProjectId] = useState<string>();
   const projectList = useRef<HTMLDivElement>(null);
@@ -43,12 +48,12 @@ export const Sidebar = () => {
   const revealed = useRef<string>(undefined);
   useEffect(() => {
     if (!latest || revealed.current === latest.requestId) return;
-    const index = projects.data?.findIndex((project) => project.id === latest.projectId) ?? -1;
+    const index = ordered.findIndex((project) => project.id === latest.projectId);
     if (index < 0) return;
     revealed.current = latest.requestId;
     setProjectsExpanded(true);
     setVisibleProjects((count) => Math.max(count, index + 1));
-  }, [latest, projects.data]);
+  }, [latest, ordered]);
   const activateProjects = (heading: HTMLElement) => {
     preserveSidebarScroll(heading, () => flushSync(() => setProjectsExpanded((value) => !value)));
   };
@@ -148,11 +153,12 @@ export const Sidebar = () => {
         >
           {projects.isPending && <p>{t("loading")}</p>}
           <ErrorNotice error={projects.error} />
-          {projects.data?.slice(0, visibleProjects).map((project) => (
+          {shown.map((project, index) => (
             <ProjectItem
               key={project.id}
               project={project}
               pending={submissions.filter((item) => item.projectId === project.id)}
+              drag={bindProjectDrag(project.id, index)}
             />
           ))}
           {(projects.data?.length ?? 0) > visibleProjects && (

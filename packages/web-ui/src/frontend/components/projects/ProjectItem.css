@@ -1,4 +1,5 @@
 .project-item {
+  position: relative;
   margin: 2px 0;
 }
 .project-heading {
@@ -7,6 +8,42 @@
   gap: 2px;
   padding: 1px 6px 1px 10px;
   border-radius: 12px;
+}
+.project-heading[data-dragged="true"] {
+  opacity: 0.2;
+}
+.project-item[data-drop-side="before"] {
+  --project-drop-edge: 0%;
+}
+.project-item[data-drop-side="after"] {
+  --project-drop-edge: 100%;
+}
+.project-item[data-drop-side] {
+  --project-drop-blue: #0067d6;
+  --project-drop-blue: light-dark(#0067d6, #60a5fa);
+}
+.project-item[data-drop-side]::before,
+.project-item[data-drop-side]::after {
+  position: absolute;
+  inset-block-start: var(--project-drop-edge);
+  transform: translateY(-50%);
+  content: "";
+  pointer-events: none;
+}
+.project-item[data-drop-side]::before {
+  inset-inline-start: 10px;
+  box-sizing: border-box;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--project-drop-blue);
+  border-radius: 50%;
+  background: var(--surface-raised);
+}
+.project-item[data-drop-side]::after {
+  inset-inline: 20px 10px;
+  height: 2px;
+  border-radius: 0 2px 2px 0;
+  background: var(--project-drop-blue);
 }
 .project-content > .session-list {
   padding-top: 2px;
@@ -30,6 +67,23 @@
   font-size: 13px;
   color: var(--ink);
   cursor: pointer;
+}
+.project-drag-preview {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 20;
+  width: max-content;
+  padding: 6px;
+  pointer-events: none;
+}
+.project-drag-preview .project-toggle {
+  max-width: 100%;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-raised);
+  box-shadow: 0 2px 6px var(--shadow);
 }
 .project-toggle span {
   overflow: hidden;
@@ -61,6 +115,18 @@
 .project-icon-button.action-button.icon svg {
   width: 16px;
   height: 16px;
+}
+.project-heading[data-project-draggable="true"] {
+  -webkit-user-select: none;
+  user-select: none;
+  cursor: grab;
+}
+.project-heading[data-project-draggable="true"] .project-toggle {
+  cursor: grab;
+}
+.project-heading[data-project-draggable="true"]:active,
+.project-heading[data-project-draggable="true"] .project-toggle:active {
+  cursor: grabbing;
 }
 .project-heading:hover .project-actions,
 .project-heading:hover > .project-icon-button,

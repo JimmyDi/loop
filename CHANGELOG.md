@@ -6,6 +6,8 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ### Added
 
+- Web and Desktop: reorder sidebar projects by dragging a project heading with a mouse or pen, with a blue insertion marker and title preview, or by pressing Alt+Up or Alt+Down. Dragging near either edge of Projects scrolls the list, with a small amount of space above the first drop position. The order is saved locally across reloads.
+
 - Desktop: zoom the current WebView tab to reveal clipped page controls without reloading.
 
 - Desktop: click visible page controls by position in a verified screenshot, including controls inside Shadow DOM, with optional screenshot color targeting and a matching-pixel check on macOS.

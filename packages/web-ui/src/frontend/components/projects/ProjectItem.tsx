@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import type { Project } from "../../../shared/protocol";
 import type { PendingScheduleSession } from "../../hooks/useManualScheduleSessions";
+import type { ProjectDrag } from "../../hooks/useProjectDrag";
 import { useProjectSessions } from "../../hooks/useProjectSessions";
 import { isRemoteClient } from "../../lib/remote-session";
 import { useWorkspace } from "../../state/workspace-store";
@@ -15,9 +16,11 @@ import "./ProjectItem.css";
 export const ProjectItem = ({
   project,
   pending,
+  drag,
 }: {
   project: Project;
   pending?: PendingScheduleSession[];
+  drag?: ProjectDrag;
 }) => {
   const { t } = useTranslation();
   const [contextPoint, setContextPoint] = useState<{ x: number; y: number }>();
@@ -40,9 +43,12 @@ export const ProjectItem = ({
   };
 
   return (
-    <section className="project-item" data-project-id={project.id}>
+    <section className="project-item" data-project-id={project.id} data-drop-side={drag?.side}>
       <div
         className="project-heading"
+        data-project-draggable={!!drag}
+        data-dragged={drag?.dragged}
+        {...drag?.heading}
         onContextMenu={(event) => {
           event.preventDefault();
           setContextPoint({ x: event.clientX, y: event.clientY });
@@ -53,6 +59,7 @@ export const ProjectItem = ({
           className="project-toggle"
           aria-expanded={expanded}
           title={project.cwd}
+          {...drag?.toggle}
           onClick={() => setExpanded(!expanded)}
         >
           <svg

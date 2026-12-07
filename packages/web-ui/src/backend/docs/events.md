@@ -41,12 +41,12 @@ Connect once per page to `GET /api/workspaces/events` independently of the selec
 
 | Frame type | Client action |
 | --- | --- |
-| lists.reset | Refresh projects, cached session lists, archived chats and Automation |
-| sessions.changed | Refresh the session list for workspaceId and archived chats |
+| lists.reset | Refresh projects, cached session lists, archived chats, Artifacts and Automation |
+| sessions.changed | Refresh the session list for workspaceId, archived chats and Artifacts |
 | schedules.changed | Refresh Automation tasks, run history and pending manual runs |
-| projects.changed | Refresh projects, the session list for workspaceId and archived chats |
+| projects.changed | Refresh projects, the session list for workspaceId, archived chats and Artifacts |
 
-Incremental notifications contain cursor metadata and a workspaceId for project or session changes. Automation notifications are emitted when committed schedule or run files change, including writes by the scheduler on another local host. The client batches notifications and refetches only active queries. They are published after project registration/rename/removal and archive/restore/deletion operations, on accepted runs, first user messages, command-state changes, run settlement, asynchronous title updates and durable read receipts. All loaded controllers are observed, even without a per-session browser connection. Token deltas and tool events do not trigger list refreshes. Operations that partially complete before failing also notify clients so completed changes remain visible.
+Incremental notifications contain cursor metadata and a workspaceId for project or session changes. Automation notifications are emitted when committed schedule or run files change, including writes by the scheduler on another local host. The client batches notifications and refetches only active queries. Notifications are published after project registration, renames, removal, and archive, restore or deletion operations. Accepted runs, first user messages, command-state changes, run settlement, asynchronous title updates and durable read receipts also publish notifications. Saved artifact deletion and successful completion of the artifact tool publish session changes so the list refreshes during an active run. All loaded controllers are observed, even without a per-session browser connection. Operations that partially complete before failing also notify clients so completed changes remain visible.
 
 Each new connection always receives lists.reset at the current sequence, even if Last-Event-ID is supplied. The list stream retains no replay buffer; clients reload lists to recover missed changes. It shares the transport's 15-second named heartbeat, backpressure and disconnect cleanup. Heartbeats do not read history or refresh lists. Controller disposal removes its watcher; registry shutdown closes all list connections.
 

@@ -54,7 +54,9 @@ test("empty panel supports generic tabs, switching, closing and hide/reopen", as
                       ? content.url
                       : content.kind === "artifact"
                         ? content.ref.name
-                        : content.map.title}
+                        : content.kind === "map"
+                          ? content.map.title
+                          : "Artifacts"}
                 </p>
               )}
             />

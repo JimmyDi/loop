@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 
+import { artifactIcon } from "../../lib/artifact-icon";
 import { isRemoteClient } from "../../lib/remote-session";
 import { useWorkspace } from "../../state/workspace-store";
 import { ActionButton } from "../ui/ActionButton";
@@ -49,8 +50,7 @@ export const SidebarUtilities = () => {
               strokeLinejoin="round"
               aria-hidden="true"
             >
-              <rect x="3" y="4" width="18" height="5" rx="1" />
-              <path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9m-9 4h4" />
+              <path d={artifactIcon} />
             </svg>
             {t("artifacts.title")}
           </ActionButton>

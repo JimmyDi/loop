@@ -1,7 +1,10 @@
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
 import { SessionManager } from "@loop/coding-agent";
+import { extract } from "tar-stream";
 import { expect, test, vi } from "vitest";
 
 import { artifactHref, attachmentHref } from "../../shared/artifacts";
@@ -58,6 +61,44 @@ test("deletes a saved artifact while preserving the original and sent attachment
       artifactId: artifact!.id,
       name: artifact!.name,
     };
+    const siblingEntry = {
+      sessionId: ref.sessionId,
+      artifactId: sibling!.id,
+      name: sibling!.name,
+      createdAt: sibling!.createdAt,
+      size: sibling!.size,
+    };
+    const listPath = (sessionId: string) => "/api/sessions/" + sessionId + "/artifacts";
+    const sourceList = (await call(listPath(ref.sessionId)))!;
+    expect(await sourceList.json()).toEqual(
+      expect.arrayContaining([
+        { ...ref, createdAt: artifact!.createdAt, size: artifact!.size },
+        siblingEntry,
+      ]),
+    );
+    const archivePath = listPath(ref.sessionId) + "/archive?";
+    const ids = new URLSearchParams([
+      ["id", ref.artifactId],
+      ["id", siblingEntry.artifactId],
+    ]);
+    const archive = (await call(archivePath + ids))!;
+    expect(archive.headers.get("content-disposition")).toBe('attachment; filename="artifacts.tar"');
+    const unpacked: Record<string, string> = {};
+    const archiveReader = extract();
+    archiveReader.on("entry", (header, stream, next) => {
+      unpacked[header.name] = "";
+      stream.setEncoding("utf8");
+      stream.on("data", (chunk) => {
+        unpacked[header.name] += chunk;
+      });
+      stream.on("end", next);
+    });
+    await pipeline(Readable.from([Buffer.from(await archive.arrayBuffer())]), archiveReader);
+    expect(unpacked).toEqual({ "quiz.mp4": "synthetic media", "answers.txt": "synthetic answers" });
+    await expect(call(archivePath + "id=" + ref.artifactId)).rejects.toMatchObject({ status: 400 });
+    await expect(call(listPath(target.getSessionId()) + "/archive?" + ids)).rejects.toMatchObject({
+      status: 404,
+    });
     const preview = (await call(artifactHref(ref) + "?preview=1", "GET", undefined, "bytes=0-8"))!;
     expect(preview.status).toBe(206);
     expect(preview.headers.get("content-type")).toBe("video/mp4");
@@ -76,10 +117,12 @@ test("deletes a saved artifact while preserving the original and sent attachment
       target.getSessionId(),
       controller(await SessionManager.open(target.getSessionFile()!)),
     );
+    expect(await (await call(listPath(target.getSessionId())))!.json()).toEqual([]);
     const stored = join(dirname(source.getSessionFile()!), artifact!.path);
     const removed = (await call(artifactHref(ref), "DELETE"))!;
     expect(removed.status).toBe(204);
     expect(publish).toHaveBeenCalledWith({ type: "sessions.changed", workspaceId: null });
+    expect(await (await call(listPath(ref.sessionId)))!.json()).toEqual([siblingEntry]);
     const reopened = await SessionManager.open(source.getSessionFile()!);
     expect(reopened.getHeader().artifacts).toEqual([sibling]);
     await expect(readFile(stored)).rejects.toMatchObject({ code: "ENOENT" });
@@ -90,6 +133,10 @@ test("deletes a saved artifact while preserving the original and sent attachment
     expect(await attached.text()).toBe("synthetic media");
     const url = new URL(attachmentHref(target.getSessionId(), ref), "http://localhost");
     expect(await route(new Request(url), url, { ...localContext, remote: true })).toBeUndefined();
+    const listUrl = new URL(listPath(ref.sessionId), "http://localhost");
+    expect(
+      await route(new Request(listUrl), listUrl, { ...localContext, remote: true }),
+    ).toBeUndefined();
   } finally {
     await rm(root, { recursive: true, force: true });
   }

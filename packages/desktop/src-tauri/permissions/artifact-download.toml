@@ -1,0 +1,4 @@
+[[permission]]
+identifier = "allow-open-artifact-downloads"
+description = "Allows the Loop interface to open the system Downloads folder."
+commands.allow = ["open_artifact_downloads"]

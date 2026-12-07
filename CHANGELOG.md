@@ -6,6 +6,8 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ### Added
 
+- Web and Desktop: use the Artifacts icon in the chat header to open a table of registered files with resizable columns. Select one or more files to download, delete, or add them to a new chat from the header toolbar. File rows offer previews, the Add to task shortcut, and a menu for opening the folder, adding the file, or deleting the saved copy. The same icon reopens the panel when it contains only artifact tabs.
+
 - Web and Desktop: reorder sidebar projects by dragging a project heading with a mouse or pen, with a blue insertion marker and title preview, or by pressing Alt+Up or Alt+Down. Dragging near either edge of Projects scrolls the list, with a small amount of space above the first drop position. The order is saved locally across reloads.
 
 - Desktop: zoom the current WebView tab to reveal clipped page controls without reloading.
@@ -22,7 +24,15 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 - Coding-agent, Web, and Desktop: configure a tool call timeout of up to 31 minutes per MCP server. Codemode scripts can request up to 60 minutes for long-running workflows. The default timeouts remain 60 seconds per MCP call and five minutes per script.
 
+### Changed
+
+- Web and Desktop: use a stacked-document icon for Artifacts in the sidebar.
+
 ### Fixed
+
+- Web and Desktop: start single-file and archive downloads from the chat Artifacts toolbar. The download button shows a check mark and blocks repeat clicks for three seconds. On macOS Desktop, completion offers to open Downloads.
+
+- Web and Desktop: keep chat artifact toolbar tooltips above the column headings.
 
 - Desktop: report failed browser IPC sends even when the underlying transport supplies no error details.
 

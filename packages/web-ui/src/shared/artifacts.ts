@@ -2,6 +2,7 @@ import type { SessionArtifact } from "@loop/coding-agent";
 import { isTextFileName } from "./prompt-files";
 
 export type ArtifactRef = { sessionId: string; artifactId: string; name: string; uploaded?: true };
+export type SessionArtifactEntry = ArtifactRef & Pick<SessionArtifact, "createdAt" | "size">;
 export type ArtifactGroup = {
   id: string;
   workspaceId: string | null;

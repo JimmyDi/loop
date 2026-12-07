@@ -17,3 +17,18 @@ test("uses the action label for the icon and tooltip", () => {
   fireEvent.click(button);
   expect(onClick).toHaveBeenCalledOnce();
 });
+
+test("exposes a real download link only while enabled", () => {
+  const props = {
+    label: "Download",
+    icon: "M2 2h20",
+    link: { href: "/example", download: "example.txt" },
+  };
+  const view = render(<IconActionButton {...props} />);
+  const link = view.getByRole("link", { name: "Download" });
+  expect(link.getAttribute("href")).toBe("/example");
+  expect(link.getAttribute("download")).toBe("example.txt");
+  view.rerender(<IconActionButton {...props} disabled />);
+  expect(view.queryByRole("link")).toBeNull();
+  expect(view.getByRole("button", { name: "Download" }).hasAttribute("disabled")).toBe(true);
+});

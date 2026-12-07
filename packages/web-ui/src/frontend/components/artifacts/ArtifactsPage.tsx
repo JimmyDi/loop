@@ -4,10 +4,9 @@ import { useQuery } from "@tanstack/react-query";
 
 import { artifactHref, artifactType } from "../../../shared/artifacts";
 import type { ArtifactGroup, ArtifactRef, ArtifactType } from "../../../shared/artifacts";
-import type { SessionSnapshot } from "../../../shared/protocol";
 import { useArtifactActions } from "../../hooks/useArtifactActions";
 import { useArtifactColumnWidths } from "../../hooks/useArtifactColumnWidths";
-import { api, command } from "../../lib/api";
+import { api } from "../../lib/api";
 import { useWorkspace } from "../../state/workspace-store";
 import { usePanelTabs } from "../../hooks/usePanelTabs";
 import { ErrorNotice } from "../ui/ErrorNotice";
@@ -29,12 +28,12 @@ export const ArtifactsPage = () => {
   const [favorites, setFavorites] = useState(false);
   const [selected, setSelected] = useState<ArtifactRef[]>([]);
   const panel = usePanelTabs("artifacts");
-  const action = useArtifactActions(
+  const action = useArtifactActions(panel, {
     data,
-    panel,
-    (ref) => setSelected((items) => items.filter((item) => item.artifactId !== ref.artifactId)),
-    favorites,
-  );
+    deselect: (ref) =>
+      setSelected((items) => items.filter((item) => item.artifactId !== ref.artifactId)),
+    favoritesOnly: favorites,
+  });
   const columns = useArtifactColumnWidths();
   const groups = useMemo(() => {
     const search = query.trim().toLowerCase();
@@ -54,13 +53,6 @@ export const ArtifactsPage = () => {
       .filter((group) => group.artifacts.length)
       .sort((a, b) => b.artifacts[0]!.createdAt.localeCompare(a.artifacts[0]!.createdAt));
   }, [data, query, kind, favorites]);
-  const newTask = (items: ArtifactRef[]) =>
-    void action.run(async () => {
-      const snapshot = await command<SessionSnapshot>("/sessions", { workspaceId: null });
-      const workspace = useWorkspace.getState();
-      workspace.attachArtifacts(snapshot.sessionId, items);
-      workspace.open({ id: snapshot.sessionId, workspaceId: null });
-    });
   return (
     <ArtifactsWorkspace panel={panel} selecting={selected.length > 0}>
       <div className="artifact-library" style={columns.style}>
@@ -101,7 +93,7 @@ export const ArtifactsPage = () => {
         <ErrorNotice error={error ?? action.error} />
         {!data && !error && <p role="status">{t("loading")}</p>}
         {data && !groups.length && <p role="status">{t("artifacts.empty")}</p>}
-        {!!groups.length && <ArtifactColumns {...columns} />}
+        {!!groups.length && <ArtifactColumns sizing={columns} />}
         {groups.map((group) => (
           <section key={group.id} className="artifact-group">
             <button
@@ -135,27 +127,28 @@ export const ArtifactsPage = () => {
                   key={item.id}
                   sessionId={group.id}
                   item={item}
-                  checked={checked}
-                  pending={action.pending}
-                  onSelect={(ref) =>
-                    setSelected((rows) =>
-                      checked
-                        ? rows.filter((row) => row.artifactId !== item.id)
-                        : [...rows, ref].slice(0, 32),
-                    )
-                  }
-                  onAdd={(ref) => newTask([ref])}
-                  onFavorite={action.favorite}
-                  onDelete={action.deletion.prompt}
+                  controls={{
+                    pending: action.pending,
+                    selection: {
+                      checked,
+                      onSelect: (ref) =>
+                        setSelected((rows) =>
+                          checked
+                            ? rows.filter((row) => row.artifactId !== item.id)
+                            : [...rows, ref].slice(0, 32),
+                        ),
+                    },
+                    onAdd: (ref) => action.newTask([ref]),
+                    onFavorite: action.favorite,
+                    onDelete: (ref) => action.deletion.prompt([ref]),
+                    onReveal: action.reveal,
+                  }}
                   onPreview={(ref) =>
                     panel.add({
                       id: artifactHref(ref),
                       title: ref.name,
                       content: { kind: "artifact", ref },
                     })
-                  }
-                  onReveal={(ref) =>
-                    void action.run(() => command(artifactHref(ref).slice(4) + "/reveal"))
                   }
                 />
               );
@@ -167,15 +160,19 @@ export const ArtifactsPage = () => {
             <span id="artifact-selection-count">
               {t("artifacts.selected", { count: selected.length })}
             </span>
-            <button type="button" disabled={action.pending} onClick={() => newTask(selected)}>
+            <button
+              type="button"
+              disabled={action.pending}
+              onClick={() => action.newTask(selected)}
+            >
               {t("artifacts.add")}
             </button>
           </div>
         )}
       </div>
-      {action.deletion.target && (
+      {!!action.deletion.targets.length && (
         <ArtifactDeleteDialog
-          name={action.deletion.target.name}
+          names={action.deletion.targets.map((target) => target.name)}
           pending={action.deletion.pending}
           error={action.deletion.error}
           onClose={action.deletion.cancel}

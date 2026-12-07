@@ -2,6 +2,10 @@
   position: relative;
   display: inline-flex;
 }
+.icon-action > a.action-button {
+  box-sizing: border-box;
+  text-decoration: none;
+}
 
 .icon-action-tooltip {
   position: absolute;
@@ -21,7 +25,7 @@
 }
 
 .icon-action:hover .icon-action-tooltip,
-.icon-action > button:focus-visible + .icon-action-tooltip {
+.icon-action > .action-button:focus-visible + .icon-action-tooltip {
   visibility: visible;
 }
 

@@ -2,31 +2,28 @@ import { type CSSProperties, Suspense, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useChatWorkspaceSession } from "../../hooks/useChatWorkspaceSession";
+import { useSessionArtifacts } from "../../hooks/useSessionArtifacts";
 import { SessionHeader } from "../layout/SessionHeader";
 import { ActionButton } from "../ui/ActionButton";
 import { ErrorNotice } from "../ui/ErrorNotice";
+import { IconActionButton } from "../ui/IconActionButton";
 import { LoopIcon } from "../ui/LoopIcon";
 import { ChatBrowserControls } from "./ChatBrowserControls";
+import { ChatWorkspacePanel } from "./ChatWorkspacePanel";
 import { MessageTimeline } from "./MessageTimeline";
 import { SessionStatus } from "./SessionStatus";
 import { MapPanelContext } from "../../lib/map-panel-context";
 import { PlanPanelContext } from "../../lib/plan-panel-context";
 import { usePanelTabs } from "../../hooks/usePanelTabs";
 import { PlanIcon } from "./PlanIcon";
-import {
-  BrowserContentPanel,
-  MapContentPanel,
-  WorkspacePanel,
-  PanelResizer,
-  PanelTabs,
-} from "../../lib/lazy-panel-components";
+import { PanelResizer, PanelTabs } from "../../lib/lazy-panel-components";
 import {
   SessionApprovals,
   UserInputCard,
   PlanReviewCard,
 } from "../../lib/lazy-session-interactions";
 import { ChatComposer } from "../../lib/lazy-composer";
-import { PlanContentPanel } from "../../lib/lazy-plan-content";
+import { artifactIcon } from "../../lib/artifact-icon";
 import { browserLink, hasDesktopBrowser } from "../../lib/desktop-browser";
 import { useDesktopBrowserTabs } from "../../hooks/useDesktopBrowserTabs";
 import "./WorkspacePanelLayout.css";
@@ -39,9 +36,15 @@ export const ChatWorkspace = ({ id }: { id?: string }) => {
   const { snapshot, connected, error, retry } = useChatWorkspaceSession(id);
   const sessionId = id ?? snapshot?.sessionId;
   const panel = usePanelTabs(sessionId ?? "new");
+  const artifacts = useSessionArtifacts(snapshot?.sessionId, panel);
   const browserId = hasDesktopBrowser() ? sessionId : undefined;
   useDesktopBrowserTabs(sessionId, panel);
-  const panelOpen = panel.open && panel.tabs.length > 0;
+  const panelOpen = panel.open;
+  const showPanelToggle =
+    panelOpen ||
+    panel.tabs.some(
+      ({ content }) => content.kind !== "session-artifacts" && content.kind !== "artifact",
+    );
   const empty =
     snapshot &&
     !snapshot.state.messages.length &&
@@ -68,20 +71,38 @@ export const ChatWorkspace = ({ id }: { id?: string }) => {
       >
         <SessionHeader
           snapshot={snapshot}
-          trailing={browserId && <ChatBrowserControls key={browserId} sessionId={browserId} />}
-          panel={panel.tabs.length ? { ...panel, open: panelOpen } : undefined}
+          trailing={
+            browserId || artifacts?.length ? (
+              <>
+                {browserId && <ChatBrowserControls key={browserId} sessionId={browserId} />}
+                {!!artifacts?.length && (
+                  <IconActionButton
+                    label={t("artifacts.openSession")}
+                    icon={artifactIcon}
+                    tooltipPlacement="bottom"
+                    onClick={() =>
+                      panel.add({
+                        id: "session-artifacts",
+                        title: t("artifacts.title"),
+                        content: { kind: "session-artifacts" },
+                      })
+                    }
+                  />
+                )}
+              </>
+            ) : undefined
+          }
+          panel={showPanelToggle ? panel : undefined}
           tabs={
-            !!panel.tabs.length && (
-              <Suspense fallback={null}>
-                <PanelTabs
-                  tabs={panel.tabs}
-                  active={panel.active}
-                  select={panel.select}
-                  close={panel.close}
-                  renderIcon={(content) => (content.kind === "plan" ? <PlanIcon /> : null)}
-                />
-              </Suspense>
-            )
+            <Suspense fallback={null}>
+              <PanelTabs
+                tabs={panel.tabs}
+                active={panel.active}
+                select={panel.select}
+                close={panel.close}
+                renderIcon={(content) => (content.kind === "plan" ? <PlanIcon /> : null)}
+              />
+            </Suspense>
           }
         />
         <div className="chat-plan-layout" data-panel={panelOpen} data-resizing={resizing}>
@@ -164,34 +185,13 @@ export const ChatWorkspace = ({ id }: { id?: string }) => {
               </div>
             )}
           </main>
-          <div className="workspace-panel-slot" inert={!panelOpen} aria-hidden={!panelOpen}>
-            {!!panel.tabs.length && (
-              <Suspense fallback={null}>
-                <WorkspacePanel
-                  tabs={panel.tabs}
-                  active={panel.active}
-                  renderContent={(content, tabId) => {
-                    if (content.kind === "browser")
-                      return (
-                        <BrowserContentPanel
-                          id={tabId}
-                          session={sessionId}
-                          url={content.url}
-                          visible={panelOpen && panel.active === tabId}
-                          onTitleChange={(title) => panel.rename(tabId, title)}
-                        />
-                      );
-                    if (content.kind === "map") return <MapContentPanel map={content.map} />;
-                    if (content.kind !== "plan") return null;
-                    const plan = snapshot?.state.planning?.plans.find(
-                      (plan) => plan.id === content.planId,
-                    );
-                    return plan ? <PlanContentPanel plan={plan} /> : null;
-                  }}
-                />
-              </Suspense>
-            )}
-          </div>
+          <ChatWorkspacePanel
+            panel={panel}
+            open={panelOpen}
+            sessionId={sessionId}
+            plans={snapshot?.state.planning?.plans}
+            artifacts={artifacts}
+          />
         </div>
       </div>
     </PlanPanelContext>

@@ -8,5 +8,6 @@ export type RouteMapData = z.infer<typeof mapViewProps>;
 export type WorkspaceTabContent =
   | { kind: "plan"; planId: string }
   | { kind: "browser"; url: string }
+  | { kind: "session-artifacts" }
   | { kind: "artifact"; ref: ArtifactRef }
   | { kind: "map"; map: RouteMapData };

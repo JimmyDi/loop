@@ -20,8 +20,6 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 - Coding-agent, Web, and Desktop: configure a tool call timeout of up to 31 minutes per MCP server. Codemode scripts can request up to 60 minutes for long-running workflows. The default timeouts remain 60 seconds per MCP call and five minutes per script.
 
-- Web and Desktop: view tool descriptions in the MCP catalog in Settings and expand individual tools to see input parameters with types in parentheses beside their names and required or optional labels.
-
 ### Fixed
 
 - Desktop: activate the visible Loop window for approved WebView pointer actions and verify color-guided click targets without rejecting unrelated animation elsewhere in the viewport.
@@ -50,6 +48,24 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 - Coding-agent: show the supported search result limit in the Codemode tool instructions.
 
+- Web and Desktop: align skill labels with message text and wrap them across the composer width.
+
+### Removed
+
+- Release workflow: remove Gitee branch, tag, and desktop installer mirroring. The website offers desktop downloads from GitHub only.
+
+## [0.11.1] - 2026-12-06
+
+### Added
+
+- Website: show the current desktop download version above the Gitee and GitHub choices for each platform. Link directly to matching published installers when available and fall back to the source release page.
+
+- Release workflow: mirror the main branch and pushed tags to a configured Gitee repository. Publish desktop installers and checksums to GitHub and Gitee from the same build, with upload progress and timeout recovery for Gitee and manual backfill for existing releases.
+
+- Web and Desktop: view tool descriptions in the MCP catalog in Settings and expand individual tools to see input parameters with types in parentheses beside their names and required or optional labels.
+
+### Fixed
+
 - Web and Desktop: switch the session menu between Mark as read and Mark as unread, with both actions available from the sidebar.
 
 - Desktop: recover Loop-owned headless Chromium when the backend exits, stops responding, or leaves the browser inactive, including after development supervisor failures.
@@ -60,7 +76,7 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 - Web and Desktop: prevent held arrow keys from inserting stray characters in the chat composer.
 
-- Web and Desktop: move the caret across selected skill labels without shifting them and type on either side. Open the skill picker from a query at the caret and insert the selected label in its place, preserving surrounding text. Select the entire draft, including skill labels, with Select All or a double-click. Text and skill labels share a baseline and wrap across the full composer width.
+- Web and Desktop: move the caret across selected skill labels without shifting them and type on either side. Open the skill picker from a query at the caret and insert the selected label in its place, preserving surrounding text. Select the entire draft, including skill labels, with Select All or a double-click.
 
 ## [0.11.0] - 2026-12-05
 

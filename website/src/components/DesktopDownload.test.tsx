@@ -1,52 +1,73 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
-import { latestDesktopDownload } from "../desktop-download";
+import type { DesktopDownloads } from "../desktop-download";
+import { desktopReleasesUrl } from "../desktop-releases-url";
 import { DesktopDownload } from "./DesktopDownload";
-
-vi.mock("../desktop-download", () => ({
-  desktopReleasesUrl: "https://github.com/JimmyDi/loop/releases",
-  latestDesktopDownload: vi.fn(),
-}));
 
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
-  vi.clearAllMocks();
+  vi.unstubAllGlobals();
 });
 
-test("shows platform requirements and dismisses with Escape or outside pointer", () => {
+test("shows platform requirements and restores focus on Escape", () => {
   render(<DesktopDownload />);
-  const toggle = screen.getByRole("button", { name: "选择操作系统" });
-  fireEvent.click(toggle);
-  expect(screen.getByRole("button", { name: /macOS \(Apple silicon\).*macOS 14/ })).toBeTruthy();
-  expect(screen.getByRole("button", { name: /macOS \(Intel\)/ })).toBeTruthy();
-  expect(screen.getByRole("button", { name: /Windows.*Windows 10 \/ 11/ })).toBeTruthy();
-  fireEvent.keyDown(toggle, { key: "Escape" });
-  expect(toggle.getAttribute("aria-expanded")).toBe("false");
-  expect(document.activeElement).toBe(toggle);
-  fireEvent.click(toggle);
+  const trigger = screen.getByRole("button", { name: "下载 macOS" });
+  fireEvent.click(trigger);
+  expect(
+    within(screen.getByRole("group", { name: "macOS (Intel)" })).getByText(/macOS 14/),
+  ).toBeTruthy();
+  expect(
+    within(screen.getByRole("group", { name: "Windows (64-bit)" })).getByText(
+      "支持 Windows 10 / 11 · Intel / AMD x64",
+    ),
+  ).toBeTruthy();
+  const source = screen.getByRole("link", { name: "GitHub 发行版 · macOS (Intel)" });
+  source.focus();
+  fireEvent.keyDown(source, { key: "Escape" });
+  expect(trigger.getAttribute("aria-expanded")).toBe("false");
+  expect(document.activeElement).toBe(trigger);
+  fireEvent.click(trigger);
   fireEvent.pointerDown(document.body);
-  expect(toggle.getAttribute("aria-expanded")).toBe("false");
+  expect(trigger.getAttribute("aria-expanded")).toBe("false");
 });
 
-test("downloads the selected architecture and offers a fallback on failure", async () => {
-  vi.mocked(latestDesktopDownload).mockRejectedValue(new Error("unavailable"));
+test("renders direct GitHub links and falls back to the releases page", () => {
+  const github = desktopReleasesUrl + "/download/desktop-v0.11.0/darwin-x86_64-Loop_0.11.0_x64.dmg";
+  const downloads: DesktopDownloads = {
+    version: "0.11.0",
+    installers: {
+      "darwin-x86_64": { url: github, version: "0.11.0" },
+      "darwin-aarch64": {
+        url: desktopReleasesUrl + "/download/desktop-v0.10.0/older.dmg",
+        version: "0.10.0",
+      },
+    },
+  };
+  vi.stubGlobal("__DESKTOP_DOWNLOADS__", downloads);
+  const fetchSpy = vi.fn();
+  vi.stubGlobal("fetch", fetchSpy);
   render(<DesktopDownload />);
-  fireEvent.click(screen.getByRole("button", { name: "选择操作系统" }));
-  fireEvent.click(screen.getByRole("button", { name: /macOS \(Intel\)/ }));
-  await waitFor(() => expect(screen.getByRole("link", { name: "前往发布页面" })).toBeTruthy());
-  expect(latestDesktopDownload).toHaveBeenCalledWith("darwin-x86_64", expect.any(AbortSignal));
+  fireEvent.click(screen.getByRole("button", { name: "下载 macOS" }));
+  expect(screen.getAllByText("v0.11.0")).toHaveLength(1);
+  expect(screen.getByText("v0.11.0").parentElement?.firstElementChild?.textContent).toBe("v0.11.0");
+  const intel = within(screen.getByRole("group", { name: "macOS (Intel)" }));
+  const githubLink = intel.getByRole("link", { name: /^GitHub 0.11.0/ });
+  expect(githubLink.getAttribute("href")).toBe(github);
+  expect(githubLink.textContent).toBe("GitHub");
+  expect(
+    screen
+      .getByRole("link", { name: "GitHub 发行版 · macOS (Apple silicon)" })
+      .getAttribute("href"),
+  ).toBe(desktopReleasesUrl);
+  expect(screen.getAllByRole("link")).toHaveLength(3);
+  expect(fetchSpy).not.toHaveBeenCalled();
 });
 
-test("offers Windows directly on Windows and navigates to the resolved asset", async () => {
+test("puts Windows first on Windows", () => {
   vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Windows NT 10.0; Win64; x64");
-  const assign = vi.spyOn(window.location, "assign").mockImplementation(() => {});
-  vi.mocked(latestDesktopDownload).mockResolvedValue(
-    "https://github.com/JimmyDi/loop/releases/download/desktop-v0.9.1/windows-x86_64-Loop_0.9.1_x64-setup.exe",
-  );
   render(<DesktopDownload />);
   fireEvent.click(screen.getByRole("button", { name: "下载 Windows" }));
-  await waitFor(() => expect(assign).toHaveBeenCalledTimes(1));
-  expect(latestDesktopDownload).toHaveBeenCalledWith("windows-x86_64", expect.any(AbortSignal));
+  expect(within(screen.getAllByRole("group")[0]).getByText("Windows (64-bit)")).toBeTruthy();
 });

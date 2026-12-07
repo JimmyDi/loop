@@ -3,6 +3,12 @@
 mod backend;
 mod browser;
 mod browser_availability;
+#[cfg(target_os = "macos")]
+mod browser_hover;
+#[cfg(target_os = "macos")]
+mod browser_screenshot;
+#[cfg(target_os = "macos")]
+mod browser_screenshot_color;
 mod browser_use;
 mod updater;
 #[cfg(target_os = "macos")]

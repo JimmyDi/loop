@@ -2,23 +2,24 @@ import { z } from "zod";
 
 import { browserDomQuery } from "./browser-dom-query";
 
-export const websiteUrl = z.url({ protocol: /^https?$/ }).refine((value) => {
-  const url = URL.parse(value);
-  return url && !url.username && !url.password;
-}, "Provide an HTTP(S) URL without embedded credentials.");
-const locatorSchema = z
-  .strictObject({
-    role: z.string().trim().min(1).max(64).optional(),
-    text: z.string().trim().min(1).max(160).optional(),
-  })
-  .refine(({ role, text }) => role !== undefined || text !== undefined, "Provide role or text");
+import {
+  keyboardOptions,
+  locatorSchema,
+  referenceActions,
+  websiteUrl,
+} from "./browser-page-schemas";
+import { screenshotPoint, validateScreenshotColor, visualColor } from "./browser-visual";
+
 export const browserArguments = z
   .strictObject({
     action: z.enum([
       "open",
       "snapshot",
+      "screenshot",
       "query",
       "click",
+      "clickAt",
+      "hover",
       "fill",
       "typeText",
       "setFiles",
@@ -27,6 +28,7 @@ export const browserArguments = z
       "press",
       "submit",
       "scroll",
+      "zoom",
       "find",
       "back",
       "forward",
@@ -35,12 +37,19 @@ export const browserArguments = z
       "select",
       "close",
     ]),
+    requireWebView: z
+      .literal(true)
+      .describe("Require the built-in WebView for this run. Disables automatic fallback.")
+      .optional(),
     tabId: z.uuid().describe("Tab ID from list. Required for select and close only.").optional(),
+    point: screenshotPoint.optional(),
+    color: visualColor.optional(),
+    scale: z.number().min(0.5).max(2).describe("For zoom only: 1 is 100% page zoom.").optional(),
     query: browserDomQuery
       .describe("Read rendered DOM elements. Required for query only.")
       .optional(),
     locator: locatorSchema
-      .describe("Role or text for find only. Returns matching control references.")
+      .describe("For find only: role or text, or a CSS selector from query for click targets.")
       .optional(),
     wait: z.boolean().describe("For find only: wait for a matching control when true.").optional(),
     since: z
@@ -50,35 +59,7 @@ export const browserArguments = z
         "For snapshot only: previous snapshotId for a compact update. Omit for a full snapshot.",
       )
       .optional(),
-    key: z
-      .string()
-      .min(1)
-      .max(64)
-      .refine((value) => !/\p{Cc}/u.test(value), "Use a DOM key name for control keys.")
-      .describe(
-        "For press only: DOM KeyboardEvent.key, such as a, 7, ?, Tab, F12, or MediaPlayPause. Space is also accepted as an alias for a space character.",
-      )
-      .optional(),
-    code: z
-      .string()
-      .max(64)
-      .regex(/^[A-Za-z][A-Za-z0-9]*$/)
-      .describe(
-        "For press only: physical DOM KeyboardEvent.code, such as KeyA, ShiftRight, or Numpad1. Defaults to a standard mapping when available.",
-      )
-      .optional(),
-    modifiers: z
-      .array(z.enum(["Alt", "Control", "Meta", "Shift"]))
-      .max(4)
-      .describe("For press only: modifier state on the event, e.g. Control for Ctrl+A.")
-      .optional(),
-    holdMs: z
-      .number()
-      .int()
-      .min(0)
-      .max(2000)
-      .describe("For press only: hold the key for up to 2000 milliseconds. Omit for a tap.")
-      .optional(),
+    ...keyboardOptions,
     waitForText: z
       .string()
       .trim()
@@ -91,7 +72,13 @@ export const browserArguments = z
     ref: z
       .string()
       .regex(/^[a-f0-9]{36}:\d{1,2}$/i)
-      .describe("Fresh control reference. Optional for press, which can target the current page.")
+      .describe(
+        "Fresh control reference. Optional for press and scroll, which can target the page.",
+      )
+      .optional(),
+    caret: z
+      .enum(["start", "end"])
+      .describe("For typeText or press with an editable ref only: position the caret before input.")
       .optional(),
     value: z.string().max(2000).describe("Required for fill and typeText.").optional(),
     paths: z
@@ -105,16 +92,31 @@ export const browserArguments = z
       .int()
       .min(-4000)
       .max(4000)
-      .describe("Vertical CSS pixels. Required for scroll only. Positive scrolls down.")
+      .describe("For page scroll only, specify vertical CSS pixels. Positive scrolls down.")
       .optional(),
   })
   .refine(({ action, url }) => (action === "open") === (url !== undefined), {
     path: ["url"],
     message: "Provide a website address for open only.",
   })
-  .refine(({ action, query }) => (action === "query") === (query !== undefined), {
-    path: ["query"],
-    message: "Provide DOM query options for query only.",
+  .superRefine(({ action, query, point }, context) => {
+    if ((action === "query") !== (query !== undefined))
+      context.addIssue({
+        code: "custom",
+        path: ["query"],
+        message: "Provide query for query only.",
+      });
+    if ((action === "clickAt") !== (point !== undefined))
+      context.addIssue({
+        code: "custom",
+        path: ["point"],
+        message: "Provide point for clickAt only.",
+      });
+  })
+  .superRefine(validateScreenshotColor)
+  .refine(({ action, scale }) => (action === "zoom") === (scale !== undefined), {
+    path: ["scale"],
+    message: "Provide a scale for zoom only.",
   })
   .refine(({ action, newTab }) => newTab === undefined || action === "open", {
     path: ["newTab"],
@@ -122,17 +124,17 @@ export const browserArguments = z
   })
   .refine(
     ({ action, ref }) =>
-      action === "press" ||
-      ["click", "fill", "typeText", "submit", "setFiles", "dropFiles", "chooseFiles"].includes(
-        action,
-      ) ===
-        (ref !== undefined),
+      ["press", "scroll"].includes(action) || referenceActions.has(action) === (ref !== undefined),
     {
       path: ["ref"],
       message:
-        "Provide a control reference for click, fill, typeText, press, submit or file selection only.",
+        "Provide a control reference for click, hover, fill, typeText, press, submit, scroll or file selection only.",
     },
   )
+  .refine(({ action, caret, ref }) => !caret || (!!ref && ["press", "typeText"].includes(action)), {
+    path: ["caret"],
+    message: "Caret placement requires typeText or press with an editable control reference.",
+  })
   .refine(
     ({ action, value }) =>
       action === "typeText" ? Boolean(value) : (action === "fill") === (value !== undefined),
@@ -145,10 +147,14 @@ export const browserArguments = z
       message: "Provide file paths for setFiles or dropFiles only.",
     },
   )
-  .refine(({ action, deltaY }) => (action === "scroll") === (deltaY !== undefined), {
-    path: ["deltaY"],
-    message: "Provide a vertical delta for scroll only.",
-  })
+  .refine(
+    ({ action, deltaY, ref }) =>
+      action === "scroll" ? (deltaY === undefined) !== (ref === undefined) : deltaY === undefined,
+    {
+      path: ["deltaY"],
+      message: "For scroll, provide either deltaY for the page or ref to reveal a control.",
+    },
+  )
   .refine(({ action, locator }) => (action === "find") === (locator !== undefined), {
     path: ["locator"],
     message: "Provide a locator for find only.",
@@ -191,7 +197,3 @@ export const browserArguments = z
       message: "Provide a tab ID for select and close only.",
     },
   );
-
-export const { $schema: _dialect, ...browserParameters } = z.toJSONSchema(browserArguments, {
-  target: "draft-7",
-});

@@ -16,6 +16,7 @@ import { createHeadlessSessions } from "./headless-sessions";
 const unconfirmedDesktopReply = new Set([
   "Browser operation was interrupted",
   "Browser operation timed out",
+  "Browser pointer action timed out",
   "Desktop browser did not respond",
   "The browser tab request timed out",
   "The desktop browser did not reply to the open request",
@@ -29,6 +30,7 @@ const desktopWrite = (operation: Parameters<BrowserTransport>[0]["operation"]) =
     "describe",
     "list",
     "snapshot",
+    "screenshot",
     "find",
     "query",
     "fileSelection",
@@ -36,6 +38,7 @@ const desktopWrite = (operation: Parameters<BrowserTransport>[0]["operation"]) =
 
 type Task = {
   settings: BrowserSettings;
+  requireWebView?: true;
   workspaceId: string | null;
   prompt?: string;
   promptMessageIndex?: number;
@@ -141,7 +144,15 @@ export const createHeadlessBrowser = async ({
         tasks.set(id, task);
       }
       if (shutdown || task.closed) throw new Error("Headless browser session closed");
-      if (task.settings.mode === "webview" && task.settings.autoSwitch && !task.reason) {
+      if (request.requireWebView) {
+        if (task.usingHeadless)
+          throw new Error("This run already uses Chromium. Start a new run with requireWebView.");
+        task.requireWebView = true;
+      }
+      if (
+        task.requireWebView ||
+        (task.settings.mode === "webview" && task.settings.autoSwitch && !task.reason)
+      ) {
         let availability = await probe(id, signal);
         if (availability.reason === "unavailable" || availability.reason === "hidden") {
           await delay(1_500, undefined, { signal });
@@ -149,12 +160,14 @@ export const createHeadlessBrowser = async ({
         }
         if (availability.address && task.address && availability.address !== task.address)
           task.draft = false;
+        if (task.requireWebView && availability.reason)
+          throw new Error("Built-in browser unavailable (" + availability.reason + ").");
         task.reason = availability.reason;
         task.address = availability.address ?? task.address;
       }
       signal.throwIfAborted();
       if (task.closed) throw new Error("Headless browser session closed");
-      if (task.settings.mode === "webview" && !task.reason) {
+      if (task.requireWebView || (task.settings.mode === "webview" && !task.reason)) {
         return {
           execute: async (operation, actionSignal) => {
             try {

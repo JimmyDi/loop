@@ -10,13 +10,13 @@ import {
   shouldSubmit,
 } from "../lib/composer-dom";
 
-export const useComposerInput = (
+export const useComposerInput = <T extends HTMLElement = HTMLDivElement>(
   value: string,
   onChange: (text: string) => void,
   onSubmit: () => void,
   mounted = true,
 ) => {
-  const ref = useRef<HTMLDivElement>(null);
+  const ref = useRef<T>(null);
   const composing = useRef(false);
   const update = () => {
     const input = ref.current;
@@ -47,7 +47,7 @@ export const useComposerInput = (
     }
   }, [value, mounted]);
 
-  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+  const onKeyDown = (event: KeyboardEvent<T>) => {
     const isComposing = composing.current || event.nativeEvent.isComposing || event.keyCode === 229;
     if (isArrowKeyText(event.key)) {
       event.preventDefault();
@@ -73,7 +73,7 @@ export const useComposerInput = (
       onSubmit();
     }
   };
-  const onPaste = (event: ClipboardEvent<HTMLDivElement>) => {
+  const onPaste = (event: ClipboardEvent<T>) => {
     event.preventDefault();
 
     if (ref.current) insertPlainText(ref.current, event.clipboardData.getData("text/plain"));

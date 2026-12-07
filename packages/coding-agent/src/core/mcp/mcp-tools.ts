@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import type { AgentTool } from "@loop/agent";
 
 import type { PermissionTool } from "../approvals/tool-approvals";
+import { McpToolResultError } from "./connection-errors";
 import type { McpConnection } from "./connection";
 import type { McpServerConfig } from "./types";
 
@@ -60,7 +61,8 @@ export const createMcpTools = (
         if (!current()) throw new Error("MCP configuration changed; call was not dispatched");
         try {
           return await connection.call(tool.name, structuredClone(args), combined);
-        } catch {
+        } catch (error) {
+          if (error instanceof McpToolResultError) throw error;
           throw new Error(
             "MCP tool failed or was interrupted; its external outcome may be unknown. No retry was performed.",
           );

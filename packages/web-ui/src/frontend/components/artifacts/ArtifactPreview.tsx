@@ -47,7 +47,7 @@ export const ArtifactPreview = ({
       <div className="artifact-preview-actions">
         <a href={href}>{t("artifacts.download")}</a>
       </div>
-      <div className="artifact-preview-content" ref={content}>
+      <div className="artifact-preview-content" data-type={type} ref={content}>
         {type === "image" && <img src={src} alt={preview.name} />}
         {type === "video" && <video src={src} controls aria-label={preview.name} />}
         {type === "audio" && <audio src={src} controls aria-label={preview.name} />}

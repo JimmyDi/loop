@@ -116,6 +116,26 @@ test("Streamable HTTP sends configured headers, paginates discovery and preserve
       response.writeHead(202).end();
       return;
     }
+    if (message.method === "tools/call" && message.params.name === "second") {
+      response.writeHead(200, { "Content-Type": "application/json" }).end(
+        JSON.stringify({
+          jsonrpc: "2.0",
+          id: message.id,
+          result: {
+            isError: true,
+            content: [{ type: "text", text: "synthetic private diagnostic" }],
+            structuredContent: {
+              error: {
+                code: "output_unwritable",
+                stage: "prepare",
+                message: "synthetic private diagnostic",
+              },
+            },
+          },
+        }),
+      );
+      return;
+    }
     const result =
       message.method === "initialize"
         ? {
@@ -174,6 +194,9 @@ test("Streamable HTTP sends configured headers, paginates discovery and preserve
       { type: "text", text: "synthetic result" },
     ]);
     expect(seen.filter((method) => method === "tools/call")).toHaveLength(1);
+    await expect(connection.call("second", {}, signal)).rejects.toThrow(
+      /^MCP tool reported output_unwritable [(]prepare[)].*No retry was performed[.]$/,
+    );
     expect(callTool.mock.calls[0]![2]).toMatchObject({ timeout: 60_000, maxTotalTimeout: 60_000 });
   } finally {
     initialize.mockRestore();

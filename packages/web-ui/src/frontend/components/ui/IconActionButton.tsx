@@ -1,3 +1,5 @@
+import type { MouseEventHandler } from "react";
+
 import { ActionButton } from "./ActionButton";
 import "./IconActionButton.css";
 
@@ -8,30 +10,59 @@ export const IconActionButton = ({
   icon,
   disabled,
   tooltipPlacement = "top",
+  link,
   onClick,
 }: {
   label: string;
   icon: string;
   disabled?: boolean;
   tooltipPlacement?: "top" | "bottom";
-  onClick(): void;
-}) => (
-  <span className="icon-action" data-tooltip-placement={tooltipPlacement}>
-    <ActionButton className="icon ghost" aria-label={label} disabled={disabled} onClick={onClick}>
-      <svg
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden="true"
-      >
-        <path d={icon} />
-      </svg>
-    </ActionButton>
-    <span className="icon-action-tooltip" aria-hidden="true">
-      {label}
+} & (
+  | { onClick(): void; link?: never }
+  | {
+      link:
+        | {
+            href: string;
+            download?: string;
+            "aria-disabled"?: boolean;
+            onClick?: MouseEventHandler<HTMLAnchorElement>;
+          }
+        | undefined;
+      onClick?: never;
+    }
+)) => {
+  const glyph = (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d={icon} />
+    </svg>
+  );
+  return (
+    <span className="icon-action" data-tooltip-placement={tooltipPlacement}>
+      {link && !disabled ? (
+        <a className="action-button icon ghost" aria-label={label} {...link}>
+          {glyph}
+        </a>
+      ) : (
+        <ActionButton
+          className="icon ghost"
+          aria-label={label}
+          disabled={disabled}
+          onClick={onClick}
+        >
+          {glyph}
+        </ActionButton>
+      )}
+      <span className="icon-action-tooltip" aria-hidden="true">
+        {label}
+      </span>
     </span>
-  </span>
-);
+  );
+};

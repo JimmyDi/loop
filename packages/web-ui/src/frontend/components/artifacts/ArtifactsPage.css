@@ -17,6 +17,6 @@
 .artifact-session { appearance: none; width: 100%; height: var(--artifact-item-height); display: flex; align-items: center; gap: 14px; padding: 0 18px; border: 0; background: transparent; color: inherit; font: inherit; font-weight: 600; text-align: start; cursor: pointer; }
 .artifact-session svg { flex: 0 0 21px; width: 21px; height: 21px; }
 .artifact-session-title { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.artifacts-page :is(.artifact-session:is(:hover, :focus-visible), .artifact-row:is(:hover, :focus-within, [data-menu-open="true"])) { background: light-dark(var(--surface-hover), color-mix(in srgb, var(--surface), var(--ink) 10%)); }
+.artifacts-page .artifact-session:is(:hover, :focus-visible) { background: light-dark(var(--surface-hover), color-mix(in srgb, var(--surface), var(--ink) 10%)); }
 .artifact-session:is(:hover, :focus-visible) .artifact-session-title { text-decoration: underline; text-underline-offset: 3px; }
 .artifact-batch { position: sticky; bottom: 10px; z-index: 2; display: flex; align-items: center; gap: 12px; width: fit-content; margin: 12px auto; padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-raised); }

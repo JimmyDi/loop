@@ -1,7 +1,4 @@
-import { constants } from "node:fs";
-import { open } from "node:fs/promises";
-
-import type { ArtifactGroup } from "../../shared/artifacts";
+import type { ArtifactGroup, SessionArtifactEntry } from "../../shared/artifacts";
 import { attachmentFile } from "../artifact-attachments";
 import { queuedContent } from "../../shared/queued-content";
 import { HttpError } from "../http/errors";
@@ -10,11 +7,7 @@ import type { SessionRegistry } from "../session-registry";
 import { localContext } from "../http/business-context";
 import { streamSessionFile } from "./session-files";
 import { revealSession } from "./session-reveal";
-
-const openFile = (file: string) =>
-  open(file, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK).catch(() => {
-    throw new HttpError(404, "file_not_found");
-  });
+import { downloadArtifactArchive, openArtifactFile } from "./artifact-download";
 
 export const artifactRoutes =
   (registry: SessionRegistry) =>
@@ -31,6 +24,22 @@ export const artifactRoutes =
       const groups: ArtifactGroup[] = (await Promise.all(projects.map(list))).flat();
       return Response.json(groups);
     }
+    const sessionArtifacts = /^\/api\/sessions\/([^/]+)\/artifacts$/.exec(url.pathname);
+    if (sessionArtifacts && request.method === "GET") {
+      const sessionId = sessionArtifacts[1]!;
+      const controller = await registry.get(sessionId);
+      const artifacts = controller.session.sessionManager.getHeader().artifacts ?? [];
+      const entries: SessionArtifactEntry[] = artifacts
+        .toSorted((a, b) => b.createdAt.localeCompare(a.createdAt))
+        .map(({ id, name, createdAt, size }) => ({
+          sessionId,
+          artifactId: id,
+          name,
+          createdAt,
+          size,
+        }));
+      return Response.json(entries);
+    }
     const attached = /^\/api\/sessions\/([^/]+)\/artifact-attachments\/([^/]+)\/([^/]+)$/.exec(
       url.pathname,
     );
@@ -46,7 +55,7 @@ export const artifactRoutes =
       if (!file || !ref) throw new HttpError(404, "file_not_found");
       return streamSessionFile(
         request,
-        await openFile(file),
+        await openArtifactFile(file),
         ref.name,
         url.searchParams.get("preview") === "1",
         true,
@@ -58,6 +67,8 @@ export const artifactRoutes =
     return registry.withProject(controller.workspaceId, async () => {
       const manager = controller.session.sessionManager;
       const id = match[2]!;
+      if (id === "archive" && !match[3] && request.method === "GET")
+        return downloadArtifactArchive(manager, url.searchParams.getAll("id"));
       if (!match[3] && request.method === "DELETE") {
         if (!(await manager.deleteArtifact(id))) throw new HttpError(404, "file_not_found");
         registry.events.publish({ type: "sessions.changed", workspaceId: controller.workspaceId });
@@ -81,7 +92,7 @@ export const artifactRoutes =
         throw new HttpError(405, "method_not_allowed");
       return streamSessionFile(
         request,
-        await openFile(file),
+        await openArtifactFile(file),
         artifact.name,
         url.searchParams.get("preview") === "1",
         true,

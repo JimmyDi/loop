@@ -15,6 +15,8 @@ Session lists include only the supported storage format. Files with other format
 | GET /api/sessions?workspaceId=… | Return unarchived conversations containing user messages, including live first runs, without session file paths |
 | POST /api/sessions | Accept a registered workspaceId or explicit null for an independent chat; return a draft snapshot with 201, without writing a history file |
 | GET /api/sessions/:id | Open or retrieve a session and return its complete snapshot |
+| GET /api/sessions/:id/artifacts | Return registered artifacts with session ID, artifact ID, filename, creation timestamp and size in bytes, newest first. Available to local clients. |
+| GET /api/sessions/:id/artifacts/archive?id=…&id=… | Stream a TAR download of 2–32 distinct registered artifacts in the given local session. Missing files return 404. |
 | POST /api/sessions/:id/prompt | Accept requestId, text and optional images/files; return runId with 202 |
 | POST /api/sessions/:id/abort | Wait for cancellation and cleanup, then return a snapshot |
 | POST /api/sessions/:id/flush | Retry saving existing results and return a snapshot |

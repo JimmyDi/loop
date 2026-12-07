@@ -76,6 +76,7 @@ test("composer voice actions follow connection and session changes without heade
     },
   }));
   for (const snapshot of snapshots) client.setQueryData(["session", snapshot.sessionId], snapshot);
+  for (const snapshot of snapshots) client.setQueryData(["artifacts", snapshot.sessionId], []);
   client.setQueryData(["projects"], [{ id: "project", name: "Example", cwd: "/example" }]);
   client.setQueryData(["models"], [snapshots[0]!.model]);
   const voiceStatus: VoiceStatus = {

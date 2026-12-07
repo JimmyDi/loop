@@ -20,14 +20,15 @@ test("keeps row actions separate and uses the standard keyboard menu interaction
       <ArtifactRow
         item={item}
         sessionId="source"
-        checked={false}
-        pending={false}
         onPreview={onPreview}
-        onAdd={onAdd}
-        onSelect={onSelect}
-        onReveal={vi.fn()}
-        onFavorite={onFavorite}
-        onDelete={vi.fn()}
+        controls={{
+          selection: { checked: false, onSelect },
+          pending: false,
+          onAdd,
+          onReveal: vi.fn(),
+          onFavorite,
+          onDelete: vi.fn(),
+        }}
       />,
     );
     const link = ui.getByRole("link", { name: item.name });

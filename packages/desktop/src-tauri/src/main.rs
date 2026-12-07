@@ -1,5 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+#[cfg(target_os = "macos")]
+mod artifact_download;
 mod backend;
 mod browser;
 mod browser_availability;
@@ -35,15 +37,22 @@ fn main() {
     #[cfg(target_os = "macos")]
     let builder = builder.on_web_content_process_terminate(|view| {
         if view.label().starts_with("browser-") {
-            view.state::<browser_targets::BrowserTargets>().terminated(view.label());
+            view.state::<browser_targets::BrowserTargets>()
+                .terminated(view.label());
         }
     });
+    #[cfg(target_os = "macos")]
+    let builder = builder.invoke_handler(tauri::generate_handler![
+        browser::browser_tab,
+        artifact_download::open_artifact_downloads
+    ]);
+    #[cfg(not(target_os = "macos"))]
+    let builder = builder.invoke_handler(tauri::generate_handler![browser::browser_tab]);
     builder
         .plugin(tauri_plugin_window_state::Builder::default().build())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(browser::BrowserTitles::default())
         .manage(browser_targets::BrowserTargets::default())
-        .invoke_handler(tauri::generate_handler![browser::browser_tab])
         .setup(move |app| {
             let data = if smoke {
                 std::path::PathBuf::from(std::env::var("LOOP_DESKTOP_SMOKE_DIR")?)
@@ -96,11 +105,11 @@ fn main() {
                     "webviews": ["main"],
                     "local": false,
                     "remote": { "urls": [format!("{}/*", origin.ascii_serialization())] },
-                    "permissions": ["core:window:allow-start-dragging", "core:window:allow-set-badge-count"]
+                    "permissions": ["core:window:allow-start-dragging", "core:window:allow-set-badge-count", "allow-open-artifact-downloads"]
                 })
                 .to_string(),
             )?;
-            let mut bootstrap = address;
+            let mut bootstrap = address.clone();
             bootstrap.set_path("/__desktop/bootstrap");
             bootstrap
                 .query_pairs_mut()
@@ -137,7 +146,9 @@ fn main() {
             };
             let window = tauri::WebviewWindowBuilder::from_config(app, &config)?;
             #[cfg(target_os = "macos")]
-            let window = window.initialization_script("window.__LOOP_MACOS_TITLEBAR__ = true;");
+            let window = window
+                .initialization_script("window.__LOOP_MACOS_TITLEBAR__ = true; window.__LOOP_ARTIFACT_DOWNLOAD_STATUS__ = true;")
+                .on_download(move |view, event| artifact_download::handle(&view, &address, event));
             let _window = window
                 .initialization_script(browser::DISABLE_DEFAULT_CONTEXT_MENU)
                 .initialization_script("window.__LOOP_DESKTOP_BROWSER__ = true;")

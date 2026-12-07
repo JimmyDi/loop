@@ -64,7 +64,9 @@ test("opens each map in one interactive workspace tab and preserves selection wh
   );
   vi.stubGlobal(
     "fetch",
-    vi.fn(async () => Response.json({ previews: [], bookmarks: [] })),
+    vi.fn(async (input: string) =>
+      Response.json(input.endsWith("/navigation") ? { previews: [], bookmarks: [] } : []),
+    ),
   );
   vi.stubGlobal("IntersectionObserver", undefined);
   vi.stubGlobal(

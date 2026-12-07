@@ -1,3 +1,2 @@
-/src/browser_use.js
-/src/browser_dom_query.js
+/src/browser-page/
 *.test.ts

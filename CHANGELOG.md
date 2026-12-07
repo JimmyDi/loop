@@ -24,6 +24,8 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ### Fixed
 
+- Desktop: report failed browser IPC sends even when the underlying transport supplies no error details.
+
 - Desktop: activate the visible Loop window for approved WebView pointer actions and verify color-guided click targets without rejecting unrelated animation elsewhere in the viewport.
 
 - Web and Desktop: show recognized leading skill invocations only once in sent messages when blue skill labels are present.

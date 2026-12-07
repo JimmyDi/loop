@@ -5,9 +5,17 @@ import { pathToFileURL } from "node:url";
 import { createInterface } from "node:readline";
 import { once } from "node:events";
 import { strict as assert } from "node:assert";
+import { runInNewContext } from "node:vm";
+
+import { readBrowserPageSource } from "../src/browser-page-source";
 
 const desktop = resolve(import.meta.dirname, "..");
 const output = join(desktop, "dist");
+const browserScripts = join(output, "browser-scripts");
+for (const operation of ["snapshot", "query"]) {
+  const source = await readBrowserPageSource(browserScripts, operation);
+  assert.equal(typeof runInNewContext("(" + source + ")"), "function");
+}
 const data = await mkdtemp(join(desktop, ".tools/smoke-"));
 const node = join(output, "runtime", process.platform === "win32" ? "node.exe" : "node");
 const env = {

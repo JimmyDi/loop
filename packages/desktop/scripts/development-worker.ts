@@ -29,7 +29,7 @@ const browserHost = await createHeadlessBrowser({
   launch: guardian.launch,
   data,
   desktop: browser.execute,
-  scripts: resolve(import.meta.dirname, "../src-tauri/src"),
+  scripts: resolve(import.meta.dirname, "../.tools/browser-scripts"),
 });
 
 let maintenance: ServerMaintenance;

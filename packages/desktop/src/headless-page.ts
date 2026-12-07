@@ -1,7 +1,7 @@
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
 import type { BrowserTransport } from "@loop/web-ui";
 import type { BrowserContext, Page } from "playwright-core";
+
+import { readBrowserPageSource } from "./browser-page-source";
 
 type Request = Parameters<BrowserTransport>[0];
 
@@ -139,13 +139,9 @@ export class HeadlessPages {
       if (capture.length > 2 * 1024 * 1024) throw new Error("Browser screenshot is too large");
       return { data: capture.toString("base64") };
     }
-    const script = await readFile(
-      join(this.scripts, operation === "query" ? "browser_dom_query.js" : "browser_use.js"),
-      "utf8",
-    );
+    const source = await readBrowserPageSource(this.scripts, operation);
     signal.throwIfAborted();
     const args = JSON.stringify({ ...request, origin, address: href });
-    const source = script.trimEnd().replace(/;$/, "");
     const result = await evaluate(page, "(" + source + ")(" + args + ")", timeout, signal).catch(
       (error: unknown) => {
         if (error instanceof Error && error.message.includes("Execution context was destroyed"))

@@ -62,6 +62,7 @@ All persistent browser keys use the `loop.web.` prefix and belong to the browser
 | sidebarWidth | Restore a sidebar width within the allowed range |
 | activeSession | Restore the selected session ID and its project ID; no title or open-session list is stored |
 | expanded | Restore project expansion |
+| projectOrder | Restore the custom sidebar project order |
 | drafts, draftProjects | Store unsent text and its project by session; retained when switching sessions |
 | requests | Store unconfirmed text, images, requestId and streamId for manual retry |
 | Unsent images | Memory only per session; retained across session switches, discarded on refresh |

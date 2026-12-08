@@ -13,7 +13,7 @@ import { ChatWorkspace } from "./ChatWorkspace";
 
 vi.mock("../../lib/lazy-composer", () => ({ ChatComposer: () => null }));
 
-test("opens only the current chat's artifacts in the existing workspace panel", async () => {
+test("keeps workspace and artifact header buttons independent while browsing the current chat", async () => {
   const window = new Window();
   const previous = {
     window: globalThis.window,
@@ -59,7 +59,7 @@ test("opens only the current chat's artifacts in the existing workspace panel", 
   for (const sessionId of [first, second]) {
     client.setQueryData(["session", sessionId], {
       sessionId,
-      workspaceId: null,
+      workspaceId: "project",
       streamId: "stream-" + sessionId,
       operation: "idle",
       tools: {},
@@ -73,7 +73,7 @@ test("opens only the current chat's artifacts in the existing workspace panel", 
       },
     } satisfies SessionSnapshot);
   }
-  client.setQueryData(["projects"], []);
+  client.setQueryData(["projects"], [{ id: "project", name: "Example", cwd: "example" }]);
   const requested: string[] = [];
   const mutations: string[] = [];
   let secondDeleteFails = true;
@@ -93,6 +93,10 @@ test("opens only the current chat's artifacts in the existing workspace panel", 
       mutations.push("POST " + path);
       return Response.json(path === "/api/sessions" ? { sessionId: "new-artifact-task" } : {});
     }
+    if (path.includes("/project-files?"))
+      return Response.json({ entries: [], offset: 0, truncated: false });
+    if (path.includes("/project-files/search?"))
+      return Response.json({ paths: [], total: 0, truncated: false });
     if (path.endsWith("/artifacts")) {
       requested.push(path);
       return Response.json(path === "/api/sessions/" + first + "/artifacts" ? files : []);
@@ -115,7 +119,7 @@ test("opens only the current chat's artifacts in the existing workspace panel", 
       listSource!.onmessage!({
         data: JSON.stringify({
           type: "sessions.changed",
-          workspaceId: null,
+          workspaceId: "project",
           streamId: "lists",
           seq: ++seq,
         }),
@@ -127,9 +131,32 @@ test("opens only the current chat's artifacts in the existing workspace panel", 
     await waitFor(() => expect(client.getQueryData(["artifacts", first])).toEqual([]));
     expect(ui.queryByRole("button", button)).toBeNull();
 
+    const header = within(ui.container.querySelector<HTMLElement>(".session-header")!);
+    fireEvent.click(header.getByRole("button", { name: "Open panel" }));
+    expect(await header.findByRole("tab", { name: "New tab" })).toBeTruthy();
+    fireEvent.click(await ui.findByRole("button", { name: "Files" }));
+    expect(await header.findByRole("tab", { name: "Files", selected: true })).toBeTruthy();
+    const filterInput = await ui.findByRole("searchbox", { name: "Filter files" });
+    expect(window.document.activeElement).toBe(filterInput);
+    fireEvent.click(header.getByRole("button", { name: "New tab" }));
+    fireEvent.click(await header.findByRole("button", { name: "Close New tab tab" }));
+    expect(header.getByRole("tab", { name: "Files", selected: true })).toBeTruthy();
+    fireEvent.click(header.getByRole("button", { name: "Close Files tab" }));
+    expect(header.queryByRole("tab")).toBeNull();
+    expect(ui.queryByRole("searchbox", { name: "Filter files" })).toBeNull();
+    fireEvent.click(header.getByRole("button", { name: "Open panel" }));
+    expect(await header.findByRole("tab", { name: "New tab", selected: true })).toBeTruthy();
+    fireEvent.click(await ui.findByRole("button", { name: "Files" }));
+    expect(await header.findByRole("tab", { name: "Files", selected: true })).toBeTruthy();
+    fireEvent.click(header.getByRole("button", { name: "Close panel" }));
+    expect(header.queryByRole("tab", { name: "Files" })).toBeNull();
+    header.getByRole("button", { name: "Open panel" }).focus();
+    fireEvent.click(header.getByRole("button", { name: "Open panel" }));
+    expect(window.document.activeElement).toBe(ui.getByRole("searchbox", { name: "Filter files" }));
+    fireEvent.click(header.getByRole("button", { name: "Close panel" }));
+
     files = [firstFile, secondFile];
     notify();
-    const header = within(ui.container.querySelector<HTMLElement>(".session-header")!);
     fireEvent.click(await header.findByRole("button", button));
     const table = await ui.findByRole("region", { name: "Artifacts" });
     const rows = within(table);
@@ -194,10 +221,15 @@ test("opens only the current chat's artifacts in the existing workspace panel", 
     );
     expect(ui.getByRole("tab", { name: "Artifacts" })).toBeTruthy();
     fireEvent.click(header.getByRole("button", { name: "Close panel" }));
-    expect(header.queryByRole("button", { name: "Open panel" })).toBeNull();
+    expect(header.getByRole("button", { name: "Open panel" })).toBeTruthy();
     expect(ui.queryByRole("tab", { name: "Artifacts" })).toBeNull();
     fireEvent.click(header.getByRole("button", button));
     expect(ui.getByRole("region", { name: "Artifacts" })).toBe(table);
+    fireEvent.click(header.getByRole("button", { name: "New tab" }));
+    expect(await header.findByRole("tab", { name: "New tab", selected: true })).toBeTruthy();
+    fireEvent.click(await ui.findByRole("button", { name: "Files" }));
+    expect(header.getAllByRole("tab", { name: "Files" })).toHaveLength(1);
+    fireEvent.click(header.getByRole("button", button));
 
     ui.rerender(page(second));
     await waitFor(() => expect(client.getQueryData(["artifacts", second])).toEqual([]));

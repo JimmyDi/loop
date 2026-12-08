@@ -1,0 +1,112 @@
+.project-files {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.project-files-header {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px 5px 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.project-files-header > .action-button {
+  flex-shrink: 0;
+}
+
+.project-files-header .action-button:is(.project-files-tree-toggle, .project-files-wrap-toggle) {
+  border-radius: 50%;
+  background: var(--surface-hover);
+}
+
+.project-files-header .action-button:is(
+  .project-files-tree-toggle[aria-expanded="true"],
+  .project-files-wrap-toggle[aria-pressed="true"]
+) {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+@media (pointer: coarse) {
+  .project-files-header .action-button:is(.project-files-tree-toggle, .project-files-wrap-toggle) {
+    width: 44px;
+    min-height: 44px;
+  }
+}
+
+.project-files-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  flex: 1;
+  min-height: 0;
+}
+
+.project-files-body[data-tree-open="true"] {
+  grid-template-columns: minmax(0, 1fr) 0 calc(
+    var(--files-tree-min) + (100% - var(--files-preview-min) - var(--files-tree-min)) * var(--files-split)
+  );
+}
+
+.project-files-resizer {
+  position: relative;
+  z-index: 1;
+  inset-inline-start: -5px;
+  width: 10px;
+  cursor: col-resize;
+  touch-action: none;
+  user-select: none;
+}
+
+.project-files-resizer:hover,
+.project-files-resizer:focus-visible,
+.project-files-resizer[data-resizing="true"] {
+  background: var(--accent-soft);
+}
+
+.project-files-resizer:focus-visible {
+  outline: 1px solid var(--accent);
+}
+
+.project-files-preview {
+  min-width: 0;
+  overflow: auto;
+}
+
+.project-files-preview {
+  display: flex;
+  flex-direction: column;
+}
+
+.project-files-prompt {
+  box-sizing: border-box;
+  max-inline-size: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin: auto;
+  padding: 16px;
+  text-align: center;
+  color: var(--ink-muted);
+}
+
+.project-files-prompt h2 {
+  margin: 4px 0 0;
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.project-files-prompt p {
+  max-inline-size: 24ch;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+
+.project-files-preview > p { padding: 0 10px; color: var(--ink-muted); }

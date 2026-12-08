@@ -601,6 +601,68 @@ test("find waits for a match when explicitly requested", async () => {
 });
 
 test.each([
+  {
+    args: { action: "snapshot", waitForText: "Upload complete" },
+    pending: {
+      waitingFor: "the requested visible text",
+      page: { title: "Upload", url: target.address, text: "Processing video" },
+    },
+    result: {},
+  },
+  {
+    args: { action: "find", locator: { selector: ".cover-editor" }, wait: true },
+    pending: { waitingFor: "a matching visible control" },
+    result: { controls: [] },
+  },
+])("$args.action can return an unmet condition while preserving strict waits", async (fixture) => {
+  const clock = vi.spyOn(performance, "now");
+  try {
+    for (const reportTimeout of [true, false]) {
+      const { transport, requestApproval, tool } = setup("allowed-once");
+      clock.mockReturnValue(0);
+      transport.mockResolvedValueOnce(target);
+      transport.mockImplementationOnce(async () => {
+        clock
+          .mockReturnValueOnce(browserObservationBudgetMs - 1)
+          .mockReturnValue(browserObservationBudgetMs);
+        return fixture.pending;
+      });
+      const read = tool.execute(
+        { ...fixture.args, ...(reportTimeout && { onTimeout: "return" }) },
+        new AbortController().signal,
+      );
+      if (reportTimeout) {
+        await expect(read).resolves.toEqual([
+          {
+            type: "text",
+            text: JSON.stringify({ timedOut: true, ...fixture.pending, ...fixture.result }),
+          },
+        ]);
+      } else {
+        await expect(read).rejects.toThrow(fixture.pending.waitingFor);
+      }
+      expect(requestApproval).toHaveBeenCalledOnce();
+      expect(transport).toHaveBeenCalledTimes(2);
+    }
+  } finally {
+    clock.mockRestore();
+  }
+});
+
+test("a browser read failure remains an error with onTimeout enabled", async () => {
+  const { transport, tool } = setup("allowed-once");
+  transport.mockResolvedValueOnce(target);
+  const error = new Error("Browser tab or site changed. Take a new snapshot.");
+  transport.mockRejectedValueOnce(error);
+  await expect(
+    tool.execute(
+      { action: "snapshot", waitForText: "Upload complete", onTimeout: "return" },
+      new AbortController().signal,
+    ),
+  ).rejects.toBe(error);
+});
+
+test.each([
   { action: "snapshot" },
   { action: "find", locator: { text: "Results" } },
   { action: "query", query: { selector: "main" } },

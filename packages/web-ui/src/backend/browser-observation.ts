@@ -55,14 +55,19 @@ export const observeBrowserPage = async (
   input: Parameters<BrowserTransport>[0],
   signal: AbortSignal,
   deadline: number,
+  onTimeout?: "return",
 ) => {
   let waitingFor = "a browser response";
   let controlPollIntervalMs = pollIntervalMs;
+  let unmetCondition: object | undefined;
   const timedOut = () => new Error("Timed out waiting for the browser page: " + waitingFor);
   while (true) {
     signal.throwIfAborted();
     const remaining = Math.ceil(deadline - performance.now());
-    if (remaining <= 0) throw timedOut();
+    if (remaining <= 0) {
+      if (onTimeout === "return" && unmetCondition) return unmetCondition;
+      throw timedOut();
+    }
     const budget = AbortSignal.timeout(remaining);
     const result = await transport(
       { ...input, timeoutMs: remaining },
@@ -88,6 +93,21 @@ export const observeBrowserPage = async (
     const matchingControl = result.waitingFor === "a matching visible control";
     if (matchingControl && input.operation === "find" && input.wait !== true)
       return { controls: [] };
+    unmetCondition = undefined;
+    if (onTimeout === "return") {
+      if (matchingControl && input.operation === "find") {
+        unmetCondition = { timedOut: true, waitingFor: result.waitingFor, controls: [] };
+      } else if (
+        input.operation === "snapshot" &&
+        result.waitingFor === "the requested visible text"
+      ) {
+        unmetCondition = {
+          timedOut: true,
+          waitingFor: result.waitingFor,
+          ...("page" in result && { page: result.page }),
+        };
+      }
+    }
     if (!matchingControl || result.waitingFor !== waitingFor)
       controlPollIntervalMs = pollIntervalMs;
     waitingFor = result.waitingFor;

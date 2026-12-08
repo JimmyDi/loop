@@ -63,6 +63,68 @@ export const locatorSchema = z
     "Provide role or text, or a CSS selector on its own.",
   );
 
+export const observationOptions = {
+  wait: z.boolean().describe("For find only: wait for a matching control when true.").optional(),
+  since: z
+    .string()
+    .regex(/^[a-f0-9]{36}$/i)
+    .describe(
+      "For snapshot only: previous snapshotId for a compact update. Omit for a full snapshot.",
+    )
+    .optional(),
+  waitForText: z
+    .string()
+    .trim()
+    .min(1)
+    .max(160)
+    .describe("For snapshot only: wait for this visible text before returning.")
+    .optional(),
+  onTimeout: z
+    .literal("return")
+    .describe(
+      "For snapshot with waitForText or find with wait: true: return an unmet condition as timedOut: true instead of throwing.",
+    )
+    .optional(),
+};
+
+export const validateObservationOptions = (
+  {
+    action,
+    wait,
+    waitForText,
+    since,
+    onTimeout,
+  }: {
+    action: string;
+    wait?: boolean;
+    waitForText?: string;
+    since?: string;
+    onTimeout?: "return";
+  },
+  context: z.RefinementCtx,
+) => {
+  if (wait !== undefined && action !== "find")
+    context.addIssue({ code: "custom", path: ["wait"], message: "Only find accepts wait." });
+  if (waitForText !== undefined && action !== "snapshot")
+    context.addIssue({
+      code: "custom",
+      path: ["waitForText"],
+      message: "Only snapshot accepts waitForText.",
+    });
+  if (since !== undefined && action !== "snapshot")
+    context.addIssue({ code: "custom", path: ["since"], message: "Only snapshot accepts since." });
+  if (
+    onTimeout &&
+    !(action === "snapshot" && waitForText !== undefined) &&
+    !(action === "find" && wait === true)
+  )
+    context.addIssue({
+      code: "custom",
+      path: ["onTimeout"],
+      message: "Only snapshot with waitForText or find with wait: true accepts onTimeout.",
+    });
+};
+
 export const targetSchema = z.object({ tab: z.string(), origin: z.url(), address: z.url() });
 export const screenshotSchema = z.object({
   data: z.base64().max(2_796_204).startsWith("/9j/"),

@@ -38,6 +38,7 @@ export const createBrowserTool = (
       query,
       tabId,
       waitForText,
+      onTimeout,
       since,
       newTab,
       wait,
@@ -134,6 +135,7 @@ export const createBrowserTool = (
           ...(locator && { locator }),
           ...(query && { query }),
           ...(waitForText && { waitForText }),
+          ...(onTimeout && { onTimeout }),
           ...keyboard,
           ...(caret && { caret }),
           ...(wait !== undefined && { wait }),
@@ -180,7 +182,7 @@ export const createBrowserTool = (
               ...(operation === "find" && { wait: wait === true }),
             };
     const result = observing
-      ? await observeBrowserPage(transport, input, signal, deadline)
+      ? await observeBrowserPage(transport, input, signal, deadline, onTimeout)
       : input.operation === "open"
         ? await openBrowserPage(transport, input, signal)
         : await transport(input, signal);

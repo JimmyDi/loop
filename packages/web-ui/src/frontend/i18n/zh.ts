@@ -477,6 +477,8 @@ export const zh = {
   personal: "个人",
   general: "通用",
   languageDescription: "应用界面使用的语言",
+  ctrlEnterToSend: "使用 Ctrl + Enter 发送",
+  ctrlEnterToSendDescription: "按 Enter 换行，按 Ctrl + Enter 发送消息。",
   debug: "调试",
   openUiDevtools: "OpenUI 调试工具",
   appearance: "外观",

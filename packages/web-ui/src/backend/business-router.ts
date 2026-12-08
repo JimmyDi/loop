@@ -6,6 +6,7 @@ import { skillRoutes } from "./routes/skills";
 import { projectRoutes } from "./routes/projects";
 import { sessionRoutes } from "./routes/sessions";
 import { sessionImageRoutes } from "./routes/session-images";
+import { projectFileRoutes } from "./routes/project-files";
 import { sessionFileRoutes } from "./routes/session-files";
 import { artifactRoutes } from "./routes/artifacts";
 import { attachmentUploadRoutes } from "./routes/attachment-uploads";
@@ -37,6 +38,7 @@ export const createBusinessRouter = (
     projectRoutes(registry),
     sessionImageRoutes(registry),
     sessionFileRoutes(registry),
+    projectFileRoutes(registry),
     artifactRoutes(registry),
     attachmentUploadRoutes(registry),
     sessionRoutes(registry),

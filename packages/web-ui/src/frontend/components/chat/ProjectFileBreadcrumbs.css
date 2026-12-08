@@ -1,0 +1,68 @@
+.project-files-path {
+  position: relative;
+  flex: 1;
+  min-inline-size: 0;
+  max-inline-size: 40rem;
+  margin-inline-end: auto;
+  font-size: 13px;
+}
+
+.project-file-crumbs,
+.project-file-crumb {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.project-file-crumbs {
+  white-space: nowrap;
+}
+
+.project-file-crumbs[data-overflow="true"] {
+  flex-wrap: wrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.project-file-crumb {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.project-file-crumb-label {
+  min-inline-size: 0;
+}
+
+.project-file-crumb-directory {
+  box-sizing: border-box;
+  border: 0;
+  padding: 2px 3px;
+  background: transparent;
+  color: var(--ink-muted);
+  font: inherit;
+  line-height: inherit;
+}
+
+button.project-file-crumb-directory {
+  cursor: pointer;
+}
+
+button.project-file-crumb-directory:hover {
+  color: var(--ink);
+  background: var(--surface-hover);
+}
+
+.project-file-crumb-measure {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  inline-size: 0;
+  block-size: 0;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.project-file-crumb-measure .project-file-crumbs {
+  inline-size: max-content;
+}

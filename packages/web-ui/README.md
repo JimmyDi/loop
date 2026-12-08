@@ -28,6 +28,8 @@ If a sent message stays in the waiting state, check the model endpoint and serve
 
 ## Features
 
+- Open the right panel in a project chat to browse and preview [project files](src/backend/docs/projects.md#project-files). The Artifacts button opens the chat's registered artifacts.
+
 - Project registration, rename/removal, canonical directory deduplication and per-project conversation history.
 - macOS directory picker, browser directory navigation and typed paths.
 - Independent SDK sessions, HTTP commands, SSE snapshots/replay, abort and pending-save recovery.

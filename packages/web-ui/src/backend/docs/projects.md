@@ -36,7 +36,25 @@ Single-chat deletion uses the same lifecycle guard and staging operation as arch
 | --- | --- |
 | POST /api/directories/pick | Return the system-selected path, or null on cancellation |
 
-Selection opens a system folder picker on non-SSH macOS environments, with one window at a time. Request cancellation reaches the picker process; user cancellation returns null without registering a project. Unavailable pickers return native_unavailable (409); picker execution failures return native_unavailable (500). No directory capability or browsing endpoint remains. The picker only selects a folder; POST /api/workspaces registers it with an optional custom name after validation.
+Selection opens a system folder picker on non-SSH macOS environments, with one window at a time. Request cancellation reaches the picker process; user cancellation returns null without registering a project. Unavailable pickers return native_unavailable (409); picker execution failures return native_unavailable (500). The picker only selects a folder; POST /api/workspaces registers it with an optional custom name after validation.
+
+## Project Files
+
+In a project chat on Desktop or local Web, open the right panel and choose Files. Expand folders to load their contents and select a file for a read-only preview. Choose **Load more files** to continue through a large directory. Use the divider to resize the tree or drag it past its minimum width to hide it. Reopening the tree restores the selected file, expanded folders, and scroll position.
+
+The filter finds files by name or relative path, highlights matching segments, and shows a count for each ancestor folder. It lists up to 500 results and indicates when the scan is incomplete or there are more matches. Clearing the filter restores the browse position. While the Files tab is visible, press Ctrl+P or Cmd+P to focus the filter, Enter to open its top result, or Down to enter the tree. Up and Down move through rows, Left and Right navigate folders, and Home and End jump to the first and last visible rows. Use **Collapse all folders** to reset the tree or **Reveal in file tree** beside the preview header to focus the selected file. The breadcrumb can also locate visible parent folders. When space is limited, it replaces the middle directories with an ellipsis, keeping the first directory and filename visible. Hover over the breadcrumb to see the full path.
+
+Text and code previews wrap to the available width as you resize the file tree. The **Wrap lines** button beside the file-tree toggle is on by default. Turn it off to scroll horizontally. Recognized source files show syntax highlighting for previews up to 64K characters. When highlighting is unavailable, the preview shows plain text and a notice. Use **Previous page** and **Next page** to read large JSON and JSON Lines files. The Artifacts button opens the chat's registered artifacts separately.
+
+| Endpoint | Result |
+| --- | --- |
+| GET /api/sessions/:id/project-files | Return up to 2,000 entries, the current offset, and a truncation flag. An omitted or empty path lists the project root. Add the returned entry count to the offset to request the next page. |
+| GET /api/sessions/:id/project-files/search | Match the q query against names and relative paths. Return up to 500 paths, the total matches in the index, and a truncation flag. An empty query warms the index. |
+| GET /api/sessions/:id/project-files/preview | Return UTF-8 text, an image, audio, or video marker, or an unsupported or too-large state. For paged JSON or JSON Lines, pass the returned nextOffset as the offset query parameter to load the next page. |
+| GET /api/sessions/:id/project-files/image | Stream a PNG, JPEG, GIF, or WebP preview. |
+| GET or HEAD /api/sessions/:id/project-files/media | Serve audio or video with byte-range support for playback and seeking. |
+
+Routes resolve the registered project from the session ID. Use the path query parameter for a slash-separated path relative to that project. Symlinks and special files are excluded. Directory pages sort folders before files and sort names within each group. Changes to the directory between page requests can shift entries. Search ranks filename prefixes first, then filename substrings, then path substrings. It skips directories named `.git`, `.next`, `.tools`, `coverage`, `dist`, `node_modules`, `target`, `vendor` at any depth. Those directories remain available in browse mode. The index is limited to 200,000 entries per project and holds up to two projects for 30 seconds, so recent filesystem changes may take up to 30 seconds to appear in new search requests. The search response is marked truncated when it omits matches or a directory could not be searched. JSON and JSON Lines previews page at up to 64 KiB per request. Other text previews are limited to 512 KiB and images to 8 MiB. Audio and video are limited to 512 MiB. Files uses built-in WebView or browser controls to play MP3, WAV, M4A, AAC, OGG, OGA, FLAC, MP4, WebM, MOV, and OGV when their codecs are supported. Playback pauses when the preview is hidden. These routes are available to the local client and reject remote clients. See the [route](../routes/project-files.ts) and [filesystem handling](../projects/project-files.ts).
 
 ## Boundaries
 

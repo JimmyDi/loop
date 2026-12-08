@@ -12,12 +12,14 @@ export const PanelTabs = <T,>({
   select,
   closeTabs,
   renderIcon,
+  onNew,
 }: {
   tabs: { id: string; title: string; content: T }[];
   active?: string;
   select(id: string): void;
   closeTabs(ids: readonly string[]): void;
   renderIcon?(content: T): ReactNode;
+  onNew?(): void;
 }) => {
   const { t } = useTranslation();
   const list = useRef<HTMLDivElement>(null);
@@ -50,92 +52,105 @@ export const PanelTabs = <T,>({
     closeTabs(closing.map((tab) => tab.id));
   };
   return (
-    <div role="tablist" aria-label={t("panelTabs")} ref={list}>
-      {tabs.map((tab, index) => (
-        <div
-          className="workspace-panel-tab"
-          data-active={tab.id === active}
-          key={tab.id}
-          onContextMenu={(event) => {
-            if (event.button !== 2 && !(event.ctrlKey && event.button === 0)) return;
-            const trigger = event.currentTarget.querySelector<HTMLDivElement>('[role="tab"]');
-            if (!trigger) return;
-            event.preventDefault();
-            openMenu(tab.id, trigger, { x: event.clientX, y: event.clientY });
-          }}
-        >
+    <>
+      <div role="tablist" aria-label={t("panelTabs")} ref={list}>
+        {tabs.map((tab, index) => (
           <div
-            role="tab"
-            id={"panel-tab-" + index}
-            aria-controls={"panel-content-" + index}
-            aria-selected={tab.id === active}
-            aria-haspopup="menu"
-            aria-expanded={menu.open && menuTab?.id === tab.id}
-            tabIndex={tab.id === active ? 0 : -1}
-            onClick={() => select(tab.id)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter" || event.key === " ") {
-                event.preventDefault();
-                select(tab.id);
-                return;
-              }
-              const next =
-                event.key === "ArrowRight"
-                  ? (index + 1) % tabs.length
-                  : event.key === "ArrowLeft"
-                    ? (index + tabs.length - 1) % tabs.length
-                    : event.key === "Home"
-                      ? 0
-                      : event.key === "End"
-                        ? tabs.length - 1
-                        : undefined;
-              if (next !== undefined) {
-                event.preventDefault();
-                select(tabs[next]!.id);
-                list.current?.querySelectorAll<HTMLElement>('[role="tab"]')[next]?.focus();
-              }
+            className="workspace-panel-tab"
+            data-active={tab.id === active}
+            key={tab.id}
+            onContextMenu={(event) => {
+              if (event.button !== 2 && !(event.ctrlKey && event.button === 0)) return;
+              const trigger = event.currentTarget.querySelector<HTMLDivElement>('[role="tab"]');
+              if (!trigger) return;
+              event.preventDefault();
+              openMenu(tab.id, trigger, { x: event.clientX, y: event.clientY });
             }}
           >
-            {renderIcon?.(tab.content)}
-            <span title={tab.title}>{tab.title}</span>
+            <div
+              role="tab"
+              id={"panel-tab-" + index}
+              aria-controls={"panel-content-" + index}
+              aria-selected={tab.id === active}
+              aria-haspopup="menu"
+              aria-expanded={menu.open && menuTab?.id === tab.id}
+              tabIndex={tab.id === active ? 0 : -1}
+              onClick={() => select(tab.id)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" || event.key === " ") {
+                  event.preventDefault();
+                  select(tab.id);
+                  return;
+                }
+                const next =
+                  event.key === "ArrowRight"
+                    ? (index + 1) % tabs.length
+                    : event.key === "ArrowLeft"
+                      ? (index + tabs.length - 1) % tabs.length
+                      : event.key === "Home"
+                        ? 0
+                        : event.key === "End"
+                          ? tabs.length - 1
+                          : undefined;
+                if (next !== undefined) {
+                  event.preventDefault();
+                  select(tabs[next]!.id);
+                  list.current?.querySelectorAll<HTMLElement>('[role="tab"]')[next]?.focus();
+                }
+              }}
+            >
+              {renderIcon?.(tab.content)}
+              <span title={tab.title}>{tab.title}</span>
+            </div>
+            <button
+              type="button"
+              className="workspace-panel-tab-close"
+              aria-label={t("closePanelTab", { title: tab.title })}
+              onClick={() => closeTabs([tab.id])}
+            >
+              ×
+            </button>
           </div>
-          <button
-            type="button"
-            className="workspace-panel-tab-close"
-            aria-label={t("closePanelTab", { title: tab.title })}
-            onClick={() => closeTabs([tab.id])}
-          >
-            ×
-          </button>
-        </div>
-      ))}
-      {menu.open &&
-        menuTab &&
-        createPortal(
-          <div
-            ref={menu.panel}
-            className="workspace-panel-tab-menu"
-            style={menu.position}
-            role="menu"
-            aria-label={t("panelTabOptions", { title: menuTab.title })}
-            onContextMenu={(event) => event.preventDefault()}
-          >
-            {actions.map(([label, closing]) => (
-              <button
-                key={label}
-                type="button"
-                role="menuitem"
-                tabIndex={-1}
-                disabled={!closing.length}
-                onClick={() => choose(closing)}
-              >
-                <span aria-hidden="true">×</span>
-                {t(label)}
-              </button>
-            ))}
-          </div>,
-          document.body,
-        )}
-    </div>
+        ))}
+        {menu.open &&
+          menuTab &&
+          createPortal(
+            <div
+              ref={menu.panel}
+              className="workspace-panel-tab-menu"
+              style={menu.position}
+              role="menu"
+              aria-label={t("panelTabOptions", { title: menuTab.title })}
+              onContextMenu={(event) => event.preventDefault()}
+            >
+              {actions.map(([label, closing]) => (
+                <button
+                  key={label}
+                  type="button"
+                  role="menuitem"
+                  tabIndex={-1}
+                  disabled={!closing.length}
+                  onClick={() => choose(closing)}
+                >
+                  <span aria-hidden="true">×</span>
+                  {t(label)}
+                </button>
+              ))}
+            </div>,
+            document.body,
+          )}
+      </div>
+      {onNew && (
+        <button
+          type="button"
+          className="workspace-panel-tab-new"
+          aria-label={t("newPanelTab")}
+          title={t("newPanelTab")}
+          onClick={onNew}
+        >
+          <span aria-hidden="true">+</span>
+        </button>
+      )}
+    </>
   );
 };

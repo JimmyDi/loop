@@ -21,6 +21,8 @@ import { ArtifactPreview } from "../artifacts/ArtifactPreview";
 import { ArtifactRow } from "../artifacts/ArtifactRow";
 import { ErrorNotice } from "../ui/ErrorNotice";
 import { IconActionButton } from "../ui/IconActionButton";
+import { PanelLauncher } from "./PanelLauncher";
+import { ProjectFilesPanel } from "./ProjectFilesPanel";
 import "./ChatWorkspacePanel.css";
 
 export const ChatWorkspacePanel = ({
@@ -67,6 +69,23 @@ export const ChatWorkspacePanel = ({
             renderContent={(content, tabId) => {
               const visible = open && panel.active === tabId;
               switch (content.kind) {
+                case "launcher":
+                  return (
+                    <PanelLauncher
+                      openFiles={() => {
+                        panel.add({
+                          id: "workspace:files",
+                          title: t("projectFiles.title"),
+                          content: { kind: "project-files" },
+                        });
+                        panel.close(tabId);
+                      }}
+                    />
+                  );
+                case "project-files":
+                  return sessionId ? (
+                    <ProjectFilesPanel key={sessionId} sessionId={sessionId} visible={visible} />
+                  ) : null;
                 case "browser":
                   return (
                     <BrowserContentPanel

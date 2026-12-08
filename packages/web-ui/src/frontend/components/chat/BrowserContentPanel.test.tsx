@@ -6,6 +6,7 @@ import { usePanelTabs } from "../../hooks/usePanelTabs";
 import { removeSessionPanels } from "../../state/panel-tabs-store";
 import { i18n } from "../../i18n/setup";
 import { BrowserContentPanel } from "./BrowserContentPanel";
+import { PanelTabs } from "./PanelTabs";
 
 test("retains the native tab across session switches and closes it when removed", async () => {
   const window = new Window({ url: "http://127.0.0.1:8080" });
@@ -61,7 +62,7 @@ test("retains the native tab across session switches and closes it when removed"
               />
             ),
         )}
-        {!!panel.tabs.length && <button onClick={() => panel.close(id)}>Close tab</button>}
+        <PanelTabs key={scope} {...panel} />
       </>
     );
   };
@@ -90,7 +91,14 @@ test("retains the native tab across session switches and closes it when removed"
     view.rerender(<View scope="first" />);
     await waitFor(() => called(show()));
     expect(invoke).not.toHaveBeenCalledWith("browser_tab", { id, request: { action: "close" } });
-    fireEvent.click(view.getByText("Close tab"));
+    invoke.mockClear();
+    const tab = view.getByRole("tab");
+    fireEvent.contextMenu(tab);
+    await waitFor(() => called({ action: "hide" }));
+    fireEvent.keyDown(view.getByRole("menuitem", { name: "Close" }), { key: "Escape" });
+    await waitFor(() => called(show()));
+    fireEvent.contextMenu(tab);
+    fireEvent.click(view.getByRole("menuitem", { name: "Close all tabs" }));
     await waitFor(() => called({ action: "close" }));
   } finally {
     cleanup();

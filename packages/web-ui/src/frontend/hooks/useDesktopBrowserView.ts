@@ -48,8 +48,10 @@ export const useDesktopBrowserView = (
         height:
           Math.min(Math.round(rect.bottom), window.innerHeight) - Math.max(0, Math.round(rect.top)),
       };
-      // A native child view is layered above HTML, including modal dialogs.
-      const covered = document.hidden || Boolean(document.querySelector("dialog[open]"));
+      // A native child view is layered above HTML overlays.
+      const covered =
+        document.hidden ||
+        Boolean(document.querySelector("dialog[open], .workspace-panel-tab-menu"));
       const show = !covered && bounds.width > 0 && bounds.height > 0;
       const layout = show ? JSON.stringify(bounds) : "hidden";
       if (previous === layout) return;

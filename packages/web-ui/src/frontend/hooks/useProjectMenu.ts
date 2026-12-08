@@ -1,13 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 
-export const useProjectMenu = (
+export const useProjectMenu = <T extends HTMLElement = HTMLButtonElement>(
   point?: { x: number; y: number },
   placement: "left" | "right" | "side" = "right",
 ) => {
   const [open, setOpen] = useState(false);
   const [position, setPosition] = useState({ top: 0, left: 0 });
-  const trigger = useRef<HTMLButtonElement>(null);
+  const trigger = useRef<T>(null);
   const panel = useRef<HTMLDivElement>(null);
   const close = (restore = true) => {
     setOpen(false);

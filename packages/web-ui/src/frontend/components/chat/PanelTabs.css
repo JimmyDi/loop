@@ -47,8 +47,3 @@
   opacity: 0.5;
   cursor: default;
 }
-.workspace-panel-tab-menu kbd {
-  margin-inline-start: auto;
-  color: var(--ink-muted);
-  font: inherit;
-}

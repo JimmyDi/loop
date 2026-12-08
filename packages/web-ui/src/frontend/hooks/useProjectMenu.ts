@@ -4,6 +4,7 @@ import type { KeyboardEvent } from "react";
 export const useProjectMenu = <T extends HTMLElement = HTMLButtonElement>(
   point?: { x: number; y: number },
   placement: "left" | "right" | "side" = "right",
+  { focusMenu = true } = {},
 ) => {
   const [open, setOpen] = useState(false);
   const [position, setPosition] = useState({ top: 0, left: 0 });
@@ -40,8 +41,10 @@ export const useProjectMenu = <T extends HTMLElement = HTMLButtonElement>(
       top: Math.max(inset, Math.min(top, maxTop)),
       left: Math.max(inset, Math.min(left, maxLeft)),
     });
-    (menu.querySelector<HTMLElement>('[role="menuitem"]:not(:disabled)') ?? menu).focus();
-  }, [open, point?.x, point?.y, placement]);
+    if (focusMenu) {
+      (menu.querySelector<HTMLElement>('[role="menuitem"]:not(:disabled)') ?? menu).focus();
+    }
+  }, [open, point?.x, point?.y, placement, focusMenu]);
 
   useEffect(() => {
     if (!open) return;
@@ -51,7 +54,7 @@ export const useProjectMenu = <T extends HTMLElement = HTMLButtonElement>(
     };
     const reposition = () => setOpen(false);
     const scroll = (event: Event) => {
-      if (!panel.current?.contains(event.target as Node)) close();
+      if (!panel.current?.contains(event.target as Node)) close(focusMenu);
     };
     document.addEventListener("pointerdown", dismiss);
     document.addEventListener("scroll", scroll, true);
@@ -61,7 +64,7 @@ export const useProjectMenu = <T extends HTMLElement = HTMLButtonElement>(
       document.removeEventListener("scroll", scroll, true);
       window.removeEventListener("resize", reposition);
     };
-  }, [open]);
+  }, [open, focusMenu]);
 
   const navigate = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key === "Escape") {

@@ -18,6 +18,11 @@ const imagePreviewTypes: Record<string, string> = {
   gif: "image/gif",
   webp: "image/webp",
 };
+export const sessionImagePreviewType = (path: string): string | undefined => {
+  const extension = path.split(".").at(-1)?.toLowerCase() ?? "";
+  return Object.hasOwn(imagePreviewTypes, extension) ? imagePreviewTypes[extension] : undefined;
+};
+
 const previewTypes: Record<string, string> = {
   mp3: "audio/mpeg",
   wav: "audio/wav",
@@ -94,20 +99,23 @@ export const sessionFileRoutes =
     return streamSessionFile(request, file, path, url.searchParams.get("preview") === "1");
   };
 
+export const sessionFileStreamLimit = 512 * 1024 * 1024;
+
 export const streamSessionFile = async (
   request: Request,
   file: Awaited<ReturnType<typeof open>>,
   path: string,
   previewRequested: boolean,
   allowImages = false,
+  maxBytes = sessionFileStreamLimit,
 ): Promise<Response> => {
   let streaming = false;
   try {
     const stat = await file.stat();
-    if (!stat.isFile() || stat.size > 512 * 1024 * 1024) throw new HttpError(404, "file_not_found");
+    if (!stat.isFile() || stat.size > maxBytes) throw new HttpError(404, "file_not_found");
     const extension = path.split(".").at(-1)?.toLowerCase() ?? "";
     const type =
-      previewTypes[extension] ?? (allowImages ? imagePreviewTypes[extension] : undefined);
+      previewTypes[extension] ?? (allowImages ? sessionImagePreviewType(path) : undefined);
     const preview = previewRequested && !!type;
     if (preview && type === "application/pdf") {
       const signature = Buffer.alloc(5);

@@ -24,6 +24,7 @@ import {
 import { ChatComposer } from "../../lib/lazy-composer";
 import { artifactIcon } from "../../lib/artifact-icon";
 import { browserLink, hasDesktopBrowser } from "../../lib/desktop-browser";
+import { useChatPanelLauncher } from "../../hooks/useChatPanelLauncher";
 import { useDesktopBrowserTabs } from "../../hooks/useDesktopBrowserTabs";
 import "./WorkspacePanelLayout.css";
 import "./ChatWorkspace.css";
@@ -38,11 +39,7 @@ export const ChatWorkspace = ({ id }: { id?: string }) => {
   const artifacts = useSessionArtifacts(snapshot?.sessionId, panel);
   const browserId = hasDesktopBrowser() ? sessionId : undefined;
   useDesktopBrowserTabs(sessionId, panel);
-  const showPanelToggle =
-    panel.open ||
-    panel.tabs.some(
-      ({ content }) => content.kind !== "session-artifacts" && content.kind !== "artifact",
-    );
+  const launcher = useChatPanelLauncher(panel, snapshot?.workspaceId);
   const empty =
     !snapshot?.state.messages.length && !snapshot?.state.draft && snapshot?.operation !== "prompt";
 
@@ -86,7 +83,7 @@ export const ChatWorkspace = ({ id }: { id?: string }) => {
               </>
             ) : undefined
           }
-          panel={showPanelToggle ? panel : undefined}
+          panel={launcher.showToggle ? { open: panel.open, toggle: launcher.toggle } : undefined}
           tabs={
             <Suspense fallback={null}>
               <PanelTabs
@@ -95,6 +92,7 @@ export const ChatWorkspace = ({ id }: { id?: string }) => {
                 active={panel.active}
                 select={panel.select}
                 closeTabs={panel.closeTabs}
+                onNew={launcher.openLauncher}
                 renderIcon={(content) => (content.kind === "plan" ? <PlanIcon /> : null)}
               />
             </Suspense>

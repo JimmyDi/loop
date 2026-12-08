@@ -10,6 +10,8 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 - Web and Desktop: right-click a side-panel tab to close it, close other tabs, close tabs to its right, or close all tabs.
 
+- Web and Desktop: open the session side panel to browse project files and preview text, code, images, and supported audio and video. The resizable panel provides directory paging, keyboard navigation, ranked file search, breadcrumbs, and line wrapping.
+
 - Web and Desktop: use the Artifacts icon in the chat header to open a table of registered files with resizable columns. Select one or more files to download, delete, or add them to a new chat from the header toolbar. File rows offer previews, the Add to task shortcut, and a menu for opening the folder, adding the file, or deleting the saved copy. The same icon reopens the panel when it contains only artifact tabs.
 
 - Web and Desktop: reorder sidebar projects by dragging a project heading with a mouse or pen, with a blue insertion marker and title preview, or by pressing Alt+Up or Alt+Down. Dragging near either edge of Projects scrolls the list, with a small amount of space above the first drop position. The order is saved locally across reloads.

@@ -41,7 +41,7 @@ export const PanelTabs = <T,>({
         ["close", [menuTab]],
         ["closeOtherPanelTabs", tabs.filter((tab) => tab.id !== menuTab.id)],
         ["closePanelTabsToRight", tabs.slice(targetIndex + 1)],
-        ["closeAllPanelTabs", tabs],
+        ["closeAllPanelTabs", tabs.length > 1 ? tabs : []],
       ] as const)
     : [];
   const choose = (closing: readonly { id: string }[]) => {

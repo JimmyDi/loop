@@ -55,6 +55,9 @@ test("closes the requested tabs from the right-click menu", async () => {
     expect(view.queryByRole("menu")).toBeNull();
     fireEvent.contextMenu(tab("Third"), { button: 2, clientX: 300, clientY: 70 });
     expect(item("Close tabs to the right").hasAttribute("disabled")).toBe(true);
+    expect(item("Close").hasAttribute("disabled")).toBe(false);
+    expect(item("Close other tabs").hasAttribute("disabled")).toBe(false);
+    expect(item("Close all tabs").hasAttribute("disabled")).toBe(false);
     const menu = view.getByRole("menu");
     expect(menu.querySelector("kbd, [aria-keyshortcuts]")).toBeNull();
     expect(document.activeElement?.closest('[role="menu"]')).toBeNull();
@@ -70,13 +73,19 @@ test("closes the requested tabs from the right-click menu", async () => {
     expect(titles()).toEqual(["First", "Second"]);
     expect(tab("Second").getAttribute("aria-selected")).toBe("true");
 
-    fireEvent.contextMenu(tab("Second"), { button: 2 });
+    fireEvent.contextMenu(tab("First"), { button: 2 });
     fireEvent.click(item("Close other tabs"));
-    expect(titles()).toEqual(["Second"]);
-    fireEvent.contextMenu(tab("Second"), { button: 2 });
-    expect(item("Close other tabs").hasAttribute("disabled")).toBe(true);
-    expect(view.queryByRole("menu")).not.toBeNull();
-    fireEvent.pointerDown(openTabs);
+    expect(titles()).toEqual(["First"]);
+    expect(tab("First").getAttribute("aria-selected")).toBe("true");
+    fireEvent.contextMenu(tab("First"), { button: 2 });
+    expect(item("Close").hasAttribute("disabled")).toBe(false);
+    for (const label of ["Close other tabs", "Close tabs to the right", "Close all tabs"]) {
+      expect(item(label).hasAttribute("disabled")).toBe(true);
+      fireEvent.click(item(label));
+    }
+    expect(titles()).toEqual(["First"]);
+    fireEvent.click(item("Close"));
+    expect(titles()).toEqual([]);
     expect(view.queryByRole("menu")).toBeNull();
 
     fireEvent.click(openTabs);

@@ -98,7 +98,7 @@ test("retains the native tab across session switches and closes it when removed"
     fireEvent.pointerDown(view.getByRole("button", { name: "Open tab" }));
     await waitFor(() => called(show()));
     fireEvent.contextMenu(tab, { button: 2 });
-    fireEvent.click(view.getByRole("menuitem", { name: "Close all tabs" }));
+    fireEvent.click(view.getByRole("menuitem", { name: "Close" }));
     await waitFor(() => called({ action: "close" }));
   } finally {
     cleanup();

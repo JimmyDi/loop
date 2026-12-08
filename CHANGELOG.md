@@ -6,7 +6,7 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ### Added
 
-- Web and Desktop: right-click a side-panel tab to close it, close other tabs, close tabs to its right, or close all tabs.
+- Web and Desktop: right-click a side-panel tab to close it, close other tabs, close tabs to its right, or close all tabs. When only one tab remains, its menu enables only Close.
 
 - Web and Desktop: use the Artifacts icon in the chat header to open a table of registered files with resizable columns. Select one or more files to download, delete, or add them to a new chat from the header toolbar. File rows offer previews, the Add to task shortcut, and a menu for opening the folder, adding the file, or deleting the saved copy. The same icon reopens the panel when it contains only artifact tabs.
 

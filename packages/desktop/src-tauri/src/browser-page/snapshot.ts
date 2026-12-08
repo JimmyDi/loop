@@ -14,8 +14,15 @@ export const observeControls = ({
   since,
 }: PageRequest) => {
   const pageText = operation === "snapshot" ? document.body.innerText : undefined;
-  if (waitForText && !pageText?.toLowerCase().includes(waitForText.toLowerCase()))
-    return success({ waitingFor: "the requested visible text" });
+  if (
+    pageText !== undefined &&
+    waitForText &&
+    !pageText.toLowerCase().includes(waitForText.toLowerCase())
+  )
+    return success({
+      waitingFor: "the requested visible text",
+      page: { title: clean(document.title), url: location.href, text: pageText.slice(0, 1000) },
+    });
   const token = Array.from(crypto.getRandomValues(new Uint8Array(18)), (byte) =>
     byte.toString(16).padStart(2, "0"),
   ).join("");

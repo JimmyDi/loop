@@ -50,7 +50,10 @@ test("the embedded script snapshots a control and rejects stale or reused refere
     );
   expect(run({ operation: "snapshot" }).value).toHaveProperty("waitingFor");
   context.document.readyState = "interactive";
-  expect(run({ operation: "snapshot", waitForText: "Results" }).value).toHaveProperty("waitingFor");
+  expect(run({ operation: "snapshot", waitForText: "Results" }).value).toEqual({
+    waitingFor: "the requested visible text",
+    page: { title: "Example", url: location.href, text: "Welcome" },
+  });
   expect(run({ operation: "find", locator: { text: "Results" } }).value).toEqual({ controls: [] });
   expect(run({ operation: "find", locator: { text: "Results" }, wait: false }).value).toEqual({
     controls: [],

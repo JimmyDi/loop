@@ -73,6 +73,8 @@ After a known action, the agent can await a verification read in the same Codemo
 
 Each `snapshot`, `find`, or `query` call uses a 12-second budget across tab inspection, page reads, and retries. A newly opened tab can be inspected after the WebView commits its first navigation. Time spent waiting for approval is excluded. Reads stay on the approved tab and origin. Once the page is readable, `find` returns zero matches immediately when `wait` is omitted or `false`. With `wait: true`, control lookups repeat at progressively longer intervals within the same budget. For asynchronous updates, pass `waitForText` to `snapshot` with expected visible text.
 
+An unmet wait throws by default. With `onTimeout: "return"`, an unmet `snapshot` text wait returns `timedOut: true` and `waitingFor`, plus a `page` preview with the title, URL and up to 1,000 characters of visible text when available. An unmet `find` with `wait: true` returns the same timeout fields and `controls: []`. Check `timedOut` before acting. A failed page read, changed tab or origin, or canceled call still fails.
+
 Codemode lists `browser` by name. Call `describeTool("browser")` for its full instructions and argument schema.
 
 Use `query` when the snapshot omits visual state such as textless grid cells or styled indicators. A CSS `selector` selects descendants of the page body or the first element matching the optional `scope`. Start with `:scope > *` to discover direct children. The response includes `elements` in DOM order with their tags, IDs and classes when present. Request `text`, viewport-relative `rect` or selected computed `styles` only when needed. The default limit is 32 elements and the maximum is 256. Narrow the selector or scope if the response reports `truncated: true`.

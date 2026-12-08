@@ -5,7 +5,9 @@ import { browserDomQuery } from "./browser-dom-query";
 import {
   keyboardOptions,
   locatorSchema,
+  observationOptions,
   referenceActions,
+  validateObservationOptions,
   websiteUrl,
 } from "./browser-page-schemas";
 import { screenshotPoint, validateScreenshotColor, visualColor } from "./browser-visual";
@@ -51,22 +53,8 @@ export const browserArguments = z
     locator: locatorSchema
       .describe("For find only: role or text, or a CSS selector from query for click targets.")
       .optional(),
-    wait: z.boolean().describe("For find only: wait for a matching control when true.").optional(),
-    since: z
-      .string()
-      .regex(/^[a-f0-9]{36}$/i)
-      .describe(
-        "For snapshot only: previous snapshotId for a compact update. Omit for a full snapshot.",
-      )
-      .optional(),
+    ...observationOptions,
     ...keyboardOptions,
-    waitForText: z
-      .string()
-      .trim()
-      .min(1)
-      .max(160)
-      .describe("For snapshot only: wait for this visible text before returning.")
-      .optional(),
     url: websiteUrl.describe("Website address. Required for open only.").optional(),
     newTab: z.boolean().describe("For open only: use a separate tab when it is needed.").optional(),
     ref: z
@@ -163,10 +151,7 @@ export const browserArguments = z
     path: ["locator", "text"],
     message: "Provide the observed visible label when finding a file drop region.",
   })
-  .refine(({ action, wait }) => wait === undefined || action === "find", {
-    path: ["wait"],
-    message: "Only find accepts wait.",
-  })
+  .superRefine(validateObservationOptions)
   .refine(({ action, key }) => (action === "press") === (key !== undefined), {
     path: ["key"],
     message: "Provide a key for press only.",
@@ -181,14 +166,6 @@ export const browserArguments = z
   .refine(({ action, holdMs }) => holdMs === undefined || action === "press", {
     path: ["holdMs"],
     message: "Only press accepts holdMs.",
-  })
-  .refine(({ action, waitForText }) => waitForText === undefined || action === "snapshot", {
-    path: ["waitForText"],
-    message: "Only snapshot accepts waitForText.",
-  })
-  .refine(({ action, since }) => since === undefined || action === "snapshot", {
-    path: ["since"],
-    message: "Only snapshot accepts since.",
   })
   .refine(
     ({ action, tabId }) => (action === "select" || action === "close") === (tabId !== undefined),

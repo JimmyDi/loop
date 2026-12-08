@@ -16,6 +16,8 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 - Desktop: require the built-in WebView for a browser run and report when it is unavailable instead of falling back to Chromium.
 
+- Desktop: let Codemode scripts handle unmet browser text and control waits with `onTimeout: "return"` and inspect the latest page text or an empty control list before continuing.
+
 - Desktop: capture the visible browser viewport for visual inspection in macOS WebView and Chromium, including canvas previews.
 
 - Desktop: hover over page elements to reveal controls in the macOS WebView and Chromium browser modes.

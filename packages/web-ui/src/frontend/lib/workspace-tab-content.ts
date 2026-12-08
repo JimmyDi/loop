@@ -6,6 +6,8 @@ import type { mapViewProps } from "../../shared/openui-scenarios";
 export type RouteMapData = z.infer<typeof mapViewProps>;
 
 export type WorkspaceTabContent =
+  | { kind: "launcher" }
+  | { kind: "project-files" }
   | { kind: "plan"; planId: string }
   | { kind: "browser"; url: string }
   | { kind: "session-artifacts" }

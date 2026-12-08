@@ -89,6 +89,7 @@ test("empty panel supports generic tabs, switching, closing and hide/reopen", as
     expect(view.getByRole("tabpanel").textContent).toBe("Other content");
     fireEvent.click(view.getByRole("button", { name: "Close Second tab" }));
     expect(view.queryAllByRole("tab")).toHaveLength(0);
+    expect(view.queryByRole("complementary")).toBeNull();
     view.rerender(<View scope="two" />);
     expect(view.queryByRole("complementary")).toBeNull();
   } finally {

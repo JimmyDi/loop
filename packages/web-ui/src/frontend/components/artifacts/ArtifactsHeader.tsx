@@ -19,7 +19,7 @@ export const ArtifactsHeader = ({ panel }: { panel?: ReturnType<typeof usePanelT
             tabs={panel.tabs}
             active={panel.active}
             select={panel.select}
-            close={panel.close}
+            closeTabs={panel.closeTabs}
           />
         )
       }

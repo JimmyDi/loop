@@ -90,10 +90,11 @@ export const ChatWorkspace = ({ id }: { id?: string }) => {
           tabs={
             <Suspense fallback={null}>
               <PanelTabs
+                key={sessionId}
                 tabs={panel.tabs}
                 active={panel.active}
                 select={panel.select}
-                close={panel.close}
+                closeTabs={panel.closeTabs}
                 renderIcon={(content) => (content.kind === "plan" ? <PlanIcon /> : null)}
               />
             </Suspense>

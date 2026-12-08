@@ -1,3 +1,4 @@
+import { setImmediate } from "node:timers/promises";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Window } from "happy-dom";
 import { expect, test, vi } from "vitest";
@@ -127,12 +128,14 @@ test("keeps workspace and artifact header buttons independent while browsing the
     );
   const button = { name: "Open chat artifacts" };
   try {
+    // Load the actual lazy surfaces before starting interaction assertions.
+    await Promise.all([import("./ChatWorkspacePanel"), import("./WorkspacePanel")]);
     const ui = render(page(first));
     await waitFor(() => expect(client.getQueryData(["artifacts", first])).toEqual([]));
     expect(ui.queryByRole("button", button)).toBeNull();
 
     const header = within(ui.container.querySelector<HTMLElement>(".session-header")!);
-    fireEvent.click(header.getByRole("button", { name: "Open panel" }));
+    await act(async () => fireEvent.click(header.getByRole("button", { name: "Open panel" })));
     expect(await header.findByRole("tab", { name: "New tab" })).toBeTruthy();
     fireEvent.click(await ui.findByRole("button", { name: "Files" }));
     expect(await header.findByRole("tab", { name: "Files", selected: true })).toBeTruthy();
@@ -275,12 +278,19 @@ test("keeps workspace and artifact header buttons independent while browsing the
       ]),
     );
   } finally {
-    cleanup();
-    client.clear();
-    removeSessionPanels([first, second]);
-    useSessions.setState(sessions, true);
-    useWorkspace.setState(workspace, true);
-    Object.assign(globalThis, previous);
-    await window.happyDOM.close();
+    try {
+      await act(async () => {
+        cleanup();
+        await client.cancelQueries();
+        client.clear();
+        removeSessionPanels([first, second]);
+        useSessions.setState(sessions, true);
+        useWorkspace.setState(workspace, true);
+      });
+      await window.happyDOM.close();
+      await setImmediate();
+    } finally {
+      Object.assign(globalThis, previous);
+    }
   }
 });

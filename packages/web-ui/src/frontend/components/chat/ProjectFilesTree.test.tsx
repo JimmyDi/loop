@@ -1,3 +1,4 @@
+import { setImmediate } from "node:timers/promises";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Window } from "happy-dom";
 import { expect, test, vi } from "vitest";
@@ -31,7 +32,7 @@ test("loads the page needed to reveal a search result and restores browse scroll
       : Response.json({ entries: files, offset: 0, truncated: true });
   });
   Object.assign(globalThis, { window, document: window.document, fetch: read });
-  const { cleanup, fireEvent, render, waitFor } = await import("@testing-library/react/pure");
+  const { act, cleanup, fireEvent, render, waitFor } = await import("@testing-library/react/pure");
   const client = new QueryClient();
   const select = vi.fn();
   const view = (locate?: { path: string }) => (
@@ -74,9 +75,16 @@ test("loads the page needed to reveal a search result and restores browse scroll
     );
     expect(window.document.activeElement).toBe(filter);
   } finally {
-    cleanup();
-    client.clear();
-    Object.assign(globalThis, previous);
-    await window.happyDOM.close();
+    try {
+      await act(async () => {
+        cleanup();
+        await client.cancelQueries();
+        client.clear();
+      });
+      await window.happyDOM.close();
+      await setImmediate();
+    } finally {
+      Object.assign(globalThis, previous);
+    }
   }
 });

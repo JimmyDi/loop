@@ -93,12 +93,12 @@ test("retains the native tab across session switches and closes it when removed"
     expect(invoke).not.toHaveBeenCalledWith("browser_tab", { id, request: { action: "close" } });
     invoke.mockClear();
     const tab = view.getByRole("tab");
-    fireEvent.contextMenu(tab);
+    fireEvent.contextMenu(tab, { button: 2 });
     await waitFor(() => called({ action: "hide" }));
-    fireEvent.keyDown(view.getByRole("menuitem", { name: "Close" }), { key: "Escape" });
+    fireEvent.pointerDown(view.getByRole("button", { name: "Open tab" }));
     await waitFor(() => called(show()));
-    fireEvent.contextMenu(tab);
-    fireEvent.click(view.getByRole("menuitem", { name: "Close all tabs" }));
+    fireEvent.contextMenu(tab, { button: 2 });
+    fireEvent.click(view.getByRole("menuitem", { name: "Close" }));
     await waitFor(() => called({ action: "close" }));
   } finally {
     cleanup();

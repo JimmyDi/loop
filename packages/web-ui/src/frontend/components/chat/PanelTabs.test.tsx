@@ -18,7 +18,7 @@ test("tab labels omit version suffixes", () => {
   ).toContain("Plan");
 });
 
-test("closes the requested tabs from the pointer and keyboard menu", async () => {
+test("closes the requested tabs from the right-click menu", async () => {
   const window = new Window();
   const previous = { window: globalThis.window, document: globalThis.document };
   Object.assign(globalThis, { window, document: window.document });
@@ -50,43 +50,55 @@ test("closes the requested tabs from the pointer and keyboard menu", async () =>
     const item = (name: string) => view.getByRole("menuitem", { name });
     const titles = () => view.queryAllByRole("tab").map((tab) => tab.textContent);
     fireEvent.click(openTabs);
-    fireEvent.contextMenu(tab("Third"), { clientX: 300, clientY: 70 });
-    expect(item("Close tabs to the right").hasAttribute("disabled")).toBe(true);
-    expect(window.document.activeElement).toBe(item("Close"));
-    fireEvent.keyDown(item("Close"), { key: "ArrowUp" });
-    expect(window.document.activeElement).toBe(item("Close all tabs"));
-    fireEvent.keyDown(item("Close all tabs"), { key: "Escape" });
+    fireEvent.keyDown(tab("Third"), { key: "F10", shiftKey: true });
+    fireEvent.contextMenu(tab("Third"), { button: 0 });
     expect(view.queryByRole("menu")).toBeNull();
-    expect(window.document.activeElement).toBe(tab("Third"));
+    fireEvent.contextMenu(tab("Third"), { button: 2, clientX: 300, clientY: 70 });
+    expect(item("Close tabs to the right").hasAttribute("disabled")).toBe(true);
+    expect(item("Close").hasAttribute("disabled")).toBe(false);
+    expect(item("Close other tabs").hasAttribute("disabled")).toBe(false);
+    expect(item("Close all tabs").hasAttribute("disabled")).toBe(false);
+    const menu = view.getByRole("menu");
+    expect(menu.querySelector("kbd, [aria-keyshortcuts]")).toBeNull();
+    expect(document.activeElement?.closest('[role="menu"]')).toBeNull();
+    fireEvent.keyDown(menu, { key: "w" });
+    fireEvent.keyDown(menu, { key: "o" });
+    expect(titles()).toEqual(["First", "Second", "Third"]);
+    fireEvent.pointerDown(openTabs);
+    expect(view.queryByRole("menu")).toBeNull();
 
-    fireEvent.contextMenu(tab("Second"));
+    fireEvent.contextMenu(tab("Second"), { button: 2 });
     expect(tab("Third").getAttribute("aria-selected")).toBe("true");
     fireEvent.click(item("Close tabs to the right"));
     expect(titles()).toEqual(["First", "Second"]);
     expect(tab("Second").getAttribute("aria-selected")).toBe("true");
-    expect(window.document.activeElement).toBe(tab("Second"));
 
-    fireEvent.keyDown(tab("Second"), { key: "F10", shiftKey: true });
-    fireEvent.keyDown(item("Close"), { key: "o" });
-    expect(titles()).toEqual(["Second"]);
-    fireEvent.contextMenu(tab("Second"));
-    expect(item("Close other tabs").hasAttribute("disabled")).toBe(true);
-    fireEvent.keyDown(item("Close"), { key: "o" });
-    expect(view.queryByRole("menu")).not.toBeNull();
-    fireEvent.pointerDown(openTabs);
+    fireEvent.contextMenu(tab("First"), { button: 2 });
+    fireEvent.click(item("Close other tabs"));
+    expect(titles()).toEqual(["First"]);
+    expect(tab("First").getAttribute("aria-selected")).toBe("true");
+    fireEvent.contextMenu(tab("First"), { button: 2 });
+    expect(item("Close").hasAttribute("disabled")).toBe(false);
+    for (const label of ["Close other tabs", "Close tabs to the right", "Close all tabs"]) {
+      expect(item(label).hasAttribute("disabled")).toBe(true);
+      fireEvent.click(item(label));
+    }
+    expect(titles()).toEqual(["First"]);
+    fireEvent.click(item("Close"));
+    expect(titles()).toEqual([]);
     expect(view.queryByRole("menu")).toBeNull();
 
     fireEvent.click(openTabs);
-    fireEvent.contextMenu(tab("First"));
-    fireEvent.keyDown(item("Close"), { key: "w" });
+    fireEvent.contextMenu(tab("First"), { button: 2 });
+    fireEvent.click(item("Close"));
     expect(titles()).toEqual(["Second", "Third"]);
     expect(tab("Third").getAttribute("aria-selected")).toBe("true");
-    fireEvent.contextMenu(tab("Second"));
+    fireEvent.contextMenu(tab("Second"), { button: 2 });
     act(() => removeSessionPanels([scope]));
     expect(view.queryByRole("menu")).toBeNull();
     fireEvent.click(openTabs);
     expect(view.queryByRole("menu")).toBeNull();
-    fireEvent.contextMenu(tab("Second"));
+    fireEvent.contextMenu(tab("Second"), { button: 2 });
     fireEvent.click(item("Close all tabs"));
     expect(titles()).toEqual([]);
     expect(view.queryByRole("menu")).toBeNull();

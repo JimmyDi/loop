@@ -47,11 +47,6 @@
   opacity: 0.5;
   cursor: default;
 }
-.workspace-panel-tab-menu kbd {
-  margin-inline-start: auto;
-  color: var(--ink-muted);
-  font: inherit;
-}
 
 .workspace-panel-tab-new { flex: 0 0 28px; height: 30px; font-size: 20px !important; }
 @media (pointer: coarse) { .workspace-panel-tab-new { flex-basis: 44px; } }

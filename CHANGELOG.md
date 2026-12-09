@@ -6,6 +6,8 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ### Added
 
+- Web and Desktop: open Changes from the session side panel to filter staged, unstaged, and untracked Git changes and view read-only diffs.
+
 - Desktop: choose **Loop → About Loop** in the macOS menu bar to view the running app version and Loop icon.
 
 - Web and Desktop: enable the send shortcut in Settings → General to send with Command + Return on macOS or Ctrl + Enter on other platforms. Enter inserts a new line when the option is on. The option is off by default.

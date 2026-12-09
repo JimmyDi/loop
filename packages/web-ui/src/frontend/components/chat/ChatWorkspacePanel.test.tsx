@@ -98,6 +98,7 @@ test("keeps workspace and artifact header buttons independent while browsing the
       return Response.json({ entries: [], offset: 0, truncated: false });
     if (path.includes("/project-files/search?"))
       return Response.json({ paths: [], total: 0, truncated: false });
+    if (path.endsWith("/project-changes")) return Response.json({ kind: "ready", changes: [] });
     if (path.endsWith("/artifacts")) {
       requested.push(path);
       return Response.json(path === "/api/sessions/" + first + "/artifacts" ? files : []);
@@ -232,6 +233,10 @@ test("keeps workspace and artifact header buttons independent while browsing the
     expect(await header.findByRole("tab", { name: "New tab", selected: true })).toBeTruthy();
     fireEvent.click(await ui.findByRole("button", { name: "Files" }));
     expect(header.getAllByRole("tab", { name: "Files" })).toHaveLength(1);
+    fireEvent.click(header.getByRole("button", { name: "New tab" }));
+    fireEvent.click(await ui.findByRole("button", { name: "Changes" }));
+    expect(await header.findByRole("tab", { name: "Changes", selected: true })).toBeTruthy();
+    expect(await ui.findByText("No file changes yet")).toBeTruthy();
     fireEvent.click(header.getByRole("button", button));
 
     ui.rerender(page(second));

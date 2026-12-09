@@ -38,6 +38,12 @@ Single-chat deletion uses the same lifecycle guard and staging operation as arch
 
 Selection opens a system folder picker on non-SSH macOS environments, with one window at a time. Request cancellation reaches the picker process; user cancellation returns null without registering a project. Unavailable pickers return native_unavailable (409); picker execution failures return native_unavailable (500). The picker only selects a folder; POST /api/workspaces registers it with an optional custom name after validation.
 
+## Project Changes
+
+Open **Changes** from the session side panel in Desktop or local Web. **Uncommitted** shows staged, unstaged, and untracked changes under the registered project folder. Filter by file path or select an entry to load its diff. A file with changes in two layers appears in both groups. The view refreshes on open and after the visible session finishes running. Use **Refresh changes** to update it manually. A clean workspace shows an empty preview and retains the file filter.
+
+The read-only endpoints are GET /api/sessions/:id/project-changes and GET /api/sessions/:id/project-changes/diff. The second endpoint takes a project-relative path and a layer (staged, unstaged, or untracked). Git must be available on the backend. Submodules show changes to the recorded commit. Open a submodule as a project to inspect its uncommitted files. Line counts and diffs use file contents without running Git filters. Binary files and diffs that exceed 256 KiB have a dedicated preview state. Line counts can be unavailable for binary or large untracked files. Remote clients cannot use these endpoints.
+
 ## Project Files
 
 In a project chat on Desktop or local Web, open the right panel and choose Files. Expand folders to load their contents and select a file for a read-only preview. Choose **Load more files** to continue through a large directory. Use the divider to resize the tree or drag it past its minimum width to hide it. Reopening the tree restores the selected file, expanded folders, and scroll position.

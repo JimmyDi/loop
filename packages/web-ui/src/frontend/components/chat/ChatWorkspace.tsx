@@ -184,6 +184,7 @@ export const ChatWorkspace = ({ id }: { id?: string }) => {
                 panel={panel}
                 open={panel.open}
                 sessionId={sessionId}
+                running={snapshot?.operation === "prompt" || !!snapshot?.state.isRunning}
                 plans={snapshot?.state.planning?.plans}
                 artifacts={artifacts}
               />

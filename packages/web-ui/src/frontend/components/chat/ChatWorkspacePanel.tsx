@@ -22,6 +22,7 @@ import { ArtifactRow } from "../artifacts/ArtifactRow";
 import { ErrorNotice } from "../ui/ErrorNotice";
 import { IconActionButton } from "../ui/IconActionButton";
 import { PanelLauncher } from "./PanelLauncher";
+import { ProjectChangesPanel } from "./ProjectChangesPanel";
 import { ProjectFilesPanel } from "./ProjectFilesPanel";
 import "./ChatWorkspacePanel.css";
 
@@ -30,10 +31,12 @@ export const ChatWorkspacePanel = ({
   open,
   sessionId,
   plans,
+  running,
   artifacts,
 }: {
   panel: ReturnType<typeof usePanelTabs>;
   open: boolean;
+  running?: boolean;
   sessionId?: string;
   plans?: readonly ComponentProps<typeof PlanContentPanel>["plan"][];
   artifacts?: SessionArtifactEntry[];
@@ -72,20 +75,24 @@ export const ChatWorkspacePanel = ({
                 case "launcher":
                   return (
                     <PanelLauncher
-                      openFiles={() => {
-                        panel.add({
-                          id: "workspace:files",
-                          title: t("projectFiles.title"),
-                          content: { kind: "project-files" },
-                        });
+                      onOpen={(tab) => {
+                        panel.add(tab);
                         panel.close(tabId);
                       }}
                     />
                   );
+                case "project-changes":
                 case "project-files":
-                  return sessionId ? (
+                  if (!sessionId) return null;
+                  return content.kind === "project-changes" ? (
+                    <ProjectChangesPanel
+                      sessionId={sessionId}
+                      visible={visible}
+                      running={running ?? false}
+                    />
+                  ) : (
                     <ProjectFilesPanel key={sessionId} sessionId={sessionId} visible={visible} />
-                  ) : null;
+                  );
                 case "browser":
                   return (
                     <BrowserContentPanel

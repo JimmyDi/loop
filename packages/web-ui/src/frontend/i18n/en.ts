@@ -520,6 +520,8 @@ export const en = {
   personal: "Personal",
   general: "General",
   languageDescription: "Language for the app UI",
+  ctrlEnterToSend: "Ctrl + Enter to send",
+  ctrlEnterToSendDescription: "Press Enter for a new line and Ctrl + Enter to send a message.",
   debug: "Debug",
   openUiDevtools: "OpenUI DevTools",
   appearance: "Appearance",

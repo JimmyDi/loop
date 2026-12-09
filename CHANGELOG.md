@@ -6,6 +6,8 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ### Added
 
+- Web and Desktop: enable Ctrl + Enter to send in Settings → General. With this option on, Enter inserts a new line. The option is off by default.
+
 - Web and Desktop: right-click a side-panel tab to close it, close other tabs, close tabs to its right, or close all tabs. When only one tab remains, its menu enables only Close.
 
 - Web and Desktop: open the session side panel to browse project files and preview text, code, images, and supported audio and video. The resizable panel provides directory paging, keyboard navigation, ranked file search, breadcrumbs, and line wrapping.

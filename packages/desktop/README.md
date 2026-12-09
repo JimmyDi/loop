@@ -2,6 +2,8 @@
 
 Tauri 2 application for macOS Apple Silicon, Intel macOS, and Windows x64. The private desktop package includes Node 24, the Web frontend, and the Web backend. Desktop versions follow the root package version.
 
+On macOS, choose **Loop → About Loop** in the menu bar to see the version of the running desktop app.
+
 ## Operating systems and processors
 
 | Operating system | Processor architecture | Installer |

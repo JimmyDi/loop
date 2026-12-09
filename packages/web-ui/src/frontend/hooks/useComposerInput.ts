@@ -9,6 +9,7 @@ import {
   removeArrowKeyText,
   shouldSubmit,
 } from "../lib/composer-dom";
+import { isMacOS } from "../lib/environment";
 import { useComposerPreferences } from "../state/composer-preferences";
 
 export const useComposerInput = <T extends HTMLElement = HTMLDivElement>(
@@ -70,7 +71,8 @@ export const useComposerInput = <T extends HTMLElement = HTMLDivElement>(
     }
     if (!shouldSubmit(event.key, event.shiftKey, isComposing)) return;
     if (ctrlEnterToSend) {
-      if (!event.ctrlKey || event.metaKey || event.altKey) return;
+      const mac = isMacOS();
+      if (event.altKey || event.metaKey !== mac || event.ctrlKey === mac) return;
     } else if (window.matchMedia("(pointer: coarse)").matches && !event.ctrlKey && !event.metaKey) {
       return;
     }

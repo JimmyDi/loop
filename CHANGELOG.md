@@ -6,7 +6,9 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ### Added
 
-- Web and Desktop: enable Ctrl + Enter to send in Settings → General. With this option on, Enter inserts a new line. The option is off by default.
+- Desktop: choose **Loop → About Loop** in the macOS menu bar to view the running app version and Loop icon.
+
+- Web and Desktop: enable the send shortcut in Settings → General to send with Command + Return on macOS or Ctrl + Enter on other platforms. Enter inserts a new line when the option is on. The option is off by default.
 
 - Web and Desktop: right-click a side-panel tab to close it, close other tabs, close tabs to its right, or close all tabs. When only one tab remains, its menu enables only Close.
 

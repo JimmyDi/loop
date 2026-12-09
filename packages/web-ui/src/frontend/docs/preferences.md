@@ -16,7 +16,7 @@ Click the sidebar Settings button to open the Settings and Feedback menu. Choose
 
 Settings starts on **General**. Its navigation groups personal preferences, integrations, remote access and archived chats. Use Tab between navigation groups and Up/Down or Home/End within a group. All headings and controls follow the selected interface language. The menu supports arrow keys and Home/End; Escape, Tab, clicking outside or moving focus outside dismisses it. Escape returns focus to the gear. Remote clients retain Feedback without local configuration access.
 
-The General panel starts with a General page heading and a General section heading. Rounded settings cards contain Permission, Language, and the **Ctrl + Enter to send** switch. Permission selects Read only, Workspace write, or Full access for future Web sessions across all projects; existing sessions keep their saved permissions. Full access requires confirmation. The backend persists this preference independently of browser language and theme; see [permissions](permissions.md). In Chinese the headings read 通用, and the Language description reads 应用界面使用的语言.
+The General panel starts with a General page heading and a General section heading. Rounded settings cards contain Permission, Language, and a send-shortcut switch. Permission selects Read only, Workspace write, or Full access for future Web sessions across all projects; existing sessions keep their saved permissions. Full access requires confirmation. The backend persists this preference independently of browser language and theme; see [permissions](permissions.md). In Chinese the headings read 通用, and the Language description reads 应用界面使用的语言.
 
 **Archived → Archived chats** displays directly inside Settings, replacing the General → Manage dialog. All Settings sections fill the dialog content area. The right-hand content column is centered with an 800px maximum outer width and 32px side padding on desktop; narrow screens reduce that padding to preserve usable content space. Switching sections, including MCPs, Skills and configuration forms, keeps the panel size, position and navigation width stable. All section titles use the same horizontal inset, top position, typography and minimum heading height, including sections with adjacent actions. Chats are grouped by project with timestamps, counts, filters, Unarchive and confirmed delete actions. No search input is displayed. Open a chat to view it and close Settings. See [project actions](projects.md) for archive and removal behavior.
 
@@ -28,7 +28,7 @@ During development, Vite hot updates of the English or Chinese resource file ref
 
 Open the dropdown with click, Enter, Space, or an arrow key. Use arrow keys or Home/End to navigate and Enter/Space to select. Escape closes the dropdown first; clicking outside or tabbing away also dismisses it. The panel closes with Home or Escape and returns focus to its opening control. Opening Settings focuses the selected category tab.
 
-The **Ctrl + Enter to send** switch starts off. Turning it on makes Enter insert a new line and Ctrl + Enter send the message. It takes effect immediately and is stored locally across reloads.
+The send-shortcut switch starts off. Turning it on makes Return or Enter insert a new line. Press Command + Return to send on macOS and Ctrl + Enter on other platforms. It takes effect immediately and is stored locally across reloads.
 
 ## Feedback
 
@@ -59,7 +59,7 @@ All persistent browser keys use the `loop.web.` prefix and belong to the browser
 | State | Storage and restoration |
 | --- | --- |
 | language | Restore a manually selected `en` or `zh`; missing, corrupt, or unsupported values use browser language matching |
-| ctrlEnterToSend | Require Ctrl + Enter to send from the editor when enabled |
+| ctrlEnterToSend | Use Command + Return on macOS or Ctrl + Enter on other platforms to send from the editor when enabled. |
 | openUiDevtools | Enable the floating OpenUI inspector by default in local development unless explicitly switched off |
 | theme | Restore `light`, `dark`, or `system`; default to `system` |
 | sidebarWidth | Restore a sidebar width within the allowed range |

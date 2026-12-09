@@ -35,6 +35,32 @@ fn main() {
         }));
     }
     #[cfg(target_os = "macos")]
+    let builder = builder.menu(|app| {
+        use tauri::menu::{AboutMetadata, Menu, MenuItemKind, PredefinedMenuItem};
+
+        let menu = Menu::default(app)?;
+        // Tauri puts its native About item first in the macOS application menu.
+        if let Some(MenuItemKind::Submenu(application)) = menu.items()?.first() {
+            if let Some(MenuItemKind::Predefined(default_about)) = application.items()?.first() {
+                let package = app.package_info();
+                let about = PredefinedMenuItem::about(
+                    app,
+                    Some(&format!("About {}", package.name)),
+                    Some(AboutMetadata {
+                        name: Some(package.name.clone()),
+                        version: Some(package.version.to_string()),
+                        copyright: app.config().bundle.copyright.clone(),
+                        icon: app.default_window_icon().cloned(),
+                        ..Default::default()
+                    }),
+                )?;
+                application.remove(default_about)?;
+                application.insert(&about, 0)?;
+            }
+        }
+        Ok(menu)
+    });
+    #[cfg(target_os = "macos")]
     let builder = builder.on_web_content_process_terminate(|view| {
         if view.label().starts_with("browser-") {
             view.state::<browser_targets::BrowserTargets>()

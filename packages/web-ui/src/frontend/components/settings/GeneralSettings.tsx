@@ -1,6 +1,7 @@
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
 
+import { isMacOS } from "../../lib/environment";
 import { useComposerPreferences } from "../../state/composer-preferences";
 import { LanguageSelect } from "./LanguageSelect";
 import { PermissionSettings } from "./PermissionSettings";
@@ -8,6 +9,7 @@ import "./GeneralSettings.css";
 
 export const GeneralSettings = () => {
   const { t } = useTranslation();
+  const shortcut = isMacOS() ? "Command + Return" : "Ctrl + Enter";
   const { ctrlEnterToSend, setCtrlEnterToSend } = useComposerPreferences();
   const shortcutLabelId = useId();
   const shortcutDescriptionId = useId();
@@ -30,8 +32,10 @@ export const GeneralSettings = () => {
         </div>
         <div className="general-settings-row">
           <div className="general-settings-description">
-            <span id={shortcutLabelId}>{t("ctrlEnterToSend")}</span>
-            <small id={shortcutDescriptionId}>{t("ctrlEnterToSendDescription")}</small>
+            <span id={shortcutLabelId}>{t("sendShortcut", { shortcut })}</span>
+            <small id={shortcutDescriptionId}>
+              {t("sendShortcutDescription", { enter: isMacOS() ? "Return" : "Enter", shortcut })}
+            </small>
           </div>
           <button
             type="button"

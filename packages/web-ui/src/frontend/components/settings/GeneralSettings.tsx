@@ -1,12 +1,16 @@
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
 
+import { useComposerPreferences } from "../../state/composer-preferences";
 import { LanguageSelect } from "./LanguageSelect";
 import { PermissionSettings } from "./PermissionSettings";
 import "./GeneralSettings.css";
 
 export const GeneralSettings = () => {
   const { t } = useTranslation();
+  const { ctrlEnterToSend, setCtrlEnterToSend } = useComposerPreferences();
+  const shortcutLabelId = useId();
+  const shortcutDescriptionId = useId();
   const labelId = useId();
   const sectionId = useId();
   const descriptionId = useId();
@@ -23,6 +27,23 @@ export const GeneralSettings = () => {
             <small id={descriptionId}>{t("languageDescription")}</small>
           </div>
           <LanguageSelect labelId={labelId} descriptionId={descriptionId} />
+        </div>
+        <div className="general-settings-row">
+          <div className="general-settings-description">
+            <span id={shortcutLabelId}>{t("ctrlEnterToSend")}</span>
+            <small id={shortcutDescriptionId}>{t("ctrlEnterToSendDescription")}</small>
+          </div>
+          <button
+            type="button"
+            className="plugin-switch"
+            role="switch"
+            aria-checked={ctrlEnterToSend}
+            aria-labelledby={shortcutLabelId}
+            aria-describedby={shortcutDescriptionId}
+            onClick={() => setCtrlEnterToSend(!ctrlEnterToSend)}
+          >
+            <span />
+          </button>
         </div>
       </section>
     </>

@@ -23,6 +23,9 @@
   background: var(--surface-subtle);
   font-size: 13px;
 }
+.general-settings-row + .general-settings-row {
+  margin-top: 12px;
+}
 .general-settings-description {
   display: grid;
   gap: 5px;

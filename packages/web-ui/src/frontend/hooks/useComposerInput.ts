@@ -9,6 +9,7 @@ import {
   removeArrowKeyText,
   shouldSubmit,
 } from "../lib/composer-dom";
+import { useComposerPreferences } from "../state/composer-preferences";
 
 export const useComposerInput = <T extends HTMLElement = HTMLDivElement>(
   value: string,
@@ -16,6 +17,7 @@ export const useComposerInput = <T extends HTMLElement = HTMLDivElement>(
   onSubmit: () => void,
   mounted = true,
 ) => {
+  const ctrlEnterToSend = useComposerPreferences((state) => state.ctrlEnterToSend);
   const ref = useRef<T>(null);
   const composing = useRef(false);
   const update = () => {
@@ -66,12 +68,14 @@ export const useComposerInput = <T extends HTMLElement = HTMLDivElement>(
       event.preventDefault();
       return;
     }
-    const touch = window.matchMedia("(pointer: coarse)").matches;
-    if (touch && !event.ctrlKey && !event.metaKey) return;
-    if (shouldSubmit(event.key, event.shiftKey, isComposing)) {
-      event.preventDefault();
-      onSubmit();
+    if (!shouldSubmit(event.key, event.shiftKey, isComposing)) return;
+    if (ctrlEnterToSend) {
+      if (!event.ctrlKey || event.metaKey || event.altKey) return;
+    } else if (window.matchMedia("(pointer: coarse)").matches && !event.ctrlKey && !event.metaKey) {
+      return;
     }
+    event.preventDefault();
+    onSubmit();
   };
   const onPaste = (event: ClipboardEvent<T>) => {
     event.preventDefault();

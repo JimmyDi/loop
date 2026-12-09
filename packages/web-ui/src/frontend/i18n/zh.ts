@@ -516,6 +516,8 @@ export const zh = {
   languageDescription: "应用界面使用的语言",
   ctrlEnterToSend: "使用 Ctrl + Enter 发送",
   ctrlEnterToSendDescription: "按 Enter 换行，按 Ctrl + Enter 发送消息。",
+  macSendShortcut: "使用 Command + Return 发送",
+  macSendShortcutDescription: "按 Return 换行，按 Command + Return 发送消息。",
   debug: "调试",
   openUiDevtools: "OpenUI 调试工具",
   appearance: "外观",

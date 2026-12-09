@@ -93,7 +93,7 @@ test("touch keyboard Enter inserts a line; Ctrl Enter still submits", async () =
   }
 });
 
-test("Ctrl + Enter mode only submits on the requested chord outside IME composition", async () => {
+test("the send shortcut uses Command on macOS and Control on Windows outside IME composition", async () => {
   const window = new Window();
   const previous = { window: globalThis.window, document: globalThis.document };
   Object.assign(globalThis, { window, document: window.document });
@@ -115,6 +115,7 @@ test("Ctrl + Enter mode only submits on the requested chord outside IME composit
       } as unknown as Parameters<typeof result.current.onKeyDown>[0]);
       return preventDefault;
     };
+    Object.defineProperty(window.navigator, "platform", { value: "Win32", configurable: true });
     expect(press()).not.toHaveBeenCalled();
     expect(press({ metaKey: true })).not.toHaveBeenCalled();
     expect(press({ ctrlKey: true, shiftKey: true })).not.toHaveBeenCalled();
@@ -123,6 +124,14 @@ test("Ctrl + Enter mode only submits on the requested chord outside IME composit
     expect(submit).not.toHaveBeenCalled();
     expect(press({ ctrlKey: true })).toHaveBeenCalledOnce();
     expect(submit).toHaveBeenCalledOnce();
+
+    Object.defineProperty(window.navigator, "platform", { value: "MacIntel" });
+    expect(press({ metaKey: true, isComposing: true })).not.toHaveBeenCalled();
+    expect(press({ metaKey: true, ctrlKey: true })).not.toHaveBeenCalled();
+    expect(press({ ctrlKey: true })).not.toHaveBeenCalled();
+    expect(press()).not.toHaveBeenCalled();
+    expect(press({ metaKey: true })).toHaveBeenCalledOnce();
+    expect(submit).toHaveBeenCalledTimes(2);
   } finally {
     cleanup();
     useComposerPreferences.getState().setCtrlEnterToSend(false);

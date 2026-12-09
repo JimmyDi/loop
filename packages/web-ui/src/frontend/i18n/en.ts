@@ -522,6 +522,8 @@ export const en = {
   languageDescription: "Language for the app UI",
   ctrlEnterToSend: "Ctrl + Enter to send",
   ctrlEnterToSendDescription: "Press Enter for a new line and Ctrl + Enter to send a message.",
+  macSendShortcut: "Command + Return to send",
+  macSendShortcutDescription: "Press Return for a new line and Command + Return to send a message.",
   debug: "Debug",
   openUiDevtools: "OpenUI DevTools",
   appearance: "Appearance",

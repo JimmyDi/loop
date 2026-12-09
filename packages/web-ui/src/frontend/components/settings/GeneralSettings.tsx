@@ -9,7 +9,7 @@ import "./GeneralSettings.css";
 
 export const GeneralSettings = () => {
   const { t } = useTranslation();
-  const mac = isMacOS();
+  const shortcut = isMacOS() ? "Command + Return" : "Ctrl + Enter";
   const { ctrlEnterToSend, setCtrlEnterToSend } = useComposerPreferences();
   const shortcutLabelId = useId();
   const shortcutDescriptionId = useId();
@@ -32,9 +32,9 @@ export const GeneralSettings = () => {
         </div>
         <div className="general-settings-row">
           <div className="general-settings-description">
-            <span id={shortcutLabelId}>{t(mac ? "macSendShortcut" : "ctrlEnterToSend")}</span>
+            <span id={shortcutLabelId}>{t("sendShortcut", { shortcut })}</span>
             <small id={shortcutDescriptionId}>
-              {t(mac ? "macSendShortcutDescription" : "ctrlEnterToSendDescription")}
+              {t("sendShortcutDescription", { enter: isMacOS() ? "Return" : "Enter", shortcut })}
             </small>
           </div>
           <button

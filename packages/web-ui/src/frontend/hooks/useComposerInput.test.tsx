@@ -108,7 +108,10 @@ test("the send shortcut uses Command on macOS and Control on Windows outside IME
       const event = new window.KeyboardEvent("keydown", { key: "Enter", ...modifiers });
       const preventDefault = vi.fn();
       result.current.onKeyDown({
-        ...modifiers,
+        altKey: event.altKey,
+        ctrlKey: event.ctrlKey,
+        metaKey: event.metaKey,
+        shiftKey: event.shiftKey,
         key: event.key,
         nativeEvent: event,
         preventDefault,

@@ -71,10 +71,8 @@ export const useComposerInput = <T extends HTMLElement = HTMLDivElement>(
     }
     if (!shouldSubmit(event.key, event.shiftKey, isComposing)) return;
     if (ctrlEnterToSend) {
-      const sendModifier = isMacOS()
-        ? event.metaKey && !event.ctrlKey
-        : event.ctrlKey && !event.metaKey;
-      if (!sendModifier || event.altKey) return;
+      const mac = isMacOS();
+      if (event.altKey || event.metaKey !== mac || event.ctrlKey === mac) return;
     } else if (window.matchMedia("(pointer: coarse)").matches && !event.ctrlKey && !event.metaKey) {
       return;
     }

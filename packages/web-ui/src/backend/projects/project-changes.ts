@@ -68,10 +68,11 @@ export const listProjectChanges = async (
       signal.throwIfAborted();
       await Promise.all(
         changes.slice(index, index + 16).map(async (change) => {
-          if (change.layer !== "untracked") {
+          if (change.layer === "staged" || change.layer === "unstaged") {
             Object.assign(change, stats[change.layer].get(change.path));
             return;
           }
+          if (change.layer !== "untracked") return;
           const added = await readUntracked(cwd, change.path);
           if (added.kind === "text") {
             change.additions = fileLines(added.text).length;

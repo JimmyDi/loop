@@ -1,0 +1,11 @@
+.project-changes-scope { min-width: 0; padding: 2px 7px 2px 2px; border: 1px solid var(--line-subtle); background: var(--surface-raised); }
+.project-changes-scope-trigger { display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 36ch; padding: 5px 9px; border: 0; border-radius: 999px; background: var(--surface-hover); color: var(--ink); font: inherit; cursor: pointer; }
+.project-changes-scope-trigger > span:first-child, .project-changes-scope-menu button > span:first-child, .project-changes-scope-menu a > span, .project-changes-scope-menu small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.project-changes-scope-chevron { width: 6px; height: 6px; flex: none; border: solid currentColor; border-width: 0 1px 1px 0; transform: translateY(-2px) rotate(45deg); }
+.project-changes-scope-menu { position: fixed; z-index: 80; box-sizing: border-box; width: min(300px, calc(100vw - 16px)); max-height: min(56vh, 460px); overflow: auto; padding: 5px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface-raised); box-shadow: 0 6px 18px var(--backdrop); font-size: 13px; }
+.project-changes-scope-menu :is(button, a) { display: flex; align-items: center; justify-content: space-between; gap: 10px; box-sizing: border-box; width: 100%; min-height: 30px; padding: 6px 8px; border: 0; border-radius: 8px; background: transparent; text-align: start; text-decoration: none; color: var(--ink); font: inherit; cursor: pointer; }
+.project-changes-scope-menu :is(button, a):hover { background: var(--surface-hover); }
+.project-changes-scope-menu hr { margin: 4px 6px; border: 0; border-top: 1px solid var(--line-subtle); }
+.project-changes-scope-menu p { margin: 8px; color: var(--ink-muted); }
+.project-changes-scope-menu small { display: block; color: var(--ink-muted); }
+.project-changes-scope-menu button small { flex: none; }

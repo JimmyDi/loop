@@ -6,7 +6,7 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ### Added
 
-- Web and Desktop: open Changes from the session side panel to filter staged, unstaged, and untracked Git changes and view read-only diffs.
+- Web and Desktop: open Changes from the session side panel to filter staged, unstaged, and untracked Git changes and view read-only diffs with line numbers, syntax colors, and line-count summaries and a resizable changed-file tree with status badges. Use the scope menu to filter working changes, browse recent commits, compare the branch, or open associated GitHub pull requests.
 
 - Desktop: choose **Loop → About Loop** in the macOS menu bar to view the running app version and Loop icon.
 

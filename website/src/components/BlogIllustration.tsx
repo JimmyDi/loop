@@ -15,6 +15,12 @@ const illustrations: Record<string, { src: string; height: number; zh: string; e
     zh: "油画风格的聊天界面，展示柱状图和表单",
     en: "Oil painting of a chat interface with a bar chart and a form",
   },
+  "browser-use": {
+    src: "blog/browser-use/cover",
+    height: 864,
+    zh: "浏览器使用插画，展示 AI 智能体导航网页、填写表单和提取数据",
+    en: "Browser use illustration showing an AI agent navigating pages, filling forms, and extracting data",
+  },
 };
 
 export const BlogIllustration = ({ slug }: { slug: string }) => {

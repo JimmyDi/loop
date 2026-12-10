@@ -47,7 +47,7 @@
 
 .project-files-body[data-tree-open="true"] {
   grid-template-columns: minmax(0, 1fr) 0 calc(
-    var(--files-tree-min) + (100% - var(--files-preview-min) - var(--files-tree-min)) * var(--files-split)
+    var(--project-split-tree-min) + (100% - var(--project-split-preview-min) - var(--project-split-tree-min)) * var(--project-split-fraction)
   );
 }
 

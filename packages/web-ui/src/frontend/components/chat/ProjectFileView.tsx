@@ -8,6 +8,7 @@ import { projectFilesUrl } from "../../lib/project-files";
 import { ActionButton } from "../ui/ActionButton";
 import { ErrorNotice } from "../ui/ErrorNotice";
 import type { ProjectFilePreview } from "../../../shared/project-files";
+import "../../i18n/project-files";
 import "./ProjectFileView.css";
 
 export const ProjectFileView = ({

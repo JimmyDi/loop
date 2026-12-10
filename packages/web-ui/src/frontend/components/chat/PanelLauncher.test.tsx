@@ -9,12 +9,22 @@ test("the new tab opens Files from the launcher card", async () => {
   const previous = { window: globalThis.window, document: globalThis.document };
   Object.assign(globalThis, { window, document: window.document });
   const { cleanup, fireEvent, render } = await import("@testing-library/react/pure");
-  const openFiles = vi.fn();
+  const onOpen = vi.fn();
   try {
-    const ui = render(<PanelLauncher openFiles={openFiles} />);
+    const ui = render(<PanelLauncher onOpen={onOpen} />);
     expect(ui.getByRole("heading", { name: "Open" })).toBeTruthy();
     fireEvent.click(ui.getByRole("button", { name: "Files" }));
-    expect(openFiles).toHaveBeenCalledOnce();
+    expect(onOpen).toHaveBeenLastCalledWith({
+      id: "workspace:files",
+      title: "Files",
+      content: { kind: "project-files" },
+    });
+    fireEvent.click(ui.getByRole("button", { name: "Changes" }));
+    expect(onOpen).toHaveBeenLastCalledWith({
+      id: "workspace:changes",
+      title: "Changes",
+      content: { kind: "project-changes" },
+    });
   } finally {
     cleanup();
     Object.assign(globalThis, previous);

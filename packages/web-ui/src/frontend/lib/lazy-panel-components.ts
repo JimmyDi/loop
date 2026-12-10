@@ -30,6 +30,12 @@ export const BrowserContentPanel = lazy(() =>
   })),
 );
 
+export const ProjectChangesPanel = lazy(() =>
+  import("../components/chat/ProjectChangesPanel").then((module) => ({
+    default: module.ProjectChangesPanel,
+  })),
+);
+
 export const MapContentPanel = lazy(() =>
   import("../components/openui/MapContentPanel").then((module) => ({
     default: module.MapContentPanel,

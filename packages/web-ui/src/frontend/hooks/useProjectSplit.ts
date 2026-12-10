@@ -17,8 +17,13 @@ const measureSplit = (separator: HTMLDivElement) => {
   return { right: bounds.right, minTree, range: bounds.width - minPreview - minTree };
 };
 
-export const useProjectFilesSplit = (collapse: () => void) => {
-  const [fraction, setFraction] = useState(0.42);
+export const useProjectSplit = (
+  label: string,
+  controls: string,
+  collapse?: () => void,
+  initial = 0.42,
+) => {
+  const [fraction, setFraction] = useState(initial);
   const [resizing, setResizing] = useState(false);
   const drag = useRef<{ id: number; offset: number }>(undefined);
   const setWidth = (width: number, minTree: number, range: number) => {
@@ -32,11 +37,18 @@ export const useProjectFilesSplit = (collapse: () => void) => {
 
   return {
     style: {
-      "--files-preview-min": cssMinimum(previewMinimum),
-      "--files-tree-min": cssMinimum(treeMinimum),
-      "--files-split": fraction,
+      "--project-split-preview-min": cssMinimum(previewMinimum),
+      "--project-split-tree-min": cssMinimum(treeMinimum),
+      "--project-split-fraction": fraction,
     } as CSSProperties,
     separator: {
+      role: "separator",
+      tabIndex: 0,
+      "aria-orientation": "vertical" as const,
+      "aria-label": label,
+      "aria-controls": controls,
+      "aria-valuemin": 0,
+      "aria-valuemax": 100,
       "aria-valuenow": Math.round(fraction * 100),
       "data-resizing": resizing,
       onPointerDown: (event: PointerEvent<HTMLDivElement>) => {
@@ -59,7 +71,7 @@ export const useProjectFilesSplit = (collapse: () => void) => {
         if (!split) return;
         const width = split.right - event.clientX + current.offset;
         setWidth(width, split.minTree, split.range);
-        if (width < split.minTree - collapseDistance) {
+        if (collapse && width < split.minTree - collapseDistance) {
           finish(event);
           event.currentTarget.releasePointerCapture(event.pointerId);
           collapse();
@@ -74,7 +86,7 @@ export const useProjectFilesSplit = (collapse: () => void) => {
         const split = measureSplit(event.currentTarget);
         if (!split) return;
         const shrinking = event.key === "ArrowRight";
-        if (shrinking && fraction === 0) {
+        if (collapse && shrinking && fraction === 0) {
           collapse();
           return;
         }

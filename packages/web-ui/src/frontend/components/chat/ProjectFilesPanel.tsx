@@ -1,11 +1,12 @@
 import { useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { useProjectFilesSplit } from "../../hooks/useProjectFilesSplit";
+import { useProjectSplit } from "../../hooks/useProjectSplit";
 import { ActionButton } from "../ui/ActionButton";
 import { ProjectFileBreadcrumbs } from "./ProjectFileBreadcrumbs";
 import { ProjectFileView } from "./ProjectFileView";
 import { ProjectFilesTree } from "./ProjectFilesTree";
+import "../../i18n/project-files";
 import "./ProjectFilesPanel.css";
 
 const fileTreeIcon =
@@ -30,7 +31,7 @@ export const ProjectFilesPanel = ({
     setTreeOpen(true);
     setLocate({ path });
   };
-  const split = useProjectFilesSplit(() => {
+  const split = useProjectSplit(t("projectFiles.resizeTree"), treeId, () => {
     setTreeOpen(false);
     toggle.current?.focus();
   });
@@ -134,19 +135,7 @@ export const ProjectFilesPanel = ({
             </div>
           )}
         </section>
-        {treeOpen && (
-          <div
-            className="project-files-resizer"
-            role="separator"
-            tabIndex={0}
-            aria-orientation="vertical"
-            aria-label={t("projectFiles.resizeTree")}
-            aria-controls={treeId}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            {...split.separator}
-          />
-        )}
+        {treeOpen && <div className="project-files-resizer" {...split.separator} />}
         <ProjectFilesTree
           id={treeId}
           sessionId={sessionId}

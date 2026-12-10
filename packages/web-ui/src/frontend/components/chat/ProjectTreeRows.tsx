@@ -6,6 +6,7 @@ import { useProjectTreeFocus } from "../../hooks/useProjectTreeFocus";
 import type { useVirtualTree } from "../../hooks/useVirtualTree";
 import { type ProjectTreeRow, parentPath } from "../../lib/project-tree";
 import { FileTypeIcon } from "../ui/FileTypeIcon";
+import "../../i18n/project-files";
 import "./ProjectTreeRows.css";
 
 type Props = {

@@ -30,7 +30,7 @@ The desktop:dev command runs the backend source with the same Node installation 
 
 Frontend and application-backend edits keep the native window open. Restart desktop:dev after editing the desktop development launcher, supervisor or gateway. Tauri watches the native Rust project. When a native restart disconnects the development supervisor, the backend worker finishes shutting down and pending IPC sends fail cleanly. Resource builds write Cargo version files only when the version changes.
 
-The [browser page scripts](src-tauri/src/browser-page/) are written in TypeScript. Vite bundles them into self-contained JavaScript for WebView and Chromium. During desktop development, saving a page script rebuilds its browser bundle without restarting Tauri, and the next browser operation reads the updated bundle. Packaged apps embed the WebView bundles and ship the same bundles for Chromium. Run pnpm desktop:build before running Cargo directly.
+The [browser page scripts](src-tauri/src/browser-page/) are written in TypeScript. Vite bundles them into self-contained JavaScript for WebView and Chromium. During desktop development, saving a page script rebuilds its browser bundle without restarting Tauri, and the next browser operation reads the updated bundle. Publishing retries briefly if Windows is still holding the previous bundle open. Packaged apps embed the WebView bundles and ship the same bundles for Chromium. Run pnpm desktop:build before running Cargo directly.
 
 On macOS, the development build runs as the `Loop` executable so the Dock shows `Loop` on hover. Tauri uses `mainBinaryName` when packaging the release executable.
 

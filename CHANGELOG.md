@@ -6,6 +6,8 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ### Added
 
+- Web and Desktop: open Changes from the session side panel to filter staged, unstaged, and untracked Git changes and view read-only diffs with line numbers, syntax colors, and line-count summaries and a resizable changed-file tree with status badges. Use the scope menu to filter working changes, browse recent commits, compare the branch, or open associated GitHub pull requests. The panel loads when its tab opens.
+
 - Desktop: choose **Loop → About Loop** in the macOS menu bar to view the running app version and Loop icon.
 
 - Web and Desktop: enable the send shortcut in Settings → General to send with Command + Return on macOS or Ctrl + Enter on other platforms. Enter inserts a new line when the option is on. The option is off by default.
@@ -39,6 +41,8 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 - Web and Desktop: use a stacked-document icon for Artifacts in the sidebar.
 
 ### Fixed
+
+- Desktop development: retry browser script hot reload when Windows briefly locks the existing bundle.
 
 - Web and Desktop: start single-file and archive downloads from the chat Artifacts toolbar. The download button shows a check mark and blocks repeat clicks for three seconds. On macOS Desktop, completion offers to open Downloads.
 

@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { runInNewContext } from "node:vm";
@@ -6,6 +6,11 @@ import { expect, test, vi } from "vitest";
 
 import { readBrowserPageSource } from "../src/browser-page-source";
 import { watchBrowserPageScripts } from "./browser-page-watch";
+
+vi.mock("node:fs/promises", async (load) => {
+  const fs = await load<typeof import("node:fs/promises")>();
+  return { ...fs, rename: vi.fn(fs.rename) };
+});
 
 test("the desktop watcher publishes changed TypeScript dependencies as page expressions", async () => {
   const directory = await mkdtemp(join(tmpdir(), "loop-browser-watch-"));
@@ -28,12 +33,16 @@ test("the desktop watcher publishes changed TypeScript dependencies as page expr
     };
     await expect(evaluate("snapshot")).resolves.toBe("before");
     await expect(evaluate("query")).resolves.toBe("query");
+    vi.mocked(rename).mockRejectedValueOnce(
+      Object.assign(new Error("The existing browser script is open"), { code: "EPERM" }),
+    );
     await writeFile(state, 'export const value: string = "after";');
     await vi.waitFor(() => expect(evaluate("snapshot")).resolves.toBe("after"), {
       timeout: 5_000,
     });
   } finally {
     await close?.();
+    vi.mocked(rename).mockClear();
     await rm(directory, { recursive: true, force: true });
   }
 });

@@ -1,6 +1,7 @@
 import { mkdir, rename, rm, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { join, resolve } from "node:path";
+import { setTimeout } from "node:timers/promises";
 import { build } from "vite";
 
 export const browserPageDirectory = resolve(import.meta.dirname, "../src-tauri/src/browser-page");
@@ -8,6 +9,20 @@ export const browserPageDirectory = resolve(import.meta.dirname, "../src-tauri/s
 const bundleNames = { operation: "browser_use.js", "dom-query": "browser_dom_query.js" } as const;
 
 type Entry = keyof typeof bundleNames;
+
+const publish = async (source: string, destination: string) => {
+  for (const delay of [20, 50, 100, 200, 400, 0]) {
+    try {
+      await rename(source, destination);
+      return;
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      if (!delay || (code !== "EPERM" && code !== "EACCES" && code !== "EBUSY")) throw error;
+      // Windows readers can briefly prevent replacing an open file.
+      await setTimeout(delay);
+    }
+  }
+};
 
 export const buildBrowserPageSource = async (entry: Entry, source = browserPageDirectory) => {
   const result = await build({
@@ -41,7 +56,7 @@ export const buildBrowserPageScripts = async (directory: string, input = browser
       const temp = destination + "." + randomUUID();
       try {
         await writeFile(temp, source);
-        await rename(temp, destination);
+        await publish(temp, destination);
       } finally {
         await rm(temp, { force: true });
       }

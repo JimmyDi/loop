@@ -38,6 +38,8 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ### Changed
 
+- Website: add a responsive cover to the browser tool article and its listing card in both languages.
+
 - Web and Desktop: use a stacked-document icon for Artifacts in the sidebar.
 
 ### Fixed

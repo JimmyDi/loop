@@ -12,6 +12,7 @@ import { FileTypeIcon } from "../ui/FileTypeIcon";
 import { ProjectChangesScope } from "./ProjectChangesScope";
 import { ProjectChangesTree } from "./ProjectChangesTree";
 import { ProjectChangeDiff } from "./ProjectChangeDiff";
+import "../../i18n/project-changes";
 import "./ProjectChangesPanel.css";
 
 const changeCounts = ({ additions, deletions }: Pick<ProjectChange, "additions" | "deletions">) =>

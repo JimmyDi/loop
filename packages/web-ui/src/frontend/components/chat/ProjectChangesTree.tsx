@@ -7,6 +7,7 @@ import { buildProjectChangeTree, totalProjectChanges } from "../../lib/project-c
 import { toggleTreePath } from "../../lib/project-tree";
 import { ActionButton } from "../ui/ActionButton";
 import { FileTypeIcon } from "../ui/FileTypeIcon";
+import "../../i18n/project-changes";
 import "./ProjectChangesTree.css";
 
 type Props = {

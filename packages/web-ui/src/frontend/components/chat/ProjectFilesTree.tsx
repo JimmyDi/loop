@@ -10,6 +10,7 @@ import { buildSearchRows, toggleTreePath } from "../../lib/project-tree";
 import { ActionButton } from "../ui/ActionButton";
 import { ErrorNotice } from "../ui/ErrorNotice";
 import { ProjectTreeRows } from "./ProjectTreeRows";
+import "../../i18n/project-files";
 import "./ProjectFilesTree.css";
 
 export const ProjectFilesTree = ({

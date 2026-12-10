@@ -130,7 +130,11 @@ test("keeps workspace and artifact header buttons independent while browsing the
   const button = { name: "Open chat artifacts" };
   try {
     // Load the actual lazy surfaces before starting interaction assertions.
-    await Promise.all([import("./ChatWorkspacePanel"), import("./WorkspacePanel")]);
+    await Promise.all([
+      import("./ChatWorkspacePanel"),
+      import("./WorkspacePanel"),
+      import("./ProjectChangesPanel"),
+    ]);
     const ui = render(page(first));
     await waitFor(() => expect(client.getQueryData(["artifacts", first])).toEqual([]));
     expect(ui.queryByRole("button", button)).toBeNull();

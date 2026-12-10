@@ -10,6 +10,7 @@ import type {
 } from "../../../shared/project-changes";
 import { useProjectMenu } from "../../hooks/useProjectMenu";
 import { api } from "../../lib/api";
+import "../../i18n/project-changes";
 import "./ProjectChangesScope.css";
 
 const filters = ["uncommitted", "unstaged", "staged", "branch"] as const;

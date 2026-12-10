@@ -11,6 +11,7 @@ import { artifactAddIcon, artifactDeleteIcon } from "../../lib/artifact-icon";
 import {
   BrowserContentPanel,
   MapContentPanel,
+  ProjectChangesPanel,
   WorkspacePanel,
 } from "../../lib/lazy-panel-components";
 import { PlanContentPanel } from "../../lib/lazy-plan-content";
@@ -22,7 +23,6 @@ import { ArtifactRow } from "../artifacts/ArtifactRow";
 import { ErrorNotice } from "../ui/ErrorNotice";
 import { IconActionButton } from "../ui/IconActionButton";
 import { PanelLauncher } from "./PanelLauncher";
-import { ProjectChangesPanel } from "./ProjectChangesPanel";
 import { ProjectFilesPanel } from "./ProjectFilesPanel";
 import "./ChatWorkspacePanel.css";
 

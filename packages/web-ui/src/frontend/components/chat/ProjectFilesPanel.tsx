@@ -6,6 +6,7 @@ import { ActionButton } from "../ui/ActionButton";
 import { ProjectFileBreadcrumbs } from "./ProjectFileBreadcrumbs";
 import { ProjectFileView } from "./ProjectFileView";
 import { ProjectFilesTree } from "./ProjectFilesTree";
+import "../../i18n/project-files";
 import "./ProjectFilesPanel.css";
 
 const fileTreeIcon =

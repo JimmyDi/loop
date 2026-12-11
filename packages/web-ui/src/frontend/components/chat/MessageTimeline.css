@@ -5,6 +5,7 @@
 }
 .message-timeline {
   height: 100%;
+  overflow-x: hidden;
   overflow-y: auto;
   scrollbar-gutter: stable;
   overflow-anchor: none;

@@ -46,6 +46,8 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ### Fixed
 
+- Web and Desktop: prevent a horizontal scrollbar across the chat timeline when messages exceed the available width.
+
 - Desktop: match the area below the last terminal row to the terminal background.
 
 - Desktop development: retry browser script hot reload when Windows briefly locks the existing bundle.

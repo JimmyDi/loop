@@ -64,6 +64,7 @@ pub async fn run(app: tauri::AppHandle, backend: Arc<Backend>, mut events: mpsc:
             event = events.recv() => match event { Some(value) => value, None => return },
         };
         if action == "disconnected" {
+            app.state::<crate::terminal::Terminals>().close_all();
             if let Some(job) = download_job.take() {
                 job.abort();
             }
@@ -90,6 +91,7 @@ pub async fn run(app: tauri::AppHandle, backend: Arc<Backend>, mut events: mpsc:
                 report(&backend, "error", None, Some(&error)).await;
                 continue;
             }
+            app.state::<crate::terminal::Terminals>().close_all();
             app.exit(0);
             return;
         }
@@ -132,6 +134,7 @@ pub async fn run(app: tauri::AppHandle, backend: Arc<Backend>, mut events: mpsc:
                     stopped = true;
                     continue;
                 }
+                app.state::<crate::terminal::Terminals>().close_all();
                 if let Err(error) = update.install(bytes) {
                     if let Ok(path) = app.path().app_data_dir() {
                         let _ = std::fs::write(path.join("update-error.txt"), error.to_string());

@@ -1,6 +1,7 @@
 import { create } from "zustand";
 
 import { browserTab } from "../lib/desktop-browser";
+import { disposeDesktopTerminal } from "../lib/desktop-terminal";
 import type { WorkspaceTabContent } from "../lib/workspace-tab-content";
 
 export type PanelTab = { id: string; title: string; content: WorkspaceTabContent };
@@ -25,6 +26,7 @@ export const updatePanelTabs = (scope: string, change: (panel: PanelState) => Pa
 };
 
 export const disposePanelTab = (tab: PanelTab) => {
+  if (tab.content.kind === "terminal") disposeDesktopTerminal(tab.id);
   if (tab.content.kind === "browser") void browserTab(tab.id, { action: "close" }).catch(() => {});
 };
 

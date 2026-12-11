@@ -74,7 +74,7 @@ try {
       const value =
         command.action === "state"
           ? undefined
-          : await backend.request(command.action, command.stop);
+          : await backend.request(command.action, command.stop, command.sessionId);
       send({ id, ok: true, value });
     } catch (error) {
       send({ id, ok: false, error: String(error) });

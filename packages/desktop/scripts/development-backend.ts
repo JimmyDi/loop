@@ -16,7 +16,7 @@ export const startBackend = async (reload: () => void, send: (message: object) =
     number,
     { resolve: (value: unknown) => void; reject: (error: Error) => void }
   >();
-  const request = (action: string, stop = false): Promise<unknown> => {
+  const request = (action: string, stop = false, sessionId?: string): Promise<unknown> => {
     if (!address) return Promise.reject(new Error("Development backend is restarting"));
     return new Promise((resolve, reject) => {
       const id = ++sequence;
@@ -34,7 +34,7 @@ export const startBackend = async (reload: () => void, send: (message: object) =
           reject(error);
         },
       });
-      child.send({ id, action, stop }, (error) => {
+      child.send({ id, action, stop, sessionId }, (error) => {
         if (error) {
           pending.get(id)?.reject(error);
           pending.delete(id);

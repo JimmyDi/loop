@@ -246,6 +246,13 @@ export const en = {
     failed: "Bookmark could not be saved. Try again after this turn is saved.",
   },
   voice: voiceEn,
+  terminal: {
+    title: "Terminal",
+    starting: "Starting terminal…",
+    failed: "Unable to use this terminal. Open a new terminal to retry.",
+    ended: "Terminal session ended.",
+    exited: "Shell exited ({{code}}).",
+  },
   projectChanges: { title: "Changes" },
   projectFiles: {
     filter: "Filter files",

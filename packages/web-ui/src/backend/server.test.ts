@@ -127,7 +127,7 @@ test("authorized chat startup excludes optional renderers and settings from its 
   expect(bytes).toBeLessThan(650_000);
   expect(
     [...seen].some((name) =>
-      /SettingsDialog|markdown-math|markdown-highlight|UserInputCard|UserInputHistory|SessionApprovals|ChatWorkspacePanel|ChatBrowserControls|ProjectChangesPanel/.test(
+      /SettingsDialog|markdown-math|markdown-highlight|UserInputCard|UserInputHistory|SessionApprovals|ChatWorkspacePanel|ChatBrowserControls|ProjectChangesPanel|ProjectTerminalPanel/.test(
         name,
       ),
     ),

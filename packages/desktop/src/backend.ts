@@ -80,7 +80,9 @@ for await (const line of lines) {
     if (browser.receive(command)) continue;
     id = command.id;
     let value: unknown;
-    if (command.action === "status") value = maintenance!.status();
+    if (command.action === "terminal_directory" && typeof command.sessionId === "string")
+      value = await backend.terminalDirectory(command.sessionId);
+    else if (command.action === "status") value = maintenance!.status();
     else if (command.action === "prepare")
       value = await maintenance!.prepare(command.stop === true);
     else if (command.action === "resume") maintenance!.resume();

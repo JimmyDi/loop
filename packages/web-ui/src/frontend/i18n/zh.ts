@@ -245,6 +245,13 @@ export const zh = {
     failed: "书签保存失败，请在本轮消息保存后重试。",
   },
   voice: voiceZh,
+  terminal: {
+    title: "终端",
+    starting: "正在启动终端…",
+    failed: "此终端不可用，请打开新终端重试。",
+    ended: "终端会话已结束。",
+    exited: "Shell 已退出（{{code}}）。",
+  },
   projectChanges: { title: "改动" },
   projectFiles: {
     filter: "筛选文件",

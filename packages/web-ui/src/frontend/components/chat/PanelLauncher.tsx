@@ -1,12 +1,14 @@
 import { useTranslation } from "react-i18next";
 
+import { hasDesktopTerminal } from "../../lib/desktop-terminal";
+import { isRemoteClient } from "../../lib/remote-session";
 import { ActionButton } from "../ui/ActionButton";
 import "./PanelLauncher.css";
 
 type ProjectTab = {
   id: string;
   title: string;
-  content: { kind: "project-files" | "project-changes" };
+  content: { kind: "project-files" | "project-changes" | "terminal" };
 };
 
 export const PanelLauncher = ({ onOpen }: { onOpen(tab: ProjectTab): void }) => {
@@ -62,6 +64,34 @@ export const PanelLauncher = ({ onOpen }: { onOpen(tab: ProjectTab): void }) => 
         </svg>
         <span>{t("projectChanges.title")}</span>
       </ActionButton>
+      {hasDesktopTerminal() && !isRemoteClient() && (
+        <ActionButton
+          className="panel-launcher-card ghost"
+          onClick={() =>
+            onOpen({
+              id: crypto.randomUUID(),
+              title: t("terminal.title"),
+              content: { kind: "terminal" },
+            })
+          }
+        >
+          <svg
+            viewBox="0 0 24 24"
+            width="20"
+            height="20"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.6"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <rect x="3" y="4" width="18" height="16" rx="3" />
+            <path d="m7 8 3 3-3 3m6 0h4" />
+          </svg>
+          <span>{t("terminal.title")}</span>
+        </ActionButton>
+      )}
     </div>
   );
 };

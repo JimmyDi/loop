@@ -1,0 +1,4 @@
+[[permission]]
+identifier = "allow-terminal-tab"
+description = "Allows the local Loop interface to manage project terminals."
+commands.allow = ["terminal_tab"]

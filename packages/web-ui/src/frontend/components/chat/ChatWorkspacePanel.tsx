@@ -12,6 +12,7 @@ import {
   BrowserContentPanel,
   MapContentPanel,
   ProjectChangesPanel,
+  ProjectTerminalPanel,
   WorkspacePanel,
 } from "../../lib/lazy-panel-components";
 import { PlanContentPanel } from "../../lib/lazy-plan-content";
@@ -81,18 +82,17 @@ export const ChatWorkspacePanel = ({
                       }}
                     />
                   );
+                case "terminal":
                 case "project-changes":
-                case "project-files":
+                case "project-files": {
                   if (!sessionId) return null;
-                  return content.kind === "project-changes" ? (
-                    <ProjectChangesPanel
-                      sessionId={sessionId}
-                      visible={visible}
-                      running={running ?? false}
-                    />
-                  ) : (
-                    <ProjectFilesPanel key={sessionId} sessionId={sessionId} visible={visible} />
-                  );
+                  const props = { sessionId, visible };
+                  if (content.kind === "terminal")
+                    return <ProjectTerminalPanel id={tabId} {...props} />;
+                  if (content.kind === "project-changes")
+                    return <ProjectChangesPanel running={running ?? false} {...props} />;
+                  return <ProjectFilesPanel key={sessionId} {...props} />;
+                }
                 case "browser":
                   return (
                     <BrowserContentPanel

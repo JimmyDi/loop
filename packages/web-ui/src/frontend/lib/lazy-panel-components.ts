@@ -41,3 +41,9 @@ export const MapContentPanel = lazy(() =>
     default: module.MapContentPanel,
   })),
 );
+
+export const ProjectTerminalPanel = lazy(() =>
+  import("../components/chat/ProjectTerminalPanel").then((module) => ({
+    default: module.ProjectTerminalPanel,
+  })),
+);

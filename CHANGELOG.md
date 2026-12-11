@@ -6,6 +6,8 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ### Added
 
+- Desktop: open an interactive Terminal tab from a project chat’s side panel. The shell starts in that project folder and stays available while switching tabs or chats.
+
 - Web and Desktop: open Changes from the session side panel to filter staged, unstaged, and untracked Git changes and view read-only diffs with line numbers, syntax colors, and line-count summaries and a resizable changed-file tree with status badges. Use the scope menu to filter working changes, browse recent commits, compare the branch, or open associated GitHub pull requests. The panel loads when its tab opens.
 
 - Desktop: choose **Loop → About Loop** in the macOS menu bar to view the running app version and Loop icon.
@@ -43,6 +45,8 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 - Web and Desktop: use a stacked-document icon for Artifacts in the sidebar.
 
 ### Fixed
+
+- Desktop: match the area below the last terminal row to the terminal background.
 
 - Desktop development: retry browser script hot reload when Windows briefly locks the existing bundle.
 

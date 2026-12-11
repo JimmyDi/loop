@@ -13,6 +13,8 @@ mod browser_screenshot;
 mod browser_screenshot_color;
 mod browser_targets;
 mod browser_use;
+mod terminal;
+mod terminal_process;
 mod updater;
 #[cfg(target_os = "macos")]
 mod window_frame;
@@ -70,13 +72,18 @@ fn main() {
     #[cfg(target_os = "macos")]
     let builder = builder.invoke_handler(tauri::generate_handler![
         browser::browser_tab,
+        terminal::terminal_tab,
         artifact_download::open_artifact_downloads
     ]);
     #[cfg(not(target_os = "macos"))]
-    let builder = builder.invoke_handler(tauri::generate_handler![browser::browser_tab]);
+    let builder = builder.invoke_handler(tauri::generate_handler![
+        browser::browser_tab,
+        terminal::terminal_tab
+    ]);
     builder
         .plugin(tauri_plugin_window_state::Builder::default().build())
         .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(terminal::Terminals::default())
         .manage(browser::BrowserTitles::default())
         .manage(browser_targets::BrowserTargets::default())
         .setup(move |app| {
@@ -120,7 +127,7 @@ fn main() {
                     "webviews": ["main"],
                     "local": false,
                     "remote": { "urls": [format!("{}/*", origin.ascii_serialization())] },
-                    "permissions": ["allow-browser-tab"]
+                    "permissions": ["allow-browser-tab", "allow-terminal-tab"]
                 })
                 .to_string(),
             )?;
@@ -170,6 +177,7 @@ fn main() {
                 }),
                 ..config
             };
+            app.manage(backend.clone());
             let window = tauri::WebviewWindowBuilder::from_config(app, &config)?;
             #[cfg(target_os = "macos")]
             let window = window
@@ -177,10 +185,11 @@ fn main() {
                 .on_download(move |view, event| artifact_download::handle(&view, &address, event));
             let _window = window
                 .initialization_script(browser::DISABLE_DEFAULT_CONTEXT_MENU)
-                .initialization_script("window.__LOOP_DESKTOP_BROWSER__ = true;")
+                .initialization_script("window.__LOOP_DESKTOP_BROWSER__ = true; window.__LOOP_DESKTOP_TERMINAL__ = true;")
                 .initialization_script(initial_script)
                 .on_page_load(|view, payload| {
                     if matches!(payload.event(), tauri::webview::PageLoadEvent::Started) {
+                        view.state::<terminal::Terminals>().close_all();
                         if let Some(window) = view.get_window("main") {
                             browser::close_tabs(&window);
                         }

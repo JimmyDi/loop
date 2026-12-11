@@ -34,6 +34,12 @@ The [browser page scripts](src-tauri/src/browser-page/) are written in TypeScrip
 
 On macOS, the development build runs as the `Loop` executable so the Dock shows `Loop` on hover. Tauri uses `mainBinaryName` when packaging the release executable.
 
+## Project Terminal
+
+In a project chat, open the side panel and choose **Terminal**. Each tab opens an interactive local shell in the project directory. The terminal supports direct input, paste, Ctrl+C and resizing. macOS uses the account’s shell and Windows uses the configured command processor. Shell commands run with the desktop user’s permissions. This terminal is available in the desktop app for local input.
+
+Switching chats, switching tabs and hiding the panel preserve the shell and its recent output. Close the tab to stop its shell. Removing the chat or project, reloading the desktop interface, or quitting the app also closes the associated terminals. Up to eight terminals can run at once. Open a new tab after a shell exits or a terminal fails to start.
+
 ## Browser tabs
 
 Click an HTTP or HTTPS link in a chat message to open it in a browser tab next to the conversation. Browser tabs share the Plan panel’s tab bar and resize handle. Each browser tab shows the current page title or the site address when the title is empty. The toolbar provides back, forward, reload and an option to open the current address in the system browser. Use Cmd-click on macOS or Ctrl-click on Windows to open a chat link in the system browser directly.

@@ -126,6 +126,15 @@ export const startServer = async (port = 3080, options: ServerOptions = {}) => {
     options.onMaintenance?.(maintenance);
     return {
       url: url.href,
+      terminalDirectory: (sessionId: string) =>
+        maintenance.request(async () => {
+          const { workspaceId } = await registry.get(sessionId);
+          if (workspaceId === null) throw new Error("A project session is required");
+          return registry.withProject(workspaceId, async (project) => {
+            if (!project.accessible) throw new Error("Project directory is unavailable");
+            return project.cwd;
+          });
+        }),
       async close() {
         await schedules.close();
         closeVoice();

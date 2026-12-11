@@ -13,6 +13,7 @@ test("the new tab opens Files from the launcher card", async () => {
   try {
     const ui = render(<PanelLauncher onOpen={onOpen} />);
     expect(ui.getByRole("heading", { name: "Open" })).toBeTruthy();
+    expect(ui.queryByRole("button", { name: "Terminal" })).toBeNull();
     fireEvent.click(ui.getByRole("button", { name: "Files" }));
     expect(onOpen).toHaveBeenLastCalledWith({
       id: "workspace:files",
@@ -25,6 +26,22 @@ test("the new tab opens Files from the launcher card", async () => {
       title: "Changes",
       content: { kind: "project-changes" },
     });
+    Object.assign(window, {
+      __LOOP_DESKTOP_TERMINAL__: true,
+      __TAURI_INTERNALS__: { invoke: vi.fn() },
+    });
+    ui.rerender(<PanelLauncher onOpen={onOpen} />);
+    fireEvent.click(ui.getByRole("button", { name: "Terminal" }));
+    expect(onOpen).toHaveBeenLastCalledWith({
+      id: expect.any(String),
+      title: "Terminal",
+      content: { kind: "terminal" },
+    });
+    const remote = window.document.createElement("meta");
+    remote.name = "loop-remote";
+    window.document.head.append(remote);
+    ui.rerender(<PanelLauncher onOpen={onOpen} />);
+    expect(ui.queryByRole("button", { name: "Terminal" })).toBeNull();
   } finally {
     cleanup();
     Object.assign(globalThis, previous);

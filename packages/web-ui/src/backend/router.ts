@@ -14,6 +14,7 @@ import type { BusinessHandler } from "./http/business-context";
 import type { BrowserHost } from "./browser-host";
 import { browserControlRoutes } from "./routes/browser-control";
 import { browserSettingsRoutes } from "./routes/browser-settings";
+import { sandboxDesktopRoutes } from "./routes/sandbox-desktop";
 
 export const createRouter = (
   registry: SessionRegistry,
@@ -32,6 +33,7 @@ export const createRouter = (
   const remote = remoteAccess && remoteAccessRoutes(remoteAccess, devices);
   const control = browserHost && browserControlRoutes(browserHost);
   const browser = browserHost && browserSettingsRoutes(browserHost, registry);
+  const sandboxDesktop = browserHost && sandboxDesktopRoutes(browserHost);
 
   return async (request: Request): Promise<Response> => {
     try {
@@ -43,6 +45,7 @@ export const createRouter = (
           ? Response.json({ mode: "local" })
           : ((await control?.(request, url)) ??
             (await browser?.(request, url)) ??
+            (await sandboxDesktop?.(request, url)) ??
             (await remote?.(request, url)) ??
             (await business(request)));
 

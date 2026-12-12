@@ -155,3 +155,44 @@ test("keeps the chat header icon until the browser session is removed", async ()
     vi.unstubAllGlobals();
   }
 });
+
+test("renders desktop icon button for sandbox sessions and opens side panel lazily on click", async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { gcTime: 0 } } });
+  const language = i18n.language;
+  const openDesktop = vi.fn();
+  const sessions: BrowserSessionStatus[] = [
+    {
+      id: "chat-sandbox",
+      status: "running",
+      engine: "sandbox",
+      sandboxId: "sb-1",
+      controller: "agent",
+      canTakeControl: true,
+      tabs: [],
+    },
+  ];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => Response.json(sessions)),
+  );
+
+  try {
+    await i18n.changeLanguage("en");
+    const view = render(
+      <QueryClientProvider client={client}>
+        <ChatBrowserControls sessionId="chat-sandbox" onOpenDesktop={openDesktop} />
+      </QueryClientProvider>,
+    );
+    const button = await view.findByRole("button", { name: "Open sandbox desktop" });
+    expect(view.queryByRole("status")).toBeNull();
+    expect(openDesktop).not.toHaveBeenCalled();
+    fireEvent.click(button);
+    expect(openDesktop).toHaveBeenCalledTimes(1);
+    expect(view.queryByRole("dialog")).toBeNull();
+  } finally {
+    cleanup();
+    client.clear();
+    await i18n.changeLanguage(language);
+    vi.unstubAllGlobals();
+  }
+});

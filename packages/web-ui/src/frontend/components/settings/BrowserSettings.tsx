@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import type { HeadlessBrowserSession } from "../../../shared/browser-settings";
 import { useBrowserSettings } from "../../hooks/useBrowserSettings";
 import { useWorkspace } from "../../state/workspace-store";
+import { ActionButton } from "../ui/ActionButton";
 import { ErrorNotice } from "../ui/ErrorNotice";
 import { BrowserControl } from "./BrowserControl";
 import { BrowserSessionsGrid } from "./BrowserSessionsGrid";
@@ -14,6 +15,8 @@ export const BrowserSettings = ({ onOpen }: { onOpen(): void }) => {
   const { t } = useTranslation();
   const id = useId();
   const [controlling, setControlling] = useState<string>();
+  const [sandboxUrl, setSandboxUrl] = useState<string>();
+  const [sandboxToken, setSandboxToken] = useState("");
   const { snapshot, setSnapshot, now, busy, error, notice, update } = useBrowserSettings();
 
   const close = (session: HeadlessBrowserSession, logout: boolean) => {
@@ -48,7 +51,8 @@ export const BrowserSettings = ({ onOpen }: { onOpen(): void }) => {
             <div className="browser-settings-description">
               <span>{t("browserDefaultMode")}</span>
               <small id={id + "-mode"}>
-                {t("browserSettingsHint")} {t("browserChromiumHint")}
+                {t("browserSettingsHint")}{" "}
+                {t(settings.mode === "sandbox" ? "browserSandboxHint" : "browserChromiumHint")}
               </small>
             </div>
             <SettingsSelect
@@ -59,13 +63,65 @@ export const BrowserSettings = ({ onOpen }: { onOpen(): void }) => {
               options={[
                 { value: "webview", name: t("browserWebView") },
                 { value: "headless", name: t("browserChromium") },
+                { value: "sandbox", name: t("browserSandbox") },
               ]}
               onChange={(mode) => {
-                if ((mode === "webview" || mode === "headless") && mode !== settings.mode)
+                if (
+                  (mode === "webview" || mode === "headless" || mode === "sandbox") &&
+                  mode !== settings.mode
+                )
                   void update({ ...settings, mode }, "PUT");
               }}
             />
           </div>
+          {settings.mode === "sandbox" && (
+            <form
+              className="browser-settings-sandbox"
+              onSubmit={(event) => {
+                event.preventDefault();
+                const nextUrl = (sandboxUrl ?? settings.sandbox?.url ?? "").trim();
+                void update(
+                  {
+                    ...settings,
+                    sandbox: {
+                      url: nextUrl,
+                      ...(sandboxToken.trim() ? { token: sandboxToken.trim() } : {}),
+                    },
+                  },
+                  "PUT",
+                ).then(() => setSandboxToken(""));
+              }}
+            >
+              <label className="browser-settings-field">
+                <span>{t("sandboxUrl")}</span>
+                <input
+                  type="url"
+                  placeholder={t("sandboxUrlPlaceholder")}
+                  value={sandboxUrl ?? settings.sandbox?.url ?? ""}
+                  disabled={busy}
+                  onChange={(event) => setSandboxUrl(event.target.value)}
+                />
+              </label>
+              <label className="browser-settings-field">
+                <span>{t("sandboxToken")}</span>
+                <input
+                  type="password"
+                  autoComplete="off"
+                  placeholder={t(
+                    settings.sandbox?.hasToken ? "sandboxTokenSaved" : "sandboxTokenPlaceholder",
+                  )}
+                  value={sandboxToken}
+                  disabled={busy}
+                  onChange={(event) => setSandboxToken(event.target.value)}
+                />
+              </label>
+              <div className="browser-settings-sandbox-actions">
+                <ActionButton type="submit" disabled={busy}>
+                  {t("sandboxSave")}
+                </ActionButton>
+              </div>
+            </form>
+          )}
           <div className="browser-settings-row browser-settings-switch-row">
             <div className="browser-settings-description">
               <span id={id + "-switch"}>{t("browserAutoSwitch")}</span>

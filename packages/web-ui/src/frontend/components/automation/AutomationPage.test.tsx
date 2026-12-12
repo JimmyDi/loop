@@ -293,7 +293,7 @@ test.each(["success", "rejected", "cancelled"])(
       } else {
         post.resolve(Response.json(run()));
         expect((await sidebar.findByRole("img", { name: "Queued" })).className).toBe(
-          "session-list-spinner",
+          "session-list-queued",
         );
         expect(sidebar.queryByText("Queued")).toBeNull();
         status = outcome === "cancelled" ? "cancelled" : "running";

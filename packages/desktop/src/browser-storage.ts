@@ -31,10 +31,22 @@ export const readBrowserSettings = async (data: string): Promise<BrowserSettings
   const saved = (await readBrowserFile(browserSettingsFile(data))) as
     | Partial<BrowserSettings>
     | undefined;
+  const mode =
+    saved?.mode === "headless" || saved?.mode === "sandbox" ? saved.mode : defaultSettings.mode;
+  const sandbox =
+    saved?.sandbox && typeof saved.sandbox.url === "string"
+      ? {
+          url: saved.sandbox.url,
+          ...(typeof saved.sandbox.token === "string" && saved.sandbox.token
+            ? { token: saved.sandbox.token }
+            : {}),
+        }
+      : undefined;
   return {
-    mode: saved?.mode === "headless" ? "headless" : defaultSettings.mode,
+    mode,
     autoSwitch:
       typeof saved?.autoSwitch === "boolean" ? saved.autoSwitch : defaultSettings.autoSwitch,
+    ...(sandbox ? { sandbox } : {}),
   };
 };
 

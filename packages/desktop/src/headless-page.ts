@@ -2,6 +2,7 @@ import type { BrowserTransport } from "@loop/web-ui";
 import type { BrowserContext, Page } from "playwright-core";
 
 import { readBrowserPageSource } from "./browser-page-source";
+import { inspectPngColor } from "./screenshot-color";
 
 type Request = Parameters<BrowserTransport>[0];
 
@@ -124,8 +125,6 @@ export class HeadlessPages {
         "The system file picker needs a desktop browser. Use setFiles or dropFiles in Chromium.",
       );
     if (operation === "focusPointer") return {};
-    if (operation === "screenshot" && request.color)
-      throw new Error("Screenshot color targeting requires the built-in macOS WebView.");
     if (operation === "zoom") throw new Error("Page zoom requires the built-in WebView.");
     if (operation === "reload") {
       await page.reload({ waitUntil: "commit", timeout });
@@ -137,7 +136,15 @@ export class HeadlessPages {
       if (page.url() !== href || "browser-" + this.active !== tab)
         throw new Error("Browser tab or site changed. Take a new screenshot.");
       if (capture.length > 2 * 1024 * 1024) throw new Error("Browser screenshot is too large");
-      return { data: capture.toString("base64") };
+      if (!request.color) return { data: capture.toString("base64") };
+      const lossless = await page.screenshot({ type: "png", scale: "css", timeout });
+      signal.throwIfAborted();
+      if (page.url() !== href || "browser-" + this.active !== tab)
+        throw new Error("Browser tab or site changed. Take a new screenshot.");
+      return {
+        data: capture.toString("base64"),
+        visual: inspectPngColor(lossless, request.color, request.point),
+      };
     }
     const source = await readBrowserPageSource(this.scripts, operation);
     signal.throwIfAborted();

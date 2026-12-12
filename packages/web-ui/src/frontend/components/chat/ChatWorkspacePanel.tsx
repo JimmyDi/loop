@@ -1,11 +1,12 @@
-import { Suspense, useState } from "react";
+import { Suspense } from "react";
 import type { ComponentProps } from "react";
 import { useTranslation } from "react-i18next";
 
-import { artifactHref, MAX_ARTIFACT_REFS } from "../../../shared/artifacts";
-import type { ArtifactRef, SessionArtifactEntry } from "../../../shared/artifacts";
+import { artifactHref } from "../../../shared/artifacts";
+import type { SessionArtifactEntry } from "../../../shared/artifacts";
 import { useArtifactActions } from "../../hooks/useArtifactActions";
 import { useArtifactColumnWidths } from "../../hooks/useArtifactColumnWidths";
+import { usePanelArtifactSelection } from "../../hooks/usePanelArtifactSelection";
 import type { usePanelTabs } from "../../hooks/usePanelTabs";
 import { artifactAddIcon, artifactDeleteIcon } from "../../lib/artifact-icon";
 import {
@@ -13,6 +14,7 @@ import {
   MapContentPanel,
   ProjectChangesPanel,
   ProjectTerminalPanel,
+  SandboxDesktopPanel,
   WorkspacePanel,
 } from "../../lib/lazy-panel-components";
 import { PlanContentPanel } from "../../lib/lazy-plan-content";
@@ -46,23 +48,9 @@ export const ChatWorkspacePanel = ({
   const action = useArtifactActions(panel);
   const columns = useArtifactColumnWidths("panel");
   const targets = action.deletion.targets;
-  const [selection, setSelection] = useState<{ sessionId?: string; ids: string[] }>({
-    sessionId,
-    ids: [],
-  });
-  if (selection.sessionId !== sessionId) setSelection({ sessionId, ids: [] });
-  const selected = (artifacts ?? []).flatMap(({ sessionId, artifactId, name }) =>
-    selection.ids.includes(artifactId) ? [{ sessionId, artifactId, name }] : [],
-  );
-  const atLimit = selected.length >= MAX_ARTIFACT_REFS;
+  const { selection, selected, atLimit, select } = usePanelArtifactSelection(sessionId, artifacts);
   const busy = action.pending || action.deletion.pending;
   const toolbarDisabled = !selected.length || busy;
-  const select = ({ artifactId }: ArtifactRef) => {
-    const ids = selected.map((item) => item.artifactId);
-    if (ids.includes(artifactId))
-      setSelection({ sessionId, ids: ids.filter((id) => id !== artifactId) });
-    else if (!atLimit) setSelection({ sessionId, ids: [...ids, artifactId] });
-  };
   return (
     <div className="workspace-panel-slot" inert={!open} aria-hidden={!open}>
       {!!panel.tabs.length && (
@@ -84,13 +72,15 @@ export const ChatWorkspacePanel = ({
                   );
                 case "terminal":
                 case "project-changes":
-                case "project-files": {
+                case "project-files":
+                case "sandbox-desktop": {
                   if (!sessionId) return null;
                   const props = { sessionId, visible };
                   if (content.kind === "terminal")
                     return <ProjectTerminalPanel id={tabId} {...props} />;
                   if (content.kind === "project-changes")
                     return <ProjectChangesPanel running={running ?? false} {...props} />;
+                  if (content.kind === "sandbox-desktop") return <SandboxDesktopPanel {...props} />;
                   return <ProjectFilesPanel key={sessionId} {...props} />;
                 }
                 case "browser":

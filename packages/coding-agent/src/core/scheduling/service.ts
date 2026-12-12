@@ -141,6 +141,7 @@ export class ScheduleService {
         permission: data.permission,
         missed: data.missed,
         trigger: data.trigger,
+        ...(data.timeoutMinutes !== undefined && { timeoutMinutes: data.timeoutMinutes }),
         id: current?.id ?? crypto.randomUUID(),
         revision: (current?.revision ?? 0) + 1,
         status: current?.status === "paused" ? "paused" : "active",
@@ -207,12 +208,20 @@ export class ScheduleService {
     source: ScheduleRun["source"],
     skipped = false,
   ) {
-    const { name, prompt, projectId, trigger, missed, permission } = plan;
+    const { name, prompt, projectId, trigger, missed, permission, timeoutMinutes } = plan;
     const run: ScheduleRun = {
       id,
       scheduleId: plan.id,
       revision: plan.revision,
-      input: { name, prompt, projectId, trigger, missed, permission },
+      input: {
+        name,
+        prompt,
+        projectId,
+        trigger,
+        missed,
+        permission,
+        ...(timeoutMinutes !== undefined && { timeoutMinutes }),
+      },
       source,
       scheduledFor: time,
       status: skipped ? "skipped" : "queued",

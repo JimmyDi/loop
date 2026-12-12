@@ -11,6 +11,8 @@ import {
   validateHeadlessFallback,
 } from "./headless-routing";
 import { createHeadlessSessions } from "./headless-sessions";
+import { mergeSandboxSettings, sanitizeBrowserSettings } from "./sandbox-config";
+import { createSandboxDesktopHost } from "./sandbox-host";
 
 type Task = BrowserTask & {
   workspaceId: string | null;
@@ -38,6 +40,7 @@ export const createHeadlessBrowser = async ({
   const tasks = new Map<string, Task>();
   const sessions = createHeadlessSessions(data, scripts, launch, (id) => !tasks.has(id), pressured);
   const { entries, stopTimer, startTimer, startPages, allowed } = sessions;
+  const sandbox = createSandboxDesktopHost(scripts, () => settings, allowed);
   const control = createHeadlessControl((id, active) => {
     const entry = entries.get(id);
     if (!entry || entry.closing) return;
@@ -63,11 +66,16 @@ export const createHeadlessBrowser = async ({
   };
 
   return {
+    sandboxDesktop: sandbox.sandboxDesktop,
     protect: sessions.protect,
     configure(next) {
       const work = saving.then(async () => {
-        await writeBrowserFile(browserSettingsFile(data), next);
-        settings = next;
+        const merged = {
+          ...next,
+          sandbox: mergeSandboxSettings(settings.sandbox, next.sandbox),
+        };
+        await writeBrowserFile(browserSettingsFile(data), merged);
+        settings = merged;
       });
       saving = work.catch(() => {});
       return work;
@@ -83,6 +91,7 @@ export const createHeadlessBrowser = async ({
     },
     taskSettled(id) {
       tasks.delete(id);
+      sandbox.taskSettled(id);
       const entry = entries.get(id);
       if (entry && !control.active(id)) {
         if (entry.ready || entry.state.status === "error") startTimer(entry);
@@ -103,6 +112,20 @@ export const createHeadlessBrowser = async ({
       assertOpen();
       const webView = selectWebView(task, desktop);
       if (webView) return webView;
+      if (task.settings.mode === "sandbox" && !task.requireWebView) {
+        task.usingSandbox = true;
+        return {
+          execute: (operation, actionSignal) =>
+            sandbox.execute(
+              id,
+              task.workspaceId,
+              task.prompt,
+              task.promptMessageIndex,
+              operation,
+              actionSignal,
+            ),
+        };
+      }
       validateHeadlessFallback(request, task);
       task.usingHeadless = true;
       await control.wait(id, signal);
@@ -172,15 +195,25 @@ export const createHeadlessBrowser = async ({
     },
     snapshot() {
       return {
-        settings,
-        sessions: [...entries.values()].map((entry) => ({
-          ...entry.state,
-          tabs: entry.pages?.size ?? 0,
-          tabDetails: entry.pages?.tabDetails() ?? [],
-        })),
+        settings: sanitizeBrowserSettings(settings),
+        sessions: [
+          ...[...entries.values()].map((entry) => ({
+            ...entry.state,
+            engine: "headless" as const,
+            tabs: entry.pages?.size ?? 0,
+            tabDetails: entry.pages?.tabDetails() ?? [],
+          })),
+          ...sandbox.sessions(),
+        ],
       };
     },
-    closeSession,
+    closeSession: async (id, logout = false) => {
+      if (sandbox.has(id)) {
+        await sandbox.closeSession(id);
+        return;
+      }
+      await closeSession(id, logout);
+    },
     async control(id, command) {
       const entry = entries.get(id);
       if (
@@ -198,7 +231,10 @@ export const createHeadlessBrowser = async ({
     },
     async shutdown() {
       shutdown = true;
-      await Promise.allSettled([...entries.keys()].map((id) => closeSession(id)));
+      await Promise.allSettled([
+        ...[...entries.keys()].map((id) => closeSession(id)),
+        sandbox.shutdown(),
+      ]);
       await sessions.shutdown();
       await saving;
     },

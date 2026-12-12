@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { Suspense, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { flushSync } from "react-dom";
 
@@ -17,7 +17,7 @@ import { useProjects } from "../../hooks/useProjects";
 import { useSidebarClipping } from "../../hooks/useSidebarClipping";
 import { preserveSidebarScroll } from "../../lib/scroll-sidebar-section";
 import { useWorkspace } from "../../state/workspace-store";
-import { AddProjectDialog } from "../projects/AddProjectDialog";
+import { AddProjectDialog } from "../../lib/lazy-add-project-dialog";
 import { ProjectItem } from "../projects/ProjectItem";
 import { PinnedSessions } from "../projects/PinnedSessions";
 import { ActionButton } from "../ui/ActionButton";
@@ -177,15 +177,17 @@ export const Sidebar = () => {
         </div>
       </div>
       {adding && (
-        <AddProjectDialog
-          onAdded={(project) => {
-            useWorkspace.getState().expand(project.id, true);
-            setProjectsExpanded(true);
-            setVisibleProjects(Number.MAX_SAFE_INTEGER);
-            setAddedProjectId(project.id);
-          }}
-          onClose={() => setAdding(false)}
-        />
+        <Suspense fallback={null}>
+          <AddProjectDialog
+            onAdded={(project) => {
+              useWorkspace.getState().expand(project.id, true);
+              setProjectsExpanded(true);
+              setVisibleProjects(Number.MAX_SAFE_INTEGER);
+              setAddedProjectId(project.id);
+            }}
+            onClose={() => setAdding(false)}
+          />
+        </Suspense>
       )}
     </aside>
   );

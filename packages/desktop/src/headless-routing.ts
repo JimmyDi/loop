@@ -37,6 +37,7 @@ export type BrowserTask = {
   reason?: BrowserSwitchReason;
   address?: string;
   usingHeadless?: boolean;
+  usingSandbox?: boolean;
   unconfirmed?: boolean;
   draft?: boolean;
   established?: boolean;
@@ -73,6 +74,10 @@ export const updateWebViewAvailability = (
   allowed: (address: URL) => boolean,
 ): Promise<void> | undefined => {
   if (request.requireWebView) {
+    if (task.usingSandbox)
+      throw new Error(
+        "This run already uses Sandbox Desktop. Start a new run with requireWebView.",
+      );
     if (task.usingHeadless)
       throw new Error("This run already uses Chromium. Start a new run with requireWebView.");
     task.requireWebView = true;

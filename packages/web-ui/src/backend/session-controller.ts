@@ -130,8 +130,8 @@ export class SessionController {
     return this.active;
   }
 
-  async abort(): Promise<void> {
-    await this.session.abort();
+  async abort(reason?: Error | string): Promise<void> {
+    await this.session.abort(reason);
     await this.active;
   }
 

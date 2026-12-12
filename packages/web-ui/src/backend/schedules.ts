@@ -29,6 +29,7 @@ export const createSchedules = (
   const scheduleChanges = new AbortController();
   let watchingChanges: Promise<void> | undefined;
   let watching: Promise<void> | undefined;
+  let unwatchSessions: (() => void) | undefined;
   let liveChat: { item: SessionController; stream: AbortController } | undefined;
   const host: ScheduleHost = {
     onOwner: () => {
@@ -54,7 +55,13 @@ export const createSchedules = (
 
       // SessionController owns the event stream and the existing interactive approval handlers.
       const abort = () => {
-        void item.abort().catch(() => {});
+        const reason =
+          signal.reason instanceof Error
+            ? signal.reason
+            : typeof signal.reason === "string" && signal.reason.trim()
+              ? signal.reason
+              : undefined;
+        void item.abort(reason).catch(() => {});
       };
       const stream = new AbortController();
       liveChat = { item, stream };
@@ -89,6 +96,17 @@ export const createSchedules = (
   const closeService = service.close.bind(service);
   const start = async () => {
     await startService();
+    unwatchSessions ??= registry.events.connect((frame) => {
+      if (
+        frame.type === "sessions.changed" &&
+        service.owner &&
+        !service.busy &&
+        frame.workspaceId !== null &&
+        host.available(frame.workspaceId)
+      ) {
+        void service.tick();
+      }
+    });
     watchingChanges ??= watchScheduleChanges(
       agentDir,
       registry.events,
@@ -103,6 +121,8 @@ export const createSchedules = (
     }
   };
   const close = async () => {
+    unwatchSessions?.();
+    unwatchSessions = undefined;
     notifications.abort();
     scheduleChanges.abort();
     await closeService();

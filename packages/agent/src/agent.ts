@@ -37,8 +37,10 @@ export class Agent {
     };
   }
 
-  abort(): void {
-    this.controller?.abort(new Error("Run cancelled"));
+  abort(reason?: Error | string): void {
+    const error =
+      reason instanceof Error ? reason : new Error(reason?.trim() ? reason : "Run cancelled");
+    this.controller?.abort(error);
   }
 
   prompt(content: PromptContent): Promise<AssistantMessage> {

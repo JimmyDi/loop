@@ -18,6 +18,19 @@ test("keeps explicit Chromium selection synchronous and rejects a later WebView 
   expect(desktop).not.toHaveBeenCalled();
 });
 
+test("keeps explicit Sandbox Desktop selection synchronous and rejects a later WebView pin", () => {
+  const desktop = vi.fn();
+  const task: BrowserTask = { settings: { mode: "sandbox", autoSwitch: true } };
+  expect(updateWebViewAvailability(request, task, signal, desktop, allowed)).toBeUndefined();
+  expect(selectWebView(task, desktop)).toBeUndefined();
+  task.usingSandbox = true;
+  expect(() =>
+    updateWebViewAvailability({ ...request, requireWebView: true }, task, signal, desktop, allowed),
+  ).toThrow("This run already uses Sandbox Desktop");
+  expect(task.requireWebView).toBeUndefined();
+  expect(desktop).not.toHaveBeenCalled();
+});
+
 test("retains the last allowed WebView address while a protected location is active", async () => {
   const desktop = vi.fn().mockResolvedValue({
     reason: "locked",

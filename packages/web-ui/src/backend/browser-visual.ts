@@ -4,11 +4,17 @@ import { z } from "zod";
 import { screenshotSchema, targetSchema } from "./browser-page-schemas";
 import type { BrowserTransport } from "./browser-transport";
 
-export const visualColor = z.strictObject({
-  rgb: z.tuple([z.int().min(0).max(255), z.int().min(0).max(255), z.int().min(0).max(255)]),
-  tolerance: z.int().min(0).max(64),
-  minY: z.number().min(0).lt(1).optional(),
-});
+export const visualColor = z
+  .strictObject({
+    rgb: z.tuple([z.int().min(0).max(255), z.int().min(0).max(255), z.int().min(0).max(255)]),
+    tolerance: z.int().min(0).max(64),
+    minX: z.number().min(0).lt(1).optional(),
+    maxX: z.number().gt(0).max(1).optional(),
+    minY: z.number().min(0).lt(1).optional(),
+    maxY: z.number().gt(0).max(1).optional(),
+  })
+  .refine(({ minX = 0, maxX = 1 }) => minX < maxX, "minX must be less than maxX.")
+  .refine(({ minY = 0, maxY = 1 }) => minY < maxY, "minY must be less than maxY.");
 
 export const validateScreenshotColor = (
   { action, color }: { action: string; color?: z.infer<typeof visualColor> },

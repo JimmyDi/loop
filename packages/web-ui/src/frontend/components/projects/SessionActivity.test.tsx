@@ -28,4 +28,18 @@ test("only shows Browsing on the chat that owns the browser session", () => {
   expect(render("chat-a", browsers)).toContain(">Browsing</span>");
   expect(render("chat-b", browsers)).not.toContain(">Browsing</span>");
   expect(render("chat-a", [])).not.toContain(">Browsing</span>");
+
+  const sandboxSessions: BrowserSessionStatus[] = [
+    {
+      id: "chat-a",
+      status: "running",
+      engine: "sandbox",
+      sandboxId: "sb-1",
+      controller: "agent",
+      canTakeControl: true,
+      tabs: [],
+    },
+  ];
+  expect(render("chat-a", sandboxSessions)).toContain(">Desktop</span>");
+  expect(render("chat-a", sandboxSessions)).not.toContain(">Browsing</span>");
 });

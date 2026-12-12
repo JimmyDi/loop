@@ -47,3 +47,9 @@ export const ProjectTerminalPanel = lazy(() =>
     default: module.ProjectTerminalPanel,
   })),
 );
+
+export const SandboxDesktopPanel = lazy(() =>
+  import("../components/chat/SandboxDesktopPanel").then((module) => ({
+    default: module.SandboxDesktopPanel,
+  })),
+);

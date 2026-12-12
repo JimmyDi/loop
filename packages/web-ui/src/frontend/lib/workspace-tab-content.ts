@@ -12,6 +12,7 @@ export type WorkspaceTabContent =
   | { kind: "project-changes" }
   | { kind: "plan"; planId: string }
   | { kind: "browser"; url: string }
+  | { kind: "sandbox-desktop" }
   | { kind: "session-artifacts" }
   | { kind: "artifact"; ref: ArtifactRef }
   | { kind: "map"; map: RouteMapData };

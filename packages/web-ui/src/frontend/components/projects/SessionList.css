@@ -27,3 +27,17 @@
   cursor: default;
   color: var(--ink);
 }
+
+.session-item-open.session-pending[data-status="queued"] {
+  color: var(--ink-muted);
+}
+
+.session-list-queued {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--ink-muted);
+}

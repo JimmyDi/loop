@@ -373,3 +373,39 @@ test("completed unread turns show a blue-dot indicator until the actual reading 
     await window.happyDOM.close();
   }
 });
+
+test("queued pending schedule shows a clock icon instead of a spinner", () => {
+  const client = new QueryClient();
+  try {
+    const html = renderToStaticMarkup(
+      <QueryClientProvider client={client}>
+        <SessionList
+          sessions={[]}
+          pending={[
+            {
+              requestId: "req-queued",
+              name: "Queued task",
+              projectId: "proj-1",
+              scheduleId: "sched-1",
+              status: "queued",
+            },
+            {
+              requestId: "req-running",
+              name: "Running task",
+              projectId: "proj-1",
+              scheduleId: "sched-2",
+              status: "running",
+            },
+          ]}
+        />
+      </QueryClientProvider>,
+    );
+    expect(html).toContain('data-status="queued"');
+    expect(html).toContain('class="session-list-queued"');
+    expect(html).toContain('aria-label="Queued"');
+    expect(html).toContain('data-status="running"');
+    expect(html.match(/class="session-list-spinner"/g) ?? []).toHaveLength(1);
+  } finally {
+    client.clear();
+  }
+});

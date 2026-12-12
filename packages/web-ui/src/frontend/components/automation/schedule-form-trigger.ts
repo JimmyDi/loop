@@ -1,6 +1,35 @@
-import type { ScheduleTrigger } from "../../../shared/schedules";
+import type { ScheduleInput, ScheduleTrigger } from "../../../shared/schedules";
 
 export type Frequency = ScheduleTrigger["kind"] | "daily" | "weekdays" | "weekly" | "custom";
+
+export const scheduleTimeoutChoices = (current?: number) => {
+  const value = current ?? 60;
+  const base = [30, 60, 120, 240];
+  return base.includes(value) ? base : [...base, value].sort((a, b) => a - b);
+};
+
+export const buildScheduleInput = (
+  fields: FormData,
+  kind: Frequency,
+  prompt: string,
+  existing?: ScheduleTrigger,
+): ScheduleInput => {
+  const value = (name: string) => fields.getAll(name).join(",");
+  const permission = value("permission");
+  const timeoutMinutes = Number(value("timeoutMinutes"));
+  return {
+    name: value("name").trim() || prompt.trim().split(/\r?\n/)[0]!.slice(0, 80),
+    projectId: value("project"),
+    prompt: value("prompt"),
+    permission:
+      permission === "workspace-write" || permission === "danger-full-access"
+        ? permission
+        : "read-only",
+    trigger: formTrigger(kind, value, existing),
+    missed: value("missed") as ScheduleInput["missed"],
+    ...(Number.isInteger(timeoutMinutes) && { timeoutMinutes }),
+  };
+};
 
 export const formTrigger = (
   kind: Frequency,

@@ -1,15 +1,39 @@
+export type BrowserMode = "webview" | "headless" | "sandbox";
+
+export type SandboxBrowserConfig = {
+  url: string;
+  token?: string;
+  hasToken?: boolean;
+};
+
 export type BrowserSettings = {
-  mode: "webview" | "headless";
+  mode: BrowserMode;
   autoSwitch: boolean;
+  sandbox?: SandboxBrowserConfig;
 };
 
 export type BrowserSwitchReason = "locked" | "hidden" | "unavailable";
 
 export type BrowserSessionTab = { id: string; site?: string };
 
+export type BrowserEngine = "headless" | "sandbox";
+
+export type SandboxDesktopController = "none" | "agent" | "human";
+
+export type SandboxDesktopStatus = {
+  sessionId: string;
+  sandboxId: string;
+  state: "starting" | "running" | "stopped" | "error";
+  controller: SandboxDesktopController;
+  leaseExpiresAt?: number;
+};
+
 export type HeadlessBrowserSession = {
   id: string;
   workspaceId: string | null;
+  engine?: BrowserEngine;
+  sandboxId?: string;
+  controller?: SandboxDesktopController;
   title?: string;
   prompt?: string;
   promptMessageIndex?: number;
@@ -29,7 +53,10 @@ export type HeadlessBrowserSession = {
   error?: "launch" | "disconnected" | "cleanup";
 };
 
-export type BrowserSessionStatus = Pick<HeadlessBrowserSession, "id" | "status"> & {
+export type BrowserSessionStatus = Pick<
+  HeadlessBrowserSession,
+  "id" | "status" | "engine" | "sandboxId" | "controller"
+> & {
   canTakeControl: boolean;
   tabs: BrowserSessionTab[];
 };

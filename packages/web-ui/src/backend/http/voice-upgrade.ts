@@ -31,6 +31,7 @@ export const attachVoiceUpgrade = (
   });
   const upgrade = (request: IncomingMessage, socket: Duplex, head: Buffer) => {
     const path = request.url?.split("?")[0] ?? "";
+    if (path.startsWith("/api/sandbox-desktop/")) return;
     const protocol = request.headers["sec-websocket-protocol"];
     if (options.allowVite && path === "/" && (protocol === "vite-hmr" || protocol === "vite-ping"))
       return;

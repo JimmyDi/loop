@@ -1,5 +1,21 @@
 import { expect, test } from "vitest";
-import { latestOccurrence, nextOccurrence } from "./time";
+import { checkDefinition, latestOccurrence, nextOccurrence } from "./time";
+
+test("checkDefinition validates optional timeoutMinutes bounds", () => {
+  const base = {
+    name: "Demo",
+    prompt: "Run",
+    projectId: "p1",
+    permission: "read-only" as const,
+    missed: "skip" as const,
+    trigger: { kind: "once" as const, at: Date.now() + 60_000 },
+  };
+  expect(() => checkDefinition({ ...base, timeoutMinutes: 60 })).not.toThrow();
+  expect(() => checkDefinition({ ...base, timeoutMinutes: 240 })).not.toThrow();
+  expect(() => checkDefinition({ ...base, timeoutMinutes: 0 })).toThrow();
+  expect(() => checkDefinition({ ...base, timeoutMinutes: 241 })).toThrow();
+  expect(() => checkDefinition({ ...base, timeoutMinutes: 1.5 })).toThrow();
+});
 
 test("90 minute intervals retain the anchor across midnight and missed runs", () => {
   const trigger = { kind: "interval", anchorAt: 1, everyMs: 90 * 60_000 } as const;

@@ -4,7 +4,7 @@ import type { BrowserTransport } from "./browser-transport";
 
 export const browserObservationBudgetMs = 12_000;
 const pollIntervalMs = 200;
-const maxControlPollIntervalMs = 1_000;
+const maxPollIntervalMs = 1_000;
 
 const transientErrors = new Set([
   "Browser address is unavailable",
@@ -58,28 +58,33 @@ export const observeBrowserPage = async (
   onTimeout?: "return",
 ) => {
   let waitingFor = "a browser response";
-  let controlPollIntervalMs = pollIntervalMs;
+  let currentPollIntervalMs = pollIntervalMs;
   let unmetCondition: object | undefined;
   const timedOut = () => new Error("Timed out waiting for the browser page: " + waitingFor);
+  const finishTimeout = () => {
+    if (onTimeout === "return" && unmetCondition) return unmetCondition;
+    throw timedOut();
+  };
   while (true) {
     signal.throwIfAborted();
     const remaining = Math.ceil(deadline - performance.now());
-    if (remaining <= 0) {
-      if (onTimeout === "return" && unmetCondition) return unmetCondition;
-      throw timedOut();
-    }
+    if (remaining <= 0) return finishTimeout();
     const budget = AbortSignal.timeout(remaining);
+    let timedOutInTransport = false;
     const result = await transport(
       { ...input, timeoutMs: remaining },
       AbortSignal.any([signal, budget]),
     ).catch((error: unknown) => {
       signal.throwIfAborted();
-      if (budget.aborted || performance.now() >= deadline) throw timedOut();
+      if (budget.aborted || performance.now() >= deadline) {
+        timedOutInTransport = true;
+        return undefined;
+      }
       if (!(error instanceof Error) || !transientErrors.has(error.message)) throw error;
       return { waitingFor: error.message };
     });
     signal.throwIfAborted();
-    if (budget.aborted || performance.now() >= deadline) throw timedOut();
+    if (timedOutInTransport) return finishTimeout();
     if (
       !(
         result &&
@@ -87,8 +92,10 @@ export const observeBrowserPage = async (
         "waitingFor" in result &&
         typeof result.waitingFor === "string"
       )
-    )
+    ) {
+      if (budget.aborted || performance.now() >= deadline) return finishTimeout();
       return result;
+    }
 
     const matchingControl = result.waitingFor === "a matching visible control";
     if (matchingControl && input.operation === "find" && input.wait !== true)
@@ -108,12 +115,11 @@ export const observeBrowserPage = async (
         };
       }
     }
-    if (!matchingControl || result.waitingFor !== waitingFor)
-      controlPollIntervalMs = pollIntervalMs;
+    if (budget.aborted || performance.now() >= deadline) return finishTimeout();
+    if (result.waitingFor !== waitingFor) currentPollIntervalMs = pollIntervalMs;
     waitingFor = result.waitingFor;
-    const pause = Math.min(controlPollIntervalMs, deadline - performance.now());
+    const pause = Math.min(currentPollIntervalMs, deadline - performance.now());
     if (pause > 0) await delay(pause, undefined, { signal });
-    if (matchingControl)
-      controlPollIntervalMs = Math.min(controlPollIntervalMs * 2, maxControlPollIntervalMs);
+    currentPollIntervalMs = Math.min(currentPollIntervalMs * 2, maxPollIntervalMs);
   }
 };

@@ -211,7 +211,7 @@ test.each(["new", "existing", "failure"])(
       const group = ui.getByRole("button", { name: "Expand or collapse projects" });
       fireEvent.click(group);
       fireEvent.click(ui.getByRole("button", { name: "Add project" }));
-      const dialog = within(ui.getByRole("dialog", { name: "Create project" }));
+      const dialog = within(await ui.findByRole("dialog", { name: "Create project" }));
       await act(async () => fireEvent.click(dialog.getByRole("button", { name: "Add" })));
       const input = dialog.getByRole("textbox") as HTMLInputElement;
       expect(input.value).toBe("");

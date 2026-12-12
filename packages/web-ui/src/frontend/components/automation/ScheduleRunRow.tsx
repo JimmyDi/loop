@@ -10,7 +10,8 @@ const statusPaths = {
   queued: "M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z",
   completed: "m5 12 4 4L19 6",
   failed: "m6 6 12 12M18 6 6 18",
-  interrupted: "M9 5v14m6-14v14",
+  interrupted:
+    "M12 8v5m0 3.5h.01M10.3 3.9 2.8 17a2 2 0 0 0 1.7 3h15a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z",
   skipped: "m5 6 9 6-9 6V6Zm13 0v12",
   cancelled: "M8 12h8M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z",
   "save-pending": "M12 5v8m0 5h.01",

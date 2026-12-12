@@ -6,6 +6,12 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ### Added
 
+- Coding-agent, Web, and Desktop: configure per-schedule execution timeouts via `timeoutMinutes` (1–240 minutes, default 60 minutes) in Automation task settings, CLI, and SDK, and propagate explicit cancellation reasons through `Agent.abort()` and `AgentSession.abort()`.
+
+- Desktop and Web: add Sandbox Desktop (`sandbox`) browser mode backed by Loop Sandbox persistent Echo computers, with per-project desktop reuse, a `Desktop` badge on active session items, a chat header computer icon that lazily opens the side-panel live read-only noVNC stream, and one-click control takeover/release.
+
+- Desktop development: run Loop Dev alongside the installed app with `pnpm desktop:dev --side-by-side` and a separate local data directory.
+
 - Desktop: open an interactive Terminal tab from a project chat’s side panel. The shell starts in that project folder and stays available while switching tabs or chats.
 
 - Web and Desktop: open Changes from the session side panel to filter staged, unstaged, and untracked Git changes and view read-only diffs with line numbers, syntax colors, and line-count summaries and a resizable changed-file tree with status badges. Use the scope menu to filter working changes, browse recent commits, compare the branch, or open associated GitHub pull requests. The panel loads when its tab opens.
@@ -40,11 +46,19 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ### Changed
 
+- Web and Desktop: show a clock icon with a queued tooltip instead of a spinner for queued scheduled runs in the sidebar, and wake queued runs immediately when their project becomes idle.
+
 - Website: add a responsive cover to the browser tool article and its listing card in both languages.
 
 - Web and Desktop: use a stacked-document icon for Artifacts in the sidebar.
 
 ### Fixed
+
+- Desktop: automatically restart and rebind idle-stopped Sandbox Desktop containers on subsequent browser operations, control takeover, and stream reconnects instead of failing with `Running desktop required`, reject mid-run `requireWebView: true` switches once a run already uses Sandbox Desktop, support screenshot color targeting with optional `minX`/`maxX`/`minY`/`maxY` bounds in macOS WebView, Sandbox Desktop, and Chromium, and raise browser `setFiles`/`dropFiles` upload support to 32 MiB.
+
+- Web and Desktop: eliminate redundant `inspect` round-trips before Sandbox Desktop page script evaluations, apply exponential polling backoff (200 ms to 1000 ms) to repeated browser observation waits such as `waitForText`, and clarify `waitForText` guidance in the browser tool description.
+
+- Web and Desktop: return the recorded `timedOut: true` payload from `snapshot(waitForText)` and `find(wait: true)` when `onTimeout: "return"` is set and a poll exhausts the observation deadline, and use a distinct warning icon for interrupted scheduled runs instead of pause bars.
 
 - Web and Desktop: prevent a horizontal scrollbar across the chat timeline when messages exceed the available width.
 

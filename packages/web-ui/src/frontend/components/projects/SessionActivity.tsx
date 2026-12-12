@@ -20,7 +20,9 @@ export const SessionActivity = ({
 }) => {
   const { t } = useTranslation();
   const browser = useContext(HeadlessBrowserSessions).find(({ id }) => id === session.id);
-  const browserLabel = browser && t("headlessBrowserStatus." + browser.status);
+  const isSandbox = browser?.engine === "sandbox";
+  const browserLabel =
+    browser && t((isSandbox ? "sandboxDesktopStatus." : "headlessBrowserStatus.") + browser.status);
   return (
     <>
       {!waiting && <SessionPlanBadge session={session} snapshot={snapshot} />}
@@ -34,7 +36,7 @@ export const SessionActivity = ({
       )}
       {browserLabel && browser?.status !== "error" && (
         <span className="session-status-badge" role="status" title={browserLabel}>
-          {t("browsing")}
+          {t(isSandbox ? "sandboxDesktop" : "browsing")}
         </span>
       )}
     </>

@@ -70,13 +70,24 @@ export const latestOccurrence = (trigger: ScheduleTrigger, now: number, first: n
   );
 };
 
+export const defaultScheduleTimeoutMinutes = 60;
+export const minScheduleTimeoutMinutes = 1;
+export const maxScheduleTimeoutMinutes = 240;
+
+export const resolveScheduleTimeoutMinutes = (timeoutMinutes?: number) =>
+  timeoutMinutes ?? defaultScheduleTimeoutMinutes;
+
 export const checkDefinition = (value: ScheduleInput) => {
   if (
     !value ||
     [value.name, value.prompt, value.projectId].some((v) => typeof v !== "string" || !v.trim()) ||
     !isPermissionPreset(value.permission) ||
     !["run-once", "skip", "ask"].includes(value.missed) ||
-    (value.missed === "ask" && value.trigger?.kind !== "once")
+    (value.missed === "ask" && value.trigger?.kind !== "once") ||
+    (value.timeoutMinutes !== undefined &&
+      (!Number.isInteger(value.timeoutMinutes) ||
+        value.timeoutMinutes < minScheduleTimeoutMinutes ||
+        value.timeoutMinutes > maxScheduleTimeoutMinutes))
   )
     throw new ScheduleInputError("Invalid schedule definition");
 };

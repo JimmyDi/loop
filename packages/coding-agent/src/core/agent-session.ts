@@ -636,12 +636,18 @@ export class AgentSession {
     return this.active;
   }
 
-  async abort(): Promise<void> {
-    if (this.busy) this.trace.record("run.cancel.requested", undefined);
+  async abort(reason?: Error | string): Promise<void> {
+    const error =
+      reason instanceof Error ? reason : new Error(reason?.trim() ? reason : "Run cancelled");
+    if (this.busy)
+      this.trace.record(
+        "run.cancel.requested",
+        error.message === "Run cancelled" ? undefined : { reason: error.message },
+      );
     if (this.prompting) this.paused = true;
     this.titles.cancel();
-    this.controller?.abort(new Error("Run cancelled"));
-    this.agent?.abort();
+    this.controller?.abort(error);
+    this.agent?.abort(error);
     this.approvals.cancelPending();
     this.userInput.cancelPending();
     await this.waitForIdle();

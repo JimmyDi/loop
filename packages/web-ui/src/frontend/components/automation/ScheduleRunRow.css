@@ -26,6 +26,7 @@ button.automation-run-open { cursor: pointer; }
 .automation-run-status[data-status="completed"] { color: light-dark(#187349, #7ddcad); }
 .automation-run-status[data-status="running"] { color: var(--accent); }
 .automation-run-status[data-status="failed"] { color: var(--error-ink); }
+.automation-run-status[data-status="interrupted"],
 .automation-run-status[data-status="cancelled"] { color: light-dark(#945900, #efbb67); }
 .automation-run-status[data-status="running"]::before {
   content: "";

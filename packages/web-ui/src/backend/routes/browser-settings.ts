@@ -1,19 +1,44 @@
 import type { BrowserHost } from "../browser-host";
 import type { SessionSnapshot } from "../../shared/protocol";
-import type { BrowserSessionStatus, HeadlessBrowserSession } from "../../shared/browser-settings";
+import type {
+  BrowserMode,
+  BrowserSessionStatus,
+  HeadlessBrowserSession,
+  SandboxBrowserConfig,
+} from "../../shared/browser-settings";
 import { HttpError } from "../http/errors";
 import { readBody } from "../http/input";
 import type { SessionRegistry } from "../session-registry";
+
+const validMode = (mode: unknown): mode is BrowserMode =>
+  mode === "webview" || mode === "headless" || mode === "sandbox";
+
+const parseSandboxConfig = (raw: unknown): SandboxBrowserConfig | undefined => {
+  if (raw === undefined) return undefined;
+  if (!raw || typeof raw !== "object") throw new HttpError(400, "invalid_browser_settings");
+  const { url, token } = raw as Record<string, unknown>;
+  if (typeof url !== "string") throw new HttpError(400, "invalid_browser_settings");
+  const trimmed = url.trim();
+  if (trimmed) {
+    const parsed = URL.parse(trimmed);
+    if (!parsed || !["http:", "https:"].includes(parsed.protocol))
+      throw new HttpError(400, "invalid_browser_settings");
+  }
+  if (token !== undefined && typeof token !== "string")
+    throw new HttpError(400, "invalid_browser_settings");
+  return { url: trimmed, ...(token !== undefined ? { token } : {}) };
+};
 
 export const browserSettingsRoutes =
   (host: BrowserHost, registry: SessionRegistry) =>
   async (request: Request, url: URL): Promise<Response | undefined> => {
     if (url.pathname !== "/api/settings/browser") return;
     if (request.method === "PUT") {
-      const { mode, autoSwitch } = await readBody(request);
-      if ((mode !== "webview" && mode !== "headless") || typeof autoSwitch !== "boolean")
+      const { mode, autoSwitch, sandbox } = await readBody(request);
+      if (!validMode(mode) || typeof autoSwitch !== "boolean")
         throw new HttpError(400, "invalid_browser_settings");
-      await host.configure({ mode, autoSwitch });
+      const parsedSandbox = parseSandboxConfig(sandbox);
+      await host.configure({ mode, autoSwitch, ...(parsedSandbox && { sandbox: parsedSandbox }) });
     } else if (request.method === "DELETE") {
       const { id, logout } = await readBody(request);
       if (typeof id !== "string" || typeof logout !== "boolean")
@@ -32,8 +57,14 @@ export const browserSettingsRoutes =
       const statuses: BrowserSessionStatus[] = snapshot.sessions.map((session) => ({
         id: session.id,
         status: describeSession(session, chats.get(session.id)).status,
+        engine: session.engine,
+        sandboxId: session.sandboxId,
+        controller: session.controller,
         tabs: session.tabDetails ?? [],
-        canTakeControl: session.tabs > 0 && ["running", "idle"].includes(session.status),
+        canTakeControl:
+          session.engine === "sandbox"
+            ? ["running", "idle", "takeover"].includes(session.status)
+            : session.tabs > 0 && ["running", "idle"].includes(session.status),
       }));
       return Response.json(statuses);
     }

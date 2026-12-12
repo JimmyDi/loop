@@ -21,5 +21,7 @@ test("offers only accessible projects and defaults to read only", () => {
   expect(html).not.toContain("Unavailable");
   expect(html).toContain('value="read-only" selected');
   expect(html).toContain('<option value="danger-full-access">Full access</option>');
+  expect(html).toContain('name="timeoutMinutes"');
+  expect(html).toContain('<option value="60" selected="">60 min</option>');
   expect(html).toContain('value="09:00"');
 });

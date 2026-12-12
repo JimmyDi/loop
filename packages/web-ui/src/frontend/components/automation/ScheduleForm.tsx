@@ -6,7 +6,11 @@ import { useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Schedule, ScheduleInput } from "../../../shared/schedules";
 import type { Project } from "../../../shared/protocol";
-import { formTrigger, repeatDefaults } from "./schedule-form-trigger";
+import {
+  buildScheduleInput,
+  repeatDefaults,
+  scheduleTimeoutChoices,
+} from "./schedule-form-trigger";
 import { RepeatFields } from "./RepeatFields";
 import type { Frequency } from "./schedule-form-trigger";
 import "./ScheduleForm.css";
@@ -36,6 +40,7 @@ export const ScheduleForm = ({
   const [prompt, setPrompt] = useState(plan?.prompt ?? "");
   const accessibleProjects = projects.filter((project) => project.accessible);
   const existing = plan?.trigger;
+  const currentTimeout = plan?.timeoutMinutes ?? 60;
   const canSave = !busy && !!prompt.trim() && accessibleProjects.length > 0;
   return (
     <>
@@ -105,21 +110,7 @@ export const ScheduleForm = ({
         className="schedule-form"
         onSubmit={(event) => {
           event.preventDefault();
-          const fields = new FormData(event.currentTarget);
-          const value = (name: string) => fields.getAll(name).join(",");
-          const trigger = formTrigger(kind, value, existing);
-          const permission = value("permission");
-          save({
-            name: value("name").trim() || prompt.trim().split(/\r?\n/)[0]!.slice(0, 80),
-            projectId: value("project"),
-            prompt: value("prompt"),
-            permission:
-              permission === "workspace-write" || permission === "danger-full-access"
-                ? permission
-                : "read-only",
-            trigger,
-            missed: value("missed") as ScheduleInput["missed"],
-          });
+          save(buildScheduleInput(new FormData(event.currentTarget), kind, prompt, existing));
         }}
       >
         <div className="schedule-editor-fields">
@@ -175,6 +166,20 @@ export const ScheduleForm = ({
                   <option value="run-once">{t("scheduleCatchUp")}</option>
                   <option value="skip">{t("scheduleSkip")}</option>
                   {kind === "once" && <option value="ask">{t("scheduleAsk")}</option>}
+                </ScheduleSelect>
+              </label>
+              <label>
+                {t("scheduleTimeout")}
+                <ScheduleSelect
+                  aria-label={t("scheduleTimeout")}
+                  name="timeoutMinutes"
+                  defaultValue={String(currentTimeout)}
+                >
+                  {scheduleTimeoutChoices(currentTimeout).map((minutes) => (
+                    <option key={minutes} value={String(minutes)}>
+                      {t("scheduleTimeoutMinutes", { minutes })}
+                    </option>
+                  ))}
                 </ScheduleSelect>
               </label>
             </div>

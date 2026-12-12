@@ -5,7 +5,7 @@ import { setTimeout as delay } from "node:timers/promises";
 
 import type { BrowserTransport } from "./browser-transport";
 
-const maxBytes = 16 * 1024 * 1024;
+const maxBytes = 32 * 1024 * 1024;
 const mime = new Map([
   [".png", "image/png"],
   [".jpg", "image/jpeg"],
@@ -34,7 +34,7 @@ export const inspectBrowserFiles = async (paths: string[], signal: AbortSignal) 
     const info = await stat(canonical, { bigint: true });
     if (!info.isFile()) throw new Error("Browser uploads require regular files");
     total += Number(info.size);
-    if (total > maxBytes) throw new Error("Browser uploads support up to 16 MiB per selection");
+    if (total > maxBytes) throw new Error("Browser uploads support up to 32 MiB per selection");
     files.push({ path: canonical, name: basename(path), info });
   }
   return files;

@@ -649,6 +649,40 @@ test.each([
   }
 });
 
+test("returns unmet condition when a subsequent poll exhausts the observation deadline", async () => {
+  const { transport, tool } = setup("allowed-once");
+  let now = 0;
+  const clock = vi.spyOn(performance, "now").mockImplementation(() => now);
+  try {
+    const pending = {
+      waitingFor: "the requested visible text",
+      page: { title: "Publish", url: target.address, text: "Draft ready" },
+    };
+    transport.mockResolvedValueOnce(target);
+    transport.mockImplementationOnce(async () => {
+      now += 100;
+      return pending;
+    });
+    transport.mockImplementationOnce(async () => {
+      now += browserObservationBudgetMs;
+      throw new Error("Browser operation timed out");
+    });
+    await expect(
+      tool.execute(
+        { action: "snapshot", waitForText: "Published", onTimeout: "return" },
+        new AbortController().signal,
+      ),
+    ).resolves.toEqual([
+      {
+        type: "text",
+        text: JSON.stringify({ timedOut: true, ...pending }),
+      },
+    ]);
+  } finally {
+    clock.mockRestore();
+  }
+});
+
 test("a browser read failure remains an error with onTimeout enabled", async () => {
   const { transport, tool } = setup("allowed-once");
   transport.mockResolvedValueOnce(target);
@@ -934,4 +968,30 @@ test("an automatic switch asks permission to reopen the address and rejects old 
       ([request]) => request.kind === "browser-use" && request.action,
     ),
   ).toEqual(["open", "snapshot"]);
+});
+
+test("backs off polling interval for repeated waitForText observation checks", async () => {
+  const { transport, tool } = setup("allowed-once");
+  const timestamps: number[] = [];
+  transport.mockResolvedValueOnce(target);
+  transport.mockImplementation(async () => {
+    timestamps.push(performance.now());
+    if (timestamps.length < 4) return { waitingFor: "the requested visible text" };
+    return { text: "Loaded", controls: [] };
+  });
+
+  await expect(
+    tool.execute({ action: "snapshot", waitForText: "Loaded" }, new AbortController().signal),
+  ).resolves.toEqual([{ type: "text", text: '{"text":"Loaded","controls":[]}' }]);
+
+  expect(timestamps).toHaveLength(4);
+  const gaps = [
+    timestamps[1]! - timestamps[0]!,
+    timestamps[2]! - timestamps[1]!,
+    timestamps[3]! - timestamps[2]!,
+  ];
+  // 200ms -> 400ms -> 800ms backoff (with timer tolerance)
+  expect(gaps[0]).toBeGreaterThanOrEqual(150);
+  expect(gaps[1]).toBeGreaterThanOrEqual(320);
+  expect(gaps[2]).toBeGreaterThanOrEqual(650);
 });

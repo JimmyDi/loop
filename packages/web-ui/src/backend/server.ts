@@ -19,6 +19,7 @@ import { RemoteDevices } from "./remote-access/remote-devices";
 import { startRemoteIngress } from "./remote-access/remote-ingress";
 import { VoiceService } from "./voice/voice-service";
 import { attachVoiceUpgrade } from "./http/voice-upgrade";
+import { attachSandboxDesktopUpgrade } from "./http/sandbox-desktop-upgrade";
 import { assertLocalRequest } from "./http/local-request";
 import { localContext } from "./http/business-context";
 import { MaintenanceCoordinator } from "./server-maintenance";
@@ -103,19 +104,19 @@ export const startServer = async (port = 3080, options: ServerOptions = {}) => {
           ? developmentResponse(request, assetsDir)
           : staticResponse(request, assetsDir),
   );
-  const closeVoice = attachVoiceUpgrade(
-    server,
-    (request) => {
-      if (options.authorize && !options.authorize(request)) throw new Error("unauthorized");
-      assertLocalRequest(request);
-      if (request.headers.get("origin") !== new URL(request.url).origin)
-        throw new Error("invalid_origin");
-      return localContext;
-    },
-    voice.connect,
-    undefined,
-    { allowVite: options.development },
-  );
+  const authorizeUpgrade = (request: Request) => {
+    if (options.authorize && !options.authorize(request)) throw new Error("unauthorized");
+    assertLocalRequest(request);
+    if (request.headers.get("origin") !== new URL(request.url).origin)
+      throw new Error("invalid_origin");
+    return localContext;
+  };
+  const closeVoice = attachVoiceUpgrade(server, authorizeUpgrade, voice.connect, undefined, {
+    allowVite: options.development,
+  });
+  const closeSandboxDesktop = options.browserHost?.sandboxDesktop
+    ? attachSandboxDesktopUpgrade(server, authorizeUpgrade, options.browserHost.sandboxDesktop)
+    : undefined;
   let frontend: Awaited<ReturnType<typeof createDevelopmentFrontend>> | undefined;
   try {
     if (options.development) {
@@ -137,6 +138,7 @@ export const startServer = async (port = 3080, options: ServerOptions = {}) => {
         }),
       async close() {
         await schedules.close();
+        closeSandboxDesktop?.();
         closeVoice();
         unsubscribeInvalidation();
         business.closeVoiceRoutes();
@@ -158,6 +160,7 @@ export const startServer = async (port = 3080, options: ServerOptions = {}) => {
     };
   } catch (error) {
     await schedules.close();
+    closeSandboxDesktop?.();
     closeVoice();
     unsubscribeInvalidation();
     business.closeVoiceRoutes();

@@ -40,9 +40,10 @@ export const ChatWorkspace = ({ id }: { id?: string }) => {
   const browserId = hasDesktopBrowser() ? sessionId : undefined;
   useDesktopBrowserTabs(sessionId, panel);
   const launcher = useChatPanelLauncher(panel, snapshot?.workspaceId);
+  const openPanel = (kind: "sandbox-desktop" | "session-artifacts", title: string) =>
+    panel.add({ id: kind, title, content: { kind } });
   const empty =
     !snapshot?.state.messages.length && !snapshot?.state.draft && snapshot?.operation !== "prompt";
-
   return (
     <PlanPanelContext
       value={(id) => {
@@ -63,7 +64,11 @@ export const ChatWorkspace = ({ id }: { id?: string }) => {
               <>
                 {browserId && (
                   <Suspense fallback={null}>
-                    <ChatBrowserControls key={browserId} sessionId={browserId} />
+                    <ChatBrowserControls
+                      key={browserId}
+                      sessionId={browserId}
+                      onOpenDesktop={() => openPanel("sandbox-desktop", t("sandboxDesktop"))}
+                    />
                   </Suspense>
                 )}
                 {!!artifacts?.length && (
@@ -71,13 +76,7 @@ export const ChatWorkspace = ({ id }: { id?: string }) => {
                     label={t("artifacts.openSession")}
                     icon={artifactIcon}
                     tooltipPlacement="bottom"
-                    onClick={() =>
-                      panel.add({
-                        id: "session-artifacts",
-                        title: t("artifacts.title"),
-                        content: { kind: "session-artifacts" },
-                      })
-                    }
+                    onClick={() => openPanel("session-artifacts", t("artifacts.title"))}
                   />
                 )}
               </>

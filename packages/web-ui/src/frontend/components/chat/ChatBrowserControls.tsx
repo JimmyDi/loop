@@ -4,16 +4,27 @@ import { useTranslation } from "react-i18next";
 import { useHeadlessBrowserSessions } from "../../hooks/useHeadlessBrowserSessions";
 import { BrowserControl } from "../settings/BrowserControl";
 import { ActionButton } from "../ui/ActionButton";
-import { browserTakeControlIcon, IconActionButton } from "../ui/IconActionButton";
+import {
+  browserTakeControlIcon,
+  IconActionButton,
+  sandboxDesktopIcon,
+} from "../ui/IconActionButton";
 import { Modal } from "../ui/Modal";
 import "../ui/SessionStatusBadge.css";
 import "./ChatBrowserControls.css";
 
-export const ChatBrowserControls = ({ sessionId }: { sessionId: string }) => {
+export const ChatBrowserControls = ({
+  sessionId,
+  onOpenDesktop,
+}: {
+  sessionId: string;
+  onOpenDesktop?: () => void;
+}) => {
   const { t } = useTranslation();
   const [dialog, setDialog] = useState<{ tabId?: string }>();
   const { data } = useHeadlessBrowserSessions();
   const session = data?.find(({ id }) => id === sessionId);
+  const isSandbox = session?.engine === "sandbox";
   const tabs =
     session?.tabs.flatMap((tab, index) =>
       tab.site ? [{ id: tab.id, site: tab.site, number: index + 1 }] : [],
@@ -23,7 +34,18 @@ export const ChatBrowserControls = ({ sessionId }: { sessionId: string }) => {
 
   return (
     <>
-      {session && (
+      {session && isSandbox && (
+        <div className="chat-browser-controls">
+          <IconActionButton
+            label={t("sandboxDesktopOpen")}
+            icon={sandboxDesktopIcon}
+            disabled={!onOpenDesktop || session.status === "error"}
+            tooltipPlacement="bottom"
+            onClick={() => onOpenDesktop?.()}
+          />
+        </div>
+      )}
+      {session && !isSandbox && (
         <div className="chat-browser-controls">
           <span
             className="session-status-badge"

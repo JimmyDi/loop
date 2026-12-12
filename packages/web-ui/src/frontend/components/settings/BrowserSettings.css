@@ -64,6 +64,35 @@
   font-weight: 500;
 }
 
+.browser-settings-sandbox {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface-subtle);
+}
+
+.browser-settings-field {
+  display: grid;
+  gap: 6px;
+}
+
+.browser-settings-field input {
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+
+.browser-settings-sandbox-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
 @container (max-width: 390px) {
   .browser-settings-row:not(.browser-settings-switch-row) {
     flex-direction: column;

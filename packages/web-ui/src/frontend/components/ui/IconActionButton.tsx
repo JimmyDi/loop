@@ -4,6 +4,8 @@ import { ActionButton } from "./ActionButton";
 import "./IconActionButton.css";
 
 export const browserTakeControlIcon = "M4 4h16v12H4zM8 20h8m-4-4v4m-2-12 5 3-5 2Z";
+export const sandboxDesktopIcon =
+  "M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5Zm5 16h8m-4-4v4";
 
 export const IconActionButton = ({
   label,

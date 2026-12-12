@@ -13,6 +13,7 @@ export type ScheduleInput = {
   trigger: ScheduleTrigger;
   permission: PermissionPreset;
   missed: "run-once" | "skip" | "ask";
+  timeoutMinutes?: number;
 };
 
 export type Schedule = ScheduleInput & {

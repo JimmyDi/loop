@@ -7,7 +7,10 @@ use serde_json::{json, Value};
 pub struct VisualColor {
     rgb: [u8; 3],
     tolerance: u8,
+    min_x: Option<f64>,
+    max_x: Option<f64>,
     min_y: Option<f64>,
+    max_y: Option<f64>,
 }
 
 pub fn inspect(
@@ -18,7 +21,10 @@ pub fn inspect(
 ) -> Value {
     let width = image.pixelsWide();
     let height = image.pixelsHigh();
+    let min_x = color.min_x.unwrap_or(0.0);
+    let max_x = color.max_x.unwrap_or(1.0);
     let min_y = color.min_y.unwrap_or(0.0);
+    let max_y = color.max_y.unwrap_or(1.0);
     let space = NSColorSpace::sRGBColorSpace();
     let matches = |x, y| {
         pixel(image, &space, x, y).is_some_and(|pixel| {
@@ -29,7 +35,7 @@ pub fn inspect(
         })
     };
     if let Some((x, y)) = point {
-        let valid = (0.0..1.0).contains(&x) && (min_y..1.0).contains(&y);
+        let valid = (min_x..max_x).contains(&x) && (min_y..max_y).contains(&y);
         let x = (x * width as f64) as isize;
         let y = (y * height as f64) as isize;
         let point_matches = valid && matches(x, y);
@@ -41,13 +47,16 @@ pub fn inspect(
         return json!({"pointMatches": point_matches, "region": region});
     }
     let step = 4;
+    let left = ((min_x * width as f64) as isize).max(0);
+    let right = ((max_x * width as f64).ceil() as isize).min(width);
     let top = ((min_y * height as f64) as isize).max(step);
+    let bottom = ((max_y * height as f64).ceil() as isize).min(height - step);
     let mut best = None;
     let mut best_span = step * 3;
-    for y in (top..height - step).step_by(step as usize) {
-        let mut start = 0;
-        for x in (0..width + step).step_by(step as usize) {
-            if x < width && matches(x, y) && matches(x, y - step) && matches(x, y + step) {
+    for y in (top..bottom).step_by(step as usize) {
+        let mut start = left;
+        for x in (left..right + step).step_by(step as usize) {
+            if x < right && matches(x, y) && matches(x, y - step) && matches(x, y + step) {
                 continue;
             }
             let span = x - start;

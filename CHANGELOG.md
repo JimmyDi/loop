@@ -4,6 +4,8 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-13
+
 ### Added
 
 - Coding-agent, Web, and Desktop: configure per-schedule execution timeouts via `timeoutMinutes` (1–240 minutes, default 60 minutes) in Automation task settings, CLI, and SDK, and propagate explicit cancellation reasons through `Agent.abort()` and `AgentSession.abort()`.
@@ -53,6 +55,8 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 - Web and Desktop: use a stacked-document icon for Artifacts in the sidebar.
 
 ### Fixed
+
+- Desktop: update the Windows MCP subprocess dependency to address a command-injection vulnerability in cross-spawn.
 
 - Website: align the homepage preview border with the captured desktop window corners across screen sizes.
 

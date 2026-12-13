@@ -51,3 +51,57 @@ test("explains a recognized Media shared-asset path rejection", () => {
     "use the returned imageFileId, questionAudioFileId, or answerAudioFileId",
   );
 });
+
+test("distinguishes Graph sign-in before dispatch from a rejected Graph request", () => {
+  const signIn = McpToolResultError.fromStructuredContent({
+    error: {
+      code: "graph_authorization_failed",
+      stage: "authorization",
+      message: "Synthetic private diagnostic",
+    },
+  });
+  expect(signIn.message).toContain("did not complete before it sent the request");
+  const rejected = McpToolResultError.fromStructuredContent({
+    error: {
+      code: "graph_access_rejected",
+      stage: "request",
+      message: "Synthetic private diagnostic",
+    },
+  });
+  expect(rejected.message).toContain("Microsoft Graph rejected authorization");
+  expect(signIn.message + rejected.message).not.toContain("private diagnostic");
+  const unknown = McpToolResultError.fromStructuredContent({
+    error: { code: "graph_authorization_failed", stage: "request" },
+  });
+  expect(unknown.message).toContain("external outcome may be unknown");
+});
+
+test("shows safe Graph read errors while ignoring malformed statuses and remote details", () => {
+  const rejected = McpToolResultError.fromStructuredContent({
+    error: {
+      code: "graph_read_http_error",
+      stage: "request",
+      status: 404,
+      message: "Synthetic private diagnostic",
+    },
+  });
+  expect(rejected.message).toBe(
+    "Graph MCP reports that Microsoft Graph rejected the read request (HTTP 404).",
+  );
+  const malformed = McpToolResultError.fromStructuredContent({
+    error: {
+      code: "graph_read_invalid_response",
+      stage: "response",
+      message: "Synthetic private diagnostic",
+    },
+  });
+  expect(malformed.message).toBe(
+    "Graph MCP reports that Microsoft Graph returned a response the tool could not read.",
+  );
+  for (const status of [399, 429.5, 600, "404"]) {
+    const unrecognized = McpToolResultError.fromStructuredContent({
+      error: { code: "graph_read_http_error", stage: "request", status },
+    });
+    expect(unrecognized.message).toContain("external outcome may be unknown");
+  }
+});

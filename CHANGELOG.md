@@ -6,6 +6,8 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ### Fixed
 
+- Coding-agent: distinguish Graph MCP sign-in failures before dispatch from authorization rejected by Microsoft Graph using safe structured error codes. Graph read failures also show safe HTTP status or response validation messages.
+
 - Desktop release workflow: recognize the shared Web terminal bridge when verifying the npm bundle.
 
 ## [0.12.0] - 2026-12-13

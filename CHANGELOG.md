@@ -54,6 +54,8 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ### Fixed
 
+- Website: align the homepage preview border with the captured desktop window corners across screen sizes.
+
 - Desktop: close idle Sandbox Desktop sessions after five minutes, clear stale sessions when their sandbox becomes unavailable, and clear idle sessions when switching browser mode or sandbox server.
 
 - Desktop: automatically restart and rebind idle-stopped Sandbox Desktop containers on subsequent browser operations, control takeover, and stream reconnects instead of failing with `Running desktop required`, reject mid-run `requireWebView: true` switches once a run already uses Sandbox Desktop, support screenshot color targeting with optional `minX`/`maxX`/`minY`/`maxY` bounds in macOS WebView, Sandbox Desktop, and Chromium, and raise browser `setFiles`/`dropFiles` upload support to 32 MiB.

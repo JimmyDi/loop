@@ -101,9 +101,11 @@ older previews. The icon policy and font license below also apply to this compos
 
 ## Product images and rights
 
-`product-desktop-light.webp` and `product-desktop-dark.webp` are 1440 × 800 English
-captures displayed at 720 pixels wide. The README selects the matching capture
-using the reader's system color scheme. The New York itinerary, project sessions
+`product-desktop-light.webp` and `product-desktop-dark.webp` frame 1440 × 800 English
+captures with a theme-matched outline and shadow on a transparent 1512 × 864 canvas.
+The README displays the canvas at 756 pixels wide, keeping the window itself at
+720 pixels. The reader's system color scheme selects the matching capture.
+The New York itinerary, project sessions
 and composer draft use fictional demo data. The map retains its attribution, and
 Sandbox Desktop shows the [Times Square Alliance homepage](https://www.timessquarenyc.org/).
 The website uses the same scene with additional Chinese captures. See the

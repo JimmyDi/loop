@@ -148,7 +148,10 @@ mod tests {
         let color = || VisualColor {
             rgb: [255, 30, 77],
             tolerance: 45,
+            min_x: None,
+            max_x: None,
             min_y: Some(0.85),
+            max_y: None,
         };
         let found = inspect(&image, &image, color(), None);
         let x = found["colorPoint"]["x"].as_f64().unwrap();

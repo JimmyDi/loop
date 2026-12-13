@@ -3,7 +3,7 @@ import { once } from "node:events";
 import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 
 import { createSandboxDesktopHost } from "./sandbox-host";
 
@@ -467,6 +467,221 @@ test("sandbox desktop host retries same-site navigation during observation witho
     expect(snap).toEqual({ url: "https://example.test/next", controls: [] });
     expect(actions).toEqual(["evaluate", "evaluate"]);
     expect(evaluateUrls).toEqual(["https://example.test/start", "https://example.test/next"]);
+  } finally {
+    await host.shutdown();
+    mockApi.close();
+  }
+});
+
+test("sandbox desktop host drops stale sessions when loop-sandbox shuts down or stops the desktop", async () => {
+  const scriptsDir = await mkdtemp(join(tmpdir(), "loop-sandbox-scripts-"));
+  let state: "running" | "stopped" = "running";
+
+  const mockApi = createServer(async (req, res) => {
+    const chunks: Buffer[] = [];
+    for await (const c of req) chunks.push(c as Buffer);
+    const body = chunks.length ? JSON.parse(Buffer.concat(chunks).toString("utf8")) : undefined;
+    const url = req.url ?? "/";
+
+    if (req.method === "POST" && url === "/echo/computers") {
+      res.writeHead(200, { "Content-Type": "application/json" }).end(
+        JSON.stringify({
+          sandbox_id: "sb-health-1",
+          state,
+          generation: 1,
+          desktop: true,
+          idle_seconds: 1800,
+        }),
+      );
+      return;
+    }
+    if (req.method === "GET" && url === "/echo/computers/sb-health-1") {
+      res.writeHead(200, { "Content-Type": "application/json" }).end(
+        JSON.stringify({
+          sandbox_id: "sb-health-1",
+          state,
+          generation: 1,
+          desktop: true,
+          idle_seconds: 1800,
+        }),
+      );
+      return;
+    }
+    if (req.method === "PUT" && url === "/echo/computers/sb-health-1/bindings") {
+      res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify({ ok: true }));
+      return;
+    }
+    if (req.method === "POST" && url === "/echo/computers/sb-health-1/lease") {
+      res.writeHead(200, { "Content-Type": "application/json" }).end(
+        JSON.stringify({
+          lease_id: "agent-lease-1",
+          holder: body.holder,
+          kind: body.kind,
+          expires_at: Date.now() / 1000 + body.seconds,
+        }),
+      );
+      return;
+    }
+    if (req.method === "DELETE" && url.startsWith("/echo/computers/sb-health-1/lease/")) {
+      res
+        .writeHead(200, { "Content-Type": "application/json" })
+        .end(JSON.stringify({ released: true }));
+      return;
+    }
+    if (req.method === "POST" && url === "/echo/computers/sb-health-1/operations") {
+      res.writeHead(200, { "Content-Type": "application/json" }).end(
+        JSON.stringify({
+          request_id: body.request_id,
+          status: "succeeded",
+          result: { active: "tab-1", tabs: [{ id: "tab-1", url: "https://example.test/" }] },
+        }),
+      );
+      return;
+    }
+    res.writeHead(404).end();
+  });
+
+  mockApi.listen(0, "127.0.0.1");
+  await once(mockApi, "listening");
+  const port = (mockApi.address() as { port: number }).port;
+
+  const host = createSandboxDesktopHost(
+    scriptsDir,
+    () => ({
+      mode: "sandbox",
+      autoSwitch: true,
+      sandbox: { url: `http://127.0.0.1:${port}`, token: "synthetic-token" },
+    }),
+    () => true,
+    { probeIntervalMs: 25, probeTimeoutMs: 200 },
+  );
+
+  try {
+    const signal = new AbortController().signal;
+    await host.execute(
+      "chat-stop",
+      "proj-1",
+      "Check desktop",
+      0,
+      { sessionId: "chat-stop", operation: "list" },
+      signal,
+    );
+    host.taskSettled("chat-stop");
+    expect(host.sessions()).toHaveLength(1);
+    expect(host.sessions()[0]?.closesAt).toBeTypeOf("number");
+
+    // Remote desktop stops while loop-sandbox is still up.
+    state = "stopped";
+    await new Promise((r) => setTimeout(r, 40));
+    host.sessions();
+    await vi.waitFor(() => expect(host.sessions()).toEqual([]));
+
+    // Re-create a running session, then shut down the loop-sandbox server completely.
+    state = "running";
+    await host.execute(
+      "chat-down",
+      "proj-1",
+      "Check server down",
+      0,
+      { sessionId: "chat-down", operation: "list" },
+      signal,
+    );
+    host.taskSettled("chat-down");
+    expect(host.sessions()).toHaveLength(1);
+
+    mockApi.closeAllConnections();
+    await new Promise<void>((resolve) => mockApi.close(() => resolve()));
+
+    await new Promise((r) => setTimeout(r, 40));
+    host.sessions();
+    await vi.waitFor(() => expect(host.sessions()).toEqual([]));
+  } finally {
+    await host.shutdown();
+    mockApi.close();
+  }
+});
+
+test("sandbox desktop host expires idle sessions after idleMs", async () => {
+  const scriptsDir = await mkdtemp(join(tmpdir(), "loop-sandbox-scripts-"));
+  const mockApi = createServer(async (req, res) => {
+    const chunks: Buffer[] = [];
+    for await (const c of req) chunks.push(c as Buffer);
+    const body = chunks.length ? JSON.parse(Buffer.concat(chunks).toString("utf8")) : undefined;
+    const url = req.url ?? "/";
+
+    if (req.method === "POST" && url === "/echo/computers") {
+      res.writeHead(200, { "Content-Type": "application/json" }).end(
+        JSON.stringify({
+          sandbox_id: "sb-idle-1",
+          state: "running",
+          generation: 1,
+          desktop: true,
+          idle_seconds: 1800,
+        }),
+      );
+      return;
+    }
+    if (req.method === "PUT" && url === "/echo/computers/sb-idle-1/bindings") {
+      res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify({ ok: true }));
+      return;
+    }
+    if (req.method === "POST" && url === "/echo/computers/sb-idle-1/lease") {
+      res.writeHead(200, { "Content-Type": "application/json" }).end(
+        JSON.stringify({
+          lease_id: "agent-lease-1",
+          holder: body.holder,
+          kind: body.kind,
+          expires_at: Date.now() / 1000 + body.seconds,
+        }),
+      );
+      return;
+    }
+    if (req.method === "DELETE" && url.startsWith("/echo/computers/sb-idle-1/lease/")) {
+      res
+        .writeHead(200, { "Content-Type": "application/json" })
+        .end(JSON.stringify({ released: true }));
+      return;
+    }
+    if (req.method === "POST" && url === "/echo/computers/sb-idle-1/operations") {
+      res.writeHead(200, { "Content-Type": "application/json" }).end(
+        JSON.stringify({
+          request_id: body.request_id,
+          status: "succeeded",
+          result: { active: "tab-1", tabs: [] },
+        }),
+      );
+      return;
+    }
+    res.writeHead(404).end();
+  });
+
+  mockApi.listen(0, "127.0.0.1");
+  await once(mockApi, "listening");
+  const port = (mockApi.address() as { port: number }).port;
+
+  const host = createSandboxDesktopHost(
+    scriptsDir,
+    () => ({
+      mode: "sandbox",
+      autoSwitch: true,
+      sandbox: { url: `http://127.0.0.1:${port}`, token: "synthetic-token" },
+    }),
+    () => true,
+    { idleMs: 50, probeIntervalMs: 60_000 },
+  );
+
+  try {
+    await host.execute(
+      "chat-idle",
+      "proj-1",
+      "Idle test",
+      0,
+      { sessionId: "chat-idle", operation: "list" },
+      new AbortController().signal,
+    );
+    host.taskSettled("chat-idle");
+    expect(host.sessions()).toHaveLength(1);
+    await vi.waitFor(() => expect(host.sessions()).toEqual([]));
   } finally {
     await host.shutdown();
     mockApi.close();

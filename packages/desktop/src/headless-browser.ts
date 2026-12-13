@@ -70,12 +70,19 @@ export const createHeadlessBrowser = async ({
     protect: sessions.protect,
     configure(next) {
       const work = saving.then(async () => {
+        const previous = settings;
         const merged = {
           ...next,
           sandbox: mergeSandboxSettings(settings.sandbox, next.sandbox),
         };
         await writeBrowserFile(browserSettingsFile(data), merged);
         settings = merged;
+        if (
+          merged.mode !== "sandbox" ||
+          (previous.sandbox?.url ?? "") !== (merged.sandbox?.url ?? "")
+        ) {
+          sandbox.closeIdleSessions();
+        }
       });
       saving = work.catch(() => {});
       return work;

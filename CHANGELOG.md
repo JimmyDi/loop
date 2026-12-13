@@ -56,6 +56,8 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ### Fixed
 
+- Desktop: update the Windows MCP subprocess dependency to address a command-injection vulnerability in cross-spawn.
+
 - Website: align the homepage preview border with the captured desktop window corners across screen sizes.
 
 - Desktop: close idle Sandbox Desktop sessions after five minutes, clear stale sessions when their sandbox becomes unavailable, and clear idle sessions when switching browser mode or sandbox server.

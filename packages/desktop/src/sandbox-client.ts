@@ -27,6 +27,10 @@ export type EchoOperationResult = {
 export class SandboxEchoClient {
   constructor(private readonly connection: ResolvedSandboxConnection) {}
 
+  get baseUrl() {
+    return this.connection.baseUrl;
+  }
+
   get token() {
     return this.connection.token;
   }

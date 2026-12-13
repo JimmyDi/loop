@@ -26,19 +26,117 @@ type SandboxEntry = {
   humanLease?: EchoLease;
   humanWaiters: Set<() => void>;
   status: HeadlessBrowserSession["status"];
+  closesAt?: number;
+  timer?: ReturnType<typeof setTimeout>;
   tabs: Array<{ id: string; site?: string }>;
   executing: boolean;
+  lastVerifiedAt: number;
   lastPage?: { origin: string; address: string };
 };
 
 type BrowserRequest = Parameters<BrowserTransport>[0];
 
+type SandboxHostOptions = {
+  idleMs?: number;
+  probeIntervalMs?: number;
+  probeTimeoutMs?: number;
+};
+
+const defaultIdleMs = 5 * 60_000;
+const defaultProbeIntervalMs = 3_000;
+const defaultProbeTimeoutMs = 2_000;
+
 export const createSandboxDesktopHost = (
   scripts: string,
   getSettings: () => BrowserSettings,
   allowed: (url: URL) => boolean,
+  options: SandboxHostOptions = {},
 ) => {
+  const idleMs = options.idleMs ?? defaultIdleMs;
+  const probeIntervalMs = options.probeIntervalMs ?? defaultProbeIntervalMs;
+  const probeTimeoutMs = options.probeTimeoutMs ?? defaultProbeTimeoutMs;
   const entries = new Map<string, SandboxEntry>();
+  let probing: Promise<void> | undefined;
+
+  const stopTimer = (entry: SandboxEntry) => {
+    if (entry.timer) clearTimeout(entry.timer);
+    entry.timer = undefined;
+    entry.closesAt = undefined;
+  };
+
+  const dropEntry = (sessionId: string) => {
+    const entry = entries.get(sessionId);
+    if (!entry) return;
+    stopTimer(entry);
+    entry.agentLease = undefined;
+    entry.humanLease = undefined;
+    for (const wake of [...entry.humanWaiters]) {
+      entry.humanWaiters.delete(wake);
+      wake();
+    }
+    entries.delete(sessionId);
+  };
+
+  const startTimer = (entry: SandboxEntry) => {
+    if (entry.timer || entry.executing || entry.humanLease) return;
+    entry.status = "idle";
+    entry.closesAt = Date.now() + idleMs;
+    entry.timer = setTimeout(() => {
+      if (entries.get(entry.sessionId) !== entry) return;
+      if (entry.executing || entry.humanLease) {
+        stopTimer(entry);
+        return;
+      }
+      void closeSession(entry.sessionId).catch(() => {});
+    }, idleMs);
+    entry.timer.unref();
+  };
+
+  const syncHealth = () => {
+    if (!entries.size || probing) return;
+    const now = Date.now();
+    const grouped = new Map<
+      string,
+      { client: SandboxEchoClient; sandboxId: string; entries: SandboxEntry[] }
+    >();
+    for (const entry of entries.values()) {
+      if (entry.executing || now - entry.lastVerifiedAt < probeIntervalMs) continue;
+      const key = `${entry.client.baseUrl}|${entry.sandboxId}`;
+      const existing = grouped.get(key);
+      if (existing) existing.entries.push(entry);
+      else grouped.set(key, { client: entry.client, sandboxId: entry.sandboxId, entries: [entry] });
+    }
+    if (!grouped.size) return;
+    probing = Promise.allSettled(
+      [...grouped.values()].map(async ({ client, sandboxId, entries: group }) => {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), probeTimeoutMs);
+        timeout.unref();
+        let alive = false;
+        try {
+          const computer = await client.getComputer(sandboxId, controller.signal);
+          alive = computer.state === "running" || computer.state === "starting";
+        } catch {
+          alive = false;
+        } finally {
+          clearTimeout(timeout);
+        }
+        const checkedAt = Date.now();
+        for (const entry of group) {
+          if (entries.get(entry.sessionId) !== entry) continue;
+          if (alive) {
+            entry.lastVerifiedAt = checkedAt;
+          } else if (!entry.executing) {
+            dropEntry(entry.sessionId);
+          }
+        }
+      }),
+    )
+      .then(() => {})
+      .finally(() => {
+        probing = undefined;
+      });
+  };
 
   const toStatus = (entry: SandboxEntry): SandboxDesktopStatus => ({
     sessionId: entry.sessionId,
@@ -97,6 +195,7 @@ export const createSandboxDesktopHost = (
       status: "running",
       tabs: [],
       executing: false,
+      lastVerifiedAt: Date.now(),
     };
     entries.set(sessionId, entry);
     return entry;
@@ -123,6 +222,7 @@ export const createSandboxDesktopHost = (
     entry.sandboxId = computer.sandbox_id;
     entry.generation = computer.generation;
     await entry.client.bindConversation(entry.sandboxId, entry.sessionId, signal);
+    entry.lastVerifiedAt = Date.now();
     entry.status = entry.humanLease ? "takeover" : "running";
   };
 
@@ -371,6 +471,7 @@ export const createSandboxDesktopHost = (
     async takeControl(sessionId) {
       const entry = entries.get(sessionId);
       if (!entry) throw new Error("Sandbox desktop session not found");
+      stopTimer(entry);
       await releaseAgentLease(entry);
       const signal = new AbortController().signal;
       try {
@@ -392,6 +493,7 @@ export const createSandboxDesktopHost = (
           signal,
         );
       }
+      entry.lastVerifiedAt = Date.now();
       entry.status = "takeover";
       return toStatus(entry);
     },
@@ -404,6 +506,7 @@ export const createSandboxDesktopHost = (
         await entry.client.releaseLease(entry.sandboxId, leaseId).catch(() => {});
       }
       entry.status = entry.executing ? "running" : "idle";
+      if (!entry.executing && entry.humanWaiters.size === 0) startTimer(entry);
       for (const wake of [...entry.humanWaiters]) {
         entry.humanWaiters.delete(wake);
         wake();
@@ -438,6 +541,20 @@ export const createSandboxDesktopHost = (
     },
   };
 
+  const closeSession = async (sessionId: string) => {
+    const entry = entries.get(sessionId);
+    if (!entry) return;
+    const humanLeaseId = entry.humanLease?.lease_id;
+    const agentLeaseId = entry.agentLease?.lease_id;
+    dropEntry(sessionId);
+    if (humanLeaseId) {
+      await entry.client.releaseLease(entry.sandboxId, humanLeaseId).catch(() => {});
+    }
+    if (agentLeaseId) {
+      await entry.client.releaseLease(entry.sandboxId, agentLeaseId).catch(() => {});
+    }
+  };
+
   return {
     sandboxDesktop,
     has(sessionId: string) {
@@ -452,22 +569,33 @@ export const createSandboxDesktopHost = (
       signal: AbortSignal,
     ) {
       const entry = await ensureEntry(sessionId, workspaceId, prompt, promptMessageIndex, signal);
+      stopTimer(entry);
       entry.executing = true;
       entry.status = entry.humanLease ? "takeover" : "running";
       try {
-        return await runBrowser(entry, request, signal);
+        const result = await runBrowser(entry, request, signal);
+        entry.lastVerifiedAt = Date.now();
+        return result;
+      } catch (error) {
+        if (!signal.aborted && error instanceof TypeError) {
+          dropEntry(sessionId);
+        }
+        throw error;
       } finally {
         entry.executing = false;
-        if (!entry.humanLease && entry.status === "running") entry.status = "idle";
+        if (entries.get(sessionId) === entry && !entry.humanLease && entry.status === "running") {
+          entry.status = "idle";
+        }
       }
     },
     taskSettled(sessionId: string) {
       const entry = entries.get(sessionId);
       if (!entry) return;
       void releaseAgentLease(entry);
-      if (!entry.humanLease) entry.status = "idle";
+      if (!entry.humanLease) startTimer(entry);
     },
     sessions(): HeadlessBrowserSession[] {
+      syncHealth();
       return [...entries.values()].map((entry) => ({
         id: entry.sessionId,
         workspaceId: entry.workspaceId,
@@ -479,17 +607,18 @@ export const createSandboxDesktopHost = (
         tabs: entry.tabs.length,
         tabDetails: entry.tabs,
         status: entry.status,
+        ...(entry.closesAt !== undefined ? { closesAt: entry.closesAt } : {}),
       }));
     },
-    async closeSession(sessionId: string) {
-      const entry = entries.get(sessionId);
-      if (!entry) return;
-      await sandboxDesktop.releaseControl(sessionId).catch(() => {});
-      await releaseAgentLease(entry);
-      entries.delete(sessionId);
+    closeIdleSessions() {
+      for (const entry of [...entries.values()]) {
+        if (entry.executing || entry.humanLease) continue;
+        void closeSession(entry.sessionId).catch(() => {});
+      }
     },
+    closeSession,
     async shutdown() {
-      await Promise.allSettled([...entries.keys()].map((id) => this.closeSession(id)));
+      await Promise.allSettled([...entries.keys()].map((id) => closeSession(id)));
     },
   };
 };

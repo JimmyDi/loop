@@ -41,8 +41,8 @@ it.each([
       language === "zh" ? "zh_CN" : "en_US",
     );
     expect(document.documentElement.dataset.languagePending).toBeUndefined();
-    expect(root.querySelector('img[src*="product/storefront-"]')?.getAttribute("src")).toContain(
-      `/loop/product/storefront-filters-${language}-light.webp`,
+    expect(root.querySelector('img[src*="product/midtown-walk-"]')?.getAttribute("src")).toContain(
+      `/loop/product/midtown-walk-${language}-light.webp`,
     );
   },
 );

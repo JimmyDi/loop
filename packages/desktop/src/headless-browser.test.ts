@@ -1,3 +1,5 @@
+import { createServer } from "node:http";
+import { once } from "node:events";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -262,5 +264,89 @@ test("removes failed new blank tabs and keeps the previous page selected", async
     ).resolves.toMatchObject({ address: open.url });
   } finally {
     await host.shutdown();
+  }
+});
+
+test("clears idle sandbox sessions when switching browser mode away from sandbox", async () => {
+  const mockApi = createServer(async (req, res) => {
+    const chunks: Buffer[] = [];
+    for await (const c of req) chunks.push(c as Buffer);
+    const body = chunks.length ? JSON.parse(Buffer.concat(chunks).toString("utf8")) : undefined;
+    const url = req.url ?? "/";
+
+    if (req.method === "POST" && url === "/echo/computers") {
+      res.writeHead(200, { "Content-Type": "application/json" }).end(
+        JSON.stringify({
+          sandbox_id: "sb-mode-1",
+          state: "running",
+          generation: 1,
+          desktop: true,
+          idle_seconds: 1800,
+        }),
+      );
+      return;
+    }
+    if (req.method === "PUT" && url === "/echo/computers/sb-mode-1/bindings") {
+      res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify({ ok: true }));
+      return;
+    }
+    if (req.method === "POST" && url === "/echo/computers/sb-mode-1/lease") {
+      res.writeHead(200, { "Content-Type": "application/json" }).end(
+        JSON.stringify({
+          lease_id: "agent-lease-1",
+          holder: body.holder,
+          kind: body.kind,
+          expires_at: Date.now() / 1000 + body.seconds,
+        }),
+      );
+      return;
+    }
+    if (req.method === "DELETE" && url.startsWith("/echo/computers/sb-mode-1/lease/")) {
+      res
+        .writeHead(200, { "Content-Type": "application/json" })
+        .end(JSON.stringify({ released: true }));
+      return;
+    }
+    if (req.method === "POST" && url === "/echo/computers/sb-mode-1/operations") {
+      res.writeHead(200, { "Content-Type": "application/json" }).end(
+        JSON.stringify({
+          request_id: body.request_id,
+          status: "succeeded",
+          result: { active: "tab-1", tabs: [] },
+        }),
+      );
+      return;
+    }
+    res.writeHead(404).end();
+  });
+
+  mockApi.listen(0, "127.0.0.1");
+  await once(mockApi, "listening");
+  const port = (mockApi.address() as { port: number }).port;
+
+  const { launch } = simulateBrowser();
+  const host = await createHeadlessBrowser({
+    data: await directory(),
+    scripts,
+    desktop: async () => ({}),
+    launch,
+  });
+  try {
+    await host.configure({
+      mode: "sandbox",
+      autoSwitch: true,
+      sandbox: { url: `http://127.0.0.1:${port}`, token: "synthetic-token" },
+    });
+    host.taskStarted("chat-sb", "proj-1", "List sandbox tabs", 0);
+    const list = { sessionId: "chat-sb", operation: "list" } as const;
+    await (await host.select(list, signal)).execute(list, signal);
+    host.taskSettled("chat-sb");
+    expect(host.snapshot().sessions).toHaveLength(1);
+
+    await host.configure({ mode: "webview", autoSwitch: true });
+    expect(host.snapshot().sessions).toEqual([]);
+  } finally {
+    await host.shutdown();
+    mockApi.close();
   }
 });

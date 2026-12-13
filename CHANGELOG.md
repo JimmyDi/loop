@@ -4,6 +4,10 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ## [Unreleased]
 
+### Fixed
+
+- Desktop release workflow: recognize the shared Web terminal bridge when verifying the npm bundle.
+
 ## [0.12.0] - 2026-12-13
 
 ### Added

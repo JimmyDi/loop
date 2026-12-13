@@ -100,7 +100,7 @@ become website content. The site does not run displayed code examples.
 
 ## Product media
 
-All product media captures the real frontend with fictional engineering data. Capture tools remain separate from website source, dependencies, development and builds. Asset notices document the scenes, provenance and update requirements.
+Product media captures the real Loop interface with fictional demo data. Capture tools remain separate from website source, dependencies, development and builds. Asset notices document the scenes, provenance and update requirements.
 
 | Media | Frames per language/theme | Dimensions | Notice |
 | --- | --- | --- | --- |

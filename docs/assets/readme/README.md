@@ -101,11 +101,15 @@ older previews. The icon policy and font license below also apply to this compos
 
 ## Product images and rights
 
-`product-light.webp` and `product-dark.webp` are copies of the reviewed English
-1440 × 800 product assets documented in the website's [capture notice](../../../website/public/product/NOTICE.md).
-They contain fictional projects, conversations and tool results. They contain no
-real sessions or credentials. They are displayed at 720 × 400 pixels on desktop.
-Updating website captures does not automatically update these copies.
+`product-desktop-light.webp` and `product-desktop-dark.webp` are 1440 × 800 English
+captures displayed at 720 pixels wide. The README selects the matching capture
+using the reader's system color scheme. The New York itinerary, project sessions
+and composer draft use fictional demo data. The map retains its attribution, and
+Sandbox Desktop shows the [Times Square Alliance homepage](https://www.timessquarenyc.org/).
+The website uses the same scene with additional Chinese captures. See the
+[homepage capture notice](../../../website/public/product/NOTICE.md).
+The older `product-light.webp` and `product-dark.webp` files remain available for
+release snapshots that reference them.
 
 The original Loop icon assets retain the [brand asset policy](../../../packages/web-ui/src/docs/assets/loop-brand/BRAND-ASSETS.md).
 The software's MIT license does not grant rights to the Loop icon.

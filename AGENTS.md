@@ -95,6 +95,8 @@
 
 - Do not run Git commands unless the user explicitly requests them.
 - Do not create commits, branches, tags, pull requests, or push changes without explicit user authorization.
+- Obtain the user's explicit approval for the specific PR before merging it by any method, including administrator overrides. The same approval is required before enabling auto-merge or adding the PR to a merge queue.
+- Treat approval to prepare or publish a release, approval to create or update a PR, and passing checks as separate from approval to merge that PR.
 - Do not send messages, publish content, or modify external services unless explicitly authorized.
 
 ## Pull request titles

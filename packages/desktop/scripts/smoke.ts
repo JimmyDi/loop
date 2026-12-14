@@ -8,6 +8,7 @@ import { strict as assert } from "node:assert";
 import { runInNewContext } from "node:vm";
 
 import { readBrowserPageSource } from "../src/browser-page-source";
+import { resolveDesktopRipgrep } from "./desktop-dependencies";
 
 const desktop = resolve(import.meta.dirname, "..");
 const output = join(desktop, "dist");
@@ -75,6 +76,13 @@ const next = async () => {
   }
 };
 try {
+  await writeFile(join(data, "search-fixture.txt"), "bundled search marker\n");
+  const match = execFileSync(
+    resolveDesktopRipgrep(output),
+    ["--no-config", "--line-number", "bundled search marker", "search-fixture.txt"],
+    { cwd: data, env: { ...env, PATH: data }, encoding: "utf8", windowsHide: true },
+  );
+  assert.equal(match.trim(), "1:bundled search marker");
   const ready = await next();
   assert.equal(ready.event, "ready", diagnostic);
   const response = await fetch(ready.url + "/__desktop/bootstrap?token=synthetic-smoke-token", {

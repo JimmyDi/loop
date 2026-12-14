@@ -1,6 +1,6 @@
 # Coding Tools
 
-Coding sessions enable read, bash, edit, and write by default. These local tools use the [Agent tool contract](../../../agent/src/docs/tools.md); Agent owns validation, sequential execution, and results returned to the model.
+Coding sessions enable read, search, bash, edit, and write by default. These local tools use the [Agent tool contract](../../../agent/src/docs/tools.md); Agent owns validation, sequential execution, and results returned to the model.
 
 ## Select tools
 
@@ -9,13 +9,14 @@ pnpm run coding-agent --tools read --print "Summarize package.json."
 pnpm run coding-agent --tools "" --print "Explain an agent loop."
 ```
 
-SDK callers use `createAgentSession({ tools: ["read"] })` or `tools: []`. Duplicate names are removed; unknown names reject. The SDK session factory accepts built-in names, not arbitrary tool objects. For lower-level Agent consumers, `createReadTool(cwd)`, `createBashTool(cwd)`, `createEditTool(cwd)`, and `createWriteTool(cwd)` are public exports.
+SDK callers use `createAgentSession({ tools: ["read"] })` or `tools: []`. Duplicate names are removed; unknown names reject. The SDK session factory accepts built-in names, not arbitrary tool objects. For lower-level Agent consumers, `createReadTool(cwd)`, `createSearchTool(cwd)`, `createBashTool(cwd)`, `createEditTool(cwd)`, and `createWriteTool(cwd)` are public exports.
 
 ## Tool arguments
 
 | Tool | Parameters | Result |
 | --- | --- | --- |
 | `read` | Required `path`. Optional `entry` for an exact ZIP member or DOCX image name, and positive integer `offset` and `limit` for text. | UTF-8 text, Word body text and tables, a ZIP listing, or image content. Text offsets are 1-based. |
+| `search` | Required `query`; optional `path`, `glob`, `regex`, and `limit`. | Status and matching lines with workspace-relative paths and 1-based line numbers. |
 | `bash` | Required `command`; optional `timeout` in seconds, at least 0.01; optional `sandbox_permissions`: use_default or require_escalated, with nonempty `justification` required for escalation. | Combined stdout/stderr, or an error containing failure output. |
 | `edit` | Required `path` and non-empty `edits: [{ oldText, newText }]`; optional `justification` (1–240 characters) for the approval explanation. | Applies unique, non-overlapping exact replacements. |
 | `write` | Required `path` and `content`; optional `justification` (1–240 characters) for the approval explanation. | Creates or replaces a file, creating parent directories. |
@@ -23,6 +24,12 @@ SDK callers use `createAgentSession({ tools: ["read"] })` or `tools: []`. Duplic
 When a write or edit needs approval, the model is instructed to supply a brief justification in the user's language. It is shown as plain text, with a policy-generated reason when omitted. It cannot change the permission preset or authorize execution; no extra model call is made to summarize it. Bash escalation already requires a justification and uses it as the approval explanation.
 
 Every edit matches against the original file. An absent or repeated `oldText`, overlapping matches, or an empty `oldText` fails. Mutations to the same canonical path are serialized within this process, including dangling symlink aliases. A waiting approval holds that path until it settles. Operations queued behind it can cancel immediately without executing later; active mutations still finish cleanup before releasing their slot.
+
+## Search workspace text
+
+Call `search({ query: "startSession", path: "packages", glob: "*.ts" })` to find literal text in TypeScript files. Omit `path` to search from the workspace root; set `regex: true` for a ripgrep regular expression. Directory traversal skips hidden, ignored and binary files, does not follow nested symlinks, and skips files over 4 MiB. Workspace-relative explicit paths must resolve inside the workspace. Search is a read-only tool available in Plan mode. It invokes the bundled platform executable with fixed search arguments and does not invoke a shell.
+
+The result is JSON with `status` and a `matches` array of `{ path, line, text }`. `complete` with an empty array means no matches. `limit_reached` means a result count or output size limit was reached; `timed_out` returns the matches read before the five-second execution deadline. Search defaults to 100 matching lines and accepts a smaller `limit`. Previews show up to 400 characters plus a truncation note. Narrow the path or glob to inspect more matches. A missing platform binary or an invalid expression becomes a tool error. Desktop includes the binary in the installer; npm installs the platform binary through optional dependencies.
 
 ## Read attachments and archives
 
@@ -48,4 +55,4 @@ Bash applies an operating-system sandbox on macOS/Linux by default. An explicit 
 
 ## Source
 
-[Tool registry](../core/tools/index.ts), [read.ts](../core/tools/read.ts), [bash.ts](../core/tools/bash.ts), [edit.ts](../core/tools/edit.ts), [write.ts](../core/tools/write.ts), and [truncate.ts](../core/tools/truncate.ts). Each built-in tool has a colocated test.
+[Tool registry](../core/tools/index.ts), [read.ts](../core/tools/read.ts), [search.ts](../core/tools/search.ts), [bash.ts](../core/tools/bash.ts), [edit.ts](../core/tools/edit.ts), [write.ts](../core/tools/write.ts), and [truncate.ts](../core/tools/truncate.ts). Each built-in tool has a colocated test.

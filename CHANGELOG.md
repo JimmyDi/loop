@@ -8,6 +8,10 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 - Coding-agent and Desktop: search workspace text with bundled ripgrep, ignore build and dependency paths covered by repository rules, and return bounded results without a system ripgrep install.
 
+### Changed
+
+- Coding-agent: reduce startup latency for repeated read-only Bash calls on macOS by reusing a recent successful sandbox probe for the same profile.
+
 ### Fixed
 
 - Coding-agent: require one-time approval before calling the same MCP tool again after an unknown external outcome, even in Full access.

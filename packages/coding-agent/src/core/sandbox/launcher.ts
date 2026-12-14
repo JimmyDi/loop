@@ -17,38 +17,18 @@ export class SandboxUnavailableError extends Error {
 
 export type SandboxLaunch = { argv: string[]; backend: "seatbelt" | "bubblewrap" | "none" };
 
-/** Probe the exact profile before launching user code; no fallback to an ordinary shell. */
-export const sandboxLaunch = async (
-  argv: string[],
-  policy: ExecutionPolicy,
+const READ_ONLY_PROBE_TTL_MS = 60_000;
+
+const probeSandbox = async (
+  prefix: string[],
+  backend: "seatbelt" | "bubblewrap",
+  cwd: string,
   signal: AbortSignal,
-): Promise<SandboxLaunch> => {
-  signal.throwIfAborted();
-  if (policy.preset === "danger-full-access") return { argv, backend: "none" };
-  let prefix: string[];
-  let backend: SandboxLaunch["backend"];
-  if (process.platform === "darwin") {
-    backend = "seatbelt";
-    prefix = ["/usr/bin/sandbox-exec", "-p", seatbeltProfile(policy)];
-  } else if (process.platform === "linux") {
-    backend = "bubblewrap";
-    const runner = await which("bwrap", { path: "/usr/bin:/bin", nothrow: true });
-    if (!runner) throw new SandboxUnavailableError("Install Bubblewrap to run confined commands");
-    const protectedMounts = await Promise.all(
-      policy.protectedRoots
-        .filter((root) =>
-          policy.writableRoots.some((write) => isWithin(root, write) || isWithin(write, root)),
-        )
-        .map(existingAncestor),
-    );
-    prefix = [runner, ...bubblewrapArgs(policy, protectedMounts), "--"];
-  } else {
-    throw new SandboxUnavailableError("Confined commands require macOS or Linux");
-  }
+): Promise<void> => {
   signal.throwIfAborted();
   try {
     const probe = spawn(prefix[0]!, [...prefix.slice(1), "/bin/sh", "-c", "exit 0"], {
-      cwd: policy.workspaceRoot,
+      cwd,
       stdio: ["ignore", "ignore", "pipe"],
       env: { PATH: "/usr/bin:/bin" },
     });
@@ -73,5 +53,49 @@ export const sandboxLaunch = async (
     if (error instanceof SandboxUnavailableError) throw error;
     throw new SandboxUnavailableError(backend + " could not start");
   }
-  return { argv: [...prefix, ...argv], backend };
+};
+
+/** Each Bash tool can reuse a recent successful probe for the same read-only Seatbelt profile. */
+export const createSandboxLauncher = () => {
+  let verified: { key: string; expiresAt: number } | undefined;
+  return async (
+    argv: string[],
+    policy: ExecutionPolicy,
+    signal: AbortSignal,
+  ): Promise<SandboxLaunch> => {
+    signal.throwIfAborted();
+    if (policy.preset === "danger-full-access") return { argv, backend: "none" };
+    let prefix: string[];
+    let backend: "seatbelt" | "bubblewrap";
+    if (process.platform === "darwin") {
+      backend = "seatbelt";
+      prefix = ["/usr/bin/sandbox-exec", "-p", seatbeltProfile(policy)];
+    } else if (process.platform === "linux") {
+      backend = "bubblewrap";
+      const runner = await which("bwrap", { path: "/usr/bin:/bin", nothrow: true });
+      if (!runner) throw new SandboxUnavailableError("Install Bubblewrap to run confined commands");
+      const protectedMounts = await Promise.all(
+        policy.protectedRoots
+          .filter((root) =>
+            policy.writableRoots.some((write) => isWithin(root, write) || isWithin(write, root)),
+          )
+          .map(existingAncestor),
+      );
+      prefix = [runner, ...bubblewrapArgs(policy, protectedMounts), "--"];
+    } else {
+      throw new SandboxUnavailableError("Confined commands require macOS or Linux");
+    }
+
+    const cacheKey =
+      backend === "seatbelt" && policy.preset === "read-only"
+        ? JSON.stringify([policy.workspaceRoot, ...prefix])
+        : undefined;
+    if (!cacheKey || verified?.key !== cacheKey || performance.now() >= verified.expiresAt) {
+      await probeSandbox(prefix, backend, policy.workspaceRoot, signal);
+      if (cacheKey)
+        verified = { key: cacheKey, expiresAt: performance.now() + READ_ONLY_PROBE_TTL_MS };
+    }
+    signal.throwIfAborted();
+    return { argv: [...prefix, ...argv], backend };
+  };
 };

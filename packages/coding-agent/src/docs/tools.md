@@ -43,7 +43,7 @@ Text returned to the model is limited to 2,000 lines and about 50 KiB before ann
 
 Bash has no per-call description parameter. The Web UI displays the actual command as **Bash · pnpm exec vitest run**, updating as command arguments stream in. Batch headings are composed separately by the frontend from tool names and require no model output; they remain visible below any model-authored phase update. The static tool description still documents its capability for the model.
 
-Bash runs in the session cwd with no interactive stdin. Restricted execution uses a filtered environment and blocks networking; full access inherits the host environment. A nonzero exit or timeout becomes a tool error, which Agent passes back to the model. Without a timeout, no command duration limit is added. Sandbox preparation has its own bounded probe.
+Bash runs in the session cwd with no interactive stdin. Restricted execution uses a filtered environment and blocks networking; full access inherits the host environment. A nonzero exit or timeout becomes a tool error, which Agent passes back to the model. Without a timeout, no command duration limit is added. Sandbox preparation has its own bounded probe. On macOS, repeated read-only calls can reuse a recent successful probe for the same profile.
 
 ## Cancellation and access
 

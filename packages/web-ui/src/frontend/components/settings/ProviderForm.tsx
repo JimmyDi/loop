@@ -17,6 +17,7 @@ export const ProviderForm = ({
   initial,
   existing,
   catalog,
+  protocols,
   usedIds,
   save,
   onClose,
@@ -24,6 +25,7 @@ export const ProviderForm = ({
   initial: ProviderRecord;
   existing: boolean;
   catalog: ProviderCatalogEntry[];
+  protocols: readonly string[];
   usedIds: string[];
   save(input: ProviderConfig): Promise<void>;
   onClose(): void;
@@ -105,12 +107,15 @@ export const ProviderForm = ({
               <label className="provider-authentication">
                 {t("apiProtocol")}
                 <select
+                  required
                   value={form.values.api}
                   onChange={(event) => form.set("api", event.target.value)}
                 >
-                  <option value="openai-completions">OpenAI Chat Completions</option>
-                  <option value="openai-responses">OpenAI Responses</option>
-                  <option value="anthropic-messages">Anthropic Messages</option>
+                  {protocols.map((api) => (
+                    <option key={api} value={api}>
+                      {api}
+                    </option>
+                  ))}
                 </select>
               </label>
               <label className="provider-authentication">

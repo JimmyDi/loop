@@ -8,9 +8,10 @@ import type { SessionPort } from "./loop";
 import { SessionEvents } from "./session-events";
 import { SessionApprovals } from "./session-approvals";
 import { sessionModel, settledSnapshot } from "./session-model";
-import { promptContent } from "../shared/prompt-images";
-import type { PromptImage } from "../shared/prompt-images";
+import { type PromptImage, promptContent } from "../shared/prompt-images";
 import type { PromptFile } from "../shared/prompt-files";
+import type { PromptForm } from "../shared/prompt-form";
+import type { ArtifactAttachment } from "../shared/artifacts";
 
 export class SessionController {
   readonly createdAt = new Date().toISOString();
@@ -49,7 +50,6 @@ export class SessionController {
       !!this.session.state.pendingApprovals?.length
     );
   }
-
   prompt(
     requestId: string,
     text: string,
@@ -57,8 +57,10 @@ export class SessionController {
     files: PromptFile[] = [],
     skills: string[] = [],
     steering = false,
+    form?: PromptForm,
+    artifacts?: ArtifactAttachment[],
   ): string {
-    const content = structuredClone(promptContent(text, images, files));
+    const content = structuredClone(promptContent(text, images, files, form, artifacts));
     const signature = createHash("sha256")
       .update(JSON.stringify({ content, skills, steering }))
       .digest("hex");
@@ -124,21 +126,28 @@ export class SessionController {
     signal.throwIfAborted();
   }
 
-  async abort(): Promise<void> {
-    await this.session.abort();
+  waitForCompletion(): Promise<void> {
+    return this.active;
+  }
+
+  async abort(reason?: Error | string): Promise<void> {
+    await this.session.abort(reason);
     await this.active;
   }
 
-  async markRead(messageCount: number): Promise<boolean> {
-    const read = await this.session.sessionManager.markRead(messageCount);
-    if (read) {
-      this.snapshot = {
-        ...this.snapshot,
-        state: { ...this.snapshot.state, unread: this.session.sessionManager.unread },
-      };
-      this.events.publish({ type: "session.state", snapshot: this.snapshot });
-    }
-    return read;
+  async updateReadState(receipt: number | "unread"): Promise<boolean> {
+    if (receipt !== "unread" && this.session.state.hasPendingSave)
+      throw new HttpError(409, "pending_save");
+    const manager = this.session.sessionManager;
+    const accepted =
+      receipt === "unread" ? await manager.markUnread() : await manager.markRead(receipt);
+    if (!accepted) return false;
+    this.snapshot = {
+      ...this.snapshot,
+      state: { ...this.snapshot.state, unread: manager.unread },
+    };
+    this.events.publish({ type: "session.state", snapshot: this.snapshot });
+    return true;
   }
 
   async command(
@@ -187,7 +196,6 @@ export class SessionController {
     this.snapshot = settledSnapshot(this.session, this.snapshot);
     this.events.publish({ type: "session.state", snapshot: this.snapshot });
   }
-
   private onEvent(event: SessionEvent): void {
     if (event.type === "queue_changed") {
       const state = this.session.state;

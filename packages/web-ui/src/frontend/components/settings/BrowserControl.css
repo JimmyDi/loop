@@ -1,0 +1,23 @@
+.browser-control-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.browser-control-screen {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: none;
+  background: transparent;
+  line-height: 0;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.browser-control-screen img {
+  width: 100%;
+  pointer-events: none;
+}

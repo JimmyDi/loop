@@ -1,0 +1,4 @@
+[[permission]]
+identifier = "allow-browser-tab"
+description = "Allows the Loop interface to manage embedded browser tabs."
+commands.allow = ["browser_tab"]

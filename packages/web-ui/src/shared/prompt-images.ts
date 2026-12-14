@@ -2,7 +2,14 @@ import type { PromptContent } from "@loop/coding-agent";
 import { fileContent } from "./prompt-files";
 import type { PromptFile } from "./prompt-files";
 
-export type PromptImage = Extract<Exclude<PromptContent, string>[number], { type: "image" }>;
+import { formContent } from "./prompt-form";
+import type { PromptForm } from "./prompt-form";
+import { artifactContent } from "./artifacts";
+import type { ArtifactAttachment } from "./artifacts";
+
+export type PromptImage = Extract<Exclude<PromptContent, string>[number], { type: "image" }> & {
+  name?: string;
+};
 
 export const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"];
 export const MAX_IMAGES = 4;
@@ -33,11 +40,15 @@ export const promptContent = (
   text: string,
   images: PromptImage[] = [],
   files: PromptFile[] = [],
+  form?: PromptForm,
+  artifacts: ArtifactAttachment[] = [],
 ): PromptContent =>
-  images.length || files.length
+  images.length || files.length || form || artifacts.length
     ? [
         ...(text ? [{ type: "text" as const, text }] : []),
-        ...images,
+        ...(form ? [{ type: "text" as const, text: formContent(form) }] : []),
+        ...images.map(({ name: _name, ...image }) => image),
         ...files.map((file) => ({ type: "text" as const, text: fileContent(file) })),
+        ...artifacts.map((file) => ({ type: "text" as const, text: artifactContent(file) })),
       ]
     : text;

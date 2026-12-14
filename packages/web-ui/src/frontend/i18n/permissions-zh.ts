@@ -4,7 +4,7 @@ export const permissionsZh = {
   defaultDescription: "选择新建 Web 会话的默认访问级别，已有会话保持原权限。",
   defaultFullTitle: "新会话默认使用完全访问？",
   defaultFullWarning:
-    "所有项目中新建的 Web 会话都将允许修改宿主机文件，使用宿主机网络和环境变量执行命令，无需逐次审批。已有会话保持原权限。",
+    "所有项目中新建的 Web 会话都将允许修改宿主机文件，使用宿主机网络和环境变量执行命令，无需逐次审批。在 Loop 桌面端，Agent 也可以直接读取和操作当前浏览器标签页。已有会话保持原权限。",
   defaultFullRisk:
     "这可能导致数据丢失或敏感信息泄露。不可信内容可能影响模型行为。后续更改默认值只影响更改之后创建的会话。",
   menuHeading: "选择此会话可执行的操作",
@@ -25,7 +25,7 @@ export const permissionsZh = {
   fullRisk:
     "这可能导致数据丢失或敏感信息泄露。不可信内容可能影响模型行为。会话空闲时可切回受限权限。",
   fullWarning:
-    "允许此会话修改宿主机文件，使用宿主机网络和环境变量执行命令，无需逐次审批。此选择会保存在当前会话中。",
+    "允许此会话修改宿主机文件，使用宿主机网络和环境变量执行命令，无需逐次审批。在 Loop 桌面端，Agent 也可以直接读取和操作当前浏览器标签页。此选择会保存在当前会话中。",
   approvalRequired: "需要审批",
   waiting: "等待审批",
   allowWithPermissions: "允许本次操作使用 {{mode}} 权限",

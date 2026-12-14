@@ -26,9 +26,25 @@ export const buildCapabilityPrompt = (options: CapabilityPromptOptions): string 
     "In user-facing replies and direct tool calls, use the exact literal name field of each tool declaration (tools[].name). Never add, remove or rewrite namespaces or prefixes such as functions.; preserve a prefix only when it is part of the declared name. Provider presentation and earlier replies do not rename tools.",
     "Tool calls execute sequentially; there is no implicit parallel dispatch tool.",
   ];
+  if (declaredNames.has("search")) {
+    usageRules.push(
+      "Prefer search for repository text searches. Pass the narrowest known workspace-relative path and use regex only when necessary.",
+    );
+  } else if (declaredNames.has("bash")) {
+    usageRules.push(
+      "For repository text searches in bash, use rg when available and narrow the search path. If rg is unavailable, limit grep to relevant source directories or exclude dependency and build directories. Set a timeout for recursive searches.",
+    );
+  }
   if (declaredNames.has("codemode")) {
     usageRules.push(
       "Discover and call undeclared MCP tools through codemode. Calls inside codemode execute sequentially, including those submitted with Promise.all.",
+      "If an MCP call may have changed external state and its outcome is unknown, stop further attempts at that operation, including attempts with changed arguments or another tool. First use read-only checks to determine what happened. If still unknown, report the uncertainty. Follow the requested order and target for external writes. If a precondition is missing, do not perform the write on a substitute target without the user’s approval. Before reporting that a write succeeded or cleanup is complete, confirm the relevant state when possible and say what you could not verify.",
+    );
+  }
+  if (declaredNames.has("artifact")) {
+    usageRules.push(
+      'When the user asks you to create files as deliverables, including named text files, call artifact with action "register" after creating and verifying them and before your final reply. Do this even if the user does not mention Artifacts or the tool name. Register related deliverables together. Exclude ordinary repository edits, temporary files, and intermediate assets unless the user asks to keep them in Artifacts. Honor requests to skip registration. Report registration as complete only after the tool succeeds.',
+      'When the user explicitly asks to delete a registered artifact, call artifact with action "delete" for the current chat. Shell deletion of a workspace file does not remove its registered copy. Report the artifact as deleted only after the tool succeeds.',
     );
   }
   if (!declaredNames.has("multi_tool_use.parallel")) {

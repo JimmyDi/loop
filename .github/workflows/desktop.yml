@@ -111,4 +111,5 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
           DESKTOP_COMMIT: ${{ github.sha }}
+        shell: bash
         run: node --import tsx packages/desktop/scripts/publish.ts

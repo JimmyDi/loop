@@ -1,4 +1,5 @@
 import type { SessionPlanning } from "../planning-types";
+import type { SessionArtifact } from "../artifacts/session-artifacts";
 import type { Message } from "@earendil-works/pi-ai";
 import type { ModelEffort } from "../models/model-effort";
 import type { SessionTitle } from "../titles/types";
@@ -25,6 +26,7 @@ export type SessionHeader = {
   title?: SessionTitle;
   permissionPreset: PermissionPreset;
   planning?: SessionPlanning;
+  artifacts?: SessionArtifact[];
   runtimeContexts?: RuntimeContextSnapshot[];
   compactions?: CompactionCheckpoint[];
   systemPromptCheckpoints?: SystemPromptCheckpoint[];

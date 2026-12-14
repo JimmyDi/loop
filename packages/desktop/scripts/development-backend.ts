@@ -5,7 +5,7 @@ import { watch } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-export const startBackend = async (reload: () => void) => {
+export const startBackend = async (reload: () => void, send: (message: object) => void) => {
   let child: ChildProcess;
   let address: string | undefined;
   let sequence = 0;
@@ -16,7 +16,7 @@ export const startBackend = async (reload: () => void) => {
     number,
     { resolve: (value: unknown) => void; reject: (error: Error) => void }
   >();
-  const request = (action: string, stop = false): Promise<unknown> => {
+  const request = (action: string, stop = false, sessionId?: string): Promise<unknown> => {
     if (!address) return Promise.reject(new Error("Development backend is restarting"));
     return new Promise((resolve, reject) => {
       const id = ++sequence;
@@ -34,7 +34,7 @@ export const startBackend = async (reload: () => void) => {
           reject(error);
         },
       });
-      child.send({ id, action, stop }, (error) => {
+      child.send({ id, action, stop, sessionId }, (error) => {
         if (error) {
           pending.get(id)?.reject(error);
           pending.delete(id);
@@ -50,7 +50,17 @@ export const startBackend = async (reload: () => void) => {
           pathToFileURL(resolve(import.meta.dirname, "../node_modules/tsx/dist/loader.mjs")).href,
           "--conditions=loop-source",
         ],
-        stdio: ["ignore", "inherit", "inherit", "ipc"],
+        stdio: [
+          "ignore",
+          "inherit",
+          "inherit",
+          "ipc",
+          ...(process.platform === "win32" ? [] : ["pipe" as const]),
+        ],
+        env: {
+          ...process.env,
+          LOOP_DESKTOP_SUPERVISOR_PIPE: process.platform === "win32" ? "0" : "1",
+        },
       });
       child = current;
       const timeout = setTimeout(() => {
@@ -68,6 +78,10 @@ export const startBackend = async (reload: () => void) => {
           error?: string;
         }) => {
           if (current !== child) return;
+          if (message.event === "browser_use") {
+            send(message);
+            return;
+          }
           if (message.event === "ready") {
             clearTimeout(timeout);
             address = message.url;
@@ -112,6 +126,7 @@ export const startBackend = async (reload: () => void) => {
     "../../coding-agent/src",
     "../../agent/src",
     "../../telemetry/src",
+    "../src",
   ];
   const watchers = roots.map((path) =>
     watch(resolve(import.meta.dirname, path), { recursive: true }, (_, file) => {
@@ -140,6 +155,9 @@ export const startBackend = async (reload: () => void) => {
   return {
     url: () => address,
     request,
+    browserResult: (message: object) => {
+      if (child?.connected) child.send(message, () => {});
+    },
     close: async () => {
       closed = true;
       clearTimeout(timer);

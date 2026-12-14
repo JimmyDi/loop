@@ -1,0 +1,35 @@
+.project-terminal-panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  background: light-dark(#fafafa, #121314);
+}
+
+.project-terminal-host {
+  --terminal-background: light-dark(#fafafa, #121314);
+  --terminal-foreground: light-dark(#18181b, #e9eaee);
+  color: var(--terminal-foreground);
+  background-color: var(--terminal-background);
+  padding: 8px;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.project-terminal-surface, .project-terminal-surface > .xterm {
+  height: 100%;
+}
+
+/* Row fitting can leave a gap below the renderer. Let the host fill it. */
+.project-terminal-surface .xterm .xterm-viewport {
+  background-color: transparent;
+}
+
+.project-terminal-panel > p {
+  margin: 0;
+  padding: 6px 10px;
+  color: var(--ink-muted);
+  font-size: 12px;
+}

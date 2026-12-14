@@ -13,7 +13,13 @@ export const ApprovalDetails = ({
     <details className="approval-details">
       <summary>{t("permissions.details")}</summary>
       <p>
-        {t("permissions.workspace")}: <code>{operation.workspaceRoot}</code>
+        {operation.kind === "browser-use" ? (
+          <code>{operation.origin}</code>
+        ) : (
+          <>
+            {t("permissions.workspace")}: <code>{operation.workspaceRoot}</code>
+          </>
+        )}
       </p>
       {operation.kind === "file-write" && (
         <p>
@@ -33,7 +39,9 @@ export const ApprovalDetails = ({
             ? "permissions.fileScope"
             : operation.kind === "mcp-tool"
               ? "mcp.approvalScope"
-              : "permissions.shellScope",
+              : operation.kind === "browser-use"
+                ? "browser.approvalScope"
+                : "permissions.shellScope",
         )}
       </p>
       <pre tabIndex={0}>

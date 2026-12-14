@@ -3,7 +3,7 @@ import { once } from "node:events";
 import { Readable } from "node:stream";
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { expect, test } from "vitest";
 
@@ -39,6 +39,8 @@ test("session discovery skips unsupported formats without rewriting them or hidi
   const root = await mkdtemp(join(import.meta.dirname, ".session-discovery-test-"));
   try {
     const current = await SessionManager.create(root, root);
+    // The writer can create the directory before committing the first metadata file.
+    await mkdir(join(root, crypto.randomUUID()));
     const unsupported = join(root, "unsupported.jsonl");
     for (const header of [
       { ...current.getHeader(), version: 1 },
@@ -464,7 +466,7 @@ test("unread belongs to the header and stale receipts cannot clear newer complet
   }
 });
 
-test("read writes serialize with commits and failed saves retain unread for retry", async () => {
+test("read and unread writes serialize with commits and preserve state when saving fails", async () => {
   const root = await mkdtemp(join(import.meta.dirname, ".unread-race-"));
   const storage = join(root, "history");
   const user = { role: "user" as const, content: "Example", timestamp: 0 };
@@ -500,6 +502,12 @@ test("read writes serialize with commits and failed saves retain unread for retr
     await Promise.all([readingLatest, manager.commit(manager.messages)]);
     expect(manager.unread).toBe(false);
     expect((await SessionManager.open(manager.sessionFile!)).unread).toBe(false);
+    const marking = manager.markUnread();
+    await Promise.resolve();
+    await Promise.all([marking, manager.commit([...manager.messages, user])]);
+    expect(manager.unread).toBe(true);
+    expect((await SessionManager.open(manager.sessionFile!)).unread).toBe(true);
+    expect(await manager.markRead(5)).toBe(true);
     await rm(storage, { recursive: true });
     await writeFile(storage, "Block writes");
     await expect(manager.commit([user, reply, user, reply, user, reply])).rejects.toThrow();
@@ -648,7 +656,17 @@ test("prompt timings retain the original snapshot through save retry and validat
   try {
     const manager = SessionManager.draft(root, storage);
     const messages = [{ role: "user" as const, content: "Request", timestamp: 1000 }];
-    const timings = [{ userMessageIndex: 0, startedAt: 1000, finishedAt: 30000 }];
+    const timings = [
+      {
+        id: "prompt",
+        userMessageIndex: 0,
+        messageStartIndex: 1,
+        messageEndIndex: 1,
+        startedAt: 1000,
+        finishedAt: 30000,
+        modelRetries: [{ messageIndex: 1, attempt: 5, maxRetries: 5 }],
+      },
+    ];
     await writeFile(storage, "Block storage");
     await expect(manager.commit(messages, [], timings)).rejects.toThrow();
     timings[0]!.finishedAt = 90000;
@@ -659,6 +677,21 @@ test("prompt timings retain the original snapshot through save retry and validat
     await manager.flush();
     const restored = await SessionManager.open(manager.sessionFile!);
     expect(restored.getPromptTimings()).toEqual(manager.getPromptTimings());
+    expect(restored.getPromptTimings()[0]?.modelRetries).toEqual([
+      { messageIndex: 1, attempt: 5, maxRetries: 5 },
+    ]);
+    await expect(
+      restored.commit(
+        messages,
+        [],
+        [
+          {
+            ...timings[0]!,
+            modelRetries: [{ messageIndex: 2, attempt: 5, maxRetries: 5 }],
+          },
+        ],
+      ),
+    ).rejects.toThrow("Invalid model retry history");
     await restored.commit(messages);
     expect((await SessionManager.open(manager.sessionFile!)).getPromptTimings()).toEqual(
       manager.getPromptTimings(),

@@ -1,6 +1,6 @@
 import { isAbsolute } from "node:path";
 
-import { McpConfigError } from "./types";
+import { MAX_MCP_TOOL_TIMEOUT_SECONDS, McpConfigError } from "./types";
 import type { McpServerConfig, McpValue } from "./types";
 
 const invalid = (): never => {
@@ -47,7 +47,21 @@ export const validateMcpConfig = (input: unknown): McpServerConfig => {
   if (!/^[a-zA-Z0-9_-]{1,80}$/.test(id)) return invalid();
   const name = string(value.name, true).trim();
   if (name.length > 100 || typeof value.enabled !== "boolean") return invalid();
-  const common = { id, name, enabled: value.enabled };
+  const { toolTimeoutSeconds } = value;
+  if (
+    toolTimeoutSeconds !== undefined &&
+    (typeof toolTimeoutSeconds !== "number" ||
+      !Number.isInteger(toolTimeoutSeconds) ||
+      toolTimeoutSeconds < 1 ||
+      toolTimeoutSeconds > MAX_MCP_TOOL_TIMEOUT_SECONDS)
+  )
+    return invalid();
+  const common = {
+    id,
+    name,
+    enabled: value.enabled,
+    ...(toolTimeoutSeconds !== undefined ? { toolTimeoutSeconds } : {}),
+  };
   if (value.transport === "stdio") {
     const cwd = string(value.cwd);
     if (cwd && !isAbsolute(cwd)) return invalid();

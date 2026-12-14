@@ -56,7 +56,9 @@ export const SESSION_TRACE_SCHEMA = defineTraceSchema({
       "Execution started",
     ),
     "run.completed": defineTraceEvent<Outcome & { hasPendingSave?: boolean }>("Execution settled"),
-    "run.cancel.requested": defineTraceEvent<undefined>("Execution cancellation requested"),
+    "run.cancel.requested": defineTraceEvent<{ reason?: string } | undefined>(
+      "Execution cancellation requested",
+    ),
     "agent.settled": defineTraceEvent<Business<"agent_settled">>("Agent state settled"),
     "input.prepare.started": defineTraceEvent<{ skills: string[]; resume: boolean }>(
       "Input preparation started",

@@ -2,7 +2,7 @@
 
 .mcp-server-status[data-status="error"] { color: var(--error-ink); }
 .mcp-server-row .mcp-server-meta { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mcp-server-meta > span + span { margin-left: 4px; }
+.mcp-server-meta > * + * { margin-left: 4px; }
 .mcp-server-row:has(.mcp-server-error) { flex-wrap: wrap; }
 .mcp-server-row:has(.mcp-server-error) .mcp-server-identity { flex-basis: 100%; }
 .mcp-server-row:has(.mcp-server-error) .mcp-server-actions { margin-left: auto; }

@@ -4,7 +4,14 @@ import { Marked } from "marked";
 import { localImagePath } from "../../shared/message-images";
 import { localFilePath } from "../../shared/message-files";
 
-const parser = new Marked({ gfm: true, breaks: true });
+import { markdownCjk } from "./markdown-cjk";
+import { markdownMermaid } from "./markdown-mermaid";
+
+const parser = new Marked(
+  { gfm: true, breaks: true },
+  { extensions: [markdownCjk] },
+  markdownMermaid,
+);
 
 export type MarkdownEnhancements = {
   math?: Marked;

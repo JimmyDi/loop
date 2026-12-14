@@ -2,6 +2,8 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { Project } from "../../../shared/protocol";
+import type { PendingScheduleSession } from "../../hooks/useManualScheduleSessions";
+import type { ProjectDrag } from "../../hooks/useProjectDrag";
 import { useProjectSessions } from "../../hooks/useProjectSessions";
 import { isRemoteClient } from "../../lib/remote-session";
 import { useWorkspace } from "../../state/workspace-store";
@@ -11,7 +13,15 @@ import { ProjectActions } from "./ProjectActions";
 import { SessionList } from "./SessionList";
 import "./ProjectItem.css";
 
-export const ProjectItem = ({ project }: { project: Project }) => {
+export const ProjectItem = ({
+  project,
+  pending,
+  drag,
+}: {
+  project: Project;
+  pending?: PendingScheduleSession[];
+  drag?: ProjectDrag;
+}) => {
   const { t } = useTranslation();
   const [contextPoint, setContextPoint] = useState<{ x: number; y: number }>();
   const expanded = useWorkspace((state) => state.expanded[project.id] ?? true);
@@ -33,9 +43,12 @@ export const ProjectItem = ({ project }: { project: Project }) => {
   };
 
   return (
-    <section className="project-item" data-project-id={project.id}>
+    <section className="project-item" data-project-id={project.id} data-drop-side={drag?.side}>
       <div
         className="project-heading"
+        data-project-draggable={!!drag}
+        data-dragged={drag?.dragged}
+        {...drag?.heading}
         onContextMenu={(event) => {
           event.preventDefault();
           setContextPoint({ x: event.clientX, y: event.clientY });
@@ -46,6 +59,7 @@ export const ProjectItem = ({ project }: { project: Project }) => {
           className="project-toggle"
           aria-expanded={expanded}
           title={project.cwd}
+          {...drag?.toggle}
           onClick={() => setExpanded(!expanded)}
         >
           <svg
@@ -90,7 +104,7 @@ export const ProjectItem = ({ project }: { project: Project }) => {
         {project.accessible === false ? (
           <p>{t("unavailable")}</p>
         ) : (
-          <SessionList sessions={sessions.data ?? []} />
+          <SessionList sessions={sessions.data ?? []} pending={pending} />
         )}
         <ErrorNotice error={sessions.error} />
       </div>

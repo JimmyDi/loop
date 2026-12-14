@@ -209,9 +209,9 @@ test("cancellation interrupts acquisition of a stream object", async () => {
   const rejected = running.catch((error: Error) => error.message);
 
   await ready;
-  agent.abort();
+  agent.abort("Schedule timed out after 60 minutes");
 
-  expect(await rejected).toBe("Run cancelled");
+  expect(await rejected).toBe("Schedule timed out after 60 minutes");
   expect(agent.isRunning).toBe(false);
 });
 

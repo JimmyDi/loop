@@ -1,6 +1,6 @@
 .voice-settings {
   --voice-field-label-width: 88px;
-  --voice-control-width: 240px;
+  --settings-select-width: 240px;
   display: grid;
   align-content: start;
   gap: 20px;

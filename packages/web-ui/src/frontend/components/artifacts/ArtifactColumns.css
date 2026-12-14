@@ -1,0 +1,8 @@
+.artifact-column { position: relative; display: flex; align-items: center; min-width: 0; min-height: 32px; padding-inline-end: 8px; }
+.artifact-column > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.artifact-column-resizer { position: absolute; inset-block: 4px; inset-inline-end: -4px; width: 10px; cursor: col-resize; touch-action: none; user-select: none; }
+.artifact-column-resizer::after { content: ""; position: absolute; inset-block: 0; inset-inline-start: 4px; width: 2px; border-radius: 2px; background: var(--line); }
+.artifact-column-resizer:is(:hover, :focus-visible, :active)::after { background: var(--accent); }
+@container artifact-library (max-width: 640px) {
+  .artifact-columns :is(.artifact-column-date, .artifact-column-size, .artifact-column-resizer) { display: none; }
+}

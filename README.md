@@ -27,8 +27,8 @@ Continue desktop tasks from your phone through authenticated remote access, or u
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/product-dark.webp">
-    <img src="docs/assets/readme/product-light.webp" width="720" alt="Loop Web UI showing a fictional coding session, project conversations, tool results and the message composer.">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/product-desktop-dark.webp">
+    <img src="docs/assets/readme/product-desktop-light.webp" width="756" alt="Loop Desktop showing a five-stop New York walking route, a Skill in the message composer, and the Times Square website in Sandbox Desktop.">
   </picture>
 </p>
 

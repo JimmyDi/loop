@@ -5,6 +5,7 @@ import { connectMcp } from "./connection";
 import type { McpConnection, McpConnector } from "./connection";
 import { discoverMcp, MCP_SETUP_TIMEOUT_MS } from "./discovery";
 import { mcpFailureCode } from "./connection-errors";
+import { describeMcpTool } from "./tool-details";
 import { createMcpTools } from "./mcp-tools";
 import { McpConfigError } from "./types";
 import type { McpFailureCode, McpServerConfig, McpServerView, McpStatus } from "./types";
@@ -58,12 +59,17 @@ export class McpManager {
   async list(): Promise<McpServerView[]> {
     await this.tail;
     if (this.failure) throw new McpConfigError(this.failure);
-    return [...this.entries.values()].map(({ config, status, connection, error }) => ({
-      ...redactMcpConfig(config),
-      status,
-      toolCount: status === "ready" ? (connection?.tools.length ?? 0) : 0,
-      ...(error ? { error } : {}),
-    }));
+    return [...this.entries.values()].map(({ config, status, connection, error }) => {
+      const tools = status === "ready" ? (connection?.tools ?? []) : [];
+      return {
+        ...redactMcpConfig(config),
+        status,
+        toolCount: tools.length,
+        toolNames: tools.map((tool) => tool.name),
+        toolDetails: tools.map(describeMcpTool),
+        ...(error ? { error } : {}),
+      };
+    });
   }
 
   save(input: unknown, create = false): Promise<void> {

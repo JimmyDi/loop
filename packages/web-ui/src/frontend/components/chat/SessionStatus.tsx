@@ -29,9 +29,11 @@ export const SessionStatus = ({
     return () => clearTimeout(timer);
   }, [connected, snapshot.sessionId]);
   const showConnection = !connected && (!online || delayedSession === snapshot.sessionId);
+  const { canResume, error: runError, outcome } = snapshot.state;
+  const commandError = snapshot.commandError;
   const error = [
-    snapshot.state.canResume ? undefined : snapshot.commandError,
-    snapshot.state.canResume ? undefined : snapshot.state.error,
+    canResume || (outcome === "error" && commandError === runError) ? undefined : commandError,
+    canResume || outcome === "error" ? undefined : runError,
     action.error,
   ].find((candidate) => candidate && !isNothingToCompact(candidate));
 

@@ -900,60 +900,77 @@ test("composer owns model controls, blocks send while switching and preserves dr
   }
 });
 
-test("standalone chat accepts submission without selecting a project", async () => {
-  const { Window } = await import("happy-dom");
-  const { useWorkspace } = await import("../../state/workspace-store");
-  const { useRequests } = await import("../../state/request-store");
-  const window = new Window();
-  const previous = {
-    window: globalThis.window,
-    document: globalThis.document,
-    fetch: globalThis.fetch,
-  };
-  const workspace = useWorkspace.getState();
-  const requests = useRequests.getState();
-  Object.assign(globalThis, { window, document: window.document });
-  const { render, fireEvent, act, cleanup } = await import("@testing-library/react/pure");
-  const client = new QueryClient({
-    defaultOptions: { queries: { staleTime: Infinity, retry: false } },
-  });
-  client.setQueryData(["projects"], [{ id: "project", name: "Example", cwd: "/example" }]);
-  client.setQueryData(["models"], [snapshot.model]);
-  const writes: string[] = [];
-  globalThis.fetch = (async (url) => {
-    writes.push(String(url));
-    return Response.json({ runId: "run" });
-  }) as typeof fetch;
-  try {
-    useWorkspace.setState({
-      drafts: { test: "Keep draft" },
-      images: {},
-      files: {},
-    });
-    useRequests.setState({ pending: {}, delivery: {} });
-    const current = {
-      ...snapshot,
-      workspaceId: null,
-      operation: "idle" as const,
-      state: { ...snapshot.state, isRunning: false },
+test.each([false, true])(
+  "standalone chat sends without a project (image artifact: %s)",
+  async (imageArtifact) => {
+    const { Window } = await import("happy-dom");
+    const { useWorkspace } = await import("../../state/workspace-store");
+    const { useRequests } = await import("../../state/request-store");
+    const window = new Window();
+    const previous = {
+      window: globalThis.window,
+      document: globalThis.document,
+      fetch: globalThis.fetch,
     };
-    const ui = render(
-      <QueryClientProvider client={client}>
-        <ChatComposer snapshot={current} connected />
-      </QueryClientProvider>,
-    );
-    expect((ui.getByRole("button", { name: "Send message" }) as HTMLButtonElement).disabled).toBe(
-      false,
-    );
-    expect(ui.getByRole("button", { name: "No project" })).toBeTruthy();
-    await act(async () => fireEvent.click(ui.getByRole("button", { name: "Send message" })));
-    expect(writes).toEqual(["/api/sessions/test/prompt"]);
-  } finally {
-    cleanup();
-    client.clear();
-    useWorkspace.setState(workspace, true);
-    useRequests.setState(requests, true);
-    Object.assign(globalThis, previous);
-    await window.happyDOM.close();
-  }
-});
+    const workspace = useWorkspace.getState();
+    const requests = useRequests.getState();
+    Object.assign(globalThis, { window, document: window.document });
+    const { render, fireEvent, act, cleanup } = await import("@testing-library/react/pure");
+    const client = new QueryClient({
+      defaultOptions: { queries: { staleTime: Infinity, retry: false } },
+    });
+    client.setQueryData(["projects"], [{ id: "project", name: "Example", cwd: "/example" }]);
+    const model = { ...snapshot.model, input: ["text"] } satisfies SessionSnapshot["model"];
+    client.setQueryData(["models"], [model]);
+    const writes: string[] = [];
+    globalThis.fetch = (async (url) => {
+      writes.push(String(url));
+      return Response.json({ runId: "run" });
+    }) as typeof fetch;
+    try {
+      const artifact = { sessionId: "source", artifactId: "image", name: "cover.png" };
+      useWorkspace.setState({
+        drafts: { test: "Keep draft" },
+        images: {},
+        files: {},
+        artifactAttachments: imageArtifact ? { test: [artifact] } : {},
+      });
+      useRequests.setState({ pending: {}, delivery: {} });
+      const current = {
+        ...snapshot,
+        model,
+        workspaceId: null,
+        operation: "idle" as const,
+        state: { ...snapshot.state, isRunning: false },
+      };
+      const ui = render(
+        <QueryClientProvider client={client}>
+          <ChatComposer snapshot={current} connected />
+        </QueryClientProvider>,
+      );
+      expect((ui.getByRole("button", { name: "Send message" }) as HTMLButtonElement).disabled).toBe(
+        false,
+      );
+      expect(ui.getByRole("button", { name: "No project" })).toBeTruthy();
+      if (imageArtifact) {
+        expect(
+          ui
+            .getByText(
+              "This model cannot view images. Image artifacts will be sent as file references.",
+            )
+            .closest('[role="status"]'),
+        ).toBeTruthy();
+        expect(ui.getByRole("link", { name: artifact.name })).toBeTruthy();
+      }
+      await act(async () => fireEvent.click(ui.getByRole("button", { name: "Send message" })));
+      expect(writes).toEqual(["/api/sessions/test/prompt"]);
+    } finally {
+      cleanup();
+      client.clear();
+      useWorkspace.setState(workspace, true);
+      useRequests.setState(requests, true);
+      Object.assign(globalThis, previous);
+      await window.happyDOM.close();
+    }
+  },
+);

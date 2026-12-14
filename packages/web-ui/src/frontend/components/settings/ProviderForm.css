@@ -61,6 +61,7 @@
 .provider-form-custom .provider-connection-fields input,
 .provider-form-custom .provider-connection-fields select {
   padding: 7px 8px;
+  padding-inline-end: var(--password-input-padding-end, 8px);
   min-width: 0;
   width: 100%;
 }

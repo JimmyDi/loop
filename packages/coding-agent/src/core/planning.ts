@@ -7,6 +7,7 @@ import { isSessionMode } from "./planning-types";
 import { PermissionPolicy } from "./permissions/policy";
 import { createReadTool } from "./tools/read";
 import { createBashTool } from "./tools/bash";
+import { createSearchTool } from "./tools/search";
 
 export class SessionPlanner {
   constructor(
@@ -90,12 +91,20 @@ export class SessionPlanner {
   tools(): AgentTool[] {
     const cwd = this.manager.getCwd();
     const bash = createBashTool(cwd, new PermissionPolicy(cwd, { permissionPreset: "read-only" }));
+    const search = createSearchTool(cwd);
     return [
       {
         ...createReadTool(cwd),
         execute: (args, signal) => {
           if (this.state.mode !== "plan") throw new Error("Plan mode is inactive");
           return createReadTool(cwd).execute(args, signal);
+        },
+      },
+      {
+        ...search,
+        execute: (args, signal) => {
+          if (this.state.mode !== "plan") throw new Error("Plan mode is inactive");
+          return search.execute(args, signal);
         },
       },
       {

@@ -1,0 +1,170 @@
+.mcp-tool-count {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.mcp-tool-count:hover,
+.mcp-tool-count:focus-visible {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.mcp-tool-count:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.mcp-tool-panel {
+  position: fixed;
+  z-index: 50;
+  box-sizing: border-box;
+  width: min(380px, calc(100vw - 24px));
+  max-height: min(360px, var(--mcp-tool-list-space, calc(100dvh - 24px)));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-raised);
+  color: var(--ink);
+  box-shadow: 0 6px 24px var(--shadow);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.mcp-tool-panel-heading {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface-raised);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.mcp-tool-list {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 5px;
+  list-style: none;
+}
+
+.mcp-tool-list > li {
+  border-radius: 7px;
+}
+
+.mcp-tool-list > li[data-expanded="true"],
+.mcp-tool-list > li > button:hover {
+  background: var(--surface-subtle);
+}
+
+.mcp-tool-list > li > button,
+.mcp-tool-label {
+  box-sizing: border-box;
+  min-height: 28px;
+  padding: 5px 8px;
+}
+
+.mcp-tool-list > li > button {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  text-align: start;
+  font: inherit;
+  cursor: pointer;
+  scroll-margin-top: 36px;
+}
+
+.mcp-tool-list > li > button:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+}
+
+.mcp-tool-list button code,
+.mcp-tool-label {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.mcp-tool-label {
+  display: block;
+}
+
+.mcp-tool-chevron {
+  flex: 0 0 5px;
+  height: 5px;
+  margin-right: 2px;
+  border: solid var(--ink-muted);
+  border-width: 0 1px 1px 0;
+  transform: rotate(-45deg);
+}
+
+.mcp-tool-list button[aria-expanded="true"] .mcp-tool-chevron {
+  transform: rotate(45deg);
+}
+
+.mcp-tool-description,
+.mcp-tool-details dd {
+  margin: 0;
+  color: var(--ink-muted);
+  white-space: pre-line;
+}
+
+.mcp-tool-description {
+  padding: 0 8px 7px;
+}
+
+.mcp-tool-details {
+  margin: 0 8px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface-raised);
+}
+
+.mcp-tool-details > div {
+  padding: 6px 8px;
+}
+
+.mcp-tool-details > div + div {
+  border-top: 1px solid var(--line);
+}
+
+.mcp-tool-details dt {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+}
+
+.mcp-tool-details dd {
+  margin-top: 3px;
+}
+
+.mcp-parameter-type,
+.mcp-parameter-status {
+  color: var(--ink-muted);
+  font-size: 11px;
+}
+
+.mcp-parameter-status {
+  margin-inline-start: auto;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--surface-subtle);
+}
+
+.mcp-parameter-status[data-required="true"] {
+  color: var(--ink);
+  font-weight: 600;
+}

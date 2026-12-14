@@ -7,6 +7,15 @@ supports browser Back/Forward. Changelog retains release history. They consume
 release snapshots through build tooling without importing application packages or calling
 model/application APIs. See [release content lifecycle](../docs/releases.md).
 
+Docs uses the English search and social descriptions in [summaries.json](content/docs/summaries.json).
+Key new or revised descriptions by release version and page slug after reviewing the release
+snapshot. The build prefers a description for the current version and can reuse the most recent
+one from an earlier published snapshot with the same slug, title, and Markdown. The production
+build lists pages that still need review. Their description metadata stays empty until a matching
+description is available.
+Pages declare English as the document language, while localized interface text follows the selected
+site language. The canonical URL for the Docs landing page is the Getting Started URL.
+
 Full-text documentation search uses a separate JavaScript chunk. Only documentation pages
 schedule it in the background after the window load event and an idle callback (a one-second
 delay on browsers without idle callbacks). Focusing or typing in search loads it immediately.
@@ -79,7 +88,7 @@ GitHub supplies deployment credentials. Build jobs have read-only repository acc
 [App](src/App.tsx) composes the header, hero, capabilities, interface examples and footer. Edit English copy in [en.ts](src/i18n/en.ts) and Chinese copy in [zh.ts](src/i18n/zh.ts). [translations.ts](src/translations.ts) assembles the dictionaries and exports their shared types; both languages must contain the same translation keys. Edit components in [src/components](src/components/), and shared colors in [theme.css](src/theme.css). Keep component styles and tests alongside the component.
 
 - The header contains the theme-aware Loop mark, wordmark, plain-text Docs / Changelog / Blog links, GitHub repository link and language switch. At widths up to 700px, the brand, GitHub link and language switch share the first row, with navigation wrapping on a separate row so all controls remain visible. On scroll it smoothly compacts and floats below the top edge with rounded corners and a translucent surface. All pages share the same animation and stable blog-aligned width. Reduced motion disables transitions.
-- The hero offers desktop downloads to the right of the startup command on screens wider than 700px. Mobile layouts hide the entire download control, menu and feedback without reserving space. Each download queries the public GitHub Releases API with cache bypass and a 15-second timeout per request, follows pagination, and selects the highest published desktop version with an uploaded installer for the requested platform. Drafts and prereleases are excluded. macOS users choose Apple Silicon or Intel, and Windows users can download x64 directly. The menu displays minimum operating-system requirements and offers the releases page after a lookup failure. New desktop releases become downloadable without rebuilding the website.
+- The hero offers desktop downloads on screens wider than 700px. The menu shows the newest available version above the Apple Silicon, Intel Mac and Windows choices. Each platform lists its requirements and links to the matching GitHub installer when available, or to the GitHub releases page otherwise. The browser follows each link without querying a release API.
 - The hero contains the startup command and a narrower, centered product screenshot. Its animated cloud background and mouse character trail respect reduced motion; the trail excludes text, controls and the product preview.
 - Three capability rows promote model/provider choice, control over longer tasks, and MCP/Skills integrations. Desktop rows alternate image placement with bottom-aligned copy; mobile layouts stack copy above the preview. The feature section uses system fonts, while the rest of the page uses local Montserrat with system Chinese fallbacks.
 - The interface section places centered copy above an 880-pixel command workbench. Its entry-choice sentence starts on a separate line. Web, CLI and SDK tabs share a fixed-height panel with internal code scrolling. Web shows the startup command, CLI shows interactive DeepSeek startup, and SDK shows a complete DeepSeek call with cleanup. Terminal panels remain dark; TypeScript uses theme-aware CSS syntax colors without a highlighting dependency. Review examples and documentation links manually when contracts change.
@@ -91,7 +100,7 @@ become website content. The site does not run displayed code examples.
 
 ## Product media
 
-All product media captures the real frontend with fictional engineering data. Capture tools remain separate from website source, dependencies, development and builds. Asset notices document the scenes, provenance and update requirements.
+Product media captures the real Loop interface with fictional demo data. Capture tools remain separate from website source, dependencies, development and builds. Asset notices document the scenes, provenance and update requirements.
 
 | Media                                                | Frames per language/theme | Dimensions | Notice                                              |
 | ---------------------------------------------------- | ------------------------- | ---------- | --------------------------------------------------- |
@@ -177,7 +186,10 @@ changes then update the article without another request. Back/Forward restores r
 scroll positions; failed requests fall back to ordinary page navigation.
 
 Set `WEBSITE_ORIGIN` to the public HTTPS origin at build time to emit canonical URLs,
-Open Graph URLs and `sitemap.xml`, including the configured deployment base. Without it,
+Open Graph URLs and `sitemap.xml`, including the configured deployment base. The homepage also
+includes WebSite, Organization, SoftwareApplication, and SoftwareSourceCode JSON-LD. Its software
+version comes from the newest npm-confirmed release snapshot. Open Graph identifies the site as
+Loop and uses the language of each page. Without a public origin,
 preview builds omit public URLs and the sitemap. Public SEO builds reject relative bases;
 use an explicit root-relative base for a public deployment. All articles include title,
 description, article dates and BlogPosting structured data. Chinese blog routes use blog/ and English routes use en/blog/, including article pages. Each URL renders its own language, self-canonical and reciprocal zh-CN/en/x-default hreflang links. Explicit blog URLs take precedence over browser language; the shared language switch updates the blog URL. RSS is not implemented. The output includes `404.html`; configure the static host to serve it with a

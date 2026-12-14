@@ -1,5 +1,6 @@
 import { EventEmitter } from "node:events";
 import { Readable } from "node:stream";
+import { spawn } from "node:child_process";
 import { getRequestListener } from "@hono/node-server";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -12,7 +13,7 @@ import { vi, expect, test } from "vitest";
 
 import { PermissionPolicy } from "../permissions/policy";
 import { createBashTool } from "../tools/bash";
-import { sandboxLaunch } from "./launcher";
+import { createSandboxLauncher } from "./launcher";
 
 test("a failed runner probe never dispatches the requested command", async () => {
   if (process.platform !== "darwin" && process.platform !== "linux") return;
@@ -38,6 +39,56 @@ test("a failed runner probe never dispatches the requested command", async () =>
   } finally {
     spawn.mockRestore();
     await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("read-only Seatbelt probes are scoped to a launcher, profile and freshness window", async () => {
+  if (process.platform !== "darwin") return;
+  const policy = await new PermissionPolicy(process.cwd()).resolve();
+  const launch = createSandboxLauncher();
+  const signal = new AbortController().signal;
+  const firstCommand = ["/bin/bash", "-c", ":"];
+  const nextCommand = ["/bin/bash", "-c", "printf done"];
+  const mockSpawn = vi.mocked(spawn).mockClear();
+  const clock = vi.spyOn(performance, "now").mockReturnValue(0);
+  const mockProbe = (code: number) => {
+    mockSpawn.mockImplementationOnce((() => {
+      const child = new EventEmitter();
+      Object.assign(child, { stderr: Readable.from([]), kill: () => {} });
+      queueMicrotask(() => child.emit("close", code));
+      return child;
+    }) as unknown as typeof spawn);
+  };
+  try {
+    mockProbe(1);
+    await expect(launch(firstCommand, policy, signal)).rejects.toThrow("SANDBOX_UNAVAILABLE");
+    mockProbe(0);
+    const first = await launch(firstCommand, policy, signal);
+    const second = await launch(nextCommand, policy, signal);
+    expect(first.backend).toBe("seatbelt");
+    expect(second.argv).toEqual([...first.argv.slice(0, -firstCommand.length), ...nextCommand]);
+    await expect(launch(firstCommand, policy, AbortSignal.abort())).rejects.toThrow();
+    expect(mockSpawn).toHaveBeenCalledTimes(2);
+
+    mockProbe(0);
+    await createSandboxLauncher()(firstCommand, policy, signal);
+    expect(mockSpawn).toHaveBeenCalledTimes(3);
+
+    mockProbe(0);
+    const changed = {
+      ...policy,
+      protectedRoots: [...policy.protectedRoots, join(process.cwd(), "state")],
+    };
+    await launch(firstCommand, changed, signal);
+    expect(mockSpawn).toHaveBeenCalledTimes(4);
+
+    clock.mockReturnValue(60_000);
+    mockProbe(0);
+    await launch(firstCommand, changed, signal);
+    expect(mockSpawn).toHaveBeenCalledTimes(5);
+  } finally {
+    clock.mockRestore();
+    mockSpawn.mockRestore();
   }
 });
 
@@ -100,6 +151,7 @@ test("real sandbox confines descendants, protected storage, temp and network; fu
     const policy = await new PermissionPolicy(work, {
       permissionPreset: "danger-full-access",
     }).resolve();
+    const sandboxLaunch = createSandboxLauncher();
     expect(await sandboxLaunch(["test"], policy, signal)).toEqual({
       argv: ["test"],
       backend: "none",

@@ -1,0 +1,49 @@
+.artifact-download-button {
+  position: relative;
+  display: inline-flex;
+}
+.artifact-download-button[data-locked="true"] .icon-action-tooltip {
+  visibility: hidden;
+}
+.artifact-download-button[data-locked="true"] .action-button {
+  pointer-events: none;
+}
+.artifact-download-live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.artifact-download-toast {
+  position: fixed;
+  inset-inline-end: 16px;
+  inset-block-end: 16px;
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  max-width: calc(100% - 32px);
+  padding: 8px 10px 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-raised);
+  box-shadow: 0 2px 12px var(--shadow);
+  color: var(--ink);
+  font-size: 13px;
+}
+.artifact-download-folder {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.artifact-download-toast > [role="alert"] {
+  flex-basis: 100%;
+  color: var(--error-ink);
+}

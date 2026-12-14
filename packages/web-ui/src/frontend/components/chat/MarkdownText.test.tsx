@@ -200,15 +200,35 @@ test("MarkdownText renders Mermaid blocks without changing code or response copy
         cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
       },
     };
-    const response = render(<AssistantMessage message={message} tools={{}} streaming />);
-    expect(response.container.querySelector(".markdown-mermaid")).toBeNull();
-    response.rerender(<AssistantMessage message={message} tools={{}} />);
-    await act(() => new Promise((resolve) => setTimeout(resolve, 30)));
+    const renderResponse = (text: string, streaming = true) => (
+      <AssistantMessage
+        message={{ ...message, content: [{ type: "text", text }] }}
+        tools={{}}
+        streaming={streaming}
+      />
+    );
+    const open = "~~~mermaid\n" + source;
+    const response = render(renderResponse(open));
+    const beforeClosing = renderDiagram.mock.calls.length;
+    await act(async () => {});
+    expect(response.container.querySelector("pre:not([hidden]) code")?.textContent).toBe(source);
+    expect(renderDiagram).toHaveBeenCalledTimes(beforeClosing);
+
+    const closed = open + "~~~\n\n";
+    response.rerender(renderResponse(closed));
     await vi.waitFor(() =>
       expect(response.container.querySelector(".markdown-mermaid-preview svg")).not.toBeNull(),
     );
+    const streamedPreview = response.container.querySelector(".markdown-mermaid-preview svg");
+    const finalText = closed + "Text after the diagram.";
+    response.rerender(renderResponse(finalText));
+    expect(response.container.querySelector(".markdown-mermaid-preview svg")).toBe(streamedPreview);
+    expect(response.container.querySelector("pre:not([hidden]) code")).toBeNull();
+    response.rerender(renderResponse(finalText, false));
+    expect(response.container.querySelector(".markdown-mermaid-preview svg")).toBe(streamedPreview);
+    expect(renderDiagram).toHaveBeenCalledTimes(beforeClosing + 1);
     await act(async () => fireEvent.click(response.getByRole("button", { name: "Copy response" })));
-    expect(copied.at(-1)).toBe(text);
+    expect(copied.at(-1)).toBe(finalText);
 
     const count = renderDiagram.mock.calls.length;
     response.unmount();

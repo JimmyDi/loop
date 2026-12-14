@@ -7,10 +7,13 @@ import type { PendingRequest } from "../state/request-store";
 import { useWorkspace } from "../state/workspace-store";
 import type { PromptImage } from "../../shared/prompt-images";
 import type { PromptFile } from "../../shared/prompt-files";
-import type { PromptControl, PromptSubmission, PromptVoiceInput } from "./prompt-types";
+import type { PromptForm } from "../../shared/prompt-form";
+import type { ArtifactRef } from "../../shared/artifacts";
+import type { PromptControl, PromptSubmission, PromptTextInput } from "./prompt-types";
 
 const EMPTY_IMAGES: PromptImage[] = [];
 const EMPTY_FILES: PromptFile[] = [];
+const EMPTY_ARTIFACTS: ArtifactRef[] = [];
 
 const acknowledged = (snapshot: SessionSnapshot, request: PendingRequest) =>
   snapshot.requestId === request.requestId ||
@@ -30,6 +33,11 @@ const releaseDraft = (id: string, request: PendingRequest) => {
   if (JSON.stringify(workspace.files[id] ?? []) === JSON.stringify(request.files ?? []))
     workspace.attachFiles(id, []);
   if (
+    request.artifacts?.length &&
+    JSON.stringify(workspace.artifactAttachments[id] ?? []) === JSON.stringify(request.artifacts)
+  )
+    workspace.attachArtifacts(id, []);
+  if (
     JSON.stringify((workspace.skills[id] ?? []).map((skill) => skill.id)) ===
     JSON.stringify(request.skills ?? [])
   )
@@ -42,6 +50,8 @@ export const usePrompt = (snapshot: SessionSnapshot, hasProject = true): PromptC
   const text = useWorkspace((state) => state.drafts[id] ?? "");
   const images = useWorkspace((state) => state.images[id] ?? EMPTY_IMAGES);
   const files = useWorkspace((state) => state.files[id] ?? EMPTY_FILES);
+  const artifacts = useWorkspace((state) => state.artifactAttachments[id] ?? EMPTY_ARTIFACTS);
+  const hasContent = Boolean(text.trim() || images.length || files.length || artifacts.length);
   const skills = useWorkspace((state) => state.skills[id]);
   const request = useRequests((state) => state.pending[id]);
   const delivery = useRequests((state) => state.delivery[id]);
@@ -55,7 +65,7 @@ export const usePrompt = (snapshot: SessionSnapshot, hasProject = true): PromptC
     if (request && acknowledged(snapshot, request)) releaseDraft(id, request);
   }, [snapshot, id, request]);
 
-  const submit = async (retry = false, voice?: PromptVoiceInput): Promise<PromptSubmission> => {
+  const submit = async (retry = false, input?: PromptTextInput): Promise<PromptSubmission> => {
     const existing = useRequests.getState().pending[id];
     if (
       !hasProject ||
@@ -64,22 +74,19 @@ export const usePrompt = (snapshot: SessionSnapshot, hasProject = true): PromptC
     )
       return "skipped";
     if (existing && useRequests.getState().delivery[id] === "sending") return "skipped";
-    if (
-      retry
-        ? !existing
-        : existing || (voice ? !voice.text.trim() : !text.trim() && !images.length && !files.length)
-    )
+    if (retry ? !existing : existing || (input ? !input.text.trim() : !hasContent))
       return "skipped";
     setError(undefined);
     const next = existing ?? {
       requestId: crypto.randomUUID(),
-      text: voice?.text ?? text,
+      text: input?.text ?? text,
       streamId: snapshot.streamId,
-      ...(voice
-        ? { preserveDraft: true, steering: voice.steering }
+      ...(input
+        ? { preserveDraft: true, steering: input.steering, form: input.form }
         : {
             ...(images.length ? { images } : {}),
             ...(files.length ? { files } : {}),
+            ...(artifacts.length ? { artifacts } : {}),
             ...(skills?.length ? { skills: skills.map((skill) => skill.id) } : {}),
           }),
     };
@@ -104,6 +111,8 @@ export const usePrompt = (snapshot: SessionSnapshot, hasProject = true): PromptC
         text: next.text,
         images: next.images,
         files: next.files,
+        ...(next.artifacts?.length ? { artifacts: next.artifacts } : {}),
+        form: next.form,
         skills: next.skills,
         ...(next.steering ? { steering: true } : {}),
       });
@@ -127,11 +136,15 @@ export const usePrompt = (snapshot: SessionSnapshot, hasProject = true): PromptC
     text,
     images,
     files,
-    setText: (value: string) => useWorkspace.getState().draft(id, value),
+    artifacts,
+    hasContent,
+    setText: (value: string, followingSkills?: string[]) =>
+      useWorkspace.getState().draft(id, value, followingSkills),
     submit: async (retry = false): Promise<void> => {
       await submit(retry);
     },
-    submitText: (value: string, steering = false) => submit(false, { text: value, steering }),
+    submitText: (value: string, steering = false, form?: PromptForm) =>
+      submit(false, { text: value, steering, form }),
     pending,
     error,
     uncertain,

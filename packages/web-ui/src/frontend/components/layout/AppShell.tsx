@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 
 import { useSidebarWidth } from "../../hooks/useSidebarWidth";
 import { useMobileDrawer } from "../../hooks/useMobileDrawer";
+import { useDockBadge } from "../../hooks/useDockBadge";
 import { useListEvents } from "../../hooks/useListEvents";
 import { useVisualViewport } from "../../hooks/useVisualViewport";
 import { useWorkspace } from "../../state/workspace-store";
@@ -14,13 +15,21 @@ import { useSettings } from "../../state/settings-store";
 import { PwaStatus } from "../pwa/PwaStatus";
 import "./AppShell.css";
 
+const AutomationPage = lazy(() =>
+  import("../automation/AutomationPage").then((module) => ({ default: module.AutomationPage })),
+);
+
+const ArtifactsPage = lazy(() =>
+  import("../artifacts/ArtifactsPage").then((module) => ({ default: module.ArtifactsPage })),
+);
+
 const SettingsPanel = lazy(() =>
   import("../settings/SettingsPanel").then((module) => ({ default: module.SettingsPanel })),
 );
 
 export const AppShell = () => {
   const { t } = useTranslation();
-  const { active, sidebar, toggleSidebar } = useWorkspace();
+  const { active, automation, artifactsOpen, sidebar, toggleSidebar } = useWorkspace();
   const resize = useSidebarWidth();
   const settings = useSettings();
 
@@ -36,6 +45,7 @@ export const AppShell = () => {
 
   useMobileDrawer(drawer, sidebar && !settings.section, toggleSidebar, content);
   useListEvents();
+  useDockBadge();
 
   return (
     <div
@@ -104,7 +114,17 @@ export const AppShell = () => {
           />
           <div className="app-shell-content" ref={content}>
             <PwaStatus />
-            <ChatWorkspace id={active?.id} />
+            {artifactsOpen ? (
+              <Suspense fallback={<p role="status">{t("loading")}</p>}>
+                <ArtifactsPage />
+              </Suspense>
+            ) : automation ? (
+              <Suspense fallback={<p role="status">{t("loading")}</p>}>
+                <AutomationPage />
+              </Suspense>
+            ) : (
+              <ChatWorkspace id={active?.id} />
+            )}
           </div>
         </div>
         {settings.section && (

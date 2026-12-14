@@ -1,8 +1,10 @@
 import {
+  createAssistantMessageEventStream,
   createModels,
   createProvider,
   envApiKeyAuth,
   getSupportedThinkingLevels,
+  isRetryableAssistantError,
   validateToolArguments,
 } from "@earendil-works/pi-ai";
 import type {
@@ -15,13 +17,14 @@ import type {
 } from "@earendil-works/pi-ai";
 import { adjustMaxTokensForThinking } from "@earendil-works/pi-ai/api/simple-options";
 import { openAICompletionsApi } from "@earendil-works/pi-ai/api/openai-completions.lazy";
-import { openAIResponsesApi } from "@earendil-works/pi-ai/api/openai-responses.lazy";
-import { anthropicMessagesApi } from "@earendil-works/pi-ai/api/anthropic-messages.lazy";
+import { getApiProvider, getApiProviders } from "@earendil-works/pi-ai/compat";
 import { builtinModels } from "@earendil-works/pi-ai/providers/all";
 
 import type { AgentTool, ModelInputMetadata, StreamFn } from "@loop/agent";
 import { DEFAULT_MODEL, DEFAULT_PROVIDER } from "../config";
 import type { ProviderCatalogEntry, ProviderRuntimeConfig } from "./models/provider-config";
+import { withModelRetry } from "./models/model-retry";
+import type { ModelRetry } from "./models/model-retry";
 import type { ModelEffort } from "./models/model-effort";
 import { resolveOutputBudget, withOutputBudget } from "./models/output-budget";
 import { ContextBudgetExceededError } from "./context-budget";
@@ -58,6 +61,7 @@ export const createSessionStreamFn = (
     request: ReturnType<typeof assembleModelRequest>;
     signal: AbortSignal;
   }) => Promise<CompactionCheckpoint | undefined>,
+  onRetry?: (retry: ModelRetry) => void,
 ): StreamFn => {
   const retained = structuredClone([...snapshots]);
   let activeCheckpoint = checkpoint;
@@ -79,10 +83,16 @@ export const createSessionStreamFn = (
       options?.signal?.throwIfAborted();
       if (!selected.budget.fits) throw new ContextBudgetExceededError(selected.budget);
       onRequest(selected.projection);
-      return runtime.streamSimple(
-        model,
-        selected.context,
-        withOutputBudget(options, selected.budget, onBudget),
+      const requestOptions = withOutputBudget(options, selected.budget, onBudget);
+      const open = (attemptOptions: SimpleStreamOptions) =>
+        runtime.streamSimple(model, selected.context, attemptOptions);
+      if (requestOptions.maxRetries === 0) return open(requestOptions);
+      return withModelRetry(
+        open,
+        requestOptions,
+        createAssistantMessageEventStream(),
+        isRetryableAssistantError,
+        onRetry,
       );
     };
     if (!prepare) return dispatch(request);
@@ -118,6 +128,11 @@ export const resolveModelOutputTokens = (
 export function getModelEfforts(model: Model<Api>): ModelEffort[] {
   return model.reasoning ? ["default", ...getSupportedThinkingLevels(model)] : [];
 }
+
+export const getProviderProtocols = (): string[] =>
+  getApiProviders()
+    .map(({ api }) => api)
+    .sort();
 
 export function getProviderCatalog(): ProviderCatalogEntry[] {
   return builtinModels()
@@ -182,12 +197,7 @@ export function createProviderRuntime(config: ProviderRuntimeConfig): ModelRunti
   if (builtin) {
     registry.setProvider({ ...builtin, getModels: () => models });
   } else {
-    const apis = {
-      "openai-completions": openAICompletionsApi(),
-      "openai-responses": openAIResponsesApi(),
-      "anthropic-messages": anthropicMessagesApi(),
-    };
-    const api = apis[config.api as keyof typeof apis];
+    const api = getApiProvider(config.api);
     if (!api) throw new Error("Unsupported provider protocol");
     registry.setProvider(
       createProvider({

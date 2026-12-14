@@ -24,8 +24,10 @@ export class ListEvents {
           frame.type === "run.accepted" ||
           frame.type === "session.state" ||
           (frame.type === "loop.event" &&
-            frame.event.type === "message_end" &&
-            frame.event.message.role === "user")
+            ((frame.event.type === "message_end" && frame.event.message.role === "user") ||
+              (frame.event.type === "tool_execution_end" &&
+                frame.event.toolName === "artifact" &&
+                !frame.event.isError)))
         ) {
           this.publish({ type: "sessions.changed", workspaceId: controller.workspaceId });
         }

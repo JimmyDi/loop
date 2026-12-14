@@ -25,7 +25,7 @@ bash packages/coding-agent/src/cli.sample.sh
 | `--session PATH` | Open a Loop JSONL session by path. |
 | `--session-dir PATH` | Override session storage/lookup directory. |
 | `--no-session` | Keep history in memory only. |
-| `--tools read,bash,edit,write` | Select built-in tools. `--tools ""` disables all. |
+| `--tools read,search,bash,edit,write` | Select built-in tools. `--tools ""` disables all. |
 | `--permission-preset LEVEL` | Explicitly select read-only, workspace-write or danger-full-access for the startup session, including a restored session. |
 | `--system-prompt TEXT` | Replace base instructions with literal text, not a file path. |
 | `--no-context-files` | Disable ancestor/project instruction discovery. |

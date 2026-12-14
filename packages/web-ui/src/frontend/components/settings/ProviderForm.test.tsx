@@ -54,6 +54,7 @@ test("fetch populates editable catalog models, and saving excludes deleted model
             ],
           },
         ]}
+        protocols={["openai-completions"]}
         usedIds={[]}
         save={async (value) => {
           saved = value;
@@ -118,6 +119,7 @@ test("custom provider form exposes protocol, model options and write-only creden
       }}
       existing={true}
       catalog={[]}
+      protocols={["openai-completions", "google-generative-ai", "fixture-api"]}
       usedIds={[]}
       save={async () => {}}
       onClose={() => {}}
@@ -128,6 +130,8 @@ test("custom provider form exposes protocol, model options and write-only creden
     "Provider name",
     "Base URL",
     "Model ID",
+    'value="google-generative-ai"',
+    'value="fixture-api"',
     "gpt-5.5",
     "API key",
     "No authentication",

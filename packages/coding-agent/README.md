@@ -23,19 +23,21 @@ The CLI is interactive by default. The SDK sample performs one request workflow 
 | Feature | Documentation |
 | --- | --- |
 | Investigate, review and confirm implementation plans | [Plan mode](src/docs/plan-mode.md) |
+| Schedule project prompts and inspect runs | [Scheduled tasks](src/docs/schedules.md) |
 | Embed Loop and call the public API | [SDK](src/docs/sdk.md) |
 | Interactive commands and Print mode | [CLI](src/docs/cli.md) |
 | Model selection, credentials, custom URLs | [Models](src/docs/models.md) |
 | Configuration files and environment | [Settings](src/docs/settings.md) |
 | Queue, reorder, steer, stop and resume inputs | [Message queue](src/docs/message-queue.md) |
 | Create, restore, replace, and save sessions | [Sessions](src/docs/sessions.md) |
+| Register session-owned workspace deliverables | [Session artifacts](src/docs/artifacts.md) |
 | Preserve and restore archive membership | [Session archive](src/docs/session-archive.md) |
 | Automatic titles, renaming and regeneration | [Session titles](src/docs/session-titles.md) |
 | On-disk JSONL schema | [Session format](src/docs/session-format.md) |
 | Stream output and observe run completion | [Events](src/docs/events.md) |
 | Record execution events to local logs | [Telemetry](src/docs/telemetry.md) |
 | Inspect trace event names and business mappings | [Trace events](src/docs/trace-events.md) |
-| Read, bash, edit, and write | [Tools](src/docs/tools.md) |
+| Read, search, bash, edit, and write | [Tools](src/docs/tools.md) |
 | Configure MCP servers and discover external tools in the background | [MCP servers](src/docs/mcp.md) |
 | Discover and call tools through isolated JavaScript | [Codemode](src/docs/codemode.md) |
 | Install, discover, select and load task workflows | [Skills](src/docs/skills.md) |

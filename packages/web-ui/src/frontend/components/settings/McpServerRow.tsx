@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import type { McpServerView } from "../../../shared/mcp";
 import { ActionButton } from "../ui/ActionButton";
 import { SettingsIcon } from "../ui/SettingsIcon";
+import { McpToolCount } from "./McpToolCount";
 import "./McpServerRow.css";
 
 export type McpServerActions = {
@@ -67,8 +68,17 @@ export const McpServerRow = ({
             <span aria-hidden="true">·</span>
             <span className="mcp-server-status" data-status={server.status}>
               {t("mcp.status." + server.status)}
-              {server.status === "ready" && " · " + t("mcp.toolCount", { count: server.toolCount })}
             </span>
+            {server.status === "ready" && (
+              <>
+                <span aria-hidden="true">·</span>
+                <McpToolCount
+                  count={server.toolCount}
+                  names={server.toolNames}
+                  details={server.toolDetails}
+                />
+              </>
+            )}
           </div>
           {server.error && <p className="mcp-server-error">{t("mcp.failure." + server.error)}</p>}
         </div>

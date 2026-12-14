@@ -3,7 +3,10 @@ import { useTranslation } from "react-i18next";
 
 import { IMAGE_TYPES, MAX_IMAGES } from "../../../shared/prompt-images";
 import { MAX_TEXT_FILES, TEXT_FILE_ACCEPT } from "../../../shared/prompt-files";
+import { MAX_ARTIFACT_REFS } from "../../../shared/artifacts";
+import { UPLOAD_EXTENSIONS } from "../../../shared/attachment-uploads";
 import { useComposerMenu } from "../../hooks/useComposerMenu";
+import { isRemoteClient } from "../../lib/remote-session";
 import { ActionButton } from "../ui/ActionButton";
 import { PlanIcon } from "./PlanIcon";
 import "./ComposerAddMenu.css";
@@ -12,17 +15,24 @@ export const ComposerAddMenu = ({
   disabled,
   imageCount,
   fileCount,
+  attachmentCount = 0,
   add,
   plan,
 }: {
   disabled: boolean;
   imageCount: number;
   fileCount: number;
+  attachmentCount?: number;
   add(files: File[]): void;
   plan?: { active: boolean; disabled: boolean; change(active: boolean): void };
 }) => {
   const { t } = useTranslation();
-  const blocked = disabled || (imageCount >= MAX_IMAGES && fileCount >= MAX_TEXT_FILES);
+  const local = !isRemoteClient();
+  const blocked =
+    disabled ||
+    (imageCount >= MAX_IMAGES &&
+      fileCount >= MAX_TEXT_FILES &&
+      (!local || attachmentCount >= MAX_ARTIFACT_REFS));
   const menu = useComposerMenu(disabled || (!plan && blocked), false);
   const input = useRef<HTMLInputElement>(null);
   const id = useId();
@@ -39,7 +49,7 @@ export const ComposerAddMenu = ({
       <input
         ref={input}
         type="file"
-        accept={[...IMAGE_TYPES, TEXT_FILE_ACCEPT].join(",")}
+        accept={[...IMAGE_TYPES, TEXT_FILE_ACCEPT, ...(local ? UPLOAD_EXTENSIONS : [])].join(",")}
         multiple
         hidden
         disabled={blocked}
@@ -116,7 +126,9 @@ export const ComposerAddMenu = ({
               <path d="m8 13 6-6" />
             </svg>
             <span className="composer-add-title">{t("attachFiles")}</span>
-            <span className="composer-add-description">{t("attachFilesDescription")}</span>
+            <span className="composer-add-description">
+              {t(local ? "attachLocalFilesDescription" : "attachFilesDescription")}
+            </span>
           </button>
           {plan && (
             <button

@@ -1,0 +1,100 @@
+.browser-sessions-scroll {
+  min-width: 0;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+
+.browser-sessions-scroll:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.browser-sessions-grid {
+  width: 100%;
+  min-width: 440px;
+  border-spacing: 0;
+  text-align: start;
+}
+
+.browser-sessions-grid:has(.browser-sessions-empty) {
+  min-width: 0;
+}
+
+.browser-sessions-grid :is(th, td) {
+  padding: 10px 12px;
+  text-align: start;
+}
+
+.browser-sessions-grid thead {
+  background: var(--surface-subtle);
+  color: var(--ink-muted);
+  font-size: 12px;
+}
+
+.browser-sessions-grid th {
+  font-weight: 500;
+}
+
+.browser-sessions-grid thead th:first-child {
+  width: 32%;
+}
+
+.browser-sessions-grid tbody :is(th, td) {
+  border-top: 1px solid var(--line);
+}
+
+.browser-sessions-grid tbody tr:hover {
+  background: var(--surface-subtle);
+}
+
+.browser-sessions-prompt {
+  display: block;
+  contain: inline-size;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--accent);
+}
+
+.browser-sessions-grid :is(th, td):last-child:not(:only-child) {
+  width: 94px;
+}
+
+.browser-sessions-grid :is(th, td):nth-child(2) {
+  width: 56px;
+  white-space: nowrap;
+}
+
+.browser-sessions-grid .browser-sessions-empty {
+  padding: 24px 12px;
+  color: var(--ink-muted);
+}
+
+.browser-sessions-empty-content {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  text-align: center;
+}
+
+.browser-sessions-status {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--surface-hover);
+  color: var(--ink-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.browser-sessions-grid small {
+  display: block;
+  margin-top: 4px;
+  min-width: 100px;
+}
+
+.browser-sessions-actions {
+  display: flex;
+  gap: 2px;
+}

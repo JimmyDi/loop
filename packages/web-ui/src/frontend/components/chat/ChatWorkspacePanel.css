@@ -1,0 +1,33 @@
+.session-artifacts-table {
+  --artifact-grid-columns: var(--artifact-name) var(--artifact-type) var(--artifact-date) var(--artifact-size);
+  box-sizing: border-box;
+  height: 100%;
+  padding: 8px;
+  overflow: auto;
+}
+.session-artifacts-table :is(.artifact-columns, .artifact-row) {
+  box-sizing: border-box;
+  width: max-content;
+  min-width: 100%;
+}
+.session-artifacts-table .artifact-name {
+  padding-inline-start: 0;
+}
+.session-artifacts-toolbar {
+  position: sticky;
+  z-index: 1;
+  inset-inline-start: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  padding-inline: 8px;
+}
+.session-artifacts-toolbar > span:first-child:not(.icon-action) {
+  margin-inline-end: auto;
+  color: var(--ink-muted);
+  font-size: 13px;
+}
+.session-artifacts-table[data-selecting="true"] .artifact-select {
+  opacity: 1;
+}

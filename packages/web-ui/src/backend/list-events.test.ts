@@ -45,7 +45,7 @@ test("list subscribers receive ordered identities and resynchronize on every con
   expect(reconnect).toHaveLength(1);
 });
 
-test("list watchers ignore token and tool traffic and are released on disposal or shutdown", () => {
+test("list watchers ignore tokens and unrelated tool traffic and are released on disposal or shutdown", () => {
   const snapshot: SessionSnapshot = {
     sessionId: "s",
     streamId: "stream",
@@ -126,15 +126,39 @@ test("list watchers ignore token and tool traffic and are released on disposal o
     },
   });
   expect(received).toHaveLength(3);
+  const finishTool = (toolName: string, isError: boolean) =>
+    session.publish({
+      type: "loop.event",
+      runId: "run",
+      event: {
+        type: "tool_execution_end",
+        toolCallId: "tool",
+        toolName,
+        isError,
+        result: {
+          role: "toolResult",
+          toolCallId: "tool",
+          toolName,
+          content: [],
+          isError,
+          timestamp: 2,
+        },
+      },
+    });
+  finishTool("example", false);
+  finishTool("artifact", true);
+  expect(received).toHaveLength(3);
+  finishTool("artifact", false);
+  expect(received.at(-1)).toMatchObject({ type: "sessions.changed", workspaceId: "p", seq: 3 });
   session.publish({ type: "session.state", snapshot });
-  expect(received).toHaveLength(4);
+  expect(received).toHaveLength(5);
   session.close();
   session.publish({ type: "session.state", snapshot });
-  expect(received).toHaveLength(4);
+  expect(received).toHaveLength(5);
   const other = new SessionEvents("other", () => snapshot);
   events.watch({ workspaceId: "q", events: other });
   events.close();
   other.publish({ type: "session.state", snapshot });
-  expect(received).toHaveLength(4);
+  expect(received).toHaveLength(5);
   other.close();
 });

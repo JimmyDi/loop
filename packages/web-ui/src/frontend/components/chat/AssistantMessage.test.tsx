@@ -31,14 +31,14 @@ test("AssistantMessage renders the session state without unsupported controls", 
   client.clear();
 });
 
-test("restored empty error messages retain their failure instead of an empty copy button", () => {
+test("restored empty error messages hide the error and copy button", () => {
   const html = renderToStaticMarkup(
     <AssistantMessage
       message={{
         role: "assistant",
         content: [],
         stopReason: "error",
-        errorMessage: "Connection error.",
+        errorMessage: '503: {"message":"Temporary model failure"}',
         api: "openai-completions",
         provider: "test",
         model: "test",
@@ -56,8 +56,11 @@ test("restored empty error messages retain their failure instead of an empty cop
     />,
   );
 
-  expect(html).toContain("Connection error.");
-  expect(html).toContain('role="alert"');
+  expect(html).not.toContain("Response interrupted");
+  expect(html).not.toContain("Temporary model failure");
+  expect(html).not.toContain("503:");
+  expect(html).not.toContain('data-informational="true"');
+  expect(html).not.toContain('role="alert"');
   expect(html).not.toContain("copy-button");
 });
 

@@ -5,9 +5,18 @@ import { pathToFileURL } from "node:url";
 import { createInterface } from "node:readline";
 import { once } from "node:events";
 import { strict as assert } from "node:assert";
+import { runInNewContext } from "node:vm";
+
+import { readBrowserPageSource } from "../src/browser-page-source";
+import { resolveDesktopRipgrep } from "./desktop-dependencies";
 
 const desktop = resolve(import.meta.dirname, "..");
 const output = join(desktop, "dist");
+const browserScripts = join(output, "browser-scripts");
+for (const operation of ["snapshot", "query"]) {
+  const source = await readBrowserPageSource(browserScripts, operation);
+  assert.equal(typeof runInNewContext("(" + source + ")"), "function");
+}
 const data = await mkdtemp(join(desktop, ".tools/smoke-"));
 const node = join(output, "runtime", process.platform === "win32" ? "node.exe" : "node");
 const env = {
@@ -67,6 +76,13 @@ const next = async () => {
   }
 };
 try {
+  await writeFile(join(data, "search-fixture.txt"), "bundled search marker\n");
+  const match = execFileSync(
+    resolveDesktopRipgrep(output),
+    ["--no-config", "--line-number", "bundled search marker", "search-fixture.txt"],
+    { cwd: data, env: { ...env, PATH: data }, encoding: "utf8", windowsHide: true },
+  );
+  assert.equal(match.trim(), "1:bundled search marker");
   const ready = await next();
   assert.equal(ready.event, "ready", diagnostic);
   const response = await fetch(ready.url + "/__desktop/bootstrap?token=synthetic-smoke-token", {
@@ -78,6 +94,21 @@ try {
   const providers = await (await fetch(ready.url + "/api/settings/providers", { headers })).json();
   assert.equal(providers.providers[0].id, "example");
   assert.equal(providers.providers[0].models[0].id, "example-model");
+  const browserSettingsUrl = ready.url + "/api/settings/browser";
+  assert.equal((await fetch(browserSettingsUrl)).status, 401);
+  const browserSettings = await (await fetch(browserSettingsUrl, { headers })).json();
+  assert.deepEqual(browserSettings, {
+    settings: { mode: "webview", autoSwitch: true },
+    sessions: [],
+  });
+  const savedBrowserSettings = await (
+    await fetch(browserSettingsUrl, {
+      method: "PUT",
+      headers: { ...headers, "content-type": "application/json" },
+      body: JSON.stringify({ mode: "headless", autoSwitch: false }),
+    })
+  ).json();
+  assert.deepEqual(savedBrowserSettings.settings, { mode: "headless", autoSwitch: false });
   const page = await fetch(ready.url, { headers });
   assert.equal(page.status, 200);
   assert.match(await page.text(), /__desktop\/client.js/);

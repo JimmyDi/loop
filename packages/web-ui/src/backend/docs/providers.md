@@ -6,7 +6,7 @@ The backend stores multiple built-in and custom model providers and connects the
 
 | Route | Behavior |
 | --- | --- |
-| GET /api/settings/providers | Redacted providers and the built-in API-key catalog |
+| GET /api/settings/providers | Redacted providers, the built-in API-key catalog, and pi-ai chat protocol IDs in protocols |
 | POST /api/settings/providers | Create; duplicate IDs return provider_exists (409) |
 | PUT /api/settings/providers/:id | Edit; the body ID must match and already exist |
 | DELETE /api/settings/providers/:id | Remove configuration and stored key; preserve conversations |
@@ -31,7 +31,7 @@ The separate provider.json.selection file contains only the last Web-selected pr
 
 ## Discovery
 
-Discovery first checks the draft Provider ID against the built-in catalog. An exact match returns all its model IDs, names and capacities locally, without querying the supplied Base URL or resolving credentials. For other IDs, discovery supports the three custom protocols. It requests GET <baseUrl>/models, with Anthropic's /v1 and x-api-key/anthropic-version headers as needed; OpenAI protocols use bearer authentication. savedId may reuse a stored key only for the same URL and protocol. A supplied key is transient and never persisted by discovery.
+Discovery first checks the draft Provider ID against the built-in catalog. An exact match returns all its model IDs, names and capacities locally, without querying the supplied Base URL or resolving credentials. For other IDs, discovery supports OpenAI Chat Completions, OpenAI Responses, Anthropic Messages and Google Gemini. It requests GET <baseUrl>/models. Anthropic uses /v1 and x-api-key/anthropic-version headers as needed. OpenAI uses bearer authentication, and Gemini uses x-goog-api-key. Enter model IDs manually for other protocols or gateways without a compatible models endpoint. savedId may reuse a stored key only for the same URL and protocol. A supplied key is transient and never persisted by discovery.
 
 Endpoint responses accept a data array or models map, limited to 2 MiB and 500 IDs. Valid contextWindow/context_window and maxTokens/max_tokens/max_output_tokens values are retained; invalid capacities are omitted. Requests time out after 10 seconds and do not follow redirects. Errors return provider_discovery_failed without echoing upstream bodies or credentials. The frontend merges all returned models into the editable draft, keeping existing per-model edits; persistence still requires Save. Local catalog entries do not claim gateway availability. Manual IDs work independently of discovery. This operation reads the model catalog; it does not call generation endpoints.
 

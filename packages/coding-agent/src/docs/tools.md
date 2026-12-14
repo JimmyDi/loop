@@ -1,6 +1,6 @@
 # Coding Tools
 
-Coding sessions enable read, bash, edit, and write by default. These local tools use the [Agent tool contract](../../../agent/src/docs/tools.md); Agent owns validation, sequential execution, and results returned to the model.
+Coding sessions enable read, search, bash, edit, and write by default. These local tools use the [Agent tool contract](../../../agent/src/docs/tools.md); Agent owns validation, sequential execution, and results returned to the model.
 
 ## Select tools
 
@@ -9,13 +9,14 @@ pnpm run coding-agent --tools read --print "Summarize package.json."
 pnpm run coding-agent --tools "" --print "Explain an agent loop."
 ```
 
-SDK callers use `createAgentSession({ tools: ["read"] })` or `tools: []`. Duplicate names are removed; unknown names reject. The SDK session factory accepts built-in names, not arbitrary tool objects. For lower-level Agent consumers, `createReadTool(cwd)`, `createBashTool(cwd)`, `createEditTool(cwd)`, and `createWriteTool(cwd)` are public exports.
+SDK callers use `createAgentSession({ tools: ["read"] })` or `tools: []`. Duplicate names are removed; unknown names reject. The SDK session factory accepts built-in names, not arbitrary tool objects. For lower-level Agent consumers, `createReadTool(cwd)`, `createSearchTool(cwd)`, `createBashTool(cwd)`, `createEditTool(cwd)`, and `createWriteTool(cwd)` are public exports.
 
 ## Tool arguments
 
 | Tool | Parameters | Result |
 | --- | --- | --- |
-| `read` | Required `path`; optional positive integer `offset` and `limit`. | Text starting at a 1-based line offset. NUL-containing files reject. |
+| `read` | Required `path`. Optional `entry` for an exact ZIP member or DOCX image name, and positive integer `offset` and `limit` for text. | UTF-8 text, Word body text and tables, a ZIP listing, or image content. Text offsets are 1-based. |
+| `search` | Required `query`; optional `path`, `glob`, `regex`, and `limit`. | Status and matching lines with workspace-relative paths and 1-based line numbers. |
 | `bash` | Required `command`; optional `timeout` in seconds, at least 0.01; optional `sandbox_permissions`: use_default or require_escalated, with nonempty `justification` required for escalation. | Combined stdout/stderr, or an error containing failure output. |
 | `edit` | Required `path` and non-empty `edits: [{ oldText, newText }]`; optional `justification` (1–240 characters) for the approval explanation. | Applies unique, non-overlapping exact replacements. |
 | `write` | Required `path` and `content`; optional `justification` (1–240 characters) for the approval explanation. | Creates or replaces a file, creating parent directories. |
@@ -24,13 +25,25 @@ When a write or edit needs approval, the model is instructed to supply a brief j
 
 Every edit matches against the original file. An absent or repeated `oldText`, overlapping matches, or an empty `oldText` fails. Mutations to the same canonical path are serialized within this process, including dangling symlink aliases. A waiting approval holds that path until it settles. Operations queued behind it can cancel immediately without executing later; active mutations still finish cleanup before releasing their slot.
 
+## Search workspace text
+
+Call `search({ query: "startSession", path: "packages", glob: "*.ts" })` to find literal text in TypeScript files. Omit `path` to search from the workspace root; set `regex: true` for a ripgrep regular expression. Directory traversal skips hidden, ignored and binary files, does not follow nested symlinks, and skips files over 4 MiB. Workspace-relative explicit paths must resolve inside the workspace. Search is a read-only tool available in Plan mode. It invokes the bundled platform executable with fixed search arguments and does not invoke a shell.
+
+The result is JSON with `status` and a `matches` array of `{ path, line, text }`. `complete` with an empty array means no matches. `limit_reached` means a result count or output size limit was reached; `timed_out` returns the matches read before the five-second execution deadline. Search defaults to 100 matching lines and accepts a smaller `limit`. Previews show up to 400 characters plus a truncation note. Narrow the path or glob to inspect more matches. A missing platform binary or an invalid expression becomes a tool error. Desktop includes the binary in the installer; npm installs the platform binary through optional dependencies.
+
+## Read attachments and archives
+
+- Call `read({ path: "report.docx" })` to extract the document body in order, including heading styles and table rows. The result lists supported embedded images. Read one with `read({ path: "report.docx", entry: "word/media/image1.png" })`. Legacy `.doc` files, encrypted documents, and Word layout rendering are unsupported.
+- Call `read({ path: "project.zip" })` to list entries and uncompressed sizes. Pass an exact name such as `entry: "docs/README.md"` to read a UTF-8 text or image entry. Read uses the archive directly without creating files. ZIPs with more than 10,000 entries and encrypted, ambiguous, or special-file entries cannot be read. Text entries and the DOCX body XML are capped at 8 MiB before decoding.
+- PNG, JPEG, WebP, and GIF files and entries return an image result, capped at 3 MiB. Managed sessions with a text-only model get a tool error. Other binary formats, including PDFs, require a separate parser.
+
 ## Output limits
 
 Text returned to the model is limited to 2,000 lines and about 50 KiB before annotations. Read keeps the beginning and directs the model to use offset/limit for more. Bash keeps the tail; truncated output includes a temporary full-output file path. The host can inspect and remove retained output files.
 
 Bash has no per-call description parameter. The Web UI displays the actual command as **Bash · pnpm exec vitest run**, updating as command arguments stream in. Batch headings are composed separately by the frontend from tool names and require no model output; they remain visible below any model-authored phase update. The static tool description still documents its capability for the model.
 
-Bash runs in the session cwd with no interactive stdin. Restricted execution uses a filtered environment and blocks networking; full access inherits the host environment. A nonzero exit or timeout becomes a tool error, which Agent passes back to the model. Without a timeout, no command duration limit is added. Sandbox preparation has its own bounded probe.
+Bash runs in the session cwd with no interactive stdin. Restricted execution uses a filtered environment and blocks networking; full access inherits the host environment. A nonzero exit or timeout becomes a tool error, which Agent passes back to the model. Without a timeout, no command duration limit is added. Sandbox preparation has its own bounded probe. On macOS, repeated read-only calls can reuse a recent successful probe for the same profile.
 
 ## Cancellation and access
 
@@ -42,4 +55,4 @@ Bash applies an operating-system sandbox on macOS/Linux by default. An explicit 
 
 ## Source
 
-[Tool registry](../core/tools/index.ts), [read.ts](../core/tools/read.ts), [bash.ts](../core/tools/bash.ts), [edit.ts](../core/tools/edit.ts), [write.ts](../core/tools/write.ts), and [truncate.ts](../core/tools/truncate.ts). Each built-in tool has a colocated test.
+[Tool registry](../core/tools/index.ts), [read.ts](../core/tools/read.ts), [search.ts](../core/tools/search.ts), [bash.ts](../core/tools/bash.ts), [edit.ts](../core/tools/edit.ts), [write.ts](../core/tools/write.ts), and [truncate.ts](../core/tools/truncate.ts). Each built-in tool has a colocated test.

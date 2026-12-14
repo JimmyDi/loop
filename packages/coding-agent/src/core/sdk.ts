@@ -3,13 +3,14 @@ import { realpathSync } from "node:fs";
 import type { Api, Model } from "@earendil-works/pi-ai";
 import { TraceRecorder, pruneTraces } from "@loop/telemetry";
 import type { TraceOptions } from "@loop/telemetry";
+import type { AgentTool } from "@loop/agent";
 
 import { DEFAULT_MODEL, DEFAULT_PROVIDER, getSessionDir, getTraceDir } from "../config";
 import { AgentSession } from "./agent-session";
 import { createAgentSessionServices } from "./agent-session-services";
 import type { ServiceOptions } from "./agent-session-services";
 import { SessionManager } from "./session-manager";
-import { createTools } from "./tools";
+import { BUILTIN_TOOL_NAMES, createTools } from "./tools";
 import { unavailableModel } from "./models/unavailable-model";
 import { isModelEffort } from "./models/model-effort";
 import type { ModelEffort } from "./models/model-effort";
@@ -27,6 +28,8 @@ export type CreateAgentSessionOptions = ServiceOptions & {
   mcpManager?: McpManager;
   skillManager?: SkillManager;
   tools?: readonly string[];
+  additionalTools?: readonly AgentTool[];
+  codemodeTools?: readonly AgentTool[];
   sessionManager?: SessionManager;
   maxTurns?: number;
   maxTokens?: number;
@@ -51,6 +54,8 @@ export async function createAgentSession(
     "noContextFiles",
     "model",
     "tools",
+    "additionalTools",
+    "codemodeTools",
     "sessionManager",
     "maxTurns",
     "maxTokens",
@@ -96,6 +101,19 @@ export async function createAgentSession(
     throw new Error("Model unavailable: " + provider + "/" + id + ". Select a configured model.");
 
   // Validate selected tool names before creating any storage.
+  const toolNames = new Set([
+    ...BUILTIN_TOOL_NAMES,
+    "request_user_input",
+    "load_skill",
+    "codemode",
+    "submit_plan",
+  ]);
+  const additionalTools = [...(options.additionalTools ?? [])];
+  const codemodeTools = [...(options.codemodeTools ?? [])];
+  for (const { name } of [...additionalTools, ...codemodeTools]) {
+    if (toolNames.has(name)) throw new Error("Duplicate or reserved tool name: " + name);
+    toolNames.add(name);
+  }
   createTools(services.cwd, options.tools);
   if (
     options.effort !== undefined &&
@@ -130,7 +148,7 @@ export async function createAgentSession(
     },
     () => sessionManager.getHeader().permissionPreset,
   );
-  const tools = createTools(services.cwd, options.tools, permissionPolicy);
+  const tools = [...createTools(services.cwd, options.tools, permissionPolicy), ...additionalTools];
 
   if (
     !saved ||
@@ -164,6 +182,7 @@ export async function createAgentSession(
     modelRuntime: services.modelRuntime,
     sessionManager,
     tools,
+    codemodeTools,
     systemPrompt: services.systemPrompt,
     maxTurns: options.maxTurns,
     maxTokens: options.maxTokens,

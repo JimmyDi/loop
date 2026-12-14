@@ -1,13 +1,14 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 
-export const useProjectMenu = (
+export const useProjectMenu = <T extends HTMLElement = HTMLButtonElement>(
   point?: { x: number; y: number },
-  align: "left" | "right" = "right",
+  placement: "left" | "right" | "side" = "right",
+  { focusMenu = true } = {},
 ) => {
   const [open, setOpen] = useState(false);
   const [position, setPosition] = useState({ top: 0, left: 0 });
-  const trigger = useRef<HTMLButtonElement>(null);
+  const trigger = useRef<T>(null);
   const panel = useRef<HTMLDivElement>(null);
   const close = (restore = true) => {
     setOpen(false);
@@ -19,21 +20,31 @@ export const useProjectMenu = (
     const anchor = trigger.current?.getBoundingClientRect();
     const menu = panel.current;
     if (!anchor || !menu) return;
+    const gap = 6;
+    const inset = 8;
+    const maxLeft = window.innerWidth - menu.offsetWidth - inset;
+    const maxTop = window.innerHeight - menu.offsetHeight - inset;
+    let left = point?.x ?? (placement === "left" ? anchor.left : anchor.right - menu.offsetWidth);
+    let top = point?.y ?? anchor.bottom + gap;
+    if (placement === "side" && point?.x === undefined) {
+      const rightSide = anchor.right + gap;
+      const leftSide = anchor.left - gap - menu.offsetWidth;
+      if (rightSide <= maxLeft) {
+        left = rightSide;
+        top = anchor.top;
+      } else if (leftSide >= inset) {
+        left = leftSide;
+        top = anchor.top;
+      }
+    }
     setPosition({
-      top: Math.max(
-        8,
-        Math.min(point?.y ?? anchor.bottom + 6, window.innerHeight - menu.offsetHeight - 8),
-      ),
-      left: Math.max(
-        8,
-        Math.min(
-          point?.x ?? (align === "left" ? anchor.left : anchor.right - menu.offsetWidth),
-          window.innerWidth - menu.offsetWidth - 8,
-        ),
-      ),
+      top: Math.max(inset, Math.min(top, maxTop)),
+      left: Math.max(inset, Math.min(left, maxLeft)),
     });
-    (menu.querySelector<HTMLElement>('[role="menuitem"]:not(:disabled)') ?? menu).focus();
-  }, [open, point?.x, point?.y, align]);
+    if (focusMenu) {
+      (menu.querySelector<HTMLElement>('[role="menuitem"]:not(:disabled)') ?? menu).focus();
+    }
+  }, [open, point?.x, point?.y, placement, focusMenu]);
 
   useEffect(() => {
     if (!open) return;
@@ -43,7 +54,7 @@ export const useProjectMenu = (
     };
     const reposition = () => setOpen(false);
     const scroll = (event: Event) => {
-      if (!panel.current?.contains(event.target as Node)) close();
+      if (!panel.current?.contains(event.target as Node)) close(focusMenu);
     };
     document.addEventListener("pointerdown", dismiss);
     document.addEventListener("scroll", scroll, true);
@@ -53,7 +64,7 @@ export const useProjectMenu = (
       document.removeEventListener("scroll", scroll, true);
       window.removeEventListener("resize", reposition);
     };
-  }, [open]);
+  }, [open, focusMenu]);
 
   const navigate = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key === "Escape") {

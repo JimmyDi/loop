@@ -27,7 +27,7 @@ test("Mermaid enhancement preserves sources, caches current diagrams and follows
       if (source === "invalid") throw new Error("Invalid diagram");
       return `<svg data-theme="${dark ? "dark" : "light"}"><text>${source}</text></svg>`;
     });
-  const { render, cleanup, act } = await import("@testing-library/react/pure");
+  const { render, cleanup, act, waitFor } = await import("@testing-library/react/pure");
   const block = (source: string) =>
     `<pre><button class="markdown-code-copy">Copy</button><code class="language-mermaid">${source}</code></pre>`;
   const html =
@@ -41,8 +41,9 @@ test("Mermaid enhancement preserves sources, caches current diagrams and follows
     useTheme.setState({ theme: "system" });
     await i18n.changeLanguage("en");
     const ui = render(<Harness html={html} />);
-    await settle();
-    expect(ui.container.querySelectorAll(".markdown-mermaid-preview svg")).toHaveLength(2);
+    await waitFor(() =>
+      expect(ui.container.querySelectorAll(".markdown-mermaid-preview svg")).toHaveLength(2),
+    );
     expect(ui.getAllByRole("button", { name: "Copy" })).toHaveLength(1);
     expect(ui.getAllByRole("button", { name: "Copy Mermaid source" })).toHaveLength(2);
     expect(ui.container.querySelector(".markdown-mermaid pre code")?.textContent).toBe(
@@ -108,7 +109,7 @@ test("Mermaid enhancement preserves sources, caches current diagrams and follows
   }
 });
 
-test("streaming Mermaid debounces tokens, rejects stale results and cancels work on unmount", async () => {
+test("streaming Mermaid waits for the closing fence and keeps work across prose updates", async () => {
   const window = new Window();
   const previous = { window: globalThis.window, document: globalThis.document };
   Object.assign(globalThis, { window, document: window.document });
@@ -116,59 +117,75 @@ test("streaming Mermaid debounces tokens, rejects stale results and cancels work
   const renderDiagram = vi.spyOn(renderer, "renderMermaid").mockImplementation(
     (_source, _dark, signal) =>
       new Promise((resolve, reject) => {
-        pending.push({ signal, resolve, reject: () => reject(new Error("Incomplete")) });
+        pending.push({ signal, resolve, reject: () => reject(new Error("Invalid")) });
       }),
   );
-  const { render, cleanup, act } = await import("@testing-library/react/pure");
-  const Harness = ({ source, streaming = true }: { source: string; streaming?: boolean }) => {
-    const html = `<pre><code class="language-mermaid">${source}</code></pre>`;
+  const { render, cleanup, act, waitFor } = await import("@testing-library/react/pure");
+  const Harness = ({
+    source,
+    open = false,
+    suffix = "",
+    streaming = true,
+  }: {
+    source: string;
+    open?: boolean;
+    suffix?: string;
+    streaming?: boolean;
+  }) => {
+    const marker = open ? " data-mermaid-open" : "";
+    const html =
+      '<pre><code class="language-mermaid"' + marker + ">" + source + "</code></pre>" + suffix;
     return <div ref={useMermaid(html, streaming)} dangerouslySetInnerHTML={{ __html: html }} />;
   };
-  const settle = (ms = 30) => act(() => new Promise((resolve) => setTimeout(resolve, ms)));
+  const waitForRender = (count: number) => waitFor(() => expect(pending).toHaveLength(count));
 
   try {
-    const ui = render(<Harness source="flowchart" />);
-    ui.rerender(<Harness source="flowchart LR" />);
-    ui.rerender(<Harness source={"flowchart LR\nA--&gt;"} />);
+    const original = "flowchart LR\nA--&gt;Old";
+    const next = "flowchart LR\nA--&gt;New";
+    const ui = render(<Harness source="flowchart LR" open />);
+    ui.rerender(<Harness source={original} open />);
+    await act(async () => {});
     expect(renderDiagram).not.toHaveBeenCalled();
-    await settle(230);
-    expect(renderDiagram).toHaveBeenCalledTimes(1);
-    await act(async () => pending[0]!.reject());
-    expect(ui.container.querySelector(".markdown-mermaid-error")).toBeNull();
-    expect(ui.container.textContent).toContain("A-->");
 
-    ui.rerender(<Harness source={"flowchart LR\nA--&gt;Old"} />);
-    await settle(230);
-    ui.rerender(<Harness source={"flowchart LR\nA--&gt;New"} streaming={false} />);
-    expect(pending[1]!.signal.aborted).toBe(true);
-    await settle();
-    await act(async () => pending[1]!.resolve("<svg><text>Old</text></svg>"));
+    ui.rerender(<Harness source={original} />);
+    await waitForRender(1);
+    ui.rerender(<Harness source={original} suffix="<p>Text while rendering</p>" />);
+    expect(pending[0]!.signal.aborted).toBe(false);
+
+    ui.rerender(<Harness source={next} />);
+    expect(pending[0]!.signal.aborted).toBe(true);
+    await waitForRender(2);
+    await act(async () => pending[0]!.resolve("<svg><text>Old</text></svg>"));
     expect(ui.container.querySelector("svg")).toBeNull();
-    await act(async () => pending[2]!.resolve("<svg><text>New</text></svg>"));
-    expect(ui.container.querySelector(".markdown-mermaid-preview svg")?.textContent).toBe("New");
 
-    ui.rerender(<Harness source={"flowchart LR\nA--&gt;Newest"} />);
-    await settle(230);
-    await act(async () => pending[3]!.resolve("<svg><text>Newest</text></svg>"));
-    expect(ui.container.querySelector(".markdown-mermaid-preview svg")?.textContent).toBe("Newest");
+    ui.rerender(<Harness source={next} suffix="<p>Text while rendering</p>" />);
+    await act(async () => pending[1]!.resolve("<svg><text>New</text></svg>"));
+    const preview = ui.container.querySelector(".markdown-mermaid-preview svg");
+    expect(preview?.textContent).toBe("New");
+    const suffix = "<p>More prose</p>";
+    ui.rerender(<Harness source={next} suffix={suffix} />);
+    expect(ui.container.querySelector(".markdown-mermaid-preview svg")).toBe(preview);
     expect(ui.container.querySelector("pre")!.hidden).toBe(true);
-    expect(ui.container.querySelector("code")?.textContent).toBe("flowchart LR\nA-->Newest");
-    ui.rerender(<Harness source={"flowchart LR\nA--&gt;Newest"} streaming={false} />);
-    await settle();
+    ui.rerender(<Harness source={next} suffix={suffix} streaming={false} />);
+    expect(ui.container.querySelector(".markdown-mermaid-preview svg")).toBe(preview);
     expect(ui.container.querySelectorAll(".markdown-mermaid-copy")).toHaveLength(1);
     expect(ui.container.querySelector("pre")!.hidden).toBe(true);
-    expect(pending).toHaveLength(4);
+    expect(pending).toHaveLength(2);
 
+    ui.rerender(<Harness source="invalid" />);
+    await waitForRender(3);
+    await act(async () => pending[2]!.reject());
+    expect(ui.container.querySelector(".markdown-mermaid-error")).toBeNull();
     ui.rerender(<Harness source="invalid" streaming={false} />);
-    await settle();
-    await act(async () => pending[4]!.reject());
+    await waitForRender(4);
+    await act(async () => pending[3]!.reject());
     expect(ui.container.querySelector("pre")!.hidden).toBe(false);
     expect(ui.container.querySelector(".markdown-mermaid-error")).not.toBeNull();
-    ui.rerender(<Harness source="sequenceDiagram" streaming={false} />);
-    await settle();
+    ui.rerender(<Harness source="sequenceDiagram" open streaming={false} />);
+    await waitForRender(5);
     ui.unmount();
-    expect(pending[5]!.signal.aborted).toBe(true);
-    await act(async () => pending[5]!.resolve("<svg/>"));
+    expect(pending[4]!.signal.aborted).toBe(true);
+    await act(async () => pending[4]!.resolve("<svg/>"));
     expect(document.querySelector(".markdown-mermaid")).toBeNull();
   } finally {
     cleanup();

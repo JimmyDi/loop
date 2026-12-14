@@ -1,0 +1,2 @@
+.file-type-icon { width: 20px; height: 20px; flex: none; color: var(--ink-muted); }
+.file-type-icon:is([data-type="image"], [data-type="website"]) { color: var(--accent); }

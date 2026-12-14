@@ -5,7 +5,7 @@ export const permissionsEn = {
     "Choose the default access level for new Web sessions. Existing sessions keep their permissions.",
   defaultFullTitle: "Use full access for new sessions?",
   defaultFullWarning:
-    "New Web sessions in every project will be able to modify host files and run commands with host network and environment access, without individual approval. Existing sessions keep their permissions.",
+    "New Web sessions in every project will be able to modify host files and run commands with host network and environment access, without individual approval. In Loop Desktop, this also allows the agent to read and interact with the current browser tab without prompting. Existing sessions keep their permissions.",
   defaultFullRisk:
     "This can cause data loss or expose sensitive information. Untrusted content may influence the model. Changing this default later affects only sessions created afterwards.",
   menuHeading: "Choose what this session can do",
@@ -28,7 +28,7 @@ export const permissionsEn = {
   fullRisk:
     "This can cause data loss or expose sensitive information. Untrusted content may influence the model. You can switch back to restricted permissions when the session is idle.",
   fullWarning:
-    "Allow this session to modify host files and run commands with host network and environment access, without individual approval. This choice is saved for this session.",
+    "Allow this session to modify host files and run commands with host network and environment access, without individual approval. In Loop Desktop, this also allows the agent to read and interact with the current browser tab without prompting. This choice is saved for this session.",
   approvalRequired: "Approval required",
   waiting: "Waiting for approval",
   allowWithPermissions: "Allow this operation with {{mode}} permissions",

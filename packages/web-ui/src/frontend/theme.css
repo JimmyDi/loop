@@ -23,6 +23,8 @@
   --accent-hover: #1d4ed8;
   --on-accent: #fff;
   --accent-soft: light-dark(#2563eb22, #8ab4ff33);
+  --switch-off: light-dark(#b8bdc5, #545861);
+  --switch-on: #3295ff;
   --focus-border: light-dark(#a8c7f0, #739bdf);
   --focus-ring: light-dark(#3b82f617, #8ab4ff33);
   --running-border: light-dark(#bfdbfe, #456490);

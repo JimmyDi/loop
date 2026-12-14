@@ -48,7 +48,7 @@ Disconnecting does not stop the model run. Closing the controller aborts the run
 
 ## Scope and limits
 
-File approval authorizes one exact replacement, with core path/content/identity rechecks. Shell approval authorizes one unsandboxed invocation and descendants with host filesystem, network and environment access. Neither changes the stored preset. There is no command-text risk classifier or automatic retry. Built-in approvals are one-call only. MCP uses session permissions and memory-only exact tool grants; allowed-session is rejected unless the pending request advertises allowSession. Full access automatically allows MCP calls; restricted presets require approval or a tool/session grant. Disabled servers and service authentication/refusal remain enforced. See [core approvals](../../../../coding-agent/src/docs/approvals.md) for enforcement.
+File approval authorizes one exact replacement, with core path/content/identity rechecks. Shell approval authorizes one unsandboxed invocation and descendants with host filesystem, network and environment access. Neither changes the stored preset. There is no command-text risk classifier or automatic retry. Built-in approvals are one-call only. MCP uses session permissions and memory-only exact tool grants; allowed-session is rejected unless the pending request advertises allowSession. Full access automatically allows MCP calls; restricted presets require approval or a tool/session grant. Disabled servers and service authentication/refusal remain enforced. Loop Desktop browser operations use one-time approval under restricted presets and automatic authorization under Full access. See [core approvals](../../../../coding-agent/src/docs/approvals.md) for enforcement.
 
 ## Source and validation
 

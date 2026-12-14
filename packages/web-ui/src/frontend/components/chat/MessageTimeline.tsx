@@ -4,10 +4,14 @@ import { useTranslation } from "react-i18next";
 
 import type { SessionSnapshot } from "../../../shared/protocol";
 import { useAutoScroll } from "../../hooks/useAutoScroll";
+import { usePrompt } from "../../hooks/usePrompt";
+import { OpenUiActionContext } from "../../lib/openui-actions";
+import { ErrorNotice } from "../ui/ErrorNotice";
 import { useReadReceipt } from "../../hooks/useReadReceipt";
 import { useTimelineHistory } from "../../hooks/useTimelineHistory";
 import { HistoryMediaContext } from "../../lib/history-media-context";
 import { MessageImageContext } from "../../lib/message-image-context";
+import { ModelRetryStatus } from "./ModelRetryStatus";
 import { LoopingIndicator } from "./LoopingIndicator";
 import { JumpToLatestButton } from "./JumpToLatestButton";
 import { CompactionStatus } from "./CompactionStatus";
@@ -15,6 +19,7 @@ import { useTimelineProjection } from "../../hooks/useTimelineProjection";
 import { TimelineDisclosures } from "../../lib/timeline-disclosures";
 import { MessageNavigation } from "./MessageNavigation";
 import { useTimelineWindow } from "../../hooks/useTimelineWindow";
+import { useWorkspaceMessageJump } from "../../hooks/useWorkspaceMessageJump";
 import { TimelineMessages } from "./TimelineMessages";
 import "./MessageTimeline.css";
 
@@ -26,11 +31,29 @@ export const MessageTimeline = ({
   connected: boolean;
 }) => {
   const { t } = useTranslation();
+  const prompt = usePrompt(live);
+  const sendOpenUiAction: NonNullable<React.ContextType<typeof OpenUiActionContext>> = async ({
+    text,
+    form,
+  }) => {
+    if (
+      !connected ||
+      live.operation !== "idle" ||
+      live.state.hasPendingSave ||
+      live.state.pendingApprovals?.length ||
+      live.state.pendingUserInputs?.length ||
+      live.state.queue?.length ||
+      prompt.pending ||
+      prompt.uncertain
+    )
+      return;
+    await prompt.submitText(text, false, form);
+  };
   const viewport = useRef<HTMLDivElement>(null);
   const window = useTimelineWindow(live, viewport);
   const snapshot = window.snapshot;
   const projection = useTimelineProjection(snapshot);
-  const { messages, turns } = projection;
+  const { hasMessages, turns } = projection;
   const disclosures = useMemo(
     () => new Map<string, boolean>(),
     [snapshot.sessionId, snapshot.streamId],
@@ -46,6 +69,11 @@ export const MessageTimeline = ({
     navigating: window.navigating,
   });
   const automatic = snapshot.state.activeCompaction;
+  const modelRetry = snapshot.state.modelRetry;
+  const lastRetry = snapshot.state.promptTimings?.at(-1)?.modelRetries?.at(-1);
+  const retryInTimeline =
+    lastRetry?.messageIndex === projection.offset + snapshot.state.messages.length &&
+    lastRetry.attempt === modelRetry?.attempt;
   const bindViewport = useCallback(
     (node: HTMLDivElement | null) => {
       scroll.ref.current = node;
@@ -69,6 +97,13 @@ export const MessageTimeline = ({
     snapshot,
     window.prepend,
   );
+  const selectMessage = (index: number) => {
+    scroll.releaseAnchor();
+    history.cancel();
+    history.show(index);
+    window.select(index);
+  };
+  useWorkspaceMessageJump(live.sessionId, selectMessage);
 
   return (
     <TimelineDisclosures value={disclosures}>
@@ -80,12 +115,7 @@ export const MessageTimeline = ({
               snapshot={live}
               hasLaterMessages={window.detached}
               viewport={scroll.ref}
-              onSelect={(index) => {
-                scroll.releaseAnchor();
-                history.cancel();
-                history.show(index);
-                window.select(index);
-              }}
+              onSelect={selectMessage}
             />
             {(history.loading || window.loading) && (
               <div className="timeline-history-loading" role="status">
@@ -117,20 +147,27 @@ export const MessageTimeline = ({
                     {t("retry")}
                   </button>
                 )}
-                {!messages.length && !looping && (
-                  <p className="timeline-empty">{t("emptySession")}</p>
-                )}
-                <TimelineMessages
-                  key={snapshot.sessionId + ":" + snapshot.streamId}
-                  snapshot={snapshot}
-                  projection={projection}
-                  start={history.start}
-                  userMessageRef={scroll.userMessageRef}
-                  viewport={scroll.ref}
-                  target={window.target}
-                  onTarget={window.complete}
-                />
-                {looping && !window.detached && <LoopingIndicator />}
+                {!hasMessages && !looping && <p className="timeline-empty">{t("emptySession")}</p>}
+                <OpenUiActionContext value={sendOpenUiAction}>
+                  <TimelineMessages
+                    key={snapshot.sessionId + ":" + snapshot.streamId}
+                    snapshot={snapshot}
+                    projection={projection}
+                    start={history.start}
+                    userMessageRef={scroll.userMessageRef}
+                    viewport={scroll.ref}
+                    target={window.target}
+                    onTarget={window.complete}
+                  />
+                </OpenUiActionContext>
+                <ErrorNotice error={prompt.error} />
+                {looping &&
+                  !window.detached &&
+                  (modelRetry ? (
+                    !retryInTimeline && <ModelRetryStatus {...modelRetry} />
+                  ) : (
+                    <LoopingIndicator />
+                  ))}
                 {compacting && (
                   <CompactionStatus
                     key={`${snapshot.sessionId}:${compactStartedAt}`}

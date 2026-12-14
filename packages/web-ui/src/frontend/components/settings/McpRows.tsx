@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 
 import type { McpValue } from "../../../shared/mcp";
 import { ActionButton } from "../ui/ActionButton";
+import { PasswordInput } from "../ui/PasswordInput";
 import "./McpRows.css";
 
 export const McpRows = ({
@@ -20,6 +21,7 @@ export const McpRows = ({
   valueLabel?: string;
 }) => {
   const { t } = useTranslation();
+  const ValueInput = secret ? PasswordInput : "input";
   const displayedRows = rows.length ? rows : [{ key: "", value: "" }];
   const update = (index: number, changes: Partial<McpValue>) =>
     onChange(
@@ -39,10 +41,10 @@ export const McpRows = ({
               onChange={(event) => update(index, { key: event.target.value, saved: false })}
             />
           )}
-          <input
+          <ValueInput
+            key={secret ? row.key : undefined}
             aria-label={label + " " + (valueLabel ?? t("mcp.value")) + " " + (index + 1)}
             placeholder={row.saved ? t("mcp.savedValue") : (valueLabel ?? t("mcp.value"))}
-            type={secret ? "password" : "text"}
             autoComplete="off"
             value={row.value}
             onChange={(event) => update(index, { value: event.target.value })}

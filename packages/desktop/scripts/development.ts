@@ -36,7 +36,7 @@ const vite = await createServer({
   ],
 });
 await vite.listen();
-const backend = await startBackend(() => vite.ws.send({ type: "full-reload" }));
+const backend = await startBackend(() => vite.ws.send({ type: "full-reload" }), send);
 await mkdir(data, { recursive: true });
 let port = 0;
 try {
@@ -49,7 +49,6 @@ const gateway = await createGateway({
   frontend: vite.resolvedUrls!.local[0]!,
   port,
   token,
-  assets: join(desktop, "dist/web"),
   state: () => ({ phase: "disabled" }),
   action: () => {},
 });
@@ -63,6 +62,10 @@ try {
     let id: unknown;
     try {
       const command = JSON.parse(line);
+      if (command.action === "browser_result") {
+        backend.browserResult(command);
+        continue;
+      }
       id = command.id;
       if (command.action === "shutdown") {
         shutdownId = id;
@@ -71,7 +74,7 @@ try {
       const value =
         command.action === "state"
           ? undefined
-          : await backend.request(command.action, command.stop);
+          : await backend.request(command.action, command.stop, command.sessionId);
       send({ id, ok: true, value });
     } catch (error) {
       send({ id, ok: false, error: String(error) });

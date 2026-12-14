@@ -92,7 +92,11 @@ export class ApprovalService {
         ...options,
         signal: options.signal ? AbortSignal.any([options.signal, mcp.lifetime]) : mcp.lifetime,
       };
-    const source = this.grants.source(mcp, this.fullAccess());
+    const fullAccess = this.fullAccess();
+    const source =
+      input.operation?.kind === "browser-use" && fullAccess
+        ? "full-access"
+        : this.grants.source(mcp, fullAccess);
     const createdAt = Date.now();
     const request: ApprovalRequest = Object.freeze({
       toolCallId: input.toolCallId,
@@ -102,7 +106,7 @@ export class ApprovalService {
       requestId: crypto.randomUUID(),
       sessionId: this.sessionId,
       policy: input.operation?.kind === "mcp-tool" ? "ask" : this.policy(),
-      ...(mcp ? { allowSession: true } : {}),
+      ...(mcp && !mcp.requireFreshApproval ? { allowSession: true } : {}),
       createdAt,
       expiresAt: timeoutMs === null ? null : createdAt + timeoutMs,
     });

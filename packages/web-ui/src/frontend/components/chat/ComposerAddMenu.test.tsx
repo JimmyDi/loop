@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import { Window } from "happy-dom";
 
 import { MAX_IMAGES } from "../../../shared/prompt-images";
+import { MAX_ARTIFACT_REFS } from "../../../shared/artifacts";
 import { MAX_TEXT_FILES } from "../../../shared/prompt-files";
 import { i18n } from "../../i18n/setup";
 import { ComposerAddMenu } from "./ComposerAddMenu";
@@ -37,9 +38,11 @@ test("Add menu filters supported attachments and supports dismissal and disabled
       ".ts",
       ".json",
       ".csv",
+      ".docx",
+      ".zip",
     ])
       expect(acceptedTypes).toContain(type);
-    for (const type of [".pdf", ".ppt", ".pptx", ".docx", ".zip", "image/*", "*/*"])
+    for (const type of [".pdf", ".ppt", ".pptx", "image/*", "*/*"])
       expect(acceptedTypes).not.toContain(type);
     expect(input.multiple).toBe(true);
     expect(view.queryByRole("menu")).toBeNull();
@@ -48,7 +51,9 @@ test("Add menu filters supported attachments and supports dismissal and disabled
     expect(trigger.getAttribute("aria-expanded")).toBe("true");
     expect(view.getByRole("menu", { name: "Add" })).toBeTruthy();
     const item = view.getByRole("menuitem", { name: "Files" });
-    expect(view.getByText("Attach images or text files")).toBeTruthy();
+    expect(
+      view.getByText("Attach images, text files, Word documents or ZIP archives"),
+    ).toBeTruthy();
     expect(document.activeElement).toBe(item);
     fireEvent.click(item);
     expect(pickerOpened).toBe(1);
@@ -84,6 +89,7 @@ test("Add menu filters supported attachments and supports dismissal and disabled
         disabled={false}
         imageCount={MAX_IMAGES}
         fileCount={MAX_TEXT_FILES}
+        attachmentCount={MAX_ARTIFACT_REFS}
         add={add}
       />,
     );
@@ -110,6 +116,7 @@ test("Plan remains accessible at attachment limits and participates in keyboard 
         disabled={false}
         imageCount={MAX_IMAGES}
         fileCount={MAX_TEXT_FILES}
+        attachmentCount={MAX_ARTIFACT_REFS}
         add={() => {}}
         plan={{
           active,

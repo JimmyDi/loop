@@ -1,13 +1,13 @@
 import { useTranslation } from "react-i18next";
 
 import type { VoiceProfileSelectProps } from "./voice-profile-select-types";
-import { VoiceSelect } from "./VoiceSelect";
+import { SettingsSelect } from "./SettingsSelect";
 import "./VoiceProfileSelect.css";
 
 export const VoiceProfileSelect = ({ profile, disabled, onChange }: VoiceProfileSelectProps) => {
   const { t } = useTranslation();
   return (
-    <VoiceSelect
+    <SettingsSelect
       label={t("voice.chooseProfile")}
       value={profile}
       disabled={disabled}

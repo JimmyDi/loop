@@ -1,0 +1,5 @@
+.composer-input[data-empty-segment="true"]:not(:only-child) {
+  display: inline-block;
+  min-width: 0.35em;
+  min-height: 1em;
+}

@@ -12,7 +12,7 @@ import { PermissionPolicy } from "../permissions/policy";
 import { approveShell } from "../permissions/shell-approval";
 import type { ToolPermissionOptions } from "../permissions/types";
 import { sandboxEnvironment } from "../sandbox/environment";
-import { sandboxLaunch, SandboxUnavailableError } from "../sandbox/launcher";
+import { createSandboxLauncher, SandboxUnavailableError } from "../sandbox/launcher";
 import { MAX_BYTES, truncate } from "./truncate";
 
 export const createBashTool = (
@@ -21,6 +21,7 @@ export const createBashTool = (
 ): PermissionTool => {
   const permissions =
     options instanceof PermissionPolicy ? options : new PermissionPolicy(cwd, options);
+  const sandboxLaunch = createSandboxLauncher();
   return {
     name: "bash",
     description:

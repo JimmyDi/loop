@@ -1,9 +1,18 @@
 {
   "name": "@loop-harness/loop",
-  "version": "0.9.1",
+  "version": "0.12.0",
   "private": false,
   "type": "module",
   "description": "A local-first coding assistant with CLI, SDK and Web interfaces.",
+  "keywords": [
+    "coding-agent",
+    "coding-assistant",
+    "local-first",
+    "cli",
+    "sdk",
+    "typescript",
+    "mcp"
+  ],
   "license": "MIT",
   "homepage": "https://codewithloop.com/",
   "repository": {
@@ -26,6 +35,7 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "check": "biome check . && pnpm check:architecture",
+    "check:sensitive": "node scripts/check-sensitive.ts",
     "check:architecture": "vitest run scripts/architecture.test.ts packages/web-ui/src/architecture.test.ts",
     "check:distribution": "node --import tsx scripts/check-distribution.ts",
     "format": "biome format --write .",
@@ -43,6 +53,9 @@
     "@earendil-works/pi-codemode": "1.0.4",
     "@hono/node-server": "^2.0.0",
     "@modelcontextprotocol/sdk": "^1.32.0",
+    "@vscode/ripgrep": "1.18.0",
+    "cron-parser": "^5.10.6",
+    "rrule-temporal": "2.3.0",
     "tar-stream": "^3.2.2",
     "which": "^6.0.0",
     "ws": "^8.22.0",

@@ -45,7 +45,7 @@ test("Plan shell cannot escalate and cannot modify project files", async () => {
     const planner = new SessionPlanner(SessionManager.inMemory(root), () => {});
     await planner.setMode("plan");
     const tools = planner.tools();
-    expect(tools.map((tool) => tool.name)).toEqual(["read", "bash", "submit_plan"]);
+    expect(tools.map((tool) => tool.name)).toEqual(["read", "search", "bash", "submit_plan"]);
     const bash = tools.find((tool) => tool.name === "bash")!;
     await expect(
       Promise.resolve().then(() =>

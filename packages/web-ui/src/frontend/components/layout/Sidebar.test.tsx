@@ -1,5 +1,5 @@
 import { setTimeout as sleep } from "node:timers/promises";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Window } from "happy-dom";
@@ -18,7 +18,9 @@ test("Sidebar exposes its accessible content and state", () => {
   );
 
   expect(html).toContain("Projects");
-  expect(html).toContain("New task");
+  expect(html).toContain("Automation");
+  expect(html.indexOf("Automation")).toBeGreaterThan(html.indexOf("New task"));
+  expect(html.indexOf("Automation")).toBeLessThan(html.indexOf("sidebar-scroll"));
   expect(html.indexOf("sidebar-new-task")).toBeLessThan(html.indexOf("sidebar-scroll"));
   expect(html.slice(html.indexOf("sidebar-scroll"))).not.toContain("sidebar-new-task");
   expect(html).toContain("Loop");
@@ -29,6 +31,125 @@ test("Sidebar exposes its accessible content and state", () => {
   expect(html).not.toContain("Model settings");
   expect(html).not.toContain("Language");
   client.clear();
+});
+
+test("dragging project headings reorders projects and restores the order after remount", async () => {
+  const window = new Window({ url: "https://example.test" });
+  vi.stubGlobal("window", window);
+  vi.stubGlobal("document", window.document);
+  vi.stubGlobal("localStorage", window.localStorage);
+  const { render, fireEvent, cleanup } = await import("@testing-library/react/pure");
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, staleTime: Infinity } },
+  });
+  const state = useWorkspace.getState();
+  const language = i18n.language;
+  const names = ["Alpha", "Beta", "Gamma", "Delta", "Epsilon", "Zeta"];
+  const projects = names.map((name) => ({ id: name, name, cwd: "/example/" + name }));
+  client.setQueryData(["projects"], projects);
+  for (const project of projects) client.setQueryData(["sessions", project.id], []);
+  client.setQueryData(["sessions", null], []);
+
+  const mount = () =>
+    render(
+      <QueryClientProvider client={client}>
+        <Sidebar />
+      </QueryClientProvider>,
+    );
+
+  try {
+    await i18n.changeLanguage("en");
+    useWorkspace.setState({
+      active: { id: "chat", workspaceId: "Alpha" },
+      expanded: { Beta: false },
+    });
+    const ui = mount();
+    const order = () =>
+      [...document.querySelectorAll("[data-project-id]")].map((row) =>
+        row.getAttribute("data-project-id"),
+      );
+    const heading = (name: string) => ui.getByRole("button", { name }).closest(".project-heading")!;
+    const alpha = heading("Alpha");
+    const beta = heading("Beta");
+    const betaProject = beta.closest(".project-item")!;
+    let hit: Element | null = beta;
+    vi.spyOn(document, "elementFromPoint").mockImplementation(() => hit);
+    const pointer = (target: Element, type: string, clientY: number) =>
+      fireEvent(
+        target,
+        new globalThis.window.PointerEvent(type, {
+          bubbles: true,
+          button: 0,
+          clientY,
+          isPrimary: true,
+          pointerId: 1,
+          pointerType: "mouse",
+        }),
+      );
+
+    expect(order()).toEqual(names.slice(0, 5));
+    expect(alpha.getAttribute("data-project-draggable")).toBe("true");
+    expect(alpha.querySelectorAll("button")).toHaveLength(3);
+    pointer(alpha, "pointerdown", 0);
+    pointer(alpha, "pointermove", 2);
+    expect(document.querySelector(".project-drag-preview")).toBeNull();
+    pointer(alpha, "pointermove", 65);
+    const preview = document.querySelector(".project-drag-preview");
+    expect(preview?.textContent).toBe("Alpha");
+    expect(alpha.getAttribute("data-dragged")).toBe("true");
+    expect(betaProject.getAttribute("data-drop-side")).toBe("after");
+    pointer(alpha, "pointercancel", 65);
+    expect(document.querySelector(".project-drag-preview")).toBeNull();
+    expect(alpha.getAttribute("data-dragged")).toBe("false");
+    expect(betaProject.hasAttribute("data-drop-side")).toBe(false);
+    expect(order()).toEqual(names.slice(0, 5));
+
+    pointer(alpha, "pointerdown", 0);
+    pointer(alpha, "pointermove", 45);
+    pointer(alpha, "pointerup", 45);
+    expect(document.querySelector(".project-drag-preview")).toBeNull();
+    expect(order()).toEqual(["Beta", "Alpha", "Gamma", "Delta", "Epsilon"]);
+    expect(betaProject.hasAttribute("data-drop-side")).toBe(false);
+    const toggle = ui.getByRole("button", { name: "Beta" });
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    pointer(toggle, "pointerdown", 45);
+    pointer(toggle, "pointerup", 45);
+    fireEvent.click(toggle, { detail: 1 });
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(useWorkspace.getState().active).toEqual({ id: "chat", workspaceId: "Alpha" });
+
+    fireEvent.click(ui.getByRole("button", { name: "Show more projects" }));
+    const zetaHeading = heading("Zeta");
+    hit = betaProject.querySelector(".project-content");
+    pointer(zetaHeading, "pointerdown", 200);
+    pointer(zetaHeading, "pointermove", 80);
+    expect(betaProject.getAttribute("data-drop-side")).toBe("before");
+    pointer(zetaHeading, "pointerup", 80);
+    expect(order()).toEqual(["Zeta", "Beta", "Alpha", "Gamma", "Delta", "Epsilon"]);
+
+    const zeta = ui.getByRole("button", { name: "Zeta" });
+    zeta.focus();
+    fireEvent.keyDown(zeta, { key: "ArrowDown", altKey: true });
+    expect(document.activeElement).toBe(zeta);
+    expect(order()).toEqual(["Beta", "Zeta", "Alpha", "Gamma", "Delta", "Epsilon"]);
+
+    ui.unmount();
+    client.setQueryData(["sessions", "New"], []);
+    client.setQueryData(
+      ["projects"],
+      [...projects.slice(1), { id: "New", name: "New", cwd: "/example/new" }],
+    );
+    const restored = mount();
+    fireEvent.click(restored.getByRole("button", { name: "Show more projects" }));
+    expect(order()).toEqual(["Beta", "Zeta", "Gamma", "Delta", "Epsilon", "New"]);
+  } finally {
+    cleanup();
+    client.clear();
+    useWorkspace.setState(state, true);
+    await i18n.changeLanguage(language);
+    vi.unstubAllGlobals();
+    await window.happyDOM.close();
+  }
 });
 
 test.each(["new", "existing", "failure"])(
@@ -90,7 +211,7 @@ test.each(["new", "existing", "failure"])(
       const group = ui.getByRole("button", { name: "Expand or collapse projects" });
       fireEvent.click(group);
       fireEvent.click(ui.getByRole("button", { name: "Add project" }));
-      const dialog = within(ui.getByRole("dialog", { name: "Create project" }));
+      const dialog = within(await ui.findByRole("dialog", { name: "Create project" }));
       await act(async () => fireEvent.click(dialog.getByRole("button", { name: "Add" })));
       const input = dialog.getByRole("textbox") as HTMLInputElement;
       expect(input.value).toBe("");
@@ -174,6 +295,16 @@ test("pin actions move sessions above Projects without selecting them and work w
   client.setQueryData(["sessions", "p"], sessions);
   let requests = 0;
   globalThis.fetch = (async (url, init) => {
+    if (String(url) === "/api/sessions/s1/unread" && init?.method === "PUT") {
+      expect(JSON.parse(String(init.body))).toEqual({ workspaceId: "p" });
+      sessions = sessions.map((item) => (item.id === "s1" ? { ...item, unread: true } : item));
+      return Response.json({ unread: true });
+    }
+    if (String(url) === "/api/sessions/s1/read" && init?.method === "PUT") {
+      expect(JSON.parse(String(init.body))).toEqual({ workspaceId: "p", messageCount: 2 });
+      sessions = sessions.map((item) => (item.id === "s1" ? { ...item, unread: false } : item));
+      return Response.json({ read: true });
+    }
     if (init?.method === "PUT") {
       requests++;
       const body = JSON.parse(String(init.body));
@@ -216,6 +347,22 @@ test("pin actions move sessions above Projects without selecting them and work w
     fireEvent.click(ui.getByRole("button", { name: "Expand or collapse projects" }));
     expect(ui.queryByRole("button", { name: project.name })).toBeNull();
     expect(pinned.getByRole("button", { name: "Chat 0" })).toBeTruthy();
+    fireEvent.contextMenu(pinned.getByTitle("Chat 1"));
+    fireEvent.click(ui.getByRole("menuitem", { name: "Mark as unread" }));
+    await waitFor(() =>
+      expect(within(pinned.getByTitle("Chat 1")).getByRole("img", { name: "Unread" })).toBeTruthy(),
+    );
+    await waitFor(() =>
+      expect(
+        (pinned.getByRole("button", { name: "Unpin Chat 1" }) as HTMLButtonElement).disabled,
+      ).toBe(false),
+    );
+    fireEvent.contextMenu(pinned.getByTitle("Chat 1"));
+    fireEvent.click(ui.getByRole("menuitem", { name: "Mark as read" }));
+    await waitFor(() =>
+      expect(within(pinned.getByTitle("Chat 1")).queryByRole("img", { name: "Unread" })).toBeNull(),
+    );
+    expect(useWorkspace.getState().active?.id).toBe("other");
     // Shared project queries supply live titles while the Projects section is collapsed.
     await act(async () => {
       client.setQueryData(
@@ -234,7 +381,7 @@ test("pin actions move sessions above Projects without selecting them and work w
       await sleep(30);
     });
     expect(useWorkspace.getState().active?.id).toBe("other");
-    fireEvent.contextMenu(pinned.getByRole("button", { name: "Chat 1" }));
+    fireEvent.contextMenu(pinned.getByTitle("Chat 1"));
     fireEvent.click(ui.getByRole("menuitem", { name: "Unpin" }));
     await act(async () => {
       await sleep(30);

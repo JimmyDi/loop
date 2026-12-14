@@ -1,11 +1,14 @@
-import { expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { Window } from "happy-dom";
+import { JSDOM } from "jsdom";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import type { SessionSnapshot } from "../../../shared/protocol";
 import type { Message } from "../../../shared/protocol";
 import { projectTools } from "../../../shared/tool-projection";
+import * as markdownRenderer from "../../lib/markdown";
 import "../../i18n/setup";
+import { useWorkspace } from "../../state/workspace-store";
 import { MessageTimeline } from "./MessageTimeline";
 
 const snapshot: SessionSnapshot = {
@@ -24,6 +27,20 @@ const snapshot: SessionSnapshot = {
   },
 };
 
+let browser: JSDOM["window"];
+
+beforeEach(() => {
+  browser = new JSDOM().window;
+  vi.stubGlobal("window", browser);
+  vi.stubGlobal("document", browser.document);
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  browser.close();
+});
+
 test("MessageTimeline renders the session state without unsupported controls", () => {
   const html = renderToStaticMarkup(
     <MessageTimeline snapshot={{ ...snapshot, operation: "idle" }} connected />,
@@ -31,6 +48,97 @@ test("MessageTimeline renders the session state without unsupported controls", (
 
   expect(html).toContain("Ask a question");
   expect(html).toContain("message-timeline");
+});
+
+test("the current model retry replaces the normal progress indicator", () => {
+  const retrying = {
+    ...snapshot,
+    state: { ...snapshot.state, modelRetry: { attempt: 3, maxRetries: 5 } },
+  };
+  const html = renderToStaticMarkup(<MessageTimeline snapshot={retrying} connected />);
+  expect(html).toContain("Reconnecting 3/5");
+  expect(html).not.toContain("Looping...");
+  const done = renderToStaticMarkup(
+    <MessageTimeline snapshot={{ ...snapshot, operation: "idle" }} connected />,
+  );
+  expect(done).not.toContain("Reconnecting");
+});
+
+test("saved retries stay at their model steps and replace final errors in restored history", () => {
+  const messages: Message[] = [
+    { role: "user", content: "Current task", timestamp: 1 },
+    {
+      role: "assistant",
+      api: "openai-completions",
+      provider: "fixture",
+      model: "fixture",
+      timestamp: 2,
+      stopReason: "error",
+      errorMessage: "503: raw provider response",
+      content: [{ type: "text", text: "Partial reply" }],
+      usage: {
+        input: 0,
+        output: 0,
+        cacheRead: 0,
+        cacheWrite: 0,
+        totalTokens: 0,
+        cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+      },
+    },
+  ];
+  const render = (operation: SessionSnapshot["operation"], committed: Message[]) =>
+    renderToStaticMarkup(
+      <MessageTimeline
+        connected
+        snapshot={{
+          ...snapshot,
+          operation,
+          state: {
+            ...snapshot.state,
+            messages: committed,
+            modelRetry: operation === "prompt" ? { attempt: 5, maxRetries: 5 } : undefined,
+            promptTimings: [
+              {
+                id: "prompt",
+                userMessageIndex: 0,
+                messageStartIndex: 1,
+                startedAt: 1,
+                finishedAt: operation === "idle" ? 2001 : undefined,
+                messageEndIndex: operation === "idle" ? committed.length : undefined,
+                modelRetries: [
+                  {
+                    attempt: 2,
+                    maxRetries: 5,
+                    messageIndex: 1,
+                    partialText: "First interrupted text",
+                  },
+                  {
+                    attempt: 5,
+                    maxRetries: 5,
+                    messageIndex: 1,
+                    partialText: "Second interrupted text",
+                  },
+                ],
+              },
+            ],
+          },
+        }}
+      />,
+    );
+  const live = render("prompt", messages.slice(0, 1));
+  const history = render("idle", messages);
+  for (const html of [live, history]) {
+    expect(html.match(/Reconnecting 5\/5/g)).toHaveLength(1);
+    expect(html.indexOf("First interrupted text")).toBeLessThan(html.indexOf("Reconnecting 2/5"));
+    expect(html.indexOf("Reconnecting 2/5")).toBeLessThan(html.indexOf("Second interrupted text"));
+    expect(html.indexOf("Second interrupted text")).toBeLessThan(html.indexOf("Reconnecting 5/5"));
+  }
+  expect(live.indexOf("Working for")).toBeLessThan(live.indexOf("First interrupted text"));
+  expect(history.indexOf("Worked for")).toBeLessThan(history.indexOf("First interrupted text"));
+  expect(history.indexOf("Reconnecting 5/5")).toBeLessThan(history.indexOf("Partial reply"));
+  expect(history).not.toContain("503:");
+  expect(history).not.toContain("Response interrupted");
+  expect(render("idle", messages.slice(0, 1))).toContain("Reconnecting 5/5");
 });
 
 test("opening long history renders the latest three user rounds", () => {
@@ -45,10 +153,13 @@ test("opening long history renders the latest three user rounds", () => {
       connected
     />,
   );
-  expect(html).not.toContain('class="user-message-text">History request 4');
-  expect(html).toContain("History request 5");
-  expect(html).toContain("History request 6");
-  expect(html).toContain("History request 7");
+  browser.document.body.innerHTML = html;
+  const bubbles = browser.document.querySelectorAll(".user-message .markdown-text");
+  expect([...bubbles].map((bubble) => bubble.textContent?.trim())).toEqual([
+    "History request 5",
+    "History request 6",
+    "History request 7",
+  ]);
 });
 
 test("sending aligns the actual user message and keeps it steady through snapshot updates", async () => {
@@ -77,6 +188,7 @@ test("sending aligns the actual user message and keeps it steady through snapsho
   };
 
   try {
+    const parse = vi.spyOn(markdownRenderer, "renderMarkdown");
     const ui = render(<MessageTimeline snapshot={{ ...snapshot, operation: "idle" }} connected />);
     const timeline = ui.container.querySelector<HTMLDivElement>(".message-timeline")!;
     const content = ui.container.querySelector<HTMLDivElement>(".timeline-content")!;
@@ -96,10 +208,13 @@ test("sending aligns the actual user message and keeps it steady through snapsho
       ...snapshot,
       state: {
         ...snapshot.state,
-        messages: [{ role: "user", content: "Example request", timestamp: 0 }],
+        messages: [{ role: "user", content: "**Example request**", timestamp: 0 }],
       },
     };
     ui.rerender(<MessageTimeline snapshot={sent} connected />);
+    expect(ui.container.querySelector(".user-message .markdown-text strong")?.textContent).toBe(
+      "Example request",
+    );
     expect(scrollTop).toBe(800);
     expect(ui.container.querySelector(".user-message")?.getBoundingClientRect().top).toBe(0);
     fireEvent.scroll(timeline);
@@ -113,6 +228,7 @@ test("sending aligns the actual user message and keeps it steady through snapsho
     scrollTop = 500;
     fireEvent.scroll(timeline);
     ui.rerender(<MessageTimeline snapshot={structuredClone(codemode)} connected />);
+    expect(parse).toHaveBeenCalledTimes(1);
     expect(scrollTop).toBe(800);
     expect(ui.container.querySelector(".user-message")?.getBoundingClientRect().top).toBe(0);
     contentHeight = 1900;
@@ -370,9 +486,11 @@ test("saved skill selections appear only in their associated user message", asyn
       expect(bubbles[0]?.querySelectorAll(".user-message-skill")).toHaveLength(1);
       expect(bubbles[1]?.querySelectorAll(".user-message-skill")).toHaveLength(2);
       expect(bubbles[2]?.querySelectorAll(".user-message-skill")).toHaveLength(0);
-      expect(bubbles[0]?.lastChild?.textContent).toBe("First request");
-      expect(bubbles[1]?.lastChild?.textContent).toBe("Second request");
-      expect(bubbles[2]?.textContent).toBe("Review is plain text");
+      expect(bubbles[0]?.querySelector(".markdown-text p")?.textContent).toBe("First request");
+      expect(bubbles[1]?.querySelector(".markdown-text p")?.textContent).toBe("Second request");
+      expect(bubbles[2]?.querySelector(".markdown-text p")?.textContent).toBe(
+        "Review is plain text",
+      );
       expect(window.document.querySelectorAll("details")).toHaveLength(0);
       expect(window.document.body.textContent).not.toContain("Loaded skill");
       expect(window.document.body.textContent).not.toContain(skill.path);
@@ -529,126 +647,136 @@ test("automatic compaction replaces looping status during a prompt and anchors i
   }
 });
 
-test("unloaded turn jumps align at the top after measurement without triggering paging", async () => {
-  const window = new Window();
-  const previous = { window: globalThis.window, document: globalThis.document };
-  Object.assign(globalThis, { window, document: window.document });
-  const { render, cleanup, fireEvent, act } = await import("@testing-library/react/pure");
-  const messages: Message[] = Array.from({ length: 100 }, (_, timestamp) => ({
-    role: "user",
-    content: "Request " + timestamp,
-    timestamp,
-  }));
-  const live: SessionSnapshot = {
-    ...snapshot,
-    operation: "idle",
-    history: { start: 97, total: 100, userStart: 97 },
-    state: { ...snapshot.state, messages: messages.slice(97), isRunning: false },
-  };
-  const requests: string[] = [];
-  const fetcher = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
-    const url = new URL(String(input), "http://localhost");
-    if (url.pathname.endsWith("/navigation"))
+test.each(["rail", "workspace"])(
+  "unloaded %s jumps align at the top after measurement without triggering paging",
+  async (source) => {
+    const { active, messageJump } = useWorkspace.getState();
+    const window = new Window();
+    const previous = { window: globalThis.window, document: globalThis.document };
+    Object.assign(globalThis, { window, document: window.document });
+    const { render, cleanup, fireEvent, act } = await import("@testing-library/react/pure");
+    const messages: Message[] = Array.from({ length: 100 }, (_, timestamp) => ({
+      role: "user",
+      content: "Request " + timestamp,
+      timestamp,
+    }));
+    const live: SessionSnapshot = {
+      ...snapshot,
+      operation: "idle",
+      history: { start: 97, total: 100, userStart: 97 },
+      state: { ...snapshot.state, messages: messages.slice(97), isRunning: false },
+    };
+    const requests: string[] = [];
+    const fetcher = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = new URL(String(input), "http://localhost");
+      if (url.pathname.endsWith("/navigation"))
+        return Response.json({
+          previews: messages.map((message, index) => ({
+            index,
+            user: "Request " + index,
+            reply: "",
+          })),
+          bookmarks: [],
+        });
+      requests.push(url.search);
+      const target = url.searchParams.get("target");
+      const before = url.searchParams.get("before");
+      const start =
+        target !== null ? Math.max(0, Number(target) - 1) : Math.max(0, Number(before) - 3);
+      const end = before !== null ? Number(before) : Math.min(100, start + 3);
       return Response.json({
-        previews: messages.map((message, index) => ({
-          index,
-          user: "Request " + index,
-          reply: "",
-        })),
-        bookmarks: [],
+        streamId: "stream",
+        start,
+        end,
+        total: 100,
+        userStart: start,
+        messages: messages.slice(start, end),
       });
-    requests.push(url.search);
-    const target = url.searchParams.get("target");
-    const before = url.searchParams.get("before");
-    const start =
-      target !== null ? Math.max(0, Number(target) - 1) : Math.max(0, Number(before) - 3);
-    const end = before !== null ? Number(before) : Math.min(100, start + 3);
-    return Response.json({
-      streamId: "stream",
-      start,
-      end,
-      total: 100,
-      userStart: start,
-      messages: messages.slice(start, end),
     });
-  });
-  let top = 0;
-  const rect = window.HTMLElement.prototype.getBoundingClientRect;
-  window.HTMLElement.prototype.getBoundingClientRect = function () {
-    const bounds = rect.call(this);
-    if (this.classList.contains("message-timeline")) bounds.height = 200;
-    if (this.classList.contains("timeline-content")) bounds.y = -top + 20;
-    if (this.classList.contains("virtual-list")) bounds.y = -top + 20;
-    if (this.classList.contains("virtual-row")) {
-      let offset = 0;
-      for (const sibling of this.parentElement!.children) {
-        if (sibling === this) break;
-        offset += sibling.classList.contains("virtual-row")
-          ? 100
-          : Number.parseFloat((sibling as unknown as HTMLElement).style.height) || 0;
+    let top = 0;
+    const rect = window.HTMLElement.prototype.getBoundingClientRect;
+    window.HTMLElement.prototype.getBoundingClientRect = function () {
+      const bounds = rect.call(this);
+      if (this.classList.contains("message-timeline")) bounds.height = 200;
+      if (this.classList.contains("timeline-content")) bounds.y = -top + 20;
+      if (this.classList.contains("virtual-list")) bounds.y = -top + 20;
+      if (this.classList.contains("virtual-row")) {
+        let offset = 0;
+        for (const sibling of this.parentElement!.children) {
+          if (sibling === this) break;
+          offset += sibling.classList.contains("virtual-row")
+            ? 100
+            : Number.parseFloat((sibling as unknown as HTMLElement).style.height) || 0;
+        }
+        bounds.y = offset - top + 20;
+        bounds.height = 100;
       }
-      bounds.y = offset - top + 20;
-      bounds.height = 100;
-    }
-    if (this.classList.contains("user-message")) return this.parentElement!.getBoundingClientRect();
-    if (
-      this.parentElement?.classList.contains("timeline-content") &&
-      this.getAttribute("aria-hidden") === "true"
-    )
-      bounds.y = this.parentElement.querySelectorAll(".virtual-row").length * 100 - top + 20;
-    return bounds;
-  };
-  try {
-    const ui = render(<MessageTimeline snapshot={live} connected />);
-    const element = ui.container.querySelector<HTMLDivElement>(".message-timeline")!;
-    element.style.paddingTop = "20px";
-    Object.defineProperties(element, {
-      clientHeight: { value: 200 },
-      scrollHeight: {
-        get: () =>
-          Math.max(
-            300,
-            Number.parseFloat(
-              ui.container.querySelector<HTMLElement>(".timeline-content")!.style.minHeight,
-            ) || 0,
-          ),
-      },
-      scrollTop: {
-        get: () => top,
-        set: (value: number) => {
-          top = Math.max(0, value);
+      if (this.classList.contains("user-message"))
+        return this.parentElement!.getBoundingClientRect();
+      if (
+        this.parentElement?.classList.contains("timeline-content") &&
+        this.getAttribute("aria-hidden") === "true"
+      )
+        bounds.y = this.parentElement.querySelectorAll(".virtual-row").length * 100 - top + 20;
+      return bounds;
+    };
+    try {
+      const ui = render(<MessageTimeline snapshot={live} connected />);
+      const element = ui.container.querySelector<HTMLDivElement>(".message-timeline")!;
+      element.style.paddingTop = "20px";
+      Object.defineProperties(element, {
+        clientHeight: { value: 200 },
+        scrollHeight: {
+          get: () =>
+            Math.max(
+              300,
+              Number.parseFloat(
+                ui.container.querySelector<HTMLElement>(".timeline-content")!.style.minHeight,
+              ) || 0,
+            ),
         },
-      },
-    });
-    await act(async () => {});
-    await act(async () => fireEvent.click(ui.getByRole("button", { name: "Turn 5: Request 4" })));
-    expect(requests).toHaveLength(1);
-    expect(requests[0]).toContain("target=4");
-    expect(ui.container.querySelector('[data-row-key="test:4"]')!.getBoundingClientRect().top).toBe(
-      20,
-    );
-    fireEvent.scroll(element);
-    expect(requests).toHaveLength(1);
-    await act(async () => fireEvent.wheel(element, { deltaY: -10 }));
-    expect(requests).toHaveLength(2);
-    expect(requests[1]).toContain("before=3");
-    expect(ui.container.querySelector('[data-row-key="test:4"]')!.getBoundingClientRect().top).toBe(
-      20,
-    );
-    await act(async () =>
-      fireEvent.click(ui.getByRole("button", { name: "Turn 100: Request 99" })),
-    );
-    expect(
-      ui.container.querySelector('[data-row-key="test:99"]')!.getBoundingClientRect().top,
-    ).toBe(20);
-    expect(requests).toHaveLength(2);
-    fireEvent.scroll(element);
-    expect(requests).toHaveLength(2);
-  } finally {
-    cleanup();
-    fetcher.mockRestore();
-    window.HTMLElement.prototype.getBoundingClientRect = rect;
-    Object.assign(globalThis, previous);
-    await window.happyDOM.close();
-  }
-});
+        scrollTop: {
+          get: () => top,
+          set: (value: number) => {
+            top = Math.max(0, value);
+          },
+        },
+      });
+      await act(async () => {});
+      await act(async () => {
+        if (source === "workspace")
+          useWorkspace.getState().open({ id: "test", workspaceId: "project" }, 4);
+        else fireEvent.click(ui.getByRole("button", { name: "Turn 5: Request 4" }));
+      });
+      expect(requests).toHaveLength(1);
+      expect(requests[0]).toContain("target=4");
+      expect(
+        ui.container.querySelector('[data-row-key="test:4"]')!.getBoundingClientRect().top,
+      ).toBe(20);
+      fireEvent.scroll(element);
+      expect(requests).toHaveLength(1);
+      await act(async () => fireEvent.wheel(element, { deltaY: -10 }));
+      expect(requests).toHaveLength(2);
+      expect(requests[1]).toContain("before=3");
+      expect(
+        ui.container.querySelector('[data-row-key="test:4"]')!.getBoundingClientRect().top,
+      ).toBe(20);
+      await act(async () =>
+        fireEvent.click(ui.getByRole("button", { name: "Turn 100: Request 99" })),
+      );
+      expect(
+        ui.container.querySelector('[data-row-key="test:99"]')!.getBoundingClientRect().top,
+      ).toBe(20);
+      expect(requests).toHaveLength(2);
+      fireEvent.scroll(element);
+      expect(requests).toHaveLength(2);
+    } finally {
+      cleanup();
+      useWorkspace.setState({ active, messageJump });
+      fetcher.mockRestore();
+      window.HTMLElement.prototype.getBoundingClientRect = rect;
+      Object.assign(globalThis, previous);
+      await window.happyDOM.close();
+    }
+  },
+);

@@ -22,3 +22,86 @@ export const mcpFailureCode = (error: unknown): McpFailureCode => {
     return "command_not_found";
   return "connection_failed";
 };
+
+/** Translate only recognized structured failures into Loop-authored diagnostics. */
+export class McpToolResultError extends Error {
+  constructor(
+    message: string,
+    readonly outcomeUnknown = false,
+  ) {
+    super(message);
+  }
+
+  static unknown(message: string) {
+    return new McpToolResultError(
+      message +
+        " No retry was performed. Check the external state with read-only tools before attempting this operation again.",
+      true,
+    );
+  }
+
+  static fromStructuredContent(content: Record<string, unknown> | undefined) {
+    const error = content?.error;
+    if (
+      error &&
+      typeof error === "object" &&
+      "code" in error &&
+      error.code === "output_unwritable" &&
+      "stage" in error &&
+      error.stage === "prepare"
+    ) {
+      return new McpToolResultError(
+        "MCP tool reported output_unwritable (prepare). Check that outputDirectory is writable and inside the configured shared artifact root, or omit it to use the tool's default output location. No retry was performed.",
+      );
+    }
+    if (
+      error &&
+      typeof error === "object" &&
+      "code" in error &&
+      error.code === "media_error" &&
+      "stage" in error &&
+      error.stage === "request" &&
+      "message" in error &&
+      error.message === "Path must be inside LOOP_MCP_MEDIA_ARTIFACT_ROOT."
+    ) {
+      return new McpToolResultError(
+        "MCP rejected a local Media asset path outside the configured shared artifact root. For assets generated in Media scratch storage, use the returned imageFileId, questionAudioFileId, or answerAudioFileId in place of the corresponding Path fields. No retry was performed.",
+      );
+    }
+    if (error && typeof error === "object" && "code" in error && "stage" in error) {
+      if (error.code === "graph_authorization_failed" && error.stage === "authorization") {
+        return new McpToolResultError(
+          "Graph MCP reports that Microsoft sign-in or consent did not complete before it sent the request. Complete browser authorization and try again.",
+        );
+      }
+      if (error.code === "graph_access_rejected" && error.stage === "request") {
+        return new McpToolResultError(
+          "Graph MCP reports that Microsoft Graph rejected authorization. Check the signed-in account and the delegated permission for this tool. No retry was performed by Loop.",
+        );
+      }
+      if (
+        error.code === "graph_read_http_error" &&
+        error.stage === "request" &&
+        "status" in error &&
+        typeof error.status === "number" &&
+        Number.isInteger(error.status) &&
+        error.status >= 400 &&
+        error.status <= 599
+      ) {
+        return new McpToolResultError(
+          "Graph MCP reports that Microsoft Graph rejected the read request (HTTP " +
+            error.status +
+            ").",
+        );
+      }
+      if (error.code === "graph_read_invalid_response" && error.stage === "response") {
+        return new McpToolResultError(
+          "Graph MCP reports that Microsoft Graph returned a response the tool could not read.",
+        );
+      }
+    }
+    return McpToolResultError.unknown(
+      "MCP tool reported an error; its external outcome may be unknown.",
+    );
+  }
+}

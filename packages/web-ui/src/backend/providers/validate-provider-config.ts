@@ -1,4 +1,4 @@
-import { getProviderCatalog } from "@loop/coding-agent";
+import { getProviderCatalog, getProviderProtocols } from "@loop/coding-agent";
 
 import type { ProviderConfig, ProviderModel } from "../../shared/provider";
 import { HttpError } from "../http/errors";
@@ -22,7 +22,7 @@ export const validateProviderConfig = (input: Record<string, unknown>): Provider
     });
     return { ...value, id, kind: "builtin", api: builtin.api, models: builtin.models };
   }
-  if (!["openai-completions", "openai-responses", "anthropic-messages"].includes(String(input.api)))
+  if (typeof input.api !== "string" || !getProviderProtocols().includes(input.api))
     throw new HttpError(400, "invalid_provider_protocol");
   if (!Array.isArray(input.models) || input.models.length > 500)
     throw new HttpError(400, "invalid_provider_models");
@@ -69,5 +69,5 @@ export const validateProviderConfig = (input: Record<string, unknown>): Provider
     };
   });
   const value = validateProvider(input);
-  return { ...value, id, kind: "custom", api: String(input.api), models };
+  return { ...value, id, kind: "custom", api: input.api, models };
 };

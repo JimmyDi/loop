@@ -15,6 +15,9 @@ export const mcpEn = {
   enable: "Enable {{name}}",
   toolCount_one: "{{count}} tool",
   toolCount_other: "{{count}} tools",
+  toolCatalog: "Available tools",
+  required: "Required",
+  optional: "Optional",
   status: {
     disabled: "Disabled",
     queued: "Waiting for a connection slot…",
@@ -59,8 +62,10 @@ export const mcpEn = {
   addRow: "Add {{label}}",
   removeRow: "Remove {{label}} row {{index}}",
   savedValue: "Saved · leave empty to keep",
+  toolTimeout: "Tool timeout (seconds)",
+  toolTimeoutHint: "Leave blank to use 60 seconds. Applies to each tool call.",
   storage:
-    "Saved on this computer outside the project, in a user-only file. Environment and header values are write-only; leave saved values empty to keep them. Re-enter them when changing the connection target. Enabling STDIO starts the configured command with host access. Tool calls follow session permissions.",
+    "Saved on this computer outside the project, in a user-only file. Environment and header values are write-only. Re-enter saved values when changing the launch command, working directory or HTTP URL. Enabling STDIO starts the configured command with host access. Tool calls follow session permissions.",
   deleteConfirm: "Delete {{name}}? Its tools will become unavailable.",
   approvalScope:
     "Allow one external MCP tool call. The server determines its filesystem and network access. Cancellation may not undo external changes.",

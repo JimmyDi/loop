@@ -19,6 +19,7 @@ test("setup status distinguishes checking, ready and failure without losing save
     cwd: "",
     status: "connecting",
     toolCount: 0,
+    toolNames: [],
   };
   try {
     await i18n.changeLanguage("en");

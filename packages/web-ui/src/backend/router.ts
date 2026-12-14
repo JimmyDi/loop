@@ -11,6 +11,10 @@ import { createBusinessRouter } from "./business-router";
 import type { RemoteDevices } from "./remote-access/remote-devices";
 import type { VoiceService } from "./voice/voice-service";
 import type { BusinessHandler } from "./http/business-context";
+import type { BrowserHost } from "./browser-host";
+import { browserControlRoutes } from "./routes/browser-control";
+import { browserSettingsRoutes } from "./routes/browser-settings";
+import { sandboxDesktopRoutes } from "./routes/sandbox-desktop";
 
 export const createRouter = (
   registry: SessionRegistry,
@@ -22,10 +26,14 @@ export const createRouter = (
   devices?: RemoteDevices,
   voice?: VoiceService,
   businessOverride?: BusinessHandler,
+  browserHost?: BrowserHost,
 ) => {
   const business =
     businessOverride ?? createBusinessRouter(registry, providers, webSettings, mcp, skills, voice);
   const remote = remoteAccess && remoteAccessRoutes(remoteAccess, devices);
+  const control = browserHost && browserControlRoutes(browserHost);
+  const browser = browserHost && browserSettingsRoutes(browserHost, registry);
+  const sandboxDesktop = browserHost && sandboxDesktopRoutes(browserHost);
 
   return async (request: Request): Promise<Response> => {
     try {
@@ -35,7 +43,11 @@ export const createRouter = (
       const response =
         url.pathname === "/api/remote-session" && request.method === "GET"
           ? Response.json({ mode: "local" })
-          : ((await remote?.(request, url)) ?? (await business(request)));
+          : ((await control?.(request, url)) ??
+            (await browser?.(request, url)) ??
+            (await sandboxDesktop?.(request, url)) ??
+            (await remote?.(request, url)) ??
+            (await business(request)));
 
       response.headers.set("Cache-Control", "no-store");
 

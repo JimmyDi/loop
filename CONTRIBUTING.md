@@ -10,6 +10,28 @@ Run only tests covering the changed behavior and directly affected consumers by 
 
 Before an authorized PR creation and before pushing its content, check the complete outgoing change set, outgoing history when inspection is authorized, PR text, and attachments locally. Check credentials, personal information, private paths and infrastructure, real conversation/task data, logs, caches, local configuration, and hidden data in generated files, metadata, archives or screenshots. Use synthetic values and repository-relative paths. If sensitive information is found, stop PR creation or updates and related pushes/uploads; do not automatically modify, redact, delete, or exclude affected content. Report only the category, a safe repository-relative location, and the blocked status, without exposing original values; redact sensitive portions of filenames or paths in the report. Wait for explicit user instructions before remediation, then recheck authorized corrections before publication. Uninspected outgoing material also blocks publication. Recheck newly changed content before PR updates, without rescanning unchanged material. The detailed scope and handling rules are in [the pre-PR sensitive-data check](AGENTS.md#pre-pr-sensitive-data-check).
 
+### Automated check
+
+Use your public handle and GitHub noreply email for both Author and Committer. GitHub-provided noreply bot identities are accepted. Use repository-local Git settings when you need different identities for different projects.
+
+Run the scan with Node.js 24 and Gitleaks v8 installed locally. Substitute the full commit IDs for the target branch and outgoing HEAD.
+
+```bash
+pnpm check:sensitive --range BASE_SHA HEAD_SHA
+```
+
+To use the pinned, network-isolated Gitleaks container, set LOOP_SENSITIVE_GITLEAKS_DOCKER=1. Enable the versioned hook if the clone does not already manage hooks. Otherwise, have the existing hook forward the Git pre-push input to the scanner. Linked worktrees normally share this setting.
+
+```bash
+git config --local core.hooksPath .githooks
+```
+
+The hook checks outgoing updates before transfer. For new refs, it uses local remote-tracking branches to exclude known remote history. Keep those refs current and scan explicitly against the intended target before opening a PR. The PR check uses the full outgoing commit range, even if a later commit removes a match. A credential match confined to deleted lines is reported without blocking a cleanup. Review the existing target history and credential remediation separately.
+
+CI checks common credential patterns, tracked paths, new occurrences of email addresses and local home paths, Author and Committer emails, and metadata containers in changed PNG, JPEG and WebP files under docs/assets and website/public. Image findings require local review, including when metadata could contain legitimate attribution. Use reserved example domains in fixtures. Review names, addresses, binary contents, PR attachments and other contextual data separately. Diagnostics report categories and commit IDs without matched values.
+
+For npm and public website uploads, CI also checks generated files for credential patterns and local paths. Email checks run on changed source content and artifact file names. Generated file bodies include bundled dependencies and previously published material. To run the same check locally use pnpm check:sensitive --artifacts DIRECTORY with an already-built directory inside the repository. Workspace GitHub settings remain separate. Enable Secret scanning and Push protection and require the Sensitive data status check on main.
+
 ## Changelog
 
 During release preparation, generate and review the matching documentation snapshot with

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useSkills } from "../../hooks/useSkills";
+import { useComposerSkillQuery } from "../../hooks/useComposerSkillQuery";
 import { useWorkspace } from "../../state/workspace-store";
 import { ErrorNotice } from "../ui/ErrorNotice";
 import { ComposerSkillStatus } from "./ComposerSkillStatus";
@@ -12,42 +13,49 @@ export const ComposerSkills = ({
   workspaceId,
   text,
   disabled,
-  onText,
 }: {
   sessionId: string;
   workspaceId?: string;
   text: string;
   disabled: boolean;
-  onText(text: string): void;
 }) => {
   const { t } = useTranslation();
-  const token = text.match(/(?:^|\s)\$([a-z0-9-]*)$/i);
-  const api = useSkills(workspaceId, !!token && !disabled);
-  const [dismissed, setDismissed] = useState<string>();
   const root = useRef<HTMLDivElement>(null);
+  const { token, setToken, composing } = useComposerSkillQuery(root, text, sessionId, disabled);
+  const [dismissed, setDismissed] = useState(false);
+  const api = useSkills(workspaceId, !!token && !dismissed && !disabled);
   const [highlighted, setHighlighted] = useState(0);
   const available = api.query.data?.skills?.filter((skill) => skill.enabled && !skill.error) ?? [];
   const candidates = available.filter((skill) =>
-    (skill.name + " " + skill.description).toLowerCase().includes(token?.[1]?.toLowerCase() ?? ""),
+    (skill.name + " " + skill.description).toLowerCase().includes(token?.query.toLowerCase() ?? ""),
   );
   const loading = api.query.isPending || api.query.data?.discovering;
   const error = api.query.error ?? api.query.data?.error;
   const choose = (id: string, name: string) => {
-    useWorkspace.getState().selectSkill(sessionId, { id, name });
-    onText(text.replace(/\$[a-z0-9-]*$/i, ""));
-    root.current
-      ?.closest("form")
-      ?.querySelector<HTMLElement>('[role="textbox"]')
-      ?.focus({ preventScroll: true });
+    if (
+      !token ||
+      !token.editor.isConnected ||
+      !token.editor.contains(token.range.commonAncestorContainer)
+    )
+      return;
+    if (
+      !useWorkspace
+        .getState()
+        .insertSkill(sessionId, { id, name }, token.draftStart, token.draftEnd)
+    )
+      return;
+    setToken(undefined);
   };
   useEffect(() => {
     setHighlighted(0);
-  }, [text]);
+    setDismissed(false);
+  }, [token, text, sessionId]);
   useEffect(() => {
-    if (!token || text === dismissed || disabled) return;
+    if (!token || dismissed || disabled) return;
     const form = root.current?.closest("form");
     const handle = (event: KeyboardEvent) => {
       if (
+        composing.current ||
         event.isComposing ||
         event.keyCode === 229 ||
         event.shiftKey ||
@@ -56,15 +64,11 @@ export const ComposerSkills = ({
         event.altKey
       )
         return;
-      if (
-        !(event.target instanceof Element) ||
-        !event.target.closest('[role="textbox"], [role="listbox"]')
-      )
-        return;
+      if (event.target !== token.editor && !root.current?.contains(event.target as Node)) return;
       if (!["ArrowDown", "ArrowUp", "Enter", "Escape"].includes(event.key)) return;
       event.preventDefault();
       event.stopPropagation();
-      if (event.key === "Escape") setDismissed(text);
+      if (event.key === "Escape") setDismissed(true);
       else if (event.key === "Enter") {
         const skill = candidates[highlighted % candidates.length];
         if (skill) choose(skill.id, skill.name);
@@ -80,7 +84,7 @@ export const ComposerSkills = ({
   });
   return (
     <div className="composer-skills" ref={root}>
-      {token && text !== dismissed && !disabled && (
+      {token && !dismissed && !disabled && (
         <div
           role="listbox"
           aria-label={t("skills.select")}
@@ -88,7 +92,7 @@ export const ComposerSkills = ({
           onKeyDown={(event) => {
             if (event.key === "Escape") {
               event.preventDefault();
-              setDismissed(text);
+              setDismissed(true);
             }
             if (event.key === "ArrowDown" || event.key === "ArrowUp") {
               event.preventDefault();
@@ -121,6 +125,7 @@ export const ComposerSkills = ({
                   ? "\n" + skill.path
                   : "")
               }
+              onMouseDown={(event) => event.preventDefault()}
               onClick={() => choose(skill.id, skill.name)}
             >
               <svg

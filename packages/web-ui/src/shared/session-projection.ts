@@ -13,6 +13,17 @@ export const applyEvent = (
     tools: updateTools(snapshot.tools, event),
   };
 
+  const timing =
+    event.type === "prompt_timing" || event.type === "model_retry" ? event.timing : undefined;
+  if (timing) {
+    next.state.promptTimings = [
+      ...(next.state.promptTimings ?? []).filter((prior) =>
+        timing.id ? prior.id !== timing.id : prior.userMessageIndex !== timing.userMessageIndex,
+      ),
+      timing,
+    ];
+  }
+
   if (event.type === "planning_changed") {
     next.state.planning = event.planning;
   } else if (event.type === "user_input_requested") {
@@ -44,6 +55,20 @@ export const applyEvent = (
     );
   } else if (event.type === "permission_changed") {
     next.state.permissionPreset = event.permissionPreset;
+  } else if (event.type === "model_retry") {
+    next.state.modelRetry = { attempt: event.attempt, maxRetries: event.maxRetries };
+    if (snapshot.state.draft) {
+      next.tools = { ...next.tools };
+      for (const part of snapshot.state.draft.content) {
+        if (part.type === "toolCall" && next.tools[part.id]?.status === "waiting") {
+          delete next.tools[part.id];
+        }
+      }
+    }
+    next.state.draft = undefined;
+    next.draftIndex = undefined;
+  } else if (event.type === "agent_settled") {
+    next.state.modelRetry = undefined;
   } else if (event.type === "context_budget") {
     next.state.contextBudget = event.budget;
   } else if (event.type === "compaction_start") {
@@ -59,15 +84,6 @@ export const applyEvent = (
       ...(next.state.skillLoads ?? []).filter((row) => row.userTurn !== event.userTurn),
       { userTurn: event.userTurn, skills: event.skills },
     ];
-  } else if (event.type === "prompt_timing") {
-    next.state.promptTimings = [
-      ...(next.state.promptTimings ?? []).filter((timing) =>
-        event.timing.id
-          ? timing.id !== event.timing.id
-          : timing.userMessageIndex !== event.timing.userMessageIndex,
-      ),
-      event.timing,
-    ];
   } else if (event.type === "session_title") {
     next.state.title = event.title;
     next.state.titleError = event.error;
@@ -82,10 +98,12 @@ export const applyEvent = (
       next.history = { ...next.history, total: Math.max(next.history.total, messageIndex + 1) };
 
     if (event.message.role === "assistant") {
+      next.state.modelRetry = undefined;
       next.state.draft = undefined;
       next.draftIndex = undefined;
     }
   } else if ("message" in event && event.message.role === "assistant") {
+    next.state.modelRetry = undefined;
     next.state.draft = event.message;
     next.draftIndex = messageIndex;
   }
@@ -112,6 +130,7 @@ export const applyFrame = (snapshot: SessionSnapshot | undefined, frame: Frame) 
         error: undefined,
         contextBudget: undefined,
         activeCompaction: undefined,
+        modelRetry: undefined,
         outcome: "idle" as const,
       },
     };

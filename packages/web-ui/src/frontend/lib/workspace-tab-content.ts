@@ -1,0 +1,18 @@
+import type { z } from "zod";
+
+import type { ArtifactRef } from "../../shared/artifacts";
+import type { mapViewProps } from "../../shared/openui-scenarios";
+
+export type RouteMapData = z.infer<typeof mapViewProps>;
+
+export type WorkspaceTabContent =
+  | { kind: "launcher" }
+  | { kind: "project-files" }
+  | { kind: "terminal" }
+  | { kind: "project-changes" }
+  | { kind: "plan"; planId: string }
+  | { kind: "browser"; url: string }
+  | { kind: "sandbox-desktop" }
+  | { kind: "session-artifacts" }
+  | { kind: "artifact"; ref: ArtifactRef }
+  | { kind: "map"; map: RouteMapData };

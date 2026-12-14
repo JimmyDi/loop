@@ -7,7 +7,7 @@
 .mcp-form-overlay { position: absolute; inset: -8px; z-index: 1; border-radius: 14px; background: light-dark(rgb(250 250 250 / 78%), rgb(20 20 20 / 78%)); cursor: wait; }
 .mcp-form-overlay .mcp-setup-status { position: sticky; top: clamp(24px, 25vh, 180px); margin: clamp(24px, 25vh, 180px) auto 24px; width: fit-content; max-width: calc(100% - 40px); padding: 14px 18px; border-radius: 12px; background: var(--surface-raised); box-shadow: 0 4px 24px rgb(0 0 0 / 8%); }
 .mcp-form .settings-field { gap: 6px; font-size: 12px; }
-.mcp-form .settings-field input { padding: 8px 10px; border-radius: 10px; color: var(--ink); background: var(--surface-subtle); }
+.mcp-form .settings-field input { padding: 8px 10px; padding-inline-end: var(--password-input-padding-end, 10px); border-radius: 10px; color: var(--ink); background: var(--surface-subtle); }
 .mcp-form .settings-field small { font-size: 11px; }
 .mcp-form .action-button { font-size: 12px; }
 .mcp-connection-card { display: grid; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: light-dark(#fafafa, #222); }

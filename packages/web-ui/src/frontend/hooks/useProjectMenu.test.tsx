@@ -93,3 +93,41 @@ test("left-aligned project menus anchor to the trigger and preserve context-clic
     await window.happyDOM.close();
   }
 });
+
+test.each([
+  { width: 800, anchorLeft: 320, anchorTop: 100, left: 356, top: 100 },
+  { width: 420, anchorLeft: 320, anchorTop: 560, left: 130, top: 492 },
+  { width: 320, anchorLeft: 145, anchorTop: 100, left: 8, top: 136 },
+])("side placement fits the menu in a $width px viewport", async (geometry) => {
+  const window = new Window({ width: geometry.width, height: 600 });
+  const previous = { window: globalThis.window, document: globalThis.document };
+  Object.assign(globalThis, { window, document: window.document });
+  const { renderHook, act, cleanup } = await import("@testing-library/react/pure");
+  try {
+    const trigger = document.createElement("button");
+    const panel = document.createElement("div");
+    document.body.append(trigger, panel);
+    Object.defineProperty(panel, "offsetWidth", { value: 184 });
+    Object.defineProperty(panel, "offsetHeight", { value: 100 });
+    trigger.getBoundingClientRect = () => ({
+      x: geometry.anchorLeft,
+      y: geometry.anchorTop,
+      left: geometry.anchorLeft,
+      right: geometry.anchorLeft + 30,
+      top: geometry.anchorTop,
+      bottom: geometry.anchorTop + 30,
+      width: 30,
+      height: 30,
+      toJSON: () => ({}),
+    });
+    const { result } = renderHook(() => useProjectMenu(undefined, "side"));
+    result.current.trigger.current = trigger;
+    result.current.panel.current = panel;
+    await act(async () => result.current.setOpen(true));
+    expect(result.current.position).toEqual({ left: geometry.left, top: geometry.top });
+  } finally {
+    cleanup();
+    Object.assign(globalThis, previous);
+    await window.happyDOM.close();
+  }
+});

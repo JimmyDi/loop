@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { Window } from "happy-dom";
 
 test("composer respects IME composition and pastes plain text", async () => {
@@ -88,6 +88,56 @@ test("touch keyboard Enter inserts a line; Ctrl Enter still submits", async () =
     expect(prevented).toBe(1);
   } finally {
     cleanup();
+    Object.assign(globalThis, previous);
+    await window.happyDOM.close();
+  }
+});
+
+test("the send shortcut uses Command on macOS and Control on Windows outside IME composition", async () => {
+  const window = new Window();
+  const previous = { window: globalThis.window, document: globalThis.document };
+  Object.assign(globalThis, { window, document: window.document });
+  const { renderHook, act, cleanup } = await import("@testing-library/react/pure");
+  const { useComposerPreferences } = await import("../state/composer-preferences");
+  try {
+    const { useComposerInput } = await import("./useComposerInput");
+    const submit = vi.fn();
+    const { result } = renderHook(() => useComposerInput("", () => {}, submit));
+    act(() => useComposerPreferences.getState().setCtrlEnterToSend(true));
+    const press = (modifiers: ConstructorParameters<typeof window.KeyboardEvent>[1] = {}) => {
+      const event = new window.KeyboardEvent("keydown", { key: "Enter", ...modifiers });
+      const preventDefault = vi.fn();
+      result.current.onKeyDown({
+        altKey: event.altKey,
+        ctrlKey: event.ctrlKey,
+        metaKey: event.metaKey,
+        shiftKey: event.shiftKey,
+        key: event.key,
+        nativeEvent: event,
+        preventDefault,
+      } as unknown as Parameters<typeof result.current.onKeyDown>[0]);
+      return preventDefault;
+    };
+    Object.defineProperty(window.navigator, "platform", { value: "Win32", configurable: true });
+    expect(press()).not.toHaveBeenCalled();
+    expect(press({ metaKey: true })).not.toHaveBeenCalled();
+    expect(press({ ctrlKey: true, shiftKey: true })).not.toHaveBeenCalled();
+    expect(press({ ctrlKey: true, altKey: true })).not.toHaveBeenCalled();
+    expect(press({ ctrlKey: true, isComposing: true })).not.toHaveBeenCalled();
+    expect(submit).not.toHaveBeenCalled();
+    expect(press({ ctrlKey: true })).toHaveBeenCalledOnce();
+    expect(submit).toHaveBeenCalledOnce();
+
+    Object.defineProperty(window.navigator, "platform", { value: "MacIntel" });
+    expect(press({ metaKey: true, isComposing: true })).not.toHaveBeenCalled();
+    expect(press({ metaKey: true, ctrlKey: true })).not.toHaveBeenCalled();
+    expect(press({ ctrlKey: true })).not.toHaveBeenCalled();
+    expect(press()).not.toHaveBeenCalled();
+    expect(press({ metaKey: true })).toHaveBeenCalledOnce();
+    expect(submit).toHaveBeenCalledTimes(2);
+  } finally {
+    cleanup();
+    useComposerPreferences.getState().setCtrlEnterToSend(false);
     Object.assign(globalThis, previous);
     await window.happyDOM.close();
   }

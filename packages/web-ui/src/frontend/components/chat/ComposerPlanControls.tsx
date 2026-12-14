@@ -12,6 +12,7 @@ export const ComposerPlanControls = ({
   running,
   imageCount,
   fileCount,
+  attachmentCount,
   add,
   planning,
   permission,
@@ -21,6 +22,7 @@ export const ComposerPlanControls = ({
   running: boolean;
   imageCount: number;
   fileCount: number;
+  attachmentCount?: number;
   add(files: File[]): void;
   planning: { change(active: boolean): void };
   permission: {
@@ -34,6 +36,7 @@ export const ComposerPlanControls = ({
       disabled={blocked}
       imageCount={imageCount}
       fileCount={fileCount}
+      attachmentCount={attachmentCount}
       add={add}
       plan={{
         active: snapshot.state.planning?.mode === "plan",

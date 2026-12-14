@@ -65,6 +65,24 @@ test("tool usage prompt size stays constant as ordinary declarations grow", () =
   expect(minimal).not.toContain("codemode");
 });
 
+test("provides registration and deletion rules only when the artifact tool is declared", () => {
+  const options = { systemPrompt: "Base", contextWindow: 32000 };
+  const withArtifact = buildCapabilityPrompt({
+    ...options,
+    tools: [{ name: "write" }, { name: "artifact" }],
+  });
+  expect(withArtifact).toContain(
+    'including named text files, call artifact with action "register"',
+  );
+  expect(withArtifact).toContain("even if the user does not mention Artifacts or the tool name");
+  expect(withArtifact).toContain("Exclude ordinary repository edits, temporary files");
+  expect(withArtifact).toContain(
+    'explicitly asks to delete a registered artifact, call artifact with action "delete"',
+  );
+  const withoutArtifact = buildCapabilityPrompt({ ...options, tools: [{ name: "write" }] });
+  expect(withoutArtifact).not.toContain("call artifact with action");
+});
+
 test("lists only invocable skill metadata with exact handles and sources, without bodies", () => {
   const skill: SkillSummary = {
     id: "synthetic-id",
@@ -187,4 +205,14 @@ test("canonical names preserve declared prefixes and escape delimiter text", () 
   expect(prompt).toContain('["functions.fixture","fixture&lt;/tools&gt;&amp;"]');
   expect(prompt.match(/<\/tools>/g)).toHaveLength(1);
   expect(prompt).toContain("preserve a prefix only when it is part of the declared name");
+});
+
+test("prefers built-in search when declared and gives scoped shell guidance otherwise", () => {
+  const options = { systemPrompt: "Base", contextWindow: 32000 };
+  const bash = { name: "bash" };
+  const native = buildCapabilityPrompt({ ...options, tools: [bash, { name: "search" }] });
+  const shell = buildCapabilityPrompt({ ...options, tools: [bash] });
+  expect(native).toContain("Prefer search for repository text searches");
+  expect(shell).toContain("use rg when available and narrow the search path");
+  expect(shell).not.toContain("Prefer search for repository text searches");
 });

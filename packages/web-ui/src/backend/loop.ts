@@ -10,62 +10,18 @@ import {
 } from "@loop/coding-agent";
 import type { AgentSession, ModelRuntime, McpManager, SkillManager } from "@loop/coding-agent";
 
-import type { ModelChoice, ModelSelection, Project, SessionSummary } from "../shared/protocol";
+import type { Project } from "../shared/protocol";
+import { timelinePreviews } from "../shared/timeline-navigation";
 import { ProviderSettings } from "./providers/provider-settings";
 import { WebSettings } from "./settings/web-settings";
+import { openUiDocsTool } from "./openui-prompt";
 import { HttpError } from "./http/errors";
-
-export type SessionPort = Pick<
-  AgentSession,
-  | "sessionId"
-  | "sessionManager"
-  | "state"
-  | "model"
-  | "effort"
-  | "subscribe"
-  | "prompt"
-  | "abort"
-  | "flush"
-  | "setModel"
-  | "dispose"
-  | "renameTitle"
-  | "refreshTitle"
-  | "cancelTitle"
-  | "setPermissionPreset"
-  | "registerApprovalHandler"
-  | "respondToApproval"
-> &
-  Partial<
-    Pick<
-      AgentSession,
-      | "setMode"
-      | "executePlan"
-      | "skipPlan"
-      | "registerUserInputHandler"
-      | "respondToUserInput"
-      | "validateSkillSelection"
-      | "compact"
-      | "enqueue"
-      | "editQueued"
-      | "beginQueuedEdit"
-      | "cancelQueuedEdit"
-      | "deleteQueued"
-      | "moveQueued"
-      | "steerQueued"
-      | "resume"
-      | "flushTrace"
-    >
-  >;
-
-export type LoopBridge = {
-  standaloneProject?(): Promise<Project>;
-  models(): Promise<ModelChoice[]>;
-  list(project: Project): Promise<SessionSummary[]>;
-  archive(project: Project, ids: string[], archived: boolean): Promise<void>;
-  deleteSessions(project: Project, ids: string[], archivedOnly: boolean): Promise<void>;
-  load(project: Project, id?: string): Promise<SessionPort>;
-  setModel(session: SessionPort, choice: ModelSelection): Promise<void>;
-};
+import { createBrowserTool } from "./browser-tools";
+import { createArtifactTool } from "./artifact-tool";
+import type { BrowserTransport } from "./browser-transport";
+import type { BrowserHost } from "./browser-host";
+import type { LoopBridge } from "./loop-types";
+export type { LoopBridge, SessionPort } from "./loop-types";
 
 export const createLoopBridge = (
   agentDir: string,
@@ -73,6 +29,8 @@ export const createLoopBridge = (
   settings = new WebSettings(agentDir),
   mcpManager?: McpManager,
   skillManager?: SkillManager,
+  browser?: BrowserTransport,
+  browserHost?: BrowserHost,
 ): LoopBridge => {
   let runtime: Promise<ModelRuntime> | undefined;
   const archives = new Map<string, SessionArchive>();
@@ -106,10 +64,12 @@ export const createLoopBridge = (
   return {
     standaloneProject: async () => ({ id: "global", name: "Chats", cwd: standaloneRoot }),
     models: () => providers.models(),
-    deleteSessions: (project, ids, archivedOnly) =>
-      archiveFor(project).delete(project.id === "global" ? undefined : project.cwd, ids, {
+    deleteSessions: async (project, ids, archivedOnly) => {
+      await archiveFor(project).delete(project.id === "global" ? undefined : project.cwd, ids, {
         archivedOnly,
-      }),
+      });
+      if (browserHost) await Promise.all(ids.map((id) => browserHost.closeSession(id, true)));
+    },
     archive: async (project, ids, archived) => {
       const records = await listFor(project);
       if (ids.some((id) => !records.some((record) => record.id === id)))
@@ -144,7 +104,20 @@ export const createLoopBridge = (
         }),
       );
     },
-    load: async (project, id) => {
+    artifacts: async (project) =>
+      (await listFor(project)).flatMap(({ id, title, artifacts }) =>
+        artifacts?.length
+          ? [
+              {
+                id,
+                workspaceId: project.id === "global" ? null : project.id,
+                title: title?.text,
+                artifacts: artifacts.map(({ path: _path, ...artifact }) => artifact),
+              },
+            ]
+          : [],
+      ),
+    load: async (project, id, permission) => {
       const records = id ? await listFor(project) : [];
       const record = records.find((item) => item.id === id);
 
@@ -159,9 +132,14 @@ export const createLoopBridge = (
         : SessionManager.draft(cwd, directoryFor(project));
       const modelRuntime = await getRuntime();
       const settingsManager = await SettingsManager.create(agentDir);
+      let activeSession: AgentSession;
       const { session } = await createAgentSession({
         mcpManager,
         skillManager,
+        additionalTools: [openUiDocsTool, createArtifactTool(sessionManager, agentDir)],
+        codemodeTools: browser
+          ? [createBrowserTool(browser, () => activeSession, browserHost?.select)]
+          : [],
         cwd,
         agentDir,
         sessionManager,
@@ -172,10 +150,37 @@ export const createLoopBridge = (
         effort: record ? undefined : providers.defaultEffort(),
         permissionPreset: record
           ? undefined
-          : ((await settings.read()).permissionPreset ?? settingsManager.defaultPermissionPreset),
+          : (permission ??
+            (await settings.read()).permissionPreset ??
+            settingsManager.defaultPermissionPreset),
         title: { mode: "first-prompt" },
       });
 
+      activeSession = session;
+      if (browserHost) {
+        const workspaceId = project.id === "global" ? null : project.id;
+        session.subscribe((event) => {
+          if (event.type === "prompt_timing" && event.timing.finishedAt === undefined) {
+            const message = sessionManager.messages[event.timing.userMessageIndex];
+            const prompt =
+              message?.role === "user" ? timelinePreviews([message])[0]?.user : undefined;
+            browserHost.taskStarted(
+              session.sessionId,
+              workspaceId,
+              prompt,
+              message?.role === "user" ? event.timing.userMessageIndex : undefined,
+            );
+          } else if (event.type === "message_end" && event.message.role === "user") {
+            const prompt = timelinePreviews([event.message])[0]?.user ?? "";
+            browserHost.taskStarted(
+              session.sessionId,
+              workspaceId,
+              prompt,
+              session.state.messages.length - 1,
+            );
+          } else if (event.type === "agent_settled") browserHost.taskSettled(session.sessionId);
+        });
+      }
       return session;
     },
     setModel: async (session, choice) => {

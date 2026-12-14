@@ -5,7 +5,14 @@ export const publicOrigin: (value: string | undefined) => string | undefined;
 export const routeHead: (
   html: string,
   route: string,
-  metadata: { title: string; description: string; socialDescription: string },
+  metadata: {
+    title: string;
+    description: string;
+    socialDescription: string;
+    socialLocale: "zh_CN" | "en_US";
+    canonicalRoute: string;
+    softwareVersion?: string;
+  },
   posts: BlogPost[],
   origin: string | undefined,
   base: string,

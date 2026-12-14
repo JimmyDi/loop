@@ -58,7 +58,7 @@
   padding: 3px;
   border: 0;
   border-radius: 999px;
-  background: light-dark(#b8bdc5, #545861);
+  background: var(--switch-off);
   cursor: pointer;
 }
 
@@ -72,7 +72,7 @@
   transition: transform 120ms ease;
 }
 
-.plugin-switch[aria-checked="true"] { background: #3295ff; }
+.plugin-switch[aria-checked="true"] { background: var(--switch-on); }
 .plugin-switch[aria-checked="true"] span { transform: translateX(14px); }
 .plugin-switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .plugin-switch:disabled { opacity: 0.5; cursor: wait; }

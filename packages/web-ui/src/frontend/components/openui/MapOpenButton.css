@@ -1,0 +1,6 @@
+@media (pointer: coarse) {
+  .map-open-button.action-button.icon {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}

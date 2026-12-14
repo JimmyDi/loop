@@ -38,7 +38,7 @@ Skipping requires the latest ready version, an idle session and an empty queue. 
 
 ## Tools and boundaries
 
-Plan provides built-in file reading, a read-only sandboxed shell, clarification questions, skill reading when configured, and plan submission. It does not expose write/edit, MCP, Codemode or custom tools. Direct and nested dispatches use the current planning tool identities; captured tools cannot bypass the mode guard. Shell escalation and network access are unavailable. Missing sandbox support fails rather than using an unrestricted shell. Temporary tool-output storage is host-managed and does not grant project writes.
+Plan provides built-in file reading and workspace [text search](tools.md#search-workspace-text), a read-only sandboxed shell, clarification questions, skill reading when configured, and plan submission. It does not expose write/edit, MCP, Codemode or custom tools. Direct and nested dispatches use the current planning tool identities; captured tools cannot bypass the mode guard. Shell escalation and network access are unavailable. Missing sandbox support fails rather than using an unrestricted shell. Temporary tool-output storage is host-managed and does not grant project writes.
 
 Plan guidance is appended as a mode-specific system-prompt section. Ordinary messages, including requests to implement, clarification answers and skill instructions, do not change the mode. The host must change it through the session APIs or UI controls.
 

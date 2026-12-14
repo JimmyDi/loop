@@ -1,6 +1,6 @@
 # Codemode
 
-Codemode lets the model discover and call tools from JavaScript, then return selected results instead of every nested response. Coding-agent supplies this capability; the minimal Agent remains unchanged. A run with ready MCP tools automatically receives `codemode`, while MCP schemas stay outside the initial model request.
+Codemode lets the model discover and call tools from JavaScript, then return selected results instead of every nested response. Coding-agent supplies this capability; the minimal Agent remains unchanged. A run with ready MCP tools or host-provided script tools automatically receives `codemode`, while MCP schemas stay outside the initial model request.
 
 ## Minimal usage
 
@@ -20,11 +20,11 @@ const result = await tools[matches[0].name]({ path: "<allowed-directory>" });
 text(result.content);
 ```
 
-The model can combine calls, loop over results and emit selected fields. Ordinary tools remain directly available and are also callable through the script. Codemode cannot call itself. With no ready MCP tools, the generated entry is absent. A host custom tool named `codemode` conflicts with the generated entry and rejects that run.
+The model can combine calls, loop over results and emit selected fields. Ordinary tools remain directly available and are also callable through the script. Codemode cannot call itself. The generated entry is absent when there are no ready MCP or host-provided script tools. Loop Desktop supplies a browser tool callable as `tools.browser(args)`. See the [Desktop browser workflow](../../../desktop/README.md#use-the-page-in-chat). A host custom tool named `codemode` conflicts with the generated entry and rejects that run.
 
 ## Script API
 
-The `code` argument is raw JavaScript evaluated as an async function body. Top-level `await` and `return` work.
+The `code` argument is raw JavaScript evaluated as an async function body. Top-level `await` and `return` work. Local declarations can shadow the provided `tools` and `console` bindings. Use a distinct variable name when you need to call tools later in the same scope.
 
 | API | Contract |
 | --- | --- |
@@ -32,7 +32,7 @@ The `code` argument is raw JavaScript evaluated as an async function body. Top-l
 | `await describeTool(name)` | Return one tool's name, description, namespace and complete parameter schema. |
 | `await describeNamespace(serverId)` | List names and descriptions for one exact namespace. |
 | `ALL_TOOLS` | Script-local name/description metadata; names are JavaScript identifiers. |
-| `await tools[name](args)` | Call with an argument object. MCP tools resolve to `{ content }` with text/image blocks; ordinary tools resolve to text. Failures reject inside the script. |
+| `await tools[name](args)` | Call with an argument object. MCP tools and built-in tools returning an image resolve to `{ content }` with text/image blocks; other built-in results resolve to text. Failures reject inside the script. |
 | `text(value)` / `return value` | Emit a string or JSON value into the final tool result. |
 | `image(block)` | Emit a supported base64 image block or data URL; remote URLs are unavailable. |
 | `console.log(...)` | Emit text output. |
@@ -53,7 +53,7 @@ Calls execute sequentially even with `Promise.all`. Script lifetime and cancella
 - Source: at most 64 KiB.
 - Nested calls: at most 64 per invocation.
 - VM heap: 256 MiB.
-- Deadline: five minutes, including approvals and tool calls. An optional first line `// @options: {"timeout_ms": 30000}` shortens it; larger deadlines reject. Each MCP call retains its own deadline.
+- Deadline defaults to five minutes, including approvals and tool calls. An optional first line `// @options: {"timeout_ms": 720000}` sets a custom deadline up to 60 minutes. Each MCP call retains its own deadline. For a tool that supports a wait budget, keep that budget below the MCP call deadline and allow additional time in the script for approvals and other calls.
 - Text: at most 20 KiB and approximately 5000 tokens by default. The options field `max_output_tokens` can lower the allowance. Truncation is explicit and preserves Unicode boundaries; failure and call summaries are reported separately. Omitted text is not saved to a file; emit compact summaries.
 - Emitted images: at most 4 MiB decoded in total; excess images are explicitly omitted.
 

@@ -9,7 +9,11 @@ test.each([false, true])(
   "frontend unavailability only stops production startup (development: %s)",
   async (development) => {
     const close = vi.fn(async () => {});
-    vi.mocked(startServer).mockResolvedValue({ url: "http://localhost/", close });
+    vi.mocked(startServer).mockResolvedValue({
+      url: "http://localhost/",
+      terminalDirectory: vi.fn(),
+      close,
+    });
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => new Response("Frontend unavailable", { status: 503 })),

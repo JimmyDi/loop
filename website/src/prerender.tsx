@@ -1,4 +1,5 @@
 import { renderToString } from "react-dom/server";
+import releases from "virtual:release-content";
 
 import { blogLanguage } from "./blog/blog-location";
 import { App } from "./App";
@@ -24,18 +25,26 @@ export const render = (
 };
 
 export const routes = contentRoutes;
-export const metadata = pageMetadata;
-export const languageBootstrap = (path = ""): string =>
-  `(${initializeLanguage.toString()})(${browserLanguage.toString()}, ${JSON.stringify({
-    title: { en: pageMetadata(path, "en").title, zh: pageMetadata(path, "zh").title },
+export const metadata = (path: string, language: Language) => ({
+  ...pageMetadata(path, language),
+  softwareVersion: path ? undefined : releases[0].version,
+});
+export const languageBootstrap = (path = ""): string => {
+  const en = pageMetadata(path, "en");
+  const zh = pageMetadata(path, "zh");
+  return `(${initializeLanguage.toString()})(${browserLanguage.toString()}, ${JSON.stringify({
+    title: { en: en.title, zh: zh.title },
+    lang: { en: en.lang, zh: zh.lang },
+    socialLocale: { en: en.socialLocale, zh: zh.socialLocale },
     description: {
-      en: pageMetadata(path, "en").description,
-      zh: pageMetadata(path, "zh").description,
+      en: en.description,
+      zh: zh.description,
     },
     socialDescription: {
-      en: pageMetadata(path, "en").socialDescription,
-      zh: pageMetadata(path, "zh").socialDescription,
+      en: en.socialDescription,
+      zh: zh.socialDescription,
     },
   }).replaceAll("<", "\\u003c")}, ${JSON.stringify(blogLanguage(path))});`;
+};
 
 export { default as blogPosts } from "virtual:blog-content";

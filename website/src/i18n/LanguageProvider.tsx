@@ -26,7 +26,6 @@ export const LanguageProvider = ({
         : browserLanguage(navigator.languages.length ? navigator.languages : [navigator.language])),
   );
   useEffect(() => {
-    document.documentElement.lang = language === "zh" ? "zh-CN" : "en";
     if (!document.getElementById("root")?.dataset.route)
       updatePageMetadata(location.pathname, language);
   }, [language]);

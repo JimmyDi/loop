@@ -19,17 +19,19 @@ Every server has a unique `id`, display `name`, `enabled` boolean and `transport
 | `stdio` | `command`, `args: string[]`, `env: {key,value}[]`, `envVars: string[]`, `cwd` |
 | `http` | `url`, `bearerTokenEnv`, `headers: {key,value}[]`, `envHeaders: {key,value}[]` |
 
+Both transports accept optional integer `toolTimeoutSeconds` from 1 to 1,860. It defaults to 60 seconds and measures each dispatched tool call. Setup and discovery have separate deadlines. Codemode also has its own script deadline, which defaults to five minutes and supports up to 60 minutes through the script options, including approvals and other calls in the same script. The first applicable deadline ends the call.
+
 STDIO spawns the command directly without a shell. Arguments are separate entries, without shell splitting or expansion. Working directory is optional; nonempty values must be absolute. An empty directory inherits Loop's launch directory, not the session project. A minimal platform environment is inherited; envVars names are explicitly passed through, and literal env values override them. Starting an enabled STDIO server grants the configured process host access, independently of built-in tool sandbox permissions.
 
 HTTP accepts HTTP/HTTPS URLs without URL userinfo or fragments. bearerTokenEnv names an environment variable used for Authorization. envHeaders maps header keys to environment variable names. References are resolved from Loop's process environment on connection; missing variables fail discovery. Duplicate header names are case-insensitively rejected; a configured bearer reference cannot coexist with an Authorization header. Cross-origin redirects and automatic OAuth are not supported.
 
-Literal env/header values are write-only in list(): their values are empty and `saved: true`. Retain the same key and saved marker with an empty value to preserve it. Remove the row to delete it. New literal values replace old values. Changing a STDIO command, arguments or cwd, or an HTTP URL, requires re-entering preserved secrets. Do not put credentials in command arguments or URLs, which remain readable configuration fields.
+Literal env/header values are write-only in list(). Their values are empty and marked `saved: true`. Retain the same key and saved marker with an empty value to preserve it, including when editing STDIO arguments. Remove the row to delete it. New literal values replace old values. Changes to the STDIO command or working directory or to the HTTP URL require re-entering saved values. Command arguments and URLs remain readable configuration fields and should contain no credentials.
 
 | McpManager method | Behavior |
 | --- | --- |
 | constructor(file) | Schedule asynchronous config loading and discovery |
-| list() | Await local config writes, return redacted status snapshots |
-| save(config, create?) | Persist a validated new/update config; create rejects duplicate IDs; STDIO setup gets an extended discovery deadline |
+| list() | Await local config writes, return redacted status snapshots with the count, original names, descriptions and top-level input parameter summaries of tools in the ready catalog |
+| save(config, create?) | Persist a validated config. Create rejects duplicate IDs. STDIO setup gets an extended discovery deadline. |
 | setEnabled(id, enabled) | Persist enabled state and invalidate changed connections |
 | remove(id) | Remove config and invalidate connection |
 | retry(id) | Start fresh discovery for an enabled server |
@@ -63,7 +65,9 @@ MCP approval cards offer Allow once, Deny, and **Allow this tool for this sessio
 
 Temporary grants live only in the owning AgentSession's memory and never in shared McpManager state or session files. They survive subsequent prompts and UI reconnects to the same live session, but not session disposal, reopening in a replacement instance, or a Loop restart. Grants bind the server's unique catalog lifetime and exact tool name. Connection configuration changes, disablement, deletion, connection replacement and catalog refresh revoke that lifetime and cancel pending calls. A display-name-only change preserves it. Stable configuration continues to use the same lifetime across prompts. Catalog refresh conservatively revokes all grants for that server.
 
-Before dispatch, core checks the live session's Full access state, then consults exact tool/session grants or asks. Missing handlers, denial, timeout and cancellation prevent calls that require approval. Approval binds the actual sequential call ID, arguments and tool identity; configuration and cancellation are rechecked after waiting. Automatic decisions emit paired approval events with optional result.source of session-grant or full-access. Authentication failures and server refusals remain failures regardless of session permissions. Calls have a 60-second total deadline and never automatically retry. Timeout or cancellation cannot guarantee rollback of external side effects.
+Before dispatch, core checks the live session's Full access state, then consults exact tool/session grants or asks. Missing handlers, denial, timeout and cancellation prevent calls that require approval. Approval binds the actual sequential call ID, arguments and tool identity; configuration and cancellation are rechecked after waiting. Automatic decisions emit paired approval events with optional result.source of session-grant or full-access. Authentication failures and server refusals remain failures regardless of session permissions. Calls use the configured total deadline and never automatically retry. Loop sends MCP cancellation for in-flight calls when the caller stops waiting or the deadline expires. The server controls whether its underlying operation stops. Recognized output directory and Media asset path errors receive recovery guidance. Recognized Graph MCP authorization errors distinguish sign-in failures before dispatch from authorization rejected by Graph. Graph read failures can report a numeric HTTP status or an unreadable response. Other server errors and interrupted calls use generic diagnostics. Raw server error text is not forwarded.
+
+When a dispatched call has an unknown outcome, check the external state with read-only tools before issuing another write. In the live session, the next call to the same MCP tool requires one-time approval, even with a prior tool grant or Full access. Other tools retain their normal permission checks. A successful approved call clears the requirement for that tool. Recreating the session discards this in-memory state.
 
 ## Limits and related source
 

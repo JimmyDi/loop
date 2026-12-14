@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 
 import { languageBootstrap, render } from "../prerender";
+import { pageMetadata } from "../page-metadata";
 import { translations } from "../translations";
 
 afterEach(() => {
@@ -20,7 +21,7 @@ it.each([
     vi.stubGlobal("navigator", { languages, language: "en-GB" });
     document.documentElement.dataset.languagePending = "true";
     document.head.innerHTML =
-      '<title></title><meta name="description" /><meta property="og:title" /><meta property="og:description" />';
+      '<title></title><meta name="description" /><meta property="og:title" /><meta property="og:description" /><meta property="og:locale" />';
     document.body.innerHTML =
       `<div id="root">${render("/loop/", "zh")}</div>` +
       `<template id="initial-english">${render("/loop/", "en")}</template>`;
@@ -36,9 +37,12 @@ it.each([
     expect(document.querySelector('meta[name="description"]')?.getAttribute("content")).toBe(
       translations[language].description,
     );
+    expect(document.querySelector('meta[property="og:locale"]')?.getAttribute("content")).toBe(
+      language === "zh" ? "zh_CN" : "en_US",
+    );
     expect(document.documentElement.dataset.languagePending).toBeUndefined();
-    expect(root.querySelector('img[src*="product/storefront-"]')?.getAttribute("src")).toContain(
-      `/loop/product/storefront-filters-${language}-light.webp`,
+    expect(root.querySelector('img[src*="product/midtown-walk-"]')?.getAttribute("src")).toContain(
+      `/loop/product/midtown-walk-${language}-light.webp`,
     );
   },
 );
@@ -60,3 +64,22 @@ it.each(["zh", "en"] as const)(
     expect(document.documentElement.lang).toBe(locale === "en" ? "en" : "zh-CN");
   },
 );
+
+it("keeps the docs language and description in a Chinese browser before hydration", () => {
+  const path = "docs/web/voice/";
+  vi.stubGlobal("navigator", { languages: ["zh-CN"] });
+  document.head.innerHTML = '<meta name="description"><meta property="og:locale">';
+  document.body.innerHTML = '<div id="root">' + render("/", "zh", path) + "</div>";
+  new Function(languageBootstrap(path))();
+  expect(document.getElementById("root")?.dataset.language).toBe("zh");
+  expect(document.documentElement.lang).toBe("en");
+  expect(document.querySelector<HTMLMetaElement>('meta[property="og:locale"]')?.content).toBe(
+    "en_US",
+  );
+  expect(document.querySelector<HTMLMetaElement>('meta[name="description"]')?.content).toBe(
+    pageMetadata(path, "en").description,
+  );
+  expect(
+    document.querySelector("[data-content-article]")?.closest("[lang]")?.getAttribute("lang"),
+  ).toBe("en");
+});

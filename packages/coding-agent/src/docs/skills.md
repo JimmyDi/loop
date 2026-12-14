@@ -15,7 +15,7 @@ Read the relevant implementation and its tests. Explain concrete findings.
 Resolve references relative to this directory.
 ```
 
-In Web, open Settings → Integrations → Skills, refresh if needed, and choose Use in chat. Alternatively type `$` at the end of the composer to select a skill. In CLI or SDK text, `$review-source` explicitly selects a discovered skill with that unique name. Duplicate names require an exact selection; SDK hosts can supply identities.
+In Web, open Settings → Integrations → Skills, refresh if needed, and choose Use in chat. Alternatively type `$` at the start of the composer or after whitespace to select a skill, including in the middle of a draft. In CLI or SDK text, `$review-source` explicitly selects a discovered skill with that unique name. Duplicate names require an exact selection; SDK hosts can supply identities.
 
 ```typescript
 import { SkillManager } from "@loop/coding-agent";

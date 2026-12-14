@@ -209,7 +209,20 @@ test("catalog changes automatically refresh while invalidating old tool snapshot
     return {
       tools: [{ name: "example", inputSchema: { type: "object", properties: {} } }],
       close: async () => {},
-      refresh: async () => [{ name: "updated", inputSchema: { type: "object", properties: {} } }],
+      refresh: async () => [
+        {
+          name: "updated",
+          description: "Read example records",
+          inputSchema: {
+            type: "object",
+            properties: {
+              id: { type: "string", description: "Record identifier" },
+              limit: { type: ["integer", "null"] },
+            },
+            required: ["id"],
+          },
+        },
+      ],
       call: async () => [],
     };
   });
@@ -219,12 +232,27 @@ test("catalog changes automatically refresh while invalidating old tool snapshot
     await manager.save(config("example"));
     expect(notifications).toHaveLength(1);
     expect(manager.tools(directory)).toHaveLength(1);
+    expect((await manager.list())[0]).toMatchObject({ toolCount: 1, toolNames: ["example"] });
     const tool = manager.tools(directory)[0]!;
     notifications[0]!("catalog");
     expect(manager.tools(directory)).toEqual([]);
     expect(manager.snapshot(directory).servers).toEqual([]);
     await vi.waitFor(async () =>
-      expect((await manager.list())[0]).toMatchObject({ status: "ready", toolCount: 1 }),
+      expect((await manager.list())[0]).toMatchObject({
+        status: "ready",
+        toolCount: 1,
+        toolNames: ["updated"],
+        toolDetails: [
+          {
+            name: "updated",
+            description: "Read example records",
+            parameters: [
+              { name: "id", description: "Record identifier", types: ["string"], required: true },
+              { name: "limit", types: ["integer", "null"], required: false },
+            ],
+          },
+        ],
+      }),
     );
     await expect(tool.execute({}, new AbortController().signal)).rejects.toThrow();
     expect(manager.tools(directory)[0]!.description).toContain("updated");
@@ -237,6 +265,12 @@ test("catalog changes automatically refresh while invalidating old tool snapshot
     notifications[0]!("closed");
     expect((await manager.list())[0]!.status).toBe("ready");
     expect(notifications).toHaveLength(2);
+    await manager.setEnabled("example", false);
+    expect((await manager.list())[0]).toMatchObject({
+      toolCount: 0,
+      toolNames: [],
+      toolDetails: [],
+    });
   } finally {
     await manager.close();
     await rm(directory, { recursive: true, force: true });

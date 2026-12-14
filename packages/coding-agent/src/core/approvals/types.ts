@@ -6,6 +6,36 @@ export type ApprovalOutcome = ApprovalDecision | "cancelled" | "timed-out" | "un
 
 export type ApprovalOperation =
   | {
+      kind: "browser-use";
+      origin: string;
+      action:
+        | "open"
+        | "snapshot"
+        | "screenshot"
+        | "query"
+        | "click"
+        | "clickAt"
+        | "hover"
+        | "fill"
+        | "typeText"
+        | "setFiles"
+        | "dropFiles"
+        | "chooseFiles"
+        | "press"
+        | "submit"
+        | "scroll"
+        | "zoom"
+        | "find"
+        | "back"
+        | "forward"
+        | "reload"
+        | "list"
+        | "select"
+        | "close";
+      arguments: Record<string, unknown>;
+      permissionMode?: never;
+    }
+  | {
       kind: "mcp-tool";
       workspaceRoot: string;
       arguments: Record<string, unknown>;
@@ -68,7 +98,7 @@ export type ApprovalResponse = {
 export type ApprovalRequestOptions = {
   signal?: AbortSignal;
   /** Host-owned MCP tool identity, never accepted from an approval response or model arguments. */
-  mcp?: { lifetime: AbortSignal; toolKey: string };
+  mcp?: { lifetime: AbortSignal; toolKey: string; requireFreshApproval?: boolean };
   /** Omit or use null to wait indefinitely; positive values opt into a deadline. */
   timeoutMs?: number | null;
 };

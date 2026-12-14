@@ -1,6 +1,17 @@
+export { ScheduleService, ScheduleUnavailableError } from "./core/scheduling/service";
+export { nextOccurrence, ScheduleInputError } from "./core/scheduling/time";
+export type {
+  Schedule,
+  ScheduleInput,
+  ScheduleTrigger,
+  ScheduleRun,
+  ScheduleRunCursor,
+  ScheduleRunPage,
+  ScheduleHost,
+} from "./core/scheduling/types";
 export { AgentSession } from "./core/agent-session";
 export type { QueuedMessage } from "./core/message-queue";
-export type { PromptContent } from "@loop/agent";
+export type { AgentTool, PromptContent } from "@loop/agent";
 export { AgentSessionRuntime, createAgentSessionRuntime } from "./core/agent-session-runtime";
 export type { SessionFactory } from "./core/agent-session-runtime";
 export { createAgentSession } from "./core/sdk";
@@ -23,6 +34,7 @@ export {
 } from "./core/permissions/types";
 export { PermissionError } from "./core/permissions/permission-error";
 export { DEFAULT_APPROVAL_TIMEOUT_MS } from "./core/approvals/types";
+export type { PermissionTool } from "./core/approvals/tool-approvals";
 export type {
   ApprovalDecision,
   ApprovalOutcome,
@@ -40,6 +52,7 @@ export {
   createModelRuntime,
   createProviderRuntime,
   getProviderCatalog,
+  getProviderProtocols,
   getModelEfforts,
 } from "./core/model-runtime";
 export type { ModelEffort } from "./core/models/model-effort";
@@ -53,6 +66,7 @@ export type {
 export type { ModelRuntime, ModelRuntimeOptions } from "./core/model-runtime";
 export type { SessionState, SessionEvent, SessionEventListener } from "./core/types/session";
 export type { SessionHeader, SessionInfo } from "./core/types/storage";
+export type { SessionArtifact } from "./core/artifacts/session-artifacts";
 export type { RuntimeContextSnapshot } from "./core/runtime-context";
 export type { CompactionCheckpoint } from "./core/context/compaction-checkpoint";
 export { NothingToCompactError } from "./core/context/compaction-error";
@@ -62,6 +76,7 @@ export { ContextBudgetExceededError } from "./core/context-budget";
 export type { ContextBudget } from "./core/context-budget";
 export type { SessionTitle, SessionTitleOptions } from "./core/titles/types";
 export { createReadTool, createBashTool, createEditTool, createWriteTool } from "./core/tools";
+export { createSearchTool } from "./core/tools/search";
 export { messageText } from "./core/messages";
 export { DEFAULT_MODEL, DEFAULT_PROVIDER, getAgentDir, getSessionDir, getTraceDir } from "./config";
 export type { PromptTiming } from "./core/prompt-timing";
@@ -90,6 +105,7 @@ export type {
   McpServerConfig,
   McpServerView,
   McpStatus,
+  McpToolDetails,
   McpValue,
 } from "./core/mcp/types";
 export { VoiceRuntime } from "./core/voice/voice-runtime";

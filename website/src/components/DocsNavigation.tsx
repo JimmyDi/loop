@@ -50,7 +50,7 @@ export const DocsNavigation = ({ version, slug }: { version: string; slug: strin
         </p>
       )}
       {groups.map((group) => (
-        <details key={group} open>
+        <details key={group} lang="en" open>
           <summary>{group}</summary>
           {pages
             .filter((page) => page.group === group)

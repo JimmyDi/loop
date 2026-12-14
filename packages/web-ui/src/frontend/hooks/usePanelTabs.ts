@@ -1,43 +1,63 @@
-import { useState } from "react";
+import { useCallback } from "react";
 
-export type PanelTab<T> = { id: string; title: string; content: T };
+import {
+  disposePanelTab,
+  emptyPanel,
+  updatePanelTabs,
+  usePanelTabsStore,
+} from "../state/panel-tabs-store";
+import type { PanelTab } from "../state/panel-tabs-store";
 
-export const usePanelTabs = <T>(scope: string) => {
-  const [state, setState] = useState<{
-    scope: string;
-    open: boolean;
-    active?: string;
-    tabs: PanelTab<T>[];
-  }>({ scope, open: false, tabs: [] });
-  const current = state.scope === scope ? state : { scope, open: false, tabs: [] as PanelTab<T>[] };
-  const update = (change: (state: typeof current) => typeof current) =>
-    setState((previous) =>
-      change(previous.scope === scope ? previous : { scope, open: false, tabs: [] }),
-    );
-  return {
-    ...current,
-    toggle: () => update((state) => ({ ...state, open: !state.open })),
-    hide: () => update((state) => ({ ...state, open: false })),
-    add: (tab: PanelTab<T>) =>
-      update((state) => ({
+export const usePanelTabs = (scope: string) => {
+  const panel = usePanelTabsStore((state) => state.panels[scope] ?? emptyPanel);
+  const add = useCallback(
+    (tab: PanelTab) =>
+      updatePanelTabs(scope, (state) => ({
         ...state,
         open: true,
         active: tab.id,
         tabs: state.tabs.some((item) => item.id === tab.id) ? state.tabs : [...state.tabs, tab],
       })),
+    [scope],
+  );
+  const closeTabs = (ids: readonly string[]) =>
+    updatePanelTabs(scope, (state) => {
+      const closing = new Set(ids);
+      const tabs = state.tabs.filter((tab) => !closing.has(tab.id));
+      if (tabs.length === state.tabs.length) return state;
+      const removed = state.tabs.filter((tab) => closing.has(tab.id));
+      removed.forEach(disposePanelTab);
+      const activeIndex = state.tabs.findIndex((tab) => tab.id === state.active);
+      const previous = state.tabs
+        .slice(0, Math.max(0, activeIndex))
+        .findLast((tab) => !closing.has(tab.id));
+      return {
+        ...state,
+        tabs,
+        active:
+          state.active && closing.has(state.active) ? (previous ?? tabs[0])?.id : state.active,
+      };
+    });
+  return {
+    ...panel,
+    toggle: () => updatePanelTabs(scope, (state) => ({ ...state, open: !state.open })),
+    hide: () => updatePanelTabs(scope, (state) => ({ ...state, open: false })),
+    add,
+    reveal: (id: string) =>
+      updatePanelTabs(scope, (state) =>
+        state.tabs.some((tab) => tab.id === id) ? { ...state, active: id, open: true } : state,
+      ),
     select: (id: string) =>
-      update((state) =>
+      updatePanelTabs(scope, (state) =>
         state.tabs.some((tab) => tab.id === id) ? { ...state, active: id } : state,
       ),
-    close: (id: string) =>
-      update((state) => {
-        const index = state.tabs.findIndex((tab) => tab.id === id);
-        const tabs = state.tabs.filter((tab) => tab.id !== id);
-        return {
-          ...state,
-          tabs,
-          active: state.active === id ? tabs[Math.max(0, index - 1)]?.id : state.active,
-        };
-      }),
+    rename: (id: string, title: string) =>
+      updatePanelTabs(scope, (state) =>
+        state.tabs.some((tab) => tab.id === id && tab.title !== title)
+          ? { ...state, tabs: state.tabs.map((tab) => (tab.id === id ? { ...tab, title } : tab)) }
+          : state,
+      ),
+    close: (id: string) => closeTabs([id]),
+    closeTabs,
   };
 };

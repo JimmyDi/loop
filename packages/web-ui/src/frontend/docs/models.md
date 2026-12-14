@@ -15,14 +15,14 @@ The page lists only saved providers with Edit and Delete actions. With no saved 
 | Provider ID | Lowercase letter followed by lowercase letters, numbers or hyphens, at most 80 characters; immutable after creation |
 | Provider name | Display name, at most 100 characters |
 | Base URL | HTTP(S) API base URL, without credentials, query, fragment or completion endpoint |
-| API protocol | OpenAI Chat Completions, OpenAI Responses, or Anthropic Messages |
+| API protocol | Chat protocol ID from the installed pi-ai runtime, such as openai-completions or google-generative-ai |
 | Authentication | API key, or No authentication for a local gateway |
 | API key | Write-only password field; saved keys are never filled back in |
 | Models | Up to 500 unique model IDs; optional display name, context window and output token limit; an empty list disables this provider's models |
 
 Anthropic accepts a base URL with or without a final /v1. Custom models without capacity settings default to a 128K context and at most 4096 output tokens. Fetch preserves available capacity metadata for editing. Add images as message attachments and choose Effort in the composer; neither requires a provider checkbox. Custom gateways accept these requested options through the model runtime, while actual support is determined by the service. Built-in models retain their catalog capabilities.
 
-For a custom provider, **Fetch available models** first matches the Provider ID against the built-in catalog. An exact match such as openai adds that entire catalog without contacting the gateway or requiring a key for discovery. Otherwise it queries the draft endpoint's models catalog. The local catalog does not verify which models the gateway serves. The custom Base URL, protocol and authentication stay as entered. An ID must be unique across saved providers, so built-in and custom entries cannot share the same ID.
+For a custom provider, **Fetch available models** first matches the Provider ID against the built-in catalog. An exact match such as openai adds that entire catalog without contacting the gateway or requiring a key for discovery. For supported discovery protocols it otherwise queries the draft endpoint's models catalog. If the gateway has no compatible listing endpoint, enter the model ID manually. The local catalog does not verify which models the gateway serves. The custom Base URL, protocol and authentication stay as entered. An ID must be unique across saved providers, so built-in and custom entries cannot share the same ID.
 
 Fetch adds all returned models directly as editable rows, replacing blank placeholders and preserving existing models and edits with the same ID. There are no candidate checkboxes or Add selected step. Each row shows Model ID and Display name; its arrow expands Context window and Maximum output tokens. The trash button removes that model, including the final row. Saving applies the remaining list to the chat menu; Cancel discards draft edits. Fetching again can restore deleted models. Empty results and errors preserve the current list, and manual entry remains available. The form and Save action are disabled while fetching. Discovery never generates a response, saves the draft, or runs on every keystroke.
 
@@ -47,6 +47,8 @@ Model and effort changes persist together in session metadata, retain history/dr
 The popover opens above the input box at 280px wide, shrinking to fit narrow viewports. Long model names truncate in the main menu and wrap in the model list. Its trigger chevron points down when closed and up while open, including in submenus. Enter/Space or Up/Down opens it; arrow keys and Home/End move through items, Right enters a submenu, Left returns, and Escape closes and restores trigger focus. Focused menu buttons use the theme’s hover background without a browser outline between rows. Tab resumes normal tab order. Outside clicks dismiss it. Model search matches provider, ID and display name. Empty catalogs direct users to Settings → Models. Narrow screens keep the menu inside the viewport and hide the keyboard hint to preserve space.
 
 ## Privacy, Errors and Keyboard Access
+
+The API key field masks input by default. Select the eye button to show the draft key, or select it again to hide the key.
 
 Keys stay in form state until submitted and never enter browser persistence or the query cache. Leaving a key empty preserves the saved key only when both normalized URL and protocol are unchanged. Changing either requires re-entry. No authentication removes the saved key. Switching the built-in provider in a new form clears a previously typed key.
 

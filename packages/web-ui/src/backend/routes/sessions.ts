@@ -1,3 +1,4 @@
+import { promptRoute } from "./session-prompt";
 import { planningRoute } from "./session-planning";
 import type { UserInputAnswer } from "../../shared/protocol";
 import { revealSession } from "./session-reveal";
@@ -9,12 +10,12 @@ import { historyRoute } from "./session-history";
 import { HttpError } from "../http/errors";
 import type { SessionRegistry } from "../session-registry";
 import { isModelEffort, isPermissionPreset } from "@loop/coding-agent";
-import { validImages } from "../../shared/prompt-images";
-import { validTextFiles } from "../../shared/prompt-files";
+
+import { localContext } from "../http/business-context";
 
 export const sessionRoutes =
   (registry: SessionRegistry) =>
-  async (request: Request, url: URL): Promise<Response | undefined> => {
+  async (request: Request, url: URL, context = localContext): Promise<Response | undefined> => {
     const method = request.method;
     if (url.pathname === "/api/models" && method === "GET") {
       return Response.json(await registry.loop.models());
@@ -40,7 +41,7 @@ export const sessionRoutes =
       }
     }
     const match = url.pathname.match(
-      /^\/api\/sessions\/([^/]+)(?:\/(navigation|reveal|history|prompt|queue|resume|abort|flush|compact|model|events|title|permission|mode|execute-plan|skip-plan|approvals|user-input|read|pin)(?:\/([^/]+))?)?$/,
+      /^\/api\/sessions\/([^/]+)(?:\/(navigation|reveal|history|prompt|queue|resume|abort|flush|compact|model|events|title|permission|mode|execute-plan|skip-plan|approvals|user-input|read|unread|pin)(?:\/([^/]+))?)?$/,
     );
     if (!match) return;
     const [, id, action, requestId] = match;
@@ -52,12 +53,20 @@ export const sessionRoutes =
       const pinnedAt = await registry.setPinned(sessionWorkspace(body), id!, body.pinned);
       return Response.json({ pinnedAt: pinnedAt ?? null });
     }
-    if (action === "read") {
+    if (action === "read" || action === "unread") {
       if (method !== "PUT") throw new HttpError(405, "method_not_allowed");
       const body = await readBody(request);
-      if (typeof body.messageCount !== "number")
+      if (action === "unread") {
+        const unread = await registry.updateReadState(sessionWorkspace(body), id!, "unread");
+        return Response.json({ unread });
+      }
+      if (
+        typeof body.messageCount !== "number" ||
+        !Number.isSafeInteger(body.messageCount) ||
+        body.messageCount < 0
+      )
         throw new HttpError(400, "invalid_read_message_count");
-      const read = await registry.markRead(sessionWorkspace(body), id!, body.messageCount);
+      const read = await registry.updateReadState(sessionWorkspace(body), id!, body.messageCount);
       return Response.json({ read });
     }
     const body =
@@ -80,7 +89,8 @@ export const sessionRoutes =
       await revealSession(controller.session.sessionManager.getSessionFile());
       return new Response(null, { status: 204 });
     }
-    if (action === "queue" || action === "resume") return queueRoute(request, action, controller);
+    if (action === "queue" || action === "resume")
+      return queueRoute(request, action, controller, context.remote);
     if (!action && method === "GET") return Response.json(pageSnapshot(controller.snapshot));
     const history = historyRoute(request, url, action, controller);
     if (history) return history;
@@ -102,40 +112,11 @@ export const sessionRoutes =
         body.decision !== "rejected"
       )
         throw new HttpError(400, "invalid_approval_decision");
-      controller.approvals.respond(requestId!, body.decision);
+      controller.approvals.respond(requestId!, body.decision, context.remote);
       return Response.json(pageSnapshot(controller.snapshot));
     }
-    if (action === "prompt" && method === "POST") {
-      const requestId = requiredString(body, "requestId");
-      if (requestId.length > 128) throw new HttpError(400, "invalid_requestId");
-      const images = body.images ?? [];
-      const files = body.files ?? [];
-      const skills = body.skills ?? [];
-      if (body.steering !== undefined && typeof body.steering !== "boolean")
-        throw new HttpError(400, "invalid_steering");
-      if (
-        !Array.isArray(skills) ||
-        skills.length > 8 ||
-        skills.some((id) => typeof id !== "string" || !/^[a-f0-9]{24}$/.test(id))
-      )
-        throw new HttpError(400, "invalid_skill_selection");
-      if (!validImages(images)) throw new HttpError(400, "invalid_images");
-      if (!validTextFiles(files)) throw new HttpError(400, "invalid_text_files");
-      if (typeof body.text !== "string" || (!body.text.trim() && !images.length && !files.length))
-        throw new HttpError(400, "invalid_text");
-      await controller.prepareSkills(requestId, skills as string[], request.signal);
-      if (body.streamId !== undefined && body.streamId !== controller.snapshot.streamId)
-        throw new HttpError(409, "delivery_unknown");
-      const runId = controller.prompt(
-        requestId,
-        body.text,
-        images,
-        files,
-        skills as string[],
-        body.steering === true,
-      );
-      return Response.json({ runId }, { status: 202 });
-    }
+    if (action === "prompt" && method === "POST")
+      return promptRoute(request, body, controller, registry, context);
     const planning = await planningRoute(request, action, body, controller);
     if (planning) return planning;
     if (action === "permission" && method === "PUT") {

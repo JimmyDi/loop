@@ -6,15 +6,310 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ### Added
 
-- Website: add desktop downloads for macOS Apple Silicon, macOS Intel and Windows x64 to the right of the startup command on wide screens, hiding the download controls on mobile layouts and resolving the latest published desktop installer on each download with platform requirements and a release-page fallback.
+- Coding-agent and Desktop: search workspace text with bundled ripgrep, ignore build and dependency paths covered by repository rules, and return bounded results without a system ripgrep install.
 
 ### Changed
 
-- Website: compact the homepage startup command and desktop download control with narrower widths, reduced button spacing and tighter download menu rows.
+- Web UI and Website: update the Markdown parser to marked 18.4.1.
+- Coding-agent: reduce startup latency for repeated read-only Bash calls on macOS by reusing a recent successful sandbox probe for the same profile.
 
 ### Fixed
 
 - Website: accept blank lines in blog frontmatter so articles still build after formatting with Biome 2.6.9.
+- Coding-agent: require one-time approval before calling the same MCP tool again after an unknown external outcome, even in Full access.
+- Coding-agent: distinguish Graph MCP sign-in failures before dispatch from authorization rejected by Microsoft Graph using safe structured error codes. Graph read failures also show safe HTTP status or response validation messages.
+
+- Desktop release workflow: recognize the shared Web terminal bridge when verifying the npm bundle.
+
+## [0.12.0] - 2026-12-13
+
+### Added
+
+- Coding-agent, Web, and Desktop: configure per-schedule execution timeouts via `timeoutMinutes` (1–240 minutes, default 60 minutes) in Automation task settings, CLI, and SDK, and propagate explicit cancellation reasons through `Agent.abort()` and `AgentSession.abort()`.
+
+- Desktop and Web: add Sandbox Desktop (`sandbox`) browser mode backed by Loop Sandbox persistent Echo computers, with per-project desktop reuse, a `Desktop` badge on active session items, a chat header computer icon that lazily opens the side-panel live read-only noVNC stream, and one-click control takeover/release.
+
+- Desktop development: run Loop Dev alongside the installed app with `pnpm desktop:dev --side-by-side` and a separate local data directory.
+
+- Desktop: open an interactive Terminal tab from a project chat’s side panel. The shell starts in that project folder and stays available while switching tabs or chats.
+
+- Web and Desktop: open Changes from the session side panel to filter staged, unstaged, and untracked Git changes and view read-only diffs with line numbers, syntax colors, and line-count summaries and a resizable changed-file tree with status badges. Use the scope menu to filter working changes, browse recent commits, compare the branch, or open associated GitHub pull requests. The panel loads when its tab opens.
+
+- Desktop: choose **Loop → About Loop** in the macOS menu bar to view the running app version and Loop icon.
+
+- Web and Desktop: enable the send shortcut in Settings → General to send with Command + Return on macOS or Ctrl + Enter on other platforms. Enter inserts a new line when the option is on. The option is off by default.
+
+- Web and Desktop: right-click a side-panel tab to close it, close other tabs, close tabs to its right, or close all tabs. When only one tab remains, its menu enables only Close.
+
+- Web and Desktop: open the session side panel to browse project files and preview text, code, images, and supported audio and video. The resizable panel provides directory paging, keyboard navigation, ranked file search, breadcrumbs, and line wrapping.
+
+- Web and Desktop: use the Artifacts icon in the chat header to open a table of registered files with resizable columns. Select one or more files to download, delete, or add them to a new chat from the header toolbar. File rows offer previews, the Add to task shortcut, and a menu for opening the folder, adding the file, or deleting the saved copy. The same icon reopens the panel when it contains only artifact tabs.
+
+- Web and Desktop: reorder sidebar projects by dragging a project heading with a mouse or pen, with a blue insertion marker and title preview, or by pressing Alt+Up or Alt+Down. Dragging near either edge of Projects scrolls the list, with a small amount of space above the first drop position. The order is saved locally across reloads.
+
+- Desktop: zoom the current WebView tab to reveal clipped page controls without reloading.
+
+- Desktop: click visible page controls by position in a verified screenshot, including controls inside Shadow DOM, with optional screenshot color targeting and a matching-pixel check on macOS.
+
+- Desktop: require the built-in WebView for a browser run and report when it is unavailable instead of falling back to Chromium.
+
+- Desktop: let Codemode scripts handle unmet browser text and control waits with `onTimeout: "return"` and inspect the latest page text or an empty control list before continuing.
+
+- Desktop: capture the visible browser viewport for visual inspection in macOS WebView and Chromium, including canvas previews.
+
+- Desktop: hover over page elements to reveal controls in the macOS WebView and Chromium browser modes.
+
+- Desktop: find unlabeled browser controls by an observed CSS selector and click them after scrolling them into view.
+
+- Coding-agent, Web, and Desktop: configure a tool call timeout of up to 31 minutes per MCP server. Codemode scripts can request up to 60 minutes for long-running workflows. The default timeouts remain 60 seconds per MCP call and five minutes per script.
+
+### Changed
+
+- Web and Desktop: show a clock icon with a queued tooltip instead of a spinner for queued scheduled runs in the sidebar, and wake queued runs immediately when their project becomes idle.
+
+- Website: add a responsive cover to the browser tool article and its listing card in both languages.
+
+- Web and Desktop: use a stacked-document icon for Artifacts in the sidebar.
+
+### Fixed
+
+- Desktop: update the Windows MCP subprocess dependency to address a command-injection vulnerability in cross-spawn.
+
+- Website: align the homepage preview border with the captured desktop window corners across screen sizes.
+
+- Desktop: close idle Sandbox Desktop sessions after five minutes, clear stale sessions when their sandbox becomes unavailable, and clear idle sessions when switching browser mode or sandbox server.
+
+- Desktop: automatically restart and rebind idle-stopped Sandbox Desktop containers on subsequent browser operations, control takeover, and stream reconnects instead of failing with `Running desktop required`, reject mid-run `requireWebView: true` switches once a run already uses Sandbox Desktop, support screenshot color targeting with optional `minX`/`maxX`/`minY`/`maxY` bounds in macOS WebView, Sandbox Desktop, and Chromium, and raise browser `setFiles`/`dropFiles` upload support to 32 MiB.
+
+- Web and Desktop: eliminate redundant `inspect` round-trips before Sandbox Desktop page script evaluations, apply exponential polling backoff (200 ms to 1000 ms) to repeated browser observation waits such as `waitForText`, and clarify `waitForText` guidance in the browser tool description.
+
+- Web and Desktop: return the recorded `timedOut: true` payload from `snapshot(waitForText)` and `find(wait: true)` when `onTimeout: "return"` is set and a poll exhausts the observation deadline, and use a distinct warning icon for interrupted scheduled runs instead of pause bars.
+
+- Web and Desktop: prevent a horizontal scrollbar across the chat timeline when messages exceed the available width.
+
+- Desktop: match the area below the last terminal row to the terminal background.
+
+- Desktop development: retry browser script hot reload when Windows briefly locks the existing bundle.
+
+- Web and Desktop: start single-file and archive downloads from the chat Artifacts toolbar. The download button shows a check mark and blocks repeat clicks for three seconds. On macOS Desktop, completion offers to open Downloads.
+
+- Web and Desktop: keep chat artifact toolbar tooltips above the column headings.
+
+- Desktop: report failed browser IPC sends even when the underlying transport supplies no error details.
+
+- Desktop: activate the visible Loop window for approved WebView pointer actions and verify color-guided click targets without rejecting unrelated animation elsewhere in the viewport.
+
+- Web and Desktop: show recognized leading skill invocations only once in sent messages when blue skill labels are present.
+
+- Desktop: scroll a referenced browser control into view through nested containers without activating it.
+
+- Desktop: allow filling and typing into editable controls found by CSS selector after the usual checks and approval.
+
+- Web and Desktop: keep the chat open when a draft update leaves a stale composer caret offset during skill lookup.
+
+- Desktop: accept approved file uploads and file pickers when the WebView host reorders unchanged input metadata.
+
+- Desktop: drop files onto a visible part of an upload region when the region extends beyond the browser viewport, including labels that pass pointer events to their container. Scroll offscreen drop labels into view before checking where to drop.
+
+- Desktop: let browser input actions explicitly place the caret at the start or end of an editable control.
+
+- Desktop: scroll custom browser controls into view before clicking and recheck that they are reachable.
+
+- Desktop: apply printable keys and Backspace to referenced browser editors so autocomplete menus can respond to key presses and text edits. Recover a rich-text caret at the boundary of a non-editable region and report when the page cancels the key or the WebView declines the edit.
+
+- Web and Desktop: fit videos within the Artifacts preview panel and reduce the gap below the download bar.
+
+- Coding-agent: surface recognized MCP shared-directory and Media asset-path rejections with recovery guidance while keeping raw server diagnostics private.
+
+- Coding-agent: show the supported search result limit in the Codemode tool instructions.
+
+- Web and Desktop: align skill labels with message text and wrap them across the composer width.
+
+### Removed
+
+- Release workflow: remove Gitee branch, tag, and desktop installer mirroring. The website offers desktop downloads from GitHub only.
+
+## [0.11.1] - 2026-12-06
+
+### Added
+
+- Website: show the current desktop download version above the Gitee and GitHub choices for each platform. Link directly to matching published installers when available and fall back to the source release page.
+
+- Release workflow: mirror the main branch and pushed tags to a configured Gitee repository. Publish desktop installers and checksums to GitHub and Gitee from the same build, with upload progress and timeout recovery for Gitee and manual backfill for existing releases.
+
+- Web and Desktop: view tool descriptions in the MCP catalog in Settings and expand individual tools to see input parameters with types in parentheses beside their names and required or optional labels.
+
+### Fixed
+
+- Web and Desktop: switch the session menu between Mark as read and Mark as unread, with both actions available from the sidebar.
+
+- Desktop: recover Loop-owned headless Chromium when the backend exits, stops responding, or leaves the browser inactive, including after development supervisor failures.
+
+- Desktop release workflow: accept the shared browser interface chunk when checking the npm package for desktop-only assets.
+
+- Web and Desktop: keep rendered Mermaid diagrams visible while the rest of the response streams, and wait for an unfinished diagram's closing fence before previewing it.
+
+- Web and Desktop: prevent held arrow keys from inserting stray characters in the chat composer.
+
+- Web and Desktop: move the caret across selected skill labels without shifting them and type on either side. Open the skill picker from a query at the caret and insert the selected label in its place, preserving surrounding text. Select the entire draft, including skill labels, with Select All or a double-click.
+
+## [0.11.0] - 2026-12-05
+
+### Added
+
+- Web and Desktop: open interactive maps from chat cards in individual tabs in the resizable side panel.
+
+- Desktop: choose Built-in or Headless as the global browser mode and automatically switch unavailable WebView tasks to headless Chromium. The Browser settings tab uses the shared settings dropdown and switch, and lists running sessions in a table with a link to the triggering user message, status, idle countdowns, left-aligned icon actions, and a centered empty state with a browser icon. Each session can be closed or closed with its saved site data cleared. A Browsing badge in the sidebar marks chats with headless browser sessions. The chat header keeps the same Browsing badge and the Take control icon visible until its browser session closes, to the left of the divider when the side panel is open. The icon opens the manual control dialog when a tab is available, with a choice of tabs when multiple are available. The chat dialog shows input guidance beside its title and returns control to automation when closed. Idle sessions close five minutes after the task settles.
+
+- Repository and release workflows: scan outgoing commits and generated npm and website files for common sensitive data, with an optional local pre-push hook.
+
+- Web and Desktop: attach DOCX and ZIP files from the local composer. Uploaded files retain their original names, are stored in the receiving chat, and can be read by the model on demand.
+
+- Web and Desktop: register requested file deliverables and explicitly delete registered copies in chat through one `artifact` tool. Browse, favorite, preview, reveal, delete, or attach saved files to a new independent chat from Artifacts. Supported image attachments reach vision-capable models as images. Deletion removes the registered copy, refreshes the list, and closes its preview. Coding-agent preserves original filenames in session-owned storage.
+
+- Coding-agent: use `read` to extract DOCX body text and tables, list ZIP contents, read individual UTF-8 or image entries, and return PNG, JPEG, WebP, and GIF images as visual input.
+
+- Website: publish structured data for Loop and its source code on the homepage, and include the site name and page language in social sharing metadata.
+
+- npm package: add discovery keywords for Loop's coding agent, CLI, TypeScript SDK, and MCP support.
+
+- Web and Desktop: select any chat protocol registered by pi-ai for a custom model provider, including native Google Gemini for compatible gateways.
+
+- Desktop: select local files in browser upload controls, including hidden inputs inside open shadow roots, send them to a visible drop region, or wait for the user to choose files in the system picker.
+
+- Desktop: query rendered DOM elements on the active browser page using CSS selectors, with field projection, optional text, bounds and visual styles, and compact updates for repeated queries.
+
+- Desktop: send DOM keyboard events to the active browser page or a referenced control using standard key values, optional physical key codes and modifiers, and short holds with automatic release.
+
+- Desktop: use `typeText` to insert plain text through the browser input path, including in custom editors that keep their own document state.
+
+- Desktop: use Codemode to open websites, read pages, click and fill controls, and scroll in the current chat’s built-in browser. Restricted permissions require approval per action, and Full access authorizes each action automatically.
+
+- Coding-agent SDK: register script-only tools with `codemodeTools` to enable Codemode without an MCP server.
+
+- Desktop: open HTTP and HTTPS links from chat in browser tabs alongside Plan in the resizable side panel, with a continuous divider between the chat and panel. Switching conversations keeps up to five hidden pages live. Older tabs reload their last known address when reopened. Pages stay visible while the panel is resized, and tabs display the current page title when available.
+
+- Web and Desktop: show or hide a draft credential with an eye button in model API key, MCP environment value and MCP HTTP header fields. Credentials are masked by default.
+
+### Changed
+
+- Desktop: reclaim idle headless browser sessions early under memory pressure, pause screenshots while the preview is hidden, and refresh unchanged pages less often.
+
+- Web and Desktop: use an archive box icon for Artifacts and add a back button, a fixed-width file-type filter with dark-mode hover highlighting, search, and a My favorites switch that starts off and uses the same gray and blue palette as Settings switches. Source chat rows are borderless with a transparent default background and match artifact rows in height and hover background. Filenames are indented beneath their chat, with file-type icons and a borderless add-to-chat button. Columns start with a narrower Name column and remember width adjustments locally. The row actions button sits next to the last visible data column. Its menu opens to the right when space permits and uses the same compact icon rows and keyboard navigation as other Loop menus. Previews open in the shared resizable side panel with tabs, and the Artifacts filters sit below the title bar on macOS. The composer shows attachments as compact cards with file-type icons and filenames.
+
+### Fixed
+
+- Web and Desktop: restore the gap between project and first session highlights in the sidebar.
+
+- Desktop: support dragging, keep scrolling inside the preview, preserve keyboard focus, and forward digit keystrokes in Take control. Recover the preview after transient errors and offer a retry if needed.
+
+- Desktop: preserve recent control references across consecutive browser finds on the same page, and guide the agent to find form controls again after filling a field.
+
+- Desktop: close blank headless tabs left behind by failed navigation and restore the previously active tab.
+
+- Coding-agent, Web, and Desktop: preserve saved STDIO MCP environment values when editing arguments with the same launch command and working directory.
+
+- Coding-agent, Web, and Desktop: retry transient model request and stream failures up to five times without repeating completed tool calls. The interactive CLI and chat timeline show the current reconnection attempt. Web and Desktop keep reconnection markers in place after the interrupted text and hide final model failure notices. Consecutive retries without new text update the same marker.
+
+- Web and Desktop: add space between the conversation navigation rail and messages when the chat area is narrow.
+
+- Web and Desktop: display sent images, text files, and Artifacts as compact attachment cards matching the composer. Image and text previews expand from their cards, and Artifact cards link to the receiving chat's saved copy.
+
+- Website: use authored English search and social descriptions for documentation, reuse them across releases for unchanged pages, and report pages that need review. Declare the document language as English and use Getting Started as the canonical URL for the Docs landing page.
+
+- Desktop: wait for a new browser tab to commit its first navigation before reading it, and give slow pages up to 12 seconds per read. Control lookups share that budget, and detailed browser instructions load on request.
+
+- Desktop: find visible, custom browser controls by text, including tabs and pointer-styled controls, without requiring a button role.
+
+- Desktop: recover a browser open request when the intended page is already active, including when an older host reports a lost tab reply. Distinguish a missing chat binding from an invalid tab reply.
+
+- Desktop: hide the default WebView context menu in the app and built-in browser.
+
+- Desktop: reuse an existing browser tab by default when the agent opens another address. An explicit new-tab request keeps the existing page open.
+
+- Desktop: fill multiline plain text in browser rich-text editors that use contenteditable.
+
+- Desktop: reduce repeated browser context by returning only matching controls from find, supporting compact snapshot updates, and grouping known actions with verification in Codemode.
+
+- Desktop: apply browser page-script edits on the next development operation and ignore native-project TypeScript test edits without restarting the app.
+
+- Desktop: shut down the development backend cleanly when the native app restarts while worker replies are pending.
+
+- Desktop: return an empty result from browser control searches when waiting is off. Retry reads interrupted by navigation within the approved tab and origin, and wait for expected controls or text on request.
+
+- Desktop: guide the agent to act on the current browser page and verify each outcome. Snapshots expose control hints and expanded states. The agent can submit same-origin GET forms and send DOM keyboard events to observed controls.
+
+- Web and Desktop: show the horizontal chat header divider only while the side panel is open.
+
+- Desktop: restore the macOS window controls to their title-bar position alongside the session-list toggle.
+
+- coding-agent: allow Codemode discovery scripts to store results in a local variable named tools.
+
+## [0.10.0] - 2026-11-28
+
+### Added
+
+- Web and Desktop: add a local development Debug setting for the floating OpenUI inspector. It defaults to on and remembers the local choice. Production hides the setting and disables the inspector.
+
+- Web and Desktop: choose OpenUI components automatically in chat replies, including charts, tables, layouts, and forms. Form submissions show the action message in chat and pass raw values and display labels to the model as saved form data. Follow-up buttons send ordinary user messages. The model can use charts for trends, tables for multi-criteria comparisons, and forms for preference choices without an explicit component request. Component documentation loads by topic when needed, and renderer assets load when a chat displays an OpenUI block. Saved interfaces replay from history with official OpenUI components, and unsupported, malformed, or interrupted blocks remain readable as source. Bar chart category labels sit below the plot. Cards with extra positional arguments still render when the OpenUI parser can ignore them. Numeric metric display values render as text in overview and comparison cards.
+
+- Web and Desktop: render illustrated step guides, adjustable shopping lists, countdowns, interactive maps with walking routes, Wikimedia Commons image searches, color swatches, what-if sales dashboards, and playable 16-step drum sequencers in chat. Maps load near the viewport, retain their view when adding a route, and show each stop number once in the card. The chat cards use OpenUI buttons, sliders, and table styling. The cooking topic includes a recipe card paired with a countdown.
+
+- Coding-agent SDK: register host-supplied tools with `additionalTools`.
+
+- Web and Desktop: mark read chats as unread from the sidebar context menu. The coding-agent SDK also supports marking saved sessions unread.
+
+- Coding-agent, Web and Desktop: schedule project prompts with one-time, fixed-interval, calendar and time-zone-aware recurrence. Automation supports previewing upcoming runs, testing, editing, pausing and deleting tasks, and choosing a permission preset. Run history is grouped by date, loads on demand, and supports opening, archiving, restoring and deleting run records. Schedules use local files, recover after restart, and are also available through the CLI and SDK.
+
+- Desktop: show the number of unread local chats on the macOS Dock icon and hide the badge when all chats are read.
+
+- Website: add desktop downloads for macOS Apple Silicon, macOS Intel and Windows x64 to the right of the startup command on wide screens, hiding the download controls on mobile layouts and resolving the latest published desktop installer on each download with platform requirements and a release-page fallback.
+
+- Website: add a responsive WebP cover to the OpenUI article and its blog listing in both languages.
+
+### Changed
+
+- Web and Desktop: reduce first-load OpenUI styles and reuse parsed statements and completed chat history while replies stream.
+
+- Web and Desktop: render user messages in chat history as Markdown, with formatting such as lists, tables, links, and code blocks.
+
+- Web and Desktop: share active scheduled chat lookups across project lists and forward chat reads only for the active scheduled session.
+
+- coding-agent and Web UI: update the built-in model catalog to pi-ai 1.6.1, which removes the legacy OpenAI GPT-4 entry.
+
+- Website: compact the homepage startup command and desktop download control with narrower widths, reduced button spacing and tighter download menu rows.
+
+- Desktop: start development with the workspace Node runtime and Web assets for phone access, skip production packaging during startup, build the packaged backend directly from workspace sources, and generate only the native icons used by Desktop.
+
+### Fixed
+
+- Web and Desktop: show photo search results inside mood boards, support thumbnails from Wikimedia’s dedicated thumbnail domain, and route OpenUI external links through the normal link handler.
+
+- Web and Desktop: render OpenUI cards when the model supplies a Card gap after the variant and omits the optional direction.
+
+- Web and Desktop: offer retry and external walking directions when a map card cannot load an in-app walking route.
+
+- Web and Desktop: keep the current OpenUI preview visible when a partial streaming update temporarily fails validation.
+
+- Web and Desktop: reject malformed OpenUI documentation and demo sales query arguments, and prevent empty labels on interactive scenario cards.
+
+- Web and Desktop: render OpenUI charts and cards when the model uses accented or non-Latin binding names.
+
+- Web and Desktop: load each OpenUI scenario view on demand and show loading and failure messages for interactive chat cards.
+
+- Web and Desktop: render OpenUI map cards when the model emits a named Stack gap beside a list of component references.
+
+- Web and Desktop: render bold Markdown labels ending in a colon when followed directly by CJK text or a digit.
+
+- Web and Desktop: use consistent vertical spacing between assistant messages and tool calls in the chat timeline.
+
+- Desktop: show Loop when hovering over the macOS Dock icon during desktop development.
+
+- Web and Desktop: stream scheduled chat replies live across local hosts, show a spinner while the chat opens or generates, and show the unread dot after generation ends.
+
+- Web and Desktop: refresh Automation tasks and run history as soon as schedule changes are saved, so completed runs clear the running icon and restore the run action.
+
+- Web and Desktop: pause, resume, cancel and delete scheduled tasks when another local host owns the scheduler, including requests with an empty body.
 
 - coding-agent: restore native voice source downloads using the pinned upstream commit retained by Intel with the existing per-file integrity checks, retry transient failures with backoff, report failing files and original causes, and cancel outstanding downloads before a failed build returns.
 

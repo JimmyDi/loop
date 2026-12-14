@@ -9,7 +9,11 @@ import { inspectDistributionFile, verifyDistribution } from "./distribution.ts";
 
 const tarball = process.argv[2];
 if (!tarball) throw new Error("Usage: pnpm verify:package <tarball>");
-const archive = spawnSync("tar", ["-tzf", resolve(tarball)], { encoding: "utf8" });
+const archive = spawnSync("tar", ["-tzf", resolve(tarball)], {
+  encoding: "utf8",
+  maxBuffer: 16 * 1024 * 1024,
+});
+assert.ifError(archive.error);
 assert.equal(archive.status, 0, archive.stderr);
 const archiveFailures = archive.stdout
   .trim()
@@ -57,6 +61,7 @@ try {
       'if (process.platform === "win32" && process.channel) process.once("message", (message) => { if (message !== "verify-shutdown") throw Error("Unexpected verifier message"); process.emit("SIGTERM"); process.disconnect(); });',
   );
   const entry = join(app, "node_modules/@loop-harness/loop/dist/bin.js");
+  await writeFile(join(app, "search-fixture.txt"), "bundled search marker\n");
   const inspect = spawnSync(
     process.execPath,
     [
@@ -64,9 +69,9 @@ try {
       pathToFileURL(guard).href,
       "--input-type=module",
       "-e",
-      'import { createAgentSession, VoiceRuntime, VoiceResourceManager, getAgentDir } from "@loop-harness/loop"; if ([createAgentSession, VoiceRuntime, VoiceResourceManager].some((value) => typeof value !== "function")) throw Error("SDK missing"); const voice = await new VoiceResourceManager(getAgentDir()).status(); if (voice.installed || voice.ttsInstalled) throw Error("Unexpected voice installation");',
+      'import { createAgentSession, createSearchTool, VoiceRuntime, VoiceResourceManager, getAgentDir } from "@loop-harness/loop"; if ([createAgentSession, VoiceRuntime, VoiceResourceManager].some((value) => typeof value !== "function")) throw Error("SDK missing"); const voice = await new VoiceResourceManager(getAgentDir()).status(); if (voice.installed || voice.ttsInstalled) throw Error("Unexpected voice installation"); const [result] = await createSearchTool(process.cwd()).execute({query:"bundled search marker",path:"search-fixture.txt"}, AbortSignal.timeout(10000)); const search = JSON.parse(result.text); if (search.status !== "complete" || search.matches.length !== 1 || search.matches[0].path !== "search-fixture.txt" || search.matches[0].line !== 1) throw Error("Bundled search smoke failed");',
     ],
-    { cwd: app, env, encoding: "utf8" },
+    { cwd: app, env: { ...env, PATH: app }, encoding: "utf8" },
   );
   assert.equal(inspect.status, 0, inspect.stderr);
   assert.equal(inspect.stdout, "");

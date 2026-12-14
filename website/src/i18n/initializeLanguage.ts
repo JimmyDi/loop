@@ -1,7 +1,7 @@
 import type { Language } from "../translations";
 
 type InitialMetadata = Record<
-  "title" | "description" | "socialDescription",
+  "title" | "description" | "socialDescription" | "socialLocale" | "lang",
   Record<Language, string>
 >;
 
@@ -20,12 +20,13 @@ export const initializeLanguage = (
     root.replaceChildren(english.content);
   english?.remove();
   if (root) root.dataset.language = language;
-  document.documentElement.lang = language === "zh" ? "zh-CN" : "en";
+  document.documentElement.lang = metadata.lang[language];
   document.title = metadata.title[language];
   const entries = [
     ['meta[name="description"]', "description"],
     ['meta[property="og:title"]', "title"],
     ['meta[property="og:description"]', "socialDescription"],
+    ['meta[property="og:locale"]', "socialLocale"],
   ] as const;
   for (const [selector, key] of entries) {
     document.querySelector(selector)?.setAttribute("content", metadata[key][language]);

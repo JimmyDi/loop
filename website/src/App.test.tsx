@@ -75,10 +75,12 @@ it("switches Home, Docs and Changelog while keeping the header and language moun
   fireEvent.click(within(header!).getByRole("link", { name: "Docs" }));
   await waitFor(() => expect(location.pathname).toBe("/docs/"));
   expect(screen.getByRole("navigation", { name: "Documentation navigation" })).toBeTruthy();
+  expect(document.title).toMatch(/^Loop · Loop \d+\.\d+\.\d+$/);
   expect(view.container.querySelector("header")).toBe(header);
   fireEvent.click(within(header!).getByRole("link", { name: "Changelog" }));
   await waitFor(() => expect(location.pathname).toBe("/changelog/"));
   expect(screen.getByRole("heading", { level: 1 }).textContent).toContain("Every release");
+  expect(document.title).toBe("Changelog · Loop");
   expect(view.container.querySelector("header")).toBe(header);
   fireEvent.click(screen.getByRole("link", { name: "Loop home" }));
   await waitFor(() => expect(location.pathname).toBe("/"));

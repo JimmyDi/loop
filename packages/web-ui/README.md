@@ -2,6 +2,8 @@
 
 Browser application over the public coding-agent SDK. All implementation, styles, tests and local validation configuration live in this directory.
 
+Manage [scheduled project prompts](../coding-agent/src/docs/schedules.md) from **Automation** below **New task** in the sidebar.
+
 ## Startup
 
 Web is a private pnpm workspace package. Frontend and backend share its package.json and the root pnpm-lock.yaml. Install from the repository root with pnpm install.
@@ -25,6 +27,8 @@ Configuration is stored in the server's local user data directory, outside the p
 If a sent message stays in the waiting state, check the model endpoint and server network. A connection failure is shown in the current status and retained on its assistant message when history is reopened. Authentication checks during session creation do not prove model endpoint connectivity.
 
 ## Features
+
+- Open the right panel in a project chat to browse and preview [project files](src/backend/docs/projects.md#project-files). The Artifacts button opens the chat's registered artifacts.
 
 - Project registration, rename/removal, canonical directory deduplication and per-project conversation history.
 - macOS directory picker, browser directory navigation and typed paths.

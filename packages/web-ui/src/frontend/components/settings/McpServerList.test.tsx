@@ -23,6 +23,7 @@ test("list separates unloaded, empty and filtered states and matches names witho
     cwd: "",
     status: "disabled",
     toolCount: 0,
+    toolNames: [],
   };
   const actions = { pending: false, onEdit: () => {}, onRetry: () => {}, onToggle: () => {} };
   try {

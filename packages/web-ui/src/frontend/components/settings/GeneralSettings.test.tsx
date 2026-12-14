@@ -16,6 +16,8 @@ test("General exposes default permission before language, separately from appear
   );
 
   expect(html).toContain("Language");
+  expect(html).toContain("Ctrl + Enter to send");
+  expect(html).toContain('role="switch" aria-checked="false"');
   expect(html).toContain('aria-haspopup="listbox"');
   expect(html).toContain("Permission");
   expect(html.indexOf("Permission")).toBeLessThan(html.indexOf("Language"));

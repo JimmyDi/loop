@@ -1,3 +1,4 @@
+import type { createSchedules } from "./schedules";
 import type { McpManager, SkillManager } from "@loop/coding-agent";
 
 import { mcpRoutes } from "./routes/mcp";
@@ -5,7 +6,11 @@ import { skillRoutes } from "./routes/skills";
 import { projectRoutes } from "./routes/projects";
 import { sessionRoutes } from "./routes/sessions";
 import { sessionImageRoutes } from "./routes/session-images";
+import { projectChangesRoutes } from "./routes/project-changes";
+import { projectFileRoutes } from "./routes/project-files";
 import { sessionFileRoutes } from "./routes/session-files";
+import { artifactRoutes } from "./routes/artifacts";
+import { attachmentUploadRoutes } from "./routes/attachment-uploads";
 import { providerRoutes } from "./routes/providers";
 import { generalSettingsRoutes } from "./routes/settings";
 import type { WebSettings } from "./settings/web-settings";
@@ -23,6 +28,7 @@ export const createBusinessRouter = (
   mcp?: McpManager,
   skills?: SkillManager,
   voice?: VoiceService,
+  schedules?: ReturnType<typeof createSchedules>,
 ) => {
   const voiceRoute = voice && voiceRoutes(voice);
   const routes = [
@@ -33,14 +39,22 @@ export const createBusinessRouter = (
     projectRoutes(registry),
     sessionImageRoutes(registry),
     sessionFileRoutes(registry),
+    projectChangesRoutes(registry),
+    projectFileRoutes(registry),
+    artifactRoutes(registry),
+    attachmentUploadRoutes(registry),
     sessionRoutes(registry),
   ];
   const handle: BusinessHandler = async (request, context = localContext): Promise<Response> => {
     const url = new URL(request.url);
+    if (!context.remote) {
+      const response = await schedules?.route(request, url);
+      if (response) return response;
+    }
     const voiceResponse = await voiceRoute?.route(request, url, context);
     if (voiceResponse) return voiceResponse;
     for (const route of routes) {
-      const response = await route?.(request, url);
+      const response = await route?.(request, url, context);
       if (response) return response;
     }
     return Response.json({ code: "not_found" }, { status: 404 });

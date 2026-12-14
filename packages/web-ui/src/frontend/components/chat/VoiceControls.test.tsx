@@ -37,6 +37,7 @@ test("omits call status and notice rows without leaving an empty container", asy
       text: "",
       images: [],
       files: [],
+      artifacts: [],
       setText: vi.fn(),
       submit: vi.fn(async () => {}),
       submitText: vi.fn(async () => "accepted" as const),

@@ -39,7 +39,9 @@ test("provider API saves without returning credentials and rejects updates durin
     );
 
   try {
-    expect((await (await request()).json()).providers).toEqual([]);
+    const settings = await (await request()).json();
+    expect(settings.providers).toEqual([]);
+    expect(settings.protocols).toContain("google-generative-ai");
     for (const method of ["GET", "PUT"]) {
       expect(
         (

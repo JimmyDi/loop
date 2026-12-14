@@ -6,6 +6,7 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ### Fixed
 
+- Coding-agent: require one-time approval before calling the same MCP tool again after an unknown external outcome, even in Full access.
 - Coding-agent: distinguish Graph MCP sign-in failures before dispatch from authorization rejected by Microsoft Graph using safe structured error codes. Graph read failures also show safe HTTP status or response validation messages.
 
 - Desktop release workflow: recognize the shared Web terminal bridge when verifying the npm bundle.

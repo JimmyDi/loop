@@ -25,6 +25,21 @@ export const mcpFailureCode = (error: unknown): McpFailureCode => {
 
 /** Translate only recognized structured failures into Loop-authored diagnostics. */
 export class McpToolResultError extends Error {
+  constructor(
+    message: string,
+    readonly outcomeUnknown = false,
+  ) {
+    super(message);
+  }
+
+  static unknown(message: string) {
+    return new McpToolResultError(
+      message +
+        " No retry was performed. Check the external state with read-only tools before attempting this operation again.",
+      true,
+    );
+  }
+
   static fromStructuredContent(content: Record<string, unknown> | undefined) {
     const error = content?.error;
     if (
@@ -85,8 +100,8 @@ export class McpToolResultError extends Error {
         );
       }
     }
-    return new McpToolResultError(
-      "MCP tool reported an error; its external outcome may be unknown. No retry was performed.",
+    return McpToolResultError.unknown(
+      "MCP tool reported an error; its external outcome may be unknown.",
     );
   }
 }

@@ -33,8 +33,10 @@ test("unrecognized structured tool errors never expose server-supplied fields", 
       message: "Path must be inside LOOP_MCP_MEDIA_ARTIFACT_ROOT. private detail",
     },
   ]) {
-    expect(McpToolResultError.fromStructuredContent({ error }).message).toBe(
-      "MCP tool reported an error; its external outcome may be unknown. No retry was performed.",
+    const failure = McpToolResultError.fromStructuredContent({ error });
+    expect(failure.outcomeUnknown).toBe(true);
+    expect(failure.message).toBe(
+      "MCP tool reported an error; its external outcome may be unknown. No retry was performed. Check the external state with read-only tools before attempting this operation again.",
     );
   }
 });
@@ -69,6 +71,7 @@ test("distinguishes Graph sign-in before dispatch from a rejected Graph request"
     },
   });
   expect(rejected.message).toContain("Microsoft Graph rejected authorization");
+  expect(signIn.outcomeUnknown || rejected.outcomeUnknown).toBe(false);
   expect(signIn.message + rejected.message).not.toContain("private diagnostic");
   const unknown = McpToolResultError.fromStructuredContent({
     error: { code: "graph_authorization_failed", stage: "request" },

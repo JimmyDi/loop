@@ -62,10 +62,14 @@ export const createMcpTools = (
         try {
           return await connection.call(tool.name, structuredClone(args), combined);
         } catch (error) {
-          if (error instanceof McpToolResultError) throw error;
-          throw new Error(
-            "MCP tool failed or was interrupted; its external outcome may be unknown. No retry was performed.",
-          );
+          const failure =
+            error instanceof McpToolResultError
+              ? error
+              : McpToolResultError.unknown(
+                  "MCP tool failed or was interrupted; its external outcome may be unknown.",
+                );
+          if (failure.outcomeUnknown) approval.markExternalOutcomeUnknown?.();
+          throw failure;
         }
       },
     };

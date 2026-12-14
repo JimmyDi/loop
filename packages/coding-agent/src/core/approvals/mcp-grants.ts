@@ -7,7 +7,7 @@ export class McpGrants {
   private grants = new WeakMap<AbortSignal, Set<string>>();
 
   source(tool: McpTool | undefined, fullAccess: boolean): ApprovalResult["source"] {
-    if (!tool || tool.lifetime.aborted) return undefined;
+    if (!tool || tool.lifetime.aborted || tool.requireFreshApproval) return undefined;
     if (fullAccess) return "full-access";
     return this.grants.get(tool.lifetime)?.has(tool.toolKey) ? "session-grant" : undefined;
   }

@@ -29,6 +29,7 @@ export const buildCapabilityPrompt = (options: CapabilityPromptOptions): string 
   if (declaredNames.has("codemode")) {
     usageRules.push(
       "Discover and call undeclared MCP tools through codemode. Calls inside codemode execute sequentially, including those submitted with Promise.all.",
+      "If an MCP call may have changed external state and its outcome is unknown, stop further attempts at that operation, including attempts with changed arguments or another tool. First use read-only checks to determine what happened. If still unknown, report the uncertainty. Follow the requested order and target for external writes. If a precondition is missing, do not perform the write on a substitute target without the user’s approval. Before reporting that a write succeeded or cleanup is complete, confirm the relevant state when possible and say what you could not verify.",
     );
   }
   if (declaredNames.has("artifact")) {

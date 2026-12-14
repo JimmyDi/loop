@@ -291,3 +291,88 @@ test("automatic grants do not bypass cancellation, stale connections or server f
   expect(call).toHaveBeenCalledOnce();
   service.dispose();
 });
+
+test.each([false, true])(
+  "unknown MCP outcomes require fresh approval across catalogs (Full access: %s)",
+  async (fullAccess) => {
+    const config: McpServerConfig = {
+      id: "example",
+      name: "Example",
+      enabled: true,
+      transport: "stdio",
+      command: "synthetic-command",
+      args: [],
+      env: [],
+      envVars: [],
+      cwd: "",
+    };
+    const call = vi.fn<McpConnection["call"]>(async () => []);
+    const connection: McpConnection = {
+      tools: ["write", "inspect"].map((name) => ({ name, inputSchema: { type: "object" } })),
+      call,
+      refresh: async () => [],
+      close: async () => {},
+    };
+    const service = new ApprovalService(
+      "session",
+      () => "ask",
+      () => {},
+      () => fullAccess,
+    );
+    const approvals = new ToolApprovals((input, options) => service.request(input, options));
+    let allowRecovery = false;
+    const handler = vi.fn<import("../approvals/types").ApprovalHandler>((request) => {
+      if (request.allowSession) {
+        service.respond({ ...request, decision: "allowed-session" });
+        return;
+      }
+      expect(service.respond({ ...request, decision: "allowed-session" })).toBe(false);
+      service.respond({ ...request, decision: allowRecovery ? "allowed-once" : "rejected" });
+    });
+    service.registerHandler(handler);
+    const signal = new AbortController().signal;
+    let lifetime = new AbortController();
+    const execute = (index: number, value: number) => {
+      const tool = approvals.bind(
+        createMcpTools(config, connection, lifetime.signal, () => true, "."),
+      )[index]!;
+      const args = { value };
+      approvals.onEvent({
+        type: "tool_execution_start",
+        toolName: tool.name,
+        toolCallId: crypto.randomUUID(),
+        args,
+      });
+      return tool.execute(args, signal);
+    };
+
+    try {
+      call.mockRejectedValueOnce(McpToolResultError.fromStructuredContent(undefined));
+      await expect(execute(0, 1)).rejects.toThrow("Check the external state with read-only tools");
+      await execute(1, 2);
+      await expect(execute(0, 3)).rejects.toThrow("approval was not granted");
+      expect(call).toHaveBeenCalledTimes(2);
+      expect(handler.mock.lastCall?.[0]).toMatchObject({
+        reason: expect.stringContaining("may have changed external state"),
+        operation: { kind: "mcp-tool", toolName: "write", arguments: { value: 3 } },
+      });
+      expect(handler.mock.lastCall?.[0].allowSession).toBeUndefined();
+
+      lifetime.abort();
+      lifetime = new AbortController();
+      await expect(execute(0, 4)).rejects.toThrow("approval was not granted");
+      expect(call).toHaveBeenCalledTimes(2);
+
+      allowRecovery = true;
+      await execute(0, 5);
+      expect(call).toHaveBeenCalledTimes(3);
+      expect(handler.mock.lastCall?.[0].allowSession).toBeUndefined();
+
+      await execute(0, 6);
+      expect(call).toHaveBeenCalledTimes(4);
+      expect(handler.mock.lastCall?.[0].allowSession).toBe(fullAccess ? undefined : true);
+    } finally {
+      service.dispose();
+    }
+  },
+);

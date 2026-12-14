@@ -98,7 +98,7 @@ export type ApprovalResponse = {
 export type ApprovalRequestOptions = {
   signal?: AbortSignal;
   /** Host-owned MCP tool identity, never accepted from an approval response or model arguments. */
-  mcp?: { lifetime: AbortSignal; toolKey: string };
+  mcp?: { lifetime: AbortSignal; toolKey: string; requireFreshApproval?: boolean };
   /** Omit or use null to wait indefinitely; positive values opt into a deadline. */
   timeoutMs?: number | null;
 };

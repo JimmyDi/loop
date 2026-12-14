@@ -65,3 +65,25 @@ it("serves responsive WebP covers for the browser tool article in both languages
   rerender(view("zh"));
   expect(screen.getByRole("img", { name: /浏览器使用插画/ })).toBeTruthy();
 });
+
+it("serves responsive WebP covers for the sandbox virtual desktop article in both languages", () => {
+  const view = (language: "zh" | "en") => (
+    <LanguageProvider key={language} initialLanguage={language}>
+      <BlogIllustration slug="loop-sandbox-virtual-desktop" />
+    </LanguageProvider>
+  );
+  const { rerender } = render(view("en"));
+  const cover = screen.getByRole("img", { name: /sandbox virtual desktop/ });
+  expect(cover.getAttribute("src")).toContain("blog/loop-sandbox-virtual-desktop/cover-960.webp");
+  expect(cover.getAttribute("width")).toBe("1536");
+  expect(cover.getAttribute("height")).toBe("864");
+  for (const width of [480, 960, 1536]) {
+    const path = `blog/loop-sandbox-virtual-desktop/cover-${width}.webp`;
+    expect(cover.getAttribute("srcset")).toContain(`${path} ${width}w`);
+    const bytes = readFileSync(`public/${path}`);
+    expect(bytes.subarray(8, 12).toString()).toBe("WEBP");
+    expect(bytes.length).toBeLessThan(width === 1536 ? 350_000 : 150_000);
+  }
+  rerender(view("zh"));
+  expect(screen.getByRole("img", { name: /沙盒虚拟桌面插画/ })).toBeTruthy();
+});

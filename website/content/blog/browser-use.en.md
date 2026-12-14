@@ -1,4 +1,5 @@
 ---
+
 title: "How the browser tool works: turning page interaction into approvable actions"
 summary: "Parameter validation, the observation loop, two runtimes, approvals, and recovery: how Loop’s browser tool turns page interaction into verifiable steps."
 author: Di
@@ -15,13 +16,13 @@ The interface screenshots use fixed fictional session data rendered with Loop’
 
 The model sees a single `browser` tool and selects behavior with `action`:
 
-| Group | Actions |
-| --- | --- |
-| Navigation | `open`, `back`, `forward`, `reload` |
-| Observation | `snapshot`, `screenshot`, `find`, `query`, `list` |
+| Group       | Actions                                                                              |
+| ----------- | ------------------------------------------------------------------------------------ |
+| Navigation  | `open`, `back`, `forward`, `reload`                                                  |
+| Observation | `snapshot`, `screenshot`, `find`, `query`, `list`                                    |
 | Interaction | `click`, `clickAt`, `hover`, `fill`, `typeText`, `press`, `submit`, `scroll`, `zoom` |
-| Files | `setFiles`, `dropFiles`, `chooseFiles` |
-| Tabs | `select`, `close` |
+| Files       | `setFiles`, `dropFiles`, `chooseFiles`                                               |
+| Tabs        | `select`, `close`                                                                    |
 
 Folding the actions into one tool has three direct consequences. The registry exposes one name, so the model never has to choose between similar tools. Approval is generated per action, so the interface can say "Click a browser control" instead of "use the browser". Validation lives in one place, so preconditions are checked consistently. The cost is a long description and a schema that has to express navigation, input and upload in a single shape.
 

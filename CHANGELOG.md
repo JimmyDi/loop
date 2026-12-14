@@ -15,6 +15,7 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ### Fixed
 
+- Website: accept blank lines in blog frontmatter so articles still build after formatting with Biome 2.6.9.
 - Coding-agent: require one-time approval before calling the same MCP tool again after an unknown external outcome, even in Full access.
 - Coding-agent: distinguish Graph MCP sign-in failures before dispatch from authorization rejected by Microsoft Graph using safe structured error codes. Graph read failures also show safe HTTP status or response validation messages.
 

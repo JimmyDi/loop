@@ -1,4 +1,5 @@
 ---
+
 title: "Building ChatGPT-style Intelligent UI in Loop with OpenUI"
 summary: "Ten browser-tested scenarios explain Loop’s OpenUI integration, from charts and forms to routes, illustrated guides, timers, scaling, image search, sales, and drums."
 author: Di
@@ -19,11 +20,11 @@ Ask “Visits from Monday to Friday were 12, 19, 16, 24, and 28. Which day dippe
 
 `BarChart` and `Series` take the axis labels and values. The React chart handles the tooltip in the browser so the reader can inspect a data point without sending another message.
 
-~~~~markdown
+````markdown
 ```openui
 root = Stack([BarChart(["Mon", "Tue", "Wed", "Thu", "Fri"], [Series("Visits", [12, 19, 16, 24, 28])])])
 ```
-~~~~
+````
 
 ## 2. Compare plans and choose a follow-up
 
@@ -33,13 +34,13 @@ Ask “Compare three fictional plans. Basic costs $29 with delivery in 5 days an
 
 `Table([Col(...)])` takes data by column. Values at matching positions form a row. `FollowUpItem` passes its text to the chat submission path. Clicking it starts the next turn and leaves the original table in the conversation.
 
-~~~~markdown
+````markdown
 ```openui
 root = Stack([comparison, followups])
 comparison = Table([Col("Plan", ["Basic", "Standard", "Express"]), Col("Price", ["$29", "$49", "$79"]), Col("Delivery", ["5 days", "2 days", "1 day"]), Col("Support", ["Email", "Email", "Priority"])])
 followups = FollowUpBlock([FollowUpItem("Compare only plans that deliver within two days")])
 ```
-~~~~
+````
 
 ## 3. Submit a weekly report preference
 
@@ -49,7 +50,7 @@ Ask “Let me choose weekly or monthly delivery, then recommend a report format.
 
 `Chips` defines a stable value and a visible label for each choice. `@ToAssistant` supplies the text shown in the user bubble. The next turn also receives structured form data, including the field name `frequency`, the label “Delivery frequency,” the raw value `weekly`, and the display value “Weekly.” That gives the model the exact choice when the message says only “this frequency.”
 
-~~~~markdown
+````markdown
 ```openui
 root = Stack([Form("report", actions, [frequency])])
 actions = Buttons([Button("Apply", @ToAssistant("Recommend a report format for this frequency"))])
@@ -57,7 +58,7 @@ frequency = FormControl("Delivery frequency", Chips("frequency", "single", [week
 weekly = ChipItem("weekly", "Weekly")
 monthly = ChipItem("monthly", "Monthly")
 ```
-~~~~
+````
 
 ## 4. Route map: request walking directions
 

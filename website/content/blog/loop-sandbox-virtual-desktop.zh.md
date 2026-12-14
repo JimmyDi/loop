@@ -1,4 +1,5 @@
 ---
+
 title: "Loop 与 loop-sandbox 如何协作：持久化沙盒与虚拟桌面的实现"
 summary: "从双通道协作、Echo 持久化容器、双管线 VNC 桌面栈、首帧鉴权流桥接到租约交接与坐标校准，拆解 Loop 如何安全驱动远端虚拟桌面。"
 author: Di
@@ -35,9 +36,9 @@ Loop Backend (web-ui + desktop/sandbox-host)
                                                    └── x11vnc -viewonly :5901 -> websockify :6081 (watch)
 ```
 
-| 通道 | 协议入口 | 适用场景 | 生命周期模型 |
-| --- | --- | --- | --- |
-| 会话 MCP | `POST /mcp/`（带 `Loop-Session-Id`） | 隔离文件读写与 Shell 命令执行 | 懒分配一次性容器，空闲或超时后回收 |
+| 通道     | 协议入口                                 | 适用场景                               | 生命周期模型                       |
+| -------- | ---------------------------------------- | -------------------------------------- | ---------------------------------- |
+| 会话 MCP | `POST /mcp/`（带 `Loop-Session-Id`）     | 隔离文件读写与 Shell 命令执行          | 懒分配一次性容器，空闲或超时后回收 |
 | Echo API | `/echo/computers/*` 与 `/desktop-stream` | 持久化工作区、有头 Chromium 与虚拟桌面 | 独立命名卷持久化，空闲时仅停止容器 |
 
 代码执行通过 Loop 的 MCP 管理器接入，工具经由 Codemode 按需发现和调用；而当用户在浏览器设置中选择 **Sandbox** 模式时，Loop 桌面宿主会把现有的 [`browser` 工具](blog/browser-use/)调用直接路由到 `SandboxEchoClient`，由 Echo API 驱动远端虚拟桌面中的浏览器。
@@ -87,11 +88,11 @@ uvicorn loop_sandbox.worker.app:app --host 0.0.0.0 --port 8000 --workers 1 &
 
 Loop 用一条三段式链路把虚拟桌面嵌进右侧工作区面板：
 
-| 环节 | 位置 | 职责 |
-| --- | --- | --- |
-| 同源面板与 iframe | `SandboxDesktopPanel.tsx` | 渲染 `/api/sandbox-desktop/{sessionId}/viewer?mode=watch\|control`，通过 `postMessage` 同步连接状态 |
-| Loop HTTP / WS 代理 | `sandbox-desktop.ts`、`sandbox-desktop-upgrade.ts` | 鉴权 Loop 请求、下发受 CSP 限制的 noVNC 页面、代理静态资源、建立上游 WS 并发送首帧鉴权 JSON |
-| Controller 路由与监控 | `desktop_stream.py` | 校验 Origin、Token 与人类租约，按模式路由到容器 `6081` 或 `6080`，持续校验租约有效期 |
+| 环节                  | 位置                                               | 职责                                                                                                |
+| --------------------- | -------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| 同源面板与 iframe     | `SandboxDesktopPanel.tsx`                          | 渲染 `/api/sandbox-desktop/{sessionId}/viewer?mode=watch\|control`，通过 `postMessage` 同步连接状态 |
+| Loop HTTP / WS 代理   | `sandbox-desktop.ts`、`sandbox-desktop-upgrade.ts` | 鉴权 Loop 请求、下发受 CSP 限制的 noVNC 页面、代理静态资源、建立上游 WS 并发送首帧鉴权 JSON         |
+| Controller 路由与监控 | `desktop_stream.py`                                | 校验 Origin、Token 与人类租约，按模式路由到容器 `6081` 或 `6080`，持续校验租约有效期                |
 
 几个容易被忽略的细节决定了这条链路的安全性与稳定性：
 
@@ -101,7 +102,7 @@ Loop 用一条三段式链路把虚拟桌面嵌进右侧工作区面板：
 
 ![Loop 对话工作区与右侧沙盒虚拟桌面面板：处于只读实时观看状态，工具栏显示绿色连接点与接管桌面按钮，画面呈现容器内 Xfce4 与有头 Chromium](./virtual-desktop-watch-zh-light.webp)
 
-*上图：对话执行 `browser` 工具时，右侧工作区面板以同源 iframe 嵌入只读观看流（经容器 `:6081` 只读 VNC 管线转发），状态栏显示「实时观看中（只读）」。*
+_上图：对话执行 `browser` 工具时，右侧工作区面板以同源 iframe 嵌入只读观看流（经容器 `:6081` 只读 VNC 管线转发），状态栏显示「实时观看中（只读）」。_
 
 ## 5. 租约机制与人机控制权交接
 
@@ -113,7 +114,8 @@ Loop 用一条三段式链路把虚拟桌面嵌进右侧工作区面板：
 
 ![人工接管虚拟桌面状态：顶部状态点变为橙色并显示已接管桌面控制，右侧按钮切换为交还控制权，流切换至可交互控制管线](./virtual-desktop-control-zh-light.webp)
 
-*上图：点击「接管桌面」后，Loop 释放智能体租约并申请 `human` 租约，iframe 重连到 `:6080` 交互流；此时用户可直接点击和填写页面，待点击「交还控制权」后再唤醒挂起的智能体操作。*
+_上图：点击「接管桌面」后，Loop 释放智能体租约并申请 `human` 租约，iframe 重连到 `:6080` 交互流；此时用户可直接点击和填写页面，待点击「交还控制权」后再唤醒挂起的智能体操作。_
+
 - **底层桌面输入的快照绑定**：除了浏览器操作，Echo 还提供通用 X11 桌面原语（`screenshot`、`click`、`type`、`keypress`、`scroll`）。`worker/desktop.py` 为每次 `scrot` 截图签发唯一 `screenshot_id`，任何基于 `xdotool` 的输入都必须携带最新 ID 并在执行后立即消费；人机交接或浏览器动作也会作废当前 `screenshot_id`，强制模型重新看屏后再行动。
 
 ## 6. 复用同一套 browser 工具与 X11 指针校准

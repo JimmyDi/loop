@@ -1,4 +1,5 @@
 ---
+
 title: "浏览器工具的实现：把网页操作拆成可审批的动作"
 summary: "从参数校验、观察循环、双运行时到审批与失败恢复，拆解 Loop 的 browser 工具如何把网页操作变成可验证的步骤。"
 author: Di
@@ -15,13 +16,13 @@ Loop 的 browser 工具让模型在真实网页里打开页面、读取控件、
 
 模型只看到一个工具 `browser`，用 `action` 区分动作：
 
-| 分组 | 动作 |
-| --- | --- |
-| 导航 | `open`、`back`、`forward`、`reload` |
-| 观察 | `snapshot`、`screenshot`、`find`、`query`、`list` |
-| 交互 | `click`、`clickAt`、`hover`、`fill`、`typeText`、`press`、`submit`、`scroll`、`zoom` |
-| 文件 | `setFiles`、`dropFiles`、`chooseFiles` |
-| 标签页 | `select`、`close` |
+| 分组   | 动作                                                                                 |
+| ------ | ------------------------------------------------------------------------------------ |
+| 导航   | `open`、`back`、`forward`、`reload`                                                  |
+| 观察   | `snapshot`、`screenshot`、`find`、`query`、`list`                                    |
+| 交互   | `click`、`clickAt`、`hover`、`fill`、`typeText`、`press`、`submit`、`scroll`、`zoom` |
+| 文件   | `setFiles`、`dropFiles`、`chooseFiles`                                               |
+| 标签页 | `select`、`close`                                                                    |
 
 动作合并进同一个工具有三个直接后果。注册表只出现一个工具，模型不必在多个名字之间选择；审批按动作生成理由，界面能显示“点击一个浏览器控件”而不是笼统的“使用浏览器”；参数校验集中在一处，前置条件可以统一检查。代价是描述文本较长，工具需要在同一个 schema 里表达导航、输入和上传三类语义。
 

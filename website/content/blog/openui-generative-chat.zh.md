@@ -1,4 +1,5 @@
 ---
+
 title: "用 OpenUI 在 Loop 中实现 ChatGPT 式 Intelligent UI"
 summary: "用十个浏览器实测场景拆解 Loop 的 OpenUI 集成，涵盖路线地图、图文指南、计时、用量换算、图片搜索、销售分析和鼓机。"
 author: Di
@@ -19,11 +20,11 @@ draft: false
 
 柱图的横轴标签和数值由 `BarChart` 和 `Series` 接收，悬停提示由 React 图表组件在浏览器中处理。每次移动鼠标都可以读取对应的数据点，无需发出新消息。
 
-~~~~markdown
+````markdown
 ```openui
 root = Stack([BarChart(["周一", "周二", "周三", "周四", "周五"], [Series("访问量", [12, 19, 16, 24, 28])])])
 ```
-~~~~
+````
 
 ## 2. 比方案：从表格里选一条追问
 
@@ -33,13 +34,13 @@ root = Stack([BarChart(["周一", "周二", "周三", "周四", "周五"], [Seri
 
 `Table([Col(...)])` 按列接收数据，各列相同位置的值组成一行。`FollowUpItem` 则把按钮文案交给聊天提交流程。点击会开始下一轮对话，表格仍保留在原回复中。
 
-~~~~markdown
+````markdown
 ```openui
 root = Stack([comparison, followups])
 comparison = Table([Col("方案", ["基础版", "标准版", "加急版"]), Col("价格", ["¥29", "¥49", "¥79"]), Col("交付", ["5 天", "2 天", "1 天"]), Col("支持", ["邮件", "邮件", "优先"])])
 followups = FollowUpBlock([FollowUpItem("只比较两天内交付的方案")])
 ```
-~~~~
+````
 
 ## 3. 选偏好：提交每周报告设置
 
@@ -49,7 +50,7 @@ followups = FollowUpBlock([FollowUpItem("只比较两天内交付的方案")])
 
 `Chips` 为每个选项定义稳定值和显示标签。`@ToAssistant` 提供用户气泡中的文字。下一轮输入还包含独立的结构化表单数据，例如字段名 `frequency`、字段标签「发送频率」、原始值 `weekly` 和显示值「每周」。因此即使按钮文案只说「这个频率」，模型也能拿到明确的选择。
 
-~~~~markdown
+````markdown
 ```openui
 root = Stack([Form("report", actions, [frequency])])
 actions = Buttons([Button("应用", @ToAssistant("按这个频率推荐报告格式"))])
@@ -57,7 +58,7 @@ frequency = FormControl("发送频率", Chips("frequency", "single", [weekly, mo
 weekly = ChipItem("weekly", "每周")
 monthly = ChipItem("monthly", "每月")
 ```
-~~~~
+````
 
 ## 4. 路线地图：按需查询步行路线
 

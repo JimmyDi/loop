@@ -1,4 +1,5 @@
 ---
+
 title: "How Loop and loop-sandbox work together: persistent sandboxes and the virtual desktop"
 summary: "Dual integration channels, Echo persistent containers, dual VNC pipelines, first-frame WebSocket authentication, lease handoff, and pointer calibration in Loop’s sandbox virtual desktop."
 author: Di
@@ -35,10 +36,10 @@ Loop Backend (web-ui + desktop/sandbox-host)
                                                    └── x11vnc -viewonly :5901 -> websockify :6081 (watch)
 ```
 
-| Channel | Endpoint | Workload | Lifecycle model |
-| --- | --- | --- | --- |
-| Session MCP | `POST /mcp/` (with `Loop-Session-Id`) | Isolated file edits and shell execution | Lazily allocated disposable containers, reaped on idle or max age |
-| Echo API | `/echo/computers/*` and `/desktop-stream` | Persistent workspaces, headed Chromium, and virtual desktop | Named volumes retained; idle instances stop instead of deleting |
+| Channel     | Endpoint                                  | Workload                                                    | Lifecycle model                                                   |
+| ----------- | ----------------------------------------- | ----------------------------------------------------------- | ----------------------------------------------------------------- |
+| Session MCP | `POST /mcp/` (with `Loop-Session-Id`)     | Isolated file edits and shell execution                     | Lazily allocated disposable containers, reaped on idle or max age |
+| Echo API    | `/echo/computers/*` and `/desktop-stream` | Persistent workspaces, headed Chromium, and virtual desktop | Named volumes retained; idle instances stop instead of deleting   |
 
 Code execution connects through Loop’s MCP manager and is discovered on demand inside Codemode. When a user selects **Sandbox** as the browser mode in Loop Desktop, the desktop host routes calls from the existing [`browser` tool](blog/browser-use/) through `SandboxEchoClient` into the Echo API.
 
@@ -87,11 +88,11 @@ Embedding the virtual desktop in the chat workspace must satisfy two constraints
 
 Loop bridges the stream across three hops:
 
-| Hop | Component | Responsibility |
-| --- | --- | --- |
-| Same-origin panel and iframe | `SandboxDesktopPanel.tsx` | Renders `/api/sandbox-desktop/{sessionId}/viewer?mode=watch\|control` and tracks stream state over `postMessage` |
-| Loop HTTP and WS proxy | `sandbox-desktop.ts`, `sandbox-desktop-upgrade.ts` | Authorizes Loop requests, serves a CSP-locked noVNC page, proxies assets, opens upstream WS, and sends the auth frame |
-| Controller router and guard | `desktop_stream.py` | Verifies Origin, token, and human lease; routes to worker port `6081` or `6080`; terminates the stream on lease expiry |
+| Hop                          | Component                                          | Responsibility                                                                                                         |
+| ---------------------------- | -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Same-origin panel and iframe | `SandboxDesktopPanel.tsx`                          | Renders `/api/sandbox-desktop/{sessionId}/viewer?mode=watch\|control` and tracks stream state over `postMessage`       |
+| Loop HTTP and WS proxy       | `sandbox-desktop.ts`, `sandbox-desktop-upgrade.ts` | Authorizes Loop requests, serves a CSP-locked noVNC page, proxies assets, opens upstream WS, and sends the auth frame  |
+| Controller router and guard  | `desktop_stream.py`                                | Verifies Origin, token, and human lease; routes to worker port `6081` or `6080`; terminates the stream on lease expiry |
 
 Three implementation details keep this bridge safe and reliable:
 
@@ -101,7 +102,7 @@ Three implementation details keep this bridge safe and reliable:
 
 ![Loop chat workspace alongside the Sandbox Desktop panel in read-only watch mode, displaying the green status dot, Take control button, and the containerized Xfce4 and Chromium desktop](./virtual-desktop-watch-en-light.webp)
 
-*While the agent drives the `browser` tool, the workspace panel embeds the read-only desktop stream (`:6081` view-only VNC pipeline) inside a same-origin iframe, reporting Watching live (read-only).*
+_While the agent drives the `browser` tool, the workspace panel embeds the read-only desktop stream (`:6081` view-only VNC pipeline) inside a same-origin iframe, reporting Watching live (read-only)._
 
 ## 5. Exclusive leases and human takeover
 
@@ -113,7 +114,8 @@ When an agent and a user share one X11 screen, concurrent mouse movement or focu
 
 ![Sandbox Desktop panel during human takeover with an orange status indicator, Controlling desktop status, Return control button, and interactive VNC control stream](./virtual-desktop-control-en-light.webp)
 
-*Clicking Take control releases the agent lease, acquires a `human` lease, and reconnects the iframe to the interactive `:6080` stream; queued agent actions wait until Return control is clicked.*
+_Clicking Take control releases the agent lease, acquires a `human` lease, and reconnects the iframe to the interactive `:6080` stream; queued agent actions wait until Return control is clicked._
+
 - **Snapshot-bound raw desktop input**: Beyond browser actions, Echo exposes X11 primitives (`screenshot`, `click`, `type`, `keypress`, `scroll`). `worker/desktop.py` mints a unique `screenshot_id` per `scrot` capture and requires every `xdotool` input to present and consume the latest ID. Handoffs and browser operations invalidate the current ID so the model cannot click blindly against a stale frame.
 
 ## 6. Same browser tool, headed Chromium, and X11 pointer calibration

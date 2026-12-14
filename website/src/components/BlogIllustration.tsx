@@ -21,6 +21,12 @@ const illustrations: Record<string, { src: string; height: number; zh: string; e
     zh: "浏览器使用插画，展示 AI 智能体导航网页、填写表单和提取数据",
     en: "Browser use illustration showing an AI agent navigating pages, filling forms, and extracting data",
   },
+  "loop-sandbox-virtual-desktop": {
+    src: "blog/loop-sandbox-virtual-desktop/cover",
+    height: 864,
+    zh: "油画风格的沙盒虚拟桌面插画，展示在隔离桌面环境中运行的浏览器与工作区",
+    en: "Oil painting illustration of a sandbox virtual desktop running an isolated browser and workspace",
+  },
 };
 
 export const BlogIllustration = ({ slug }: { slug: string }) => {

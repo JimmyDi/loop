@@ -5,7 +5,7 @@ import { build as bundle } from "tsdown";
 import { build as vite } from "vite";
 
 import { buildBrowserPageScripts } from "./browser-page-build";
-import { copyDesktopDependencies } from "./desktop-dependencies";
+import { copyDesktopDependencies, resolveDesktopRipgrep } from "./desktop-dependencies";
 import { ensureDesktopIcons } from "./desktop-icons";
 
 const root = resolve(import.meta.dirname, "../../..");
@@ -97,6 +97,7 @@ await copyDesktopDependencies(output, [
   ...Object.keys(manifest.dependencies).map((name) => ({ name, from: root })),
   { name: "playwright-core", from: desktop },
 ]);
+execFileSync(resolveDesktopRipgrep(output), ["--version"], { stdio: "ignore", windowsHide: true });
 await buildBrowserPageScripts(join(output, "browser-scripts"));
 await cp(join(root, "LICENSE"), join(output, "LICENSE"));
 const licenseFile = join(dirname(process.execPath), "../LICENSE");

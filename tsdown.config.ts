@@ -13,6 +13,12 @@ export default defineConfig({
   clean: ["dist/*.js", "dist/*.d.ts"],
   deps: {
     alwaysBundle: [/^@loop\//],
-    neverBundle: ["vite", "@hono/node-server", "which", "@earendil-works/pi-codemode"],
+    neverBundle: [
+      "@vscode/ripgrep",
+      "vite",
+      "@hono/node-server",
+      "which",
+      "@earendil-works/pi-codemode",
+    ],
   },
 });

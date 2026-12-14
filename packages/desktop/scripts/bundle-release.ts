@@ -2,6 +2,8 @@ import { execFileSync } from "node:child_process";
 import { readFile, writeFile, rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
 
+import { resolveDesktopRipgrep } from "./desktop-dependencies";
+
 const desktop = resolve(import.meta.dirname, "..");
 const platformSigning = !process.argv.includes("--no-platform-signing");
 const required = ["LOOP_UPDATER_URL", "LOOP_UPDATER_PUBLIC_KEY", "TAURI_SIGNING_PRIVATE_KEY"];
@@ -75,6 +77,19 @@ try {
         "--entitlements",
         join(desktop, "src-tauri/Node.entitlements.plist"),
         join(desktop, "dist/runtime/node"),
+      ],
+      { stdio: "inherit" },
+    );
+    execFileSync(
+      "codesign",
+      [
+        "--force",
+        "--sign",
+        process.env.APPLE_SIGNING_IDENTITY!,
+        "--options",
+        "runtime",
+        "--timestamp",
+        resolveDesktopRipgrep(join(desktop, "dist")),
       ],
       { stdio: "inherit" },
     );

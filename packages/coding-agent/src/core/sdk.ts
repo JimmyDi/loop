@@ -10,7 +10,7 @@ import { AgentSession } from "./agent-session";
 import { createAgentSessionServices } from "./agent-session-services";
 import type { ServiceOptions } from "./agent-session-services";
 import { SessionManager } from "./session-manager";
-import { createTools } from "./tools";
+import { BUILTIN_TOOL_NAMES, createTools } from "./tools";
 import { unavailableModel } from "./models/unavailable-model";
 import { isModelEffort } from "./models/model-effort";
 import type { ModelEffort } from "./models/model-effort";
@@ -102,10 +102,7 @@ export async function createAgentSession(
 
   // Validate selected tool names before creating any storage.
   const toolNames = new Set([
-    "read",
-    "bash",
-    "edit",
-    "write",
+    ...BUILTIN_TOOL_NAMES,
     "request_user_input",
     "load_skill",
     "codemode",

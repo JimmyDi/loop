@@ -1,5 +1,16 @@
 import { cp, mkdir, readFile, realpath } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { createRequire } from "node:module";
+import { dirname, isAbsolute, join, relative, sep } from "node:path";
+
+export const resolveDesktopRipgrep = (output: string): string => {
+  const require = createRequire(join(output, "package.json"));
+  const { rgPath } = require("@vscode/ripgrep") as typeof import("@vscode/ripgrep");
+  const packagedPath = relative(output, rgPath);
+  if (isAbsolute(packagedPath) || !packagedPath.startsWith("node_modules" + sep)) {
+    throw new Error("Ripgrep must resolve inside the desktop bundle");
+  }
+  return rgPath;
+};
 
 export const copyDesktopDependencies = async (
   output: string,

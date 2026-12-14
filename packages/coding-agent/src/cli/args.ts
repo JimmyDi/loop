@@ -77,7 +77,7 @@ export const HELP = [
   "--no-session                In-memory session",
   "--system-prompt TEXT        Replace the base system prompt",
   "--no-context-files          Disable project instruction discovery",
-  "--tools read,bash,edit,write Enable tools (empty string disables all)",
+  "--tools read,search,bash,edit,write Enable tools (empty string disables all)",
   "--permission-preset LEVEL   read-only, workspace-write or danger-full-access",
   "--help/-h --version/-v",
   "Interactive: /plan /execute /implement /abort /model [provider/model] /permissions [level] /new /resume [path] /flush /quit",

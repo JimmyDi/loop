@@ -206,3 +206,13 @@ test("canonical names preserve declared prefixes and escape delimiter text", () 
   expect(prompt.match(/<\/tools>/g)).toHaveLength(1);
   expect(prompt).toContain("preserve a prefix only when it is part of the declared name");
 });
+
+test("prefers built-in search when declared and gives scoped shell guidance otherwise", () => {
+  const options = { systemPrompt: "Base", contextWindow: 32000 };
+  const bash = { name: "bash" };
+  const native = buildCapabilityPrompt({ ...options, tools: [bash, { name: "search" }] });
+  const shell = buildCapabilityPrompt({ ...options, tools: [bash] });
+  expect(native).toContain("Prefer search for repository text searches");
+  expect(shell).toContain("use rg when available and narrow the search path");
+  expect(shell).not.toContain("Prefer search for repository text searches");
+});

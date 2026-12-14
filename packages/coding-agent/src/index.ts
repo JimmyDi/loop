@@ -76,6 +76,7 @@ export { ContextBudgetExceededError } from "./core/context-budget";
 export type { ContextBudget } from "./core/context-budget";
 export type { SessionTitle, SessionTitleOptions } from "./core/titles/types";
 export { createReadTool, createBashTool, createEditTool, createWriteTool } from "./core/tools";
+export { createSearchTool } from "./core/tools/search";
 export { messageText } from "./core/messages";
 export { DEFAULT_MODEL, DEFAULT_PROVIDER, getAgentDir, getSessionDir, getTraceDir } from "./config";
 export type { PromptTiming } from "./core/prompt-timing";

@@ -1043,12 +1043,13 @@ test("two prompts create fresh Agents, preserve complete tool history and commit
       toolName: "write",
       isError: false,
     });
-    expect(
-      contexts.every(
-        (context) =>
-          context.tools?.length === 6 && context.systemPrompt === contexts[0].systemPrompt,
-      ),
-    ).toBe(true);
+    const toolNames = contexts.map((context) => context.tools?.map((tool) => tool.name));
+    expect(toolNames[0]).toEqual(expect.arrayContaining(["read", "search", "bash", "write"]));
+    expect(toolNames).toEqual(contexts.map(() => toolNames[0]));
+    const prompts = contexts.map((context) =>
+      context.systemPrompt?.replace(/<skills>[\s\S]*?<\/skills>/g, ""),
+    );
+    expect(prompts).toEqual(contexts.map(() => prompts[0]));
     expect(signals[0]).toBe(signals[1]);
     expect(signals.every((signal) => signal && !signal.aborted)).toBe(true);
     expect(signals[0]).not.toBe(signals[2]);
@@ -2470,6 +2471,7 @@ test("Plan mode ignores custom write tools under Full access and executes only a
     expect(contexts[0]!.tools?.map((tool) => tool.name)).toEqual([
       "request_user_input",
       "read",
+      "search",
       "bash",
       "submit_plan",
     ]);

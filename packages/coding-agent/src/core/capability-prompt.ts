@@ -26,6 +26,15 @@ export const buildCapabilityPrompt = (options: CapabilityPromptOptions): string 
     "In user-facing replies and direct tool calls, use the exact literal name field of each tool declaration (tools[].name). Never add, remove or rewrite namespaces or prefixes such as functions.; preserve a prefix only when it is part of the declared name. Provider presentation and earlier replies do not rename tools.",
     "Tool calls execute sequentially; there is no implicit parallel dispatch tool.",
   ];
+  if (declaredNames.has("search")) {
+    usageRules.push(
+      "Prefer search for repository text searches. Pass the narrowest known workspace-relative path and use regex only when necessary.",
+    );
+  } else if (declaredNames.has("bash")) {
+    usageRules.push(
+      "For repository text searches in bash, use rg when available and narrow the search path. If rg is unavailable, limit grep to relevant source directories or exclude dependency and build directories. Set a timeout for recursive searches.",
+    );
+  }
   if (declaredNames.has("codemode")) {
     usageRules.push(
       "Discover and call undeclared MCP tools through codemode. Calls inside codemode execute sequentially, including those submitted with Promise.all.",

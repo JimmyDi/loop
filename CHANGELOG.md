@@ -10,6 +10,7 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ### Changed
 
+- Web UI and Website: update the Markdown parser to marked 18.4.1.
 - Coding-agent: reduce startup latency for repeated read-only Bash calls on macOS by reusing a recent successful sandbox probe for the same profile.
 
 ### Fixed

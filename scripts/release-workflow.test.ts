@@ -25,7 +25,16 @@ test.each([
 test("npm publishes the verified artifact before GitHub Release creation", async () => {
   const { jobs, permissions } = await workflow();
   expect(permissions).toEqual({ contents: "read" });
-  expect(Object.keys(jobs)).toEqual(["validate", "verify", "publish", "github-release", "desktop"]);
+  expect(Object.keys(jobs)).toEqual([
+    "validate",
+    "verify",
+    "publish",
+    "github-release",
+    "desktop",
+    "gitee",
+  ]);
+  expect(jobs.gitee.needs).toBe("github-release");
+  expect(jobs.gitee.with.tag).toBe("${{ github.ref_name }}");
   expect(jobs.desktop.needs).toBe("github-release");
   expect(jobs.desktop.uses).toBe("./.github/workflows/desktop.yml");
   expect(jobs.publish.needs).toBe("verify");

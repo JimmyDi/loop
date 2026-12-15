@@ -196,6 +196,16 @@ Optional platform certificate signing is available through pnpm bundle:release b
 
 Keep signing material outside the repository. Preserve the update signing key across releases. Certificate-free tag releases require the Tauri update key and public key. The earlier manually dispatched test installers have automatic updates disabled and require a manual installation to move to an update-enabled release.
 
+### Optional Gitee mirror
+
+The [Sync Gitee workflow](../../.github/workflows/sync-gitee.yml) mirrors pushes to main, including merged pull requests. Start with an empty Gitee repository and keep GitHub as the sole writer. Set the Actions variables GITEE_USER to the Gitee account path and GITEE_REPO to the repository name alone. Store a token with repository push and release attachment permissions in the GITEE_TOKEN Actions secret. Missing variables skip the job. A missing token fails a configured job.
+
+Run **Sync Gitee** on main with a blank tag to initialize the branch or catch up after an outage. The workflow pushes main with its history and never forces changes. Issues, pull requests and other branches stay on GitHub.
+
+The [application workflow](../../.github/workflows/release.yml) mirrors vX.Y.Z with loop.tgz after GitHub publication. The [Desktop workflow](../../.github/workflows/desktop.yml) mirrors desktop-vX.Y.Z with both macOS DMGs and the Windows x64 installer after successful publication. Both copy the original tag, title, notes and SHA256SUMS and include a GitHub download link. The desktop checksum file also lists updater assets available only on GitHub. The updater and desktop-stable channel continue to use GitHub.
+
+To recover, run **Sync Gitee** on main with the exact published tag. Only stable releases with a commit on main qualify. The job checks GitHub checksums before pushing the tag, retries the Gitee step up to twice, refreshes release notes and uploads missing files. It verifies attachments by downloading them and comparing SHA-256. Conflicting tags or files require manual review. Gitee storage and upload limits apply. A failed job can leave a partial release visible with the GitHub link. Retry the mirror without rebuilding or publishing to npm again.
+
 ## Verification
 
 The npm distribution check accepts the shared browser interface chunk and checks the JavaScript for native client and updater references. It rejects desktop-only files and installer formats.

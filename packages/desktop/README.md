@@ -198,17 +198,13 @@ Keep signing material outside the repository. Preserve the update signing key ac
 
 ### Optional Gitee mirror
 
-The [Sync Gitee workflow](../../.github/workflows/sync-gitee.yml) mirrors pushes to main, including merged pull requests. Start with an empty Gitee repository and keep GitHub as the sole writer. Set the Actions variables GITEE_USER to the Gitee account path and GITEE_REPO to the repository name alone. Store a token with repository push and release attachment permissions in the GITEE_TOKEN Actions secret. Missing variables skip the job. A missing token fails a configured job.
+The [Sync Gitee workflow](../../.github/workflows/sync-gitee.yml) mirrors pushes to main, including merged pull requests. Start with an empty Gitee repository and keep GitHub as the sole writer. Set the Actions variables GITEE_USER to the Gitee account path and GITEE_REPO to the repository name alone. Store a token with repository push and release editing permissions in the GITEE_TOKEN Actions secret. Missing variables skip the job. A missing token fails a configured job.
 
 Run **Sync Gitee** on main with a blank tag to initialize the branch or catch up after an outage. The workflow pushes main with its history and never forces changes. Issues, pull requests and other branches stay on GitHub.
 
-The [application workflow](../../.github/workflows/release.yml) mirrors vX.Y.Z with loop.tgz after GitHub publication. The [Desktop workflow](../../.github/workflows/desktop.yml) mirrors desktop-vX.Y.Z with both macOS DMGs and the Windows x64 installer after successful publication. Both copy the original tag, title, notes and SHA256SUMS and include a GitHub download link. The desktop checksum file also lists updater assets available only on GitHub. The updater and desktop-stable channel continue to use GitHub.
+The [application workflow](../../.github/workflows/release.yml) mirrors vX.Y.Z after GitHub publication. The [Desktop workflow](../../.github/workflows/desktop.yml) mirrors desktop-vX.Y.Z after successful publication. Both copy the tag, release title and notes with a link to the GitHub Release. Installers, npm archives, signatures and checksums remain on GitHub. The mirror leaves existing Gitee attachments untouched. Desktop updates continue to use GitHub.
 
-To recover, run **Sync Gitee** on main with the exact published tag. Only stable releases with a commit on main qualify. The job checks GitHub checksums before pushing the tag. It refreshes release notes, uploads missing files and verifies each download against the local SHA-256. Conflicting tags or files require manual review.
-
-Each upload and verification download has a 30-minute timeout. Metadata requests allow five minutes and the entire job allows five hours. The job retries transient failures twice per operation. After an uncertain upload it checks for an existing attachment before sending the file again. A failed verification download can retry independently. If an attachment fails, the job tries the remaining files and reports all failures at the end. A partial release can remain visible with the GitHub link. Retry the mirror without rebuilding or publishing to npm again.
-
-The Actions log shows each file's size, attempts, HTTP status and verification result. Every 30 seconds during transfers it reports streamed bytes, percentage, average speed and elapsed time. Upload progress measures bytes read by the HTTP client. Wait for the server response and SHA-256 verification to confirm delivery. HTTP 413 indicates a size rejection. A timeout alone does not establish a storage or file size limit.
+To recover, run **Sync Gitee** on main with the exact published tag. Only stable releases with a commit on main qualify. Manual runs follow the same metadata-only policy. Transient failures retry twice per operation, with a 30-minute job limit.
 
 ## Verification
 

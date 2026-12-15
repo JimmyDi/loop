@@ -6,7 +6,7 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ### Added
 
-- Release workflows: optionally mirror main, version tags, release notes, the npm archive and verified Desktop installers to Gitee with transfer progress, 30-minute transfer timeouts, independent attachment retries and manual recovery.
+- Release workflows: optionally mirror main, version tags and release notes to Gitee with links to GitHub Releases. Automatic and manual syncs skip build artifacts.
 - Coding-agent and Desktop: search workspace text with bundled ripgrep, ignore build and dependency paths covered by repository rules, and return bounded results without a system ripgrep install.
 
 ### Changed

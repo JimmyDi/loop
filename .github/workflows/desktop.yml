@@ -108,6 +108,8 @@ jobs:
           pattern: desktop-*
           merge-multiple: true
           path: packages/desktop/.tools/artifacts
+      - id: version
+        run: echo "tag=desktop-v$(node -p 'require("./package.json").version')" >> "$GITHUB_OUTPUT"
       - name: Publish complete desktop update
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -115,8 +117,6 @@ jobs:
           DESKTOP_COMMIT: ${{ github.sha }}
         shell: bash
         run: node --import tsx packages/desktop/scripts/publish.ts
-      - id: version
-        run: echo "tag=desktop-v$(node -p 'require("./package.json").version')" >> "$GITHUB_OUTPUT"
   gitee:
     needs: publish
     uses: ./.github/workflows/sync-gitee.yml

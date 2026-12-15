@@ -24,7 +24,8 @@ test("mirrors main and only published desktop builds", async () => {
   expect(jobs.gitee.uses).toBe("./.github/workflows/sync-gitee.yml");
   expect(jobs.gitee.with.tag).toContain("needs.publish.outputs.tag");
   expect(jobs.publish.outputs.tag).toContain("steps.version.outputs.tag");
-  expect(jobs.publish.steps.at(-1).run).toContain("desktop-v");
+  const version = jobs.publish.steps.find((step: { id?: string }) => step.id === "version");
+  expect(version.run).toContain("desktop-v");
 });
 
 test.each(["main", "desktop-stable", "v1.0.0-beta", "../v1.0.0", "voice-v1.0.0"])(

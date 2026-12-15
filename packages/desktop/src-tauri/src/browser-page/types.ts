@@ -57,8 +57,7 @@ type SnapshotPage = {
 };
 
 export type FileSelectionResult =
-  | { status: "selected"; names: string[] }
-  | { status: "timed-out" | "cancelled" | "unavailable" };
+  { status: "selected"; names: string[] } | { status: "timed-out" | "cancelled" | "unavailable" };
 
 export type FileSelection = {
   address: string;

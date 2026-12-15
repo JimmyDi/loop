@@ -92,3 +92,10 @@ jobs:
       contents: write
     uses: ./.github/workflows/desktop.yml
     secrets: inherit
+  gitee:
+    needs: github-release
+    uses: ./.github/workflows/sync-gitee.yml
+    with:
+      tag: ${{ github.ref_name }}
+    secrets:
+      GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}

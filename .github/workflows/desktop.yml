@@ -82,6 +82,8 @@ jobs:
           path: packages/desktop/.tools/artifacts/
           if-no-files-found: error
   publish:
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
     if: github.event_name != 'workflow_dispatch' || inputs.publish_release
     needs: build
     concurrency:
@@ -113,3 +115,12 @@ jobs:
           DESKTOP_COMMIT: ${{ github.sha }}
         shell: bash
         run: node --import tsx packages/desktop/scripts/publish.ts
+      - id: version
+        run: echo "tag=desktop-v$(node -p 'require("./package.json").version')" >> "$GITHUB_OUTPUT"
+  gitee:
+    needs: publish
+    uses: ./.github/workflows/sync-gitee.yml
+    with:
+      tag: ${{ needs.publish.outputs.tag }}
+    secrets:
+      GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}

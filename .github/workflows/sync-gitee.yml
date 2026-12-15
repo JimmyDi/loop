@@ -1,0 +1,45 @@
+name: Sync Gitee
+on:
+  push:
+    branches: [main]
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+    secrets:
+      GITEE_TOKEN:
+        required: false
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published vX.Y.Z or desktop-vX.Y.Z (leave empty for main)
+        type: string
+        default: ""
+permissions:
+  contents: read
+concurrency:
+  group: gitee-${{ inputs.tag || 'main' }}
+  cancel-in-progress: false
+jobs:
+  mirror:
+    if: vars.GITEE_USER != '' && vars.GITEE_REPO != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 24
+      - name: Mirror main or a published release
+        env:
+          GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
+          GITEE_USER: ${{ vars.GITEE_USER }}
+          GITEE_REPO: ${{ vars.GITEE_REPO }}
+          GH_TOKEN: ${{ github.token }}
+          MIRROR_TAG: ${{ inputs.tag }}
+        run: node scripts/sync-gitee.ts

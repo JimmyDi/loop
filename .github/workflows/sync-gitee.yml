@@ -25,7 +25,7 @@ jobs:
   mirror:
     if: vars.GITEE_USER != '' && vars.GITEE_REPO != ''
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 300
     steps:
       - uses: actions/checkout@v7.0.1
         with:

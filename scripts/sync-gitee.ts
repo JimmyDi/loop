@@ -3,7 +3,7 @@ import { openAsBlob } from "node:fs";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { setTimeout as delay } from "node:timers/promises";
+import { retry, RetryableRequestError } from "./gitee-request.ts";
 import { mirrorRelease, sha256, type MirrorRelease } from "./gitee-release.ts";
 
 const run = (command: string, args: string[]) =>
@@ -27,6 +27,7 @@ export const readRelease = async (
   execute = run,
 ): Promise<MirrorRelease> => {
   const names = installerNames(tag);
+  console.log("Checking GitHub release " + tag);
   const ref = "refs/tags/" + tag;
   const commit = execute("git", ["rev-parse", "--verify", ref + "^{commit}"]);
   execute("git", ["merge-base", "--is-ancestor", commit, "HEAD"]);
@@ -35,6 +36,7 @@ export const readRelease = async (
   );
   if (metadata.tagName !== tag || metadata.isDraft || metadata.isPrerelease)
     throw new Error("Expected a stable GitHub release");
+  console.log("Downloading GitHub assets for " + tag);
   execute("gh", [
     "release",
     "download",
@@ -49,6 +51,7 @@ export const readRelease = async (
     const file = await openAsBlob(join(directory, name));
     if (!file.size || !checksums.includes((await sha256(file)) + "  " + name))
       throw new Error("Invalid GitHub checksum for " + name);
+    console.log("GitHub SHA-256 verified for " + name + " (" + file.size + " bytes)");
     files.set(name, file);
   }
   files.set("SHA256SUMS", await openAsBlob(join(directory, "SHA256SUMS")));
@@ -71,7 +74,7 @@ const sync = async () => {
   try {
     const release = tag ? await readRelease(tag, directory) : undefined;
     const ref = tag ? "refs/tags/" + tag : "refs/heads/main";
-    for (let attempt = 1; ; attempt++) {
+    await retry("Push " + ref, async () => {
       try {
         run("git", [
           "-c",
@@ -82,14 +85,11 @@ const sync = async () => {
           "https://gitee.com/" + repository + ".git",
           ref + ":" + ref,
         ]);
-        if (release) await mirrorRelease(repository, token, release);
-        return;
-      } catch (error) {
-        if (attempt === 3) throw error;
-        console.warn("Retrying Gitee mirror after attempt " + attempt);
-        await delay(attempt * 5000);
+      } catch {
+        throw new RetryableRequestError("Gitee push failed for " + ref);
       }
-    }
+    });
+    if (release) await mirrorRelease(repository, token, release);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

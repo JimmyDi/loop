@@ -13,6 +13,7 @@ test("mirrors main and only published desktop builds", async () => {
   const mirror = await workflow("sync-gitee");
   expect(mirror.on.push.branches).toEqual(["main"]);
   expect(mirror.on.workflow_dispatch.inputs.tag.default).toBe("");
+  expect(mirror.jobs.mirror["timeout-minutes"]).toBeGreaterThanOrEqual(240);
   expect(mirror.permissions).toEqual({ contents: "read" });
   expect(mirror.jobs.mirror.steps[0].with).toMatchObject({
     ref: "main",

@@ -13,7 +13,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Published vX.Y.Z or desktop-vX.Y.Z (leave empty for main)
+        description: Tag and notes only, vX.Y.Z or desktop-vX.Y.Z (leave empty for main)
         type: string
         default: ""
 permissions:
@@ -25,7 +25,7 @@ jobs:
   mirror:
     if: vars.GITEE_USER != '' && vars.GITEE_REPO != ''
     runs-on: ubuntu-latest
-    timeout-minutes: 300
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -35,7 +35,7 @@ jobs:
       - uses: actions/setup-node@v7.1.0
         with:
           node-version: 24
-      - name: Mirror main or a published release
+      - name: Mirror main or a published tag and release notes only
         env:
           GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
           GITEE_USER: ${{ vars.GITEE_USER }}

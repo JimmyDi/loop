@@ -93,3 +93,68 @@ test("submits through the page's own form and rejects a changed destination", ()
     ]),
   );
 });
+
+test("handles forms when global URL lacks URL.parse or action is non-string", () => {
+  const location = new URL("https://example.com/creator/column");
+  class LegacyURL extends URL {}
+  Object.defineProperty(LegacyURL, "parse", { value: undefined });
+  const form: { action: unknown; method: string; target: string } = {
+    action: "/submit",
+    method: "get",
+    target: "",
+  };
+  class Input {
+    tagName = "INPUT";
+    type = "text";
+    isConnected = true;
+    form = form;
+    value = "";
+    ownerDocument?: object;
+    focus = () => {
+      document.activeElement = this;
+    };
+    dispatchEvent = vi.fn(() => true);
+    getAttribute = (name: string) => (name === "aria-label" ? "Column name" : null);
+    getBoundingClientRect = () => ({ width: 100, height: 32 });
+    matches = () => false;
+  }
+  const input = new Input();
+  const document = {
+    activeElement: null as Input | null,
+    title: "Column",
+    body: { innerText: "Column" },
+    querySelectorAll: (selector: string) => (selector === "iframe" ? [] : [input]),
+    defaultView: {
+      HTMLInputElement: Input,
+      HTMLAnchorElement: class {},
+      HTMLTextAreaElement: class {},
+      HTMLFormElement: { prototype: { requestSubmit: vi.fn() } },
+    },
+  };
+  input.ownerDocument = document;
+  const context = {
+    crypto,
+    location,
+    document,
+    URL: LegacyURL,
+    getComputedStyle: () => ({ visibility: "visible" }),
+  };
+  const run = (args: object) =>
+    runInNewContext(
+      "(" +
+        source +
+        ")(" +
+        JSON.stringify({ address: location.href, origin: location.origin, ...args }) +
+        ")",
+      context,
+    );
+
+  const [control] = run({ operation: "snapshot" }).value.controls;
+  expect(control).toMatchObject({ role: "textbox", submittable: true });
+
+  form.action = { tagName: "INPUT" };
+  const [nonStringControl] = run({ operation: "find", locator: { role: "textbox" } }).value
+    .controls;
+  expect(nonStringControl).toMatchObject({ role: "textbox" });
+  expect(nonStringControl.submittable).toBeUndefined();
+});

@@ -6,7 +6,7 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ### Added
 
-- Release workflows: optionally mirror main, version tags, release notes, the npm archive and verified Desktop installers to Gitee with transfer progress, 30-minute transfer timeouts, independent attachment retries and manual recovery.
+- Release workflows: optionally mirror main, version tags and release notes to Gitee with links to GitHub Releases. Automatic and manual syncs skip build artifacts.
 - Coding-agent and Desktop: search workspace text with bundled ripgrep, ignore build and dependency paths covered by repository rules, and return bounded results without a system ripgrep install.
 
 ### Changed
@@ -21,6 +21,7 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 - Coding-agent: distinguish Graph MCP sign-in failures before dispatch from authorization rejected by Microsoft Graph using safe structured error codes. Graph read failures also show safe HTTP status or response validation messages.
 
 - Desktop release workflow: recognize the shared Web terminal bridge when verifying the npm bundle.
+- Desktop: parse HTML form actions with standard `new URL(...)` fallback instead of `URL.parse(...)` so built-in browser snapshots, control lookups, and form input fills work on pages or WebKit environments without `URL.parse`.
 
 ## [0.12.0] - 2026-12-13
 

@@ -1,9 +1,18 @@
 import type { PageRequest, ResolvedControl } from "./types";
 import { failure, success } from "./page-state";
 
+const parseFormAction = (action: unknown) => {
+  if (typeof action !== "string") return null;
+  try {
+    return new URL(action, location.href);
+  } catch {
+    return null;
+  }
+};
+
 export const describeForm = (el: Element, origin: string) => {
   const form = (el as HTMLInputElement).form;
-  const address = form && URL.parse(form.action);
+  const address = form ? parseFormAction(form.action) : null;
   if (
     !form ||
     !address ||

@@ -28,6 +28,7 @@ export type SandboxDesktopHost = {
     sessionId: string,
     width: number,
     height: number,
+    theme?: "light" | "dark",
   ): Promise<"applied" | "busy" | "unavailable">;
   status(sessionId: string): Promise<SandboxDesktopStatus | null>;
   takeControl(sessionId: string): Promise<SandboxDesktopStatus>;

@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
 import i18n from "i18next";
 import "../../i18n/setup";
+import { useTheme } from "../../state/theme-store";
 import { SandboxDesktopPanel } from "./SandboxDesktopPanel";
 
 const commandMock = vi.fn();
@@ -55,6 +56,8 @@ test("lazy-mounts viewer only when visible and toggles takeover/release leases",
 
 test("resizes only the connected viewer, switches to fixed mode and supports fullscreen", async () => {
   await i18n.changeLanguage("en");
+  const previous = useTheme.getState().theme;
+  useTheme.setState({ theme: "dark" });
   let measure: (width: number, height: number) => void = () => {};
   const disconnect = vi.fn();
   vi.stubGlobal(
@@ -70,7 +73,7 @@ test("resizes only the connected viewer, switches to fixed mode and supports ful
     },
   );
   try {
-    commandMock.mockResolvedValue({ status: "applied" });
+    commandMock.mockResolvedValueOnce({ status: "busy" }).mockResolvedValue({ status: "applied" });
     const view = render(<SandboxDesktopPanel sessionId="chat-1" visible />);
     const frame = view.container.querySelector("iframe")!;
     fireEvent(
@@ -87,15 +90,26 @@ test("resizes only the connected viewer, switches to fixed mode and supports ful
       expect(commandMock).toHaveBeenCalledWith("/sandbox-desktop/chat-1/resize", {
         width: 960,
         height: 1254,
+        theme: "dark",
       }),
     );
-    expect(commandMock).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(commandMock).toHaveBeenCalledTimes(2), { timeout: 2000 });
+    expect(commandMock.mock.calls[1]).toEqual(commandMock.mock.calls[0]);
     fireEvent.click(view.getByRole("button", { name: "Set to 1280 × 800" }));
     expect(view.getByRole("button", { name: "Fit panel" })).toBeTruthy();
     await waitFor(() =>
       expect(commandMock).toHaveBeenCalledWith("/sandbox-desktop/chat-1/resize", {
         width: 1280,
         height: 800,
+        theme: "dark",
+      }),
+    );
+    act(() => useTheme.setState({ theme: "light" }));
+    await waitFor(() =>
+      expect(commandMock).toHaveBeenCalledWith("/sandbox-desktop/chat-1/resize", {
+        width: 1280,
+        height: 800,
+        theme: "light",
       }),
     );
     fireEvent.click(view.getByRole("button", { name: "Fullscreen" }));
@@ -105,6 +119,7 @@ test("resizes only the connected viewer, switches to fixed mode and supports ful
     expect(disconnect).toHaveBeenCalled();
   } finally {
     vi.unstubAllGlobals();
+    useTheme.setState({ theme: previous });
   }
 });
 

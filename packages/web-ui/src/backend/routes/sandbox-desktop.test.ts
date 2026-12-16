@@ -54,13 +54,13 @@ test("sandboxDesktopRoutes serves status, takeover, release, viewer, and proxied
   );
   expect(await statusRes?.json()).toMatchObject({ sandboxId: "sb-1", controller: "none" });
 
-  const resize = (width: number, height: number) => {
+  const resize = (width: number, height: number, theme?: string) => {
     const url = new URL("http://127.0.0.1/api/sandbox-desktop/chat-1/resize");
     return route(
       new Request(url, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ width, height }),
+        body: JSON.stringify({ width, height, theme }),
       }),
       url,
     );
@@ -71,9 +71,10 @@ test("sandboxDesktopRoutes serves status, takeover, release, viewer, and proxied
     [800, 620.1],
   ] as const)
     await expect(resize(w, h)).rejects.toMatchObject({ status: 400 });
+  await expect(resize(960, 1280, "invalid")).rejects.toMatchObject({ status: 400 });
   expect(desktop.resize).not.toHaveBeenCalled();
-  expect(await (await resize(960, 1280))?.json()).toEqual({ status: "applied" });
-  expect(desktop.resize).toHaveBeenCalledWith("chat-1", 960, 1280);
+  expect(await (await resize(960, 1280, "dark"))?.json()).toEqual({ status: "applied" });
+  expect(desktop.resize).toHaveBeenCalledWith("chat-1", 960, 1280, "dark");
   const takeRes = await route(
     new Request("http://127.0.0.1/api/sandbox-desktop/chat-1/takeover", { method: "POST" }),
     new URL("http://127.0.0.1/api/sandbox-desktop/chat-1/takeover"),

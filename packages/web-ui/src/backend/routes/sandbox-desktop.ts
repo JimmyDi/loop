@@ -48,8 +48,9 @@ export const sandboxDesktopRoutes =
     }
     if (action === "resize") {
       if (request.method !== "POST") throw new HttpError(405, "method_not_allowed");
-      const { width, height } = await readBody(request, 256);
+      const { width, height, theme } = await readBody(request, 256);
       if (
+        (theme !== undefined && theme !== "dark" && theme !== "light") ||
         typeof width !== "number" ||
         typeof height !== "number" ||
         !Number.isInteger(width) ||
@@ -61,7 +62,7 @@ export const sandboxDesktopRoutes =
       ) {
         throw new HttpError(400, "invalid_desktop_size");
       }
-      const status = (await desktop.resize?.(sessionId!, width, height)) ?? "unavailable";
+      const status = (await desktop.resize?.(sessionId!, width, height, theme)) ?? "unavailable";
       return Response.json({ status });
     }
     if (action === "takeover") {

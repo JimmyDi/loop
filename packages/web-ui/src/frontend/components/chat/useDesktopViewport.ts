@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { command } from "../../lib/api";
+import { useTheme } from "../../state/theme-store";
 
 export const desktopSize = (width: number, height: number) => {
   const scale = Math.min(1920 / Math.max(width, height), Math.max(1, 960 / width, 640 / height));
@@ -52,6 +53,7 @@ export const useDesktopViewport = (sessionId: string, visible: boolean, connecte
       void document.exitFullscreen();
   }, [visible]);
 
+  const preference = useTheme((state) => state.theme);
   const viewport = useRef<HTMLDivElement>(null);
   const [unavailable, setUnavailable] = useState(false);
   useEffect(() => {
@@ -60,11 +62,12 @@ export const useDesktopViewport = (sessionId: string, visible: boolean, connecte
     let timer: number | undefined;
     let disposed = false;
     let sending = false;
-    type Size = ReturnType<typeof desktopSize>;
+    const media = window.matchMedia?.("(prefers-color-scheme: dark)");
+    type Size = ReturnType<typeof desktopSize> & { theme: "light" | "dark" };
     let last: Size | undefined;
     let next: Size | undefined;
     const same = (a: Size | undefined, b: Size | undefined) =>
-      a?.width === b?.width && a?.height === b?.height;
+      a?.width === b?.width && a?.height === b?.height && a?.theme === b?.theme;
     let retries = 0;
     setUnavailable(false);
     const schedule = (delay: number) => {
@@ -81,33 +84,39 @@ export const useDesktopViewport = (sessionId: string, visible: boolean, connecte
       ).catch(() => null);
       sending = false;
       if (disposed) return;
-      if (result?.status === "applied") last = target;
+      last = result?.status === "applied" ? target : undefined;
       if (!same(next, target)) {
         schedule(200);
         return;
       }
-      if (result?.status === "busy" && retries++ < 10) {
-        schedule(600);
+      if (result?.status === "busy") {
+        schedule(Math.min(5000, 600 * ++retries));
         return;
       }
       setUnavailable(result?.status !== "applied");
     };
-    const observer = new ResizeObserver(([entry]) => {
-      if (!entry) return;
-      const { width, height } = entry.contentRect;
+    const measure = ({ width, height }: { width: number; height: number }) => {
       if (width < 1 || height < 1) return;
       const size = fixed ? { width: 1280, height: 800 } : desktopSize(width, height);
-      if (same(next, size)) return;
-      next = size;
+      const theme = preference === "system" ? (media?.matches ? "dark" : "light") : preference;
+      const target = { ...size, theme };
+      if (same(next, target)) return;
+      next = target;
       retries = 0;
       schedule(250);
+    };
+    const change = () => measure(element.getBoundingClientRect());
+    if (preference === "system") media?.addEventListener?.("change", change);
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry) measure(entry.contentRect);
     });
     observer.observe(element);
     return () => {
       disposed = true;
       window.clearTimeout(timer);
+      media?.removeEventListener?.("change", change);
       observer.disconnect();
     };
-  }, [sessionId, visible, connected, fixed]);
+  }, [sessionId, visible, connected, fixed, preference]);
   return { panel, viewport, unavailable, fullscreen, toggleFullscreen, fixed, setFixed };
 };

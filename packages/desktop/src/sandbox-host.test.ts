@@ -71,7 +71,10 @@ test("sandbox desktop host reuses project computer, bridges browser actions, and
       operations.push({ name: body.name, arguments: body.arguments });
       const action = body.arguments.action;
       let result: Record<string, unknown> = {};
-      if (action === "open") result = { tab_id: "tab-1", url: body.arguments.url };
+      if (action === "resize") {
+        expect(leases[body.lease_id]?.holder).toBe(body.actor.execution_id);
+        result = { width: body.arguments.width, height: body.arguments.height };
+      } else if (action === "open") result = { tab_id: "tab-1", url: body.arguments.url };
       else if (action === "inspect") result = { tab_id: "tab-1", url: "https://example.test/" };
       else if (action === "list_tabs")
         result = { active: "tab-1", tabs: [{ id: "tab-1", url: "https://example.test/" }] };
@@ -141,12 +144,19 @@ test("sandbox desktop host reuses project computer, bridges browser actions, and
     const watch = await host.sandboxDesktop.openStream("chat-1", "watch");
     expect(watch.authPayload).toEqual({ token: "synthetic-token", mode: "watch" });
 
+    expect(await host.sandboxDesktop.resize?.("chat-1", 960, 1280)).toBe("applied");
+    expect(operations.at(-1)).toEqual({
+      name: "desktop",
+      arguments: { action: "resize", width: 960, height: 1280 },
+    });
     // Human takeover acquires human lease and pauses agent operations until release.
     const taken = await host.sandboxDesktop.takeControl("chat-1");
     expect(taken.controller).toBe("human");
     const controlStream = await host.sandboxDesktop.openStream("chat-1", "control");
     expect(controlStream.authPayload.lease_id).toContain("human-lease");
 
+    expect(await host.sandboxDesktop.resize?.("chat-1", 1280, 800)).toBe("applied");
+    expect(Object.keys(leases)).toEqual([controlStream.authPayload.lease_id]);
     let resumed = false;
     const waitingOp = host
       .execute(

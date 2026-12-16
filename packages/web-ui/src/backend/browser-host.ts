@@ -24,6 +24,11 @@ export type SandboxDesktopStreamTarget = {
 };
 
 export type SandboxDesktopHost = {
+  resize?(
+    sessionId: string,
+    width: number,
+    height: number,
+  ): Promise<"applied" | "busy" | "unavailable">;
   status(sessionId: string): Promise<SandboxDesktopStatus | null>;
   takeControl(sessionId: string): Promise<SandboxDesktopStatus>;
   releaseControl(sessionId: string): Promise<SandboxDesktopStatus>;

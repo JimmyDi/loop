@@ -147,7 +147,8 @@ export class SandboxEchoClient {
     );
   }
 
-  async browserOperation(
+  async operation(
+    name: "browser" | "desktop",
     sandboxId: string,
     generation: number,
     conversationId: string,
@@ -168,7 +169,7 @@ export class SandboxEchoClient {
           execution_id: executionId,
         },
         lease_id: leaseId,
-        name: "browser",
+        name,
         arguments: args,
       },
       signal,

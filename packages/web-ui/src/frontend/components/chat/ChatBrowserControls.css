@@ -3,12 +3,19 @@
   flex-shrink: 0;
   align-items: center;
   gap: 4px;
-  padding-inline: 8px 4px;
+  padding-inline: 8px 2px;
 }
 
-.chat-browser-controls .icon-action svg {
-  /* The monitor body sits above the center because its stand extends below it. */
-  translate: 0 1px;
+.session-header .chat-browser-controls .action-button.icon {
+  width: 32px;
+  height: 32px;
+  padding: 4px;
+  color: var(--ink);
+}
+
+.session-header .chat-browser-controls .action-button.icon svg {
+  width: 16px;
+  height: 16px;
 }
 
 .modal.headless-browser-dialog {

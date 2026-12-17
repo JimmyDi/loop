@@ -446,6 +446,12 @@ export const en = {
   sandboxTokenSaved: "Saved token (leave empty to keep)",
   sandboxSave: "Save",
   sandboxDesktop: "Desktop",
+  sandboxDesktopSize: "Set to 1280 × 800",
+  sandboxDesktopFit: "Fit panel",
+  sandboxDesktopFull: "Fullscreen",
+  sandboxDesktopExitFull: "Exit fullscreen",
+  sandboxDesktopFallback:
+    "Resize unavailable. Showing the current desktop at its original aspect ratio.",
   sandboxDesktopOpen: "Open sandbox desktop",
   sandboxDesktopWatching: "Watching live (read-only)",
   sandboxDesktopControlling: "Controlling desktop",

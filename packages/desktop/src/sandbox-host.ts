@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { setTimeout as delay } from "node:timers/promises";
 import type {
   BrowserSettings,
   BrowserTransport,
@@ -30,6 +31,7 @@ type SandboxEntry = {
   timer?: ReturnType<typeof setTimeout>;
   tabs: Array<{ id: string; site?: string }>;
   executing: boolean;
+  resizing?: Promise<void>;
   lastVerifiedAt: number;
   lastPage?: { origin: string; address: string };
 };
@@ -226,28 +228,33 @@ export const createSandboxDesktopHost = (
     entry.status = entry.humanLease ? "takeover" : "running";
   };
 
+  const leaseBusy = (error: unknown) =>
+    error instanceof Error && /Desktop is already controlled/i.test(error.message);
+
   const ensureAgentLease = async (entry: SandboxEntry, signal: AbortSignal): Promise<string> => {
     await waitWhileHumanControls(entry, signal);
     const now = Date.now() / 1000;
     if (!entry.agentLease || entry.agentLease.expires_at - now < 30) {
-      try {
-        entry.agentLease = await entry.client.acquireLease(
-          entry.sandboxId,
-          entry.executionId,
-          "agent",
-          180,
-          signal,
-        );
-      } catch (error) {
-        if (!isRecoverableDesktopError(error)) throw error;
-        await recoverEntry(entry, signal);
-        entry.agentLease = await entry.client.acquireLease(
-          entry.sandboxId,
-          entry.executionId,
-          "agent",
-          180,
-          signal,
-        );
+      for (let attempt = 0; ; attempt++) {
+        try {
+          entry.agentLease = await entry.client.acquireLease(
+            entry.sandboxId,
+            entry.executionId,
+            "agent",
+            180,
+            signal,
+          );
+          break;
+        } catch (error) {
+          if (leaseBusy(error) && attempt < 4) {
+            // A different viewer may be finishing a short resize on this computer.
+            await delay(250 * (attempt + 1), undefined, { signal });
+            await waitWhileHumanControls(entry, signal);
+            continue;
+          }
+          if (attempt || !isRecoverableDesktopError(error)) throw error;
+          await recoverEntry(entry, signal);
+        }
       }
     }
     return entry.agentLease.lease_id;
@@ -257,7 +264,9 @@ export const createSandboxDesktopHost = (
     if (!entry.agentLease) return;
     const leaseId = entry.agentLease.lease_id;
     entry.agentLease = undefined;
-    await entry.client.releaseLease(entry.sandboxId, leaseId).catch(() => {});
+    await entry.client
+      .releaseLease(entry.sandboxId, leaseId, AbortSignal.timeout(2000))
+      .catch(() => {});
   };
 
   const runBrowser = async (
@@ -270,7 +279,8 @@ export const createSandboxDesktopHost = (
     let leaseId = await ensureAgentLease(entry, signal);
     const exec = async (args: Record<string, unknown>) => {
       try {
-        return await entry.client.browserOperation(
+        return await entry.client.operation(
+          "browser",
           entry.sandboxId,
           entry.generation,
           entry.sessionId,
@@ -283,7 +293,8 @@ export const createSandboxDesktopHost = (
         if (!isRecoverableDesktopError(error)) throw error;
         await recoverEntry(entry, signal);
         leaseId = await ensureAgentLease(entry, signal);
-        return await entry.client.browserOperation(
+        return await entry.client.operation(
+          "browser",
           entry.sandboxId,
           entry.generation,
           entry.sessionId,
@@ -464,6 +475,69 @@ export const createSandboxDesktopHost = (
   };
 
   const sandboxDesktop: SandboxDesktopHost = {
+    async resize(sessionId, width, height, theme) {
+      const entry = entries.get(sessionId);
+      if (!entry) return "unavailable";
+      if (entry.resizing || (entry.executing && !entry.humanLease)) return "busy";
+      const resize = async () => {
+        const signal = AbortSignal.timeout(8000);
+        const existing = entry.humanLease;
+        const lease =
+          existing ??
+          (await entry.client.acquireLease(
+            entry.sandboxId,
+            entry.executionId,
+            "agent",
+            15,
+            signal,
+          ));
+        try {
+          const apply = (mode?: "light" | "dark") =>
+            entry.client.operation(
+              "desktop",
+              entry.sandboxId,
+              entry.generation,
+              sessionId,
+              lease.holder,
+              lease.lease_id,
+              { action: "resize", width, height, theme: mode },
+              signal,
+            );
+          const result = await apply(theme).catch((error: unknown) => {
+            // Older controllers only accept dimensions.
+            if (theme && error instanceof Error && error.message === "Invalid operation arguments")
+              return apply();
+            throw error;
+          });
+          if (result.width !== width || result.height !== height)
+            throw new Error("Display size unavailable");
+        } finally {
+          if (!existing)
+            await entry.client
+              .releaseLease(entry.sandboxId, lease.lease_id, AbortSignal.timeout(2000))
+              .catch(() => {});
+        }
+      };
+      const pending = resize();
+      entry.resizing = pending.catch(() => {});
+      try {
+        await pending;
+        return "applied";
+      } catch (error) {
+        if (leaseBusy(error)) return "busy";
+        if (isRecoverableDesktopError(error) && !entry.humanLease) {
+          try {
+            await recoverEntry(entry, AbortSignal.timeout(5000));
+            return "busy";
+          } catch {
+            return "unavailable";
+          }
+        }
+        return "unavailable";
+      } finally {
+        entry.resizing = undefined;
+      }
+    },
     async status(sessionId) {
       const entry = entries.get(sessionId);
       return entry ? toStatus(entry) : null;
@@ -471,6 +545,7 @@ export const createSandboxDesktopHost = (
     async takeControl(sessionId) {
       const entry = entries.get(sessionId);
       if (!entry) throw new Error("Sandbox desktop session not found");
+      if (entry.resizing) await entry.resizing;
       stopTimer(entry);
       await releaseAgentLease(entry);
       const signal = new AbortController().signal;
@@ -500,6 +575,7 @@ export const createSandboxDesktopHost = (
     async releaseControl(sessionId) {
       const entry = entries.get(sessionId);
       if (!entry) throw new Error("Sandbox desktop session not found");
+      if (entry.resizing) await entry.resizing;
       if (entry.humanLease) {
         const leaseId = entry.humanLease.lease_id;
         entry.humanLease = undefined;
@@ -573,6 +649,7 @@ export const createSandboxDesktopHost = (
       entry.executing = true;
       entry.status = entry.humanLease ? "takeover" : "running";
       try {
+        if (entry.resizing) await entry.resizing;
         const result = await runBrowser(entry, request, signal);
         entry.lastVerifiedAt = Date.now();
         return result;
@@ -582,6 +659,8 @@ export const createSandboxDesktopHost = (
         }
         throw error;
       } finally {
+        // A shared computer should not stay locked while the agent is thinking.
+        await releaseAgentLease(entry);
         entry.executing = false;
         if (entries.get(sessionId) === entry && !entry.humanLease && entry.status === "running") {
           entry.status = "idle";

@@ -11,6 +11,9 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ### Changed
 
+- Desktop: send the current device time zone when creating and operating a Sandbox Desktop. Updated sandbox workers apply it to the desktop clock and newly opened pages.
+- Web UI and Desktop: fit the Sandbox Desktop to the panel by default, with a compact icon toolbar for control handoff, fullscreen and fixed 1280 × 800 sizing. Use the status badge to take or return control. Hover or focus to see status and action labels. The session header aligns the browser and panel icons. The connected viewer synchronizes the desktop and toolbar theme and retries display changes when another controller is busy. Adaptive sizing requires updated sandbox API and desktop images.
+
 - Web UI and Website: update the Markdown parser to marked 18.4.1.
 - Coding-agent: reduce startup latency for repeated read-only Bash calls on macOS by reusing a recent successful sandbox probe for the same profile.
 

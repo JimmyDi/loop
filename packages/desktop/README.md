@@ -146,6 +146,16 @@ Switching chats preserves each session. Five minutes after its last browser task
 
 ### Sandbox Desktop sessions
 
+Loop Desktop sends the device's current IANA time zone to the configured sandbox server when creating a computer and on each operation. The shared desktop clock and newly opened pages follow that zone with updated API and worker images. Existing tabs keep their original zone. Opening a page after a time zone change can create a new tab to preserve the current page. Older servers ignore the header.
+
+Hover over the status badge or a toolbar icon, or focus it with Tab, to see its label. Click the status badge to take or return control. The pointer button also takes control and changes to a return arrow during manual control. The display button switches between adaptive and fixed sizing.
+
+The connected viewer sends Loop's current light or dark theme to the XFCE panel and browser controls, including changes to the system theme in System mode. Websites control their own colors. The shared desktop follows the most recent viewer update. Browser operations release their agent lease on completion. If the desktop is busy, the visible viewer retries the latest display settings without taking control from another user.
+
+The connected viewer adjusts the shared desktop resolution after you finish resizing the panel. Choose 1280 × 800 for a fixed layout or expand the panel to fullscreen. The viewer scales the entire desktop proportionally. Very narrow or wide panels can still show margins because the display supports widths of 800–1920 and heights of 480–1920 pixels.
+
+Use updated sandbox API and desktop images with the new Loop build. If resizing is unavailable, the viewer keeps scaling the current screen. Resizing affects everyone viewing the same desktop and invalidates previous screenshot coordinates.
+
 When a browser task settles, Loop starts a five-minute idle countdown for its Sandbox Desktop session. Taking manual control suspends the countdown. Returning control restarts it when no browser work is waiting. After the countdown, Loop removes the session from its active list and releases any control lease it holds. Loop also removes stale entries when the sandbox is unavailable and clears idle entries when the browser mode or sandbox server changes.
 
 ## Runtime

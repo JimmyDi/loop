@@ -48,9 +48,14 @@ export class SandboxEchoClient {
     body?: unknown,
     signal?: AbortSignal,
   ): Promise<T> {
+    const headers = this.headers(body !== undefined);
+    if (method === "POST" && (path === "/echo/computers" || path.endsWith("/operations"))) {
+      const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      if (zone) headers["X-Loop-Time-Zone"] = zone;
+    }
     const response = await fetch(`${this.connection.baseUrl}${path}`, {
       method,
-      headers: this.headers(body !== undefined),
+      headers,
       body: body !== undefined ? JSON.stringify(body) : undefined,
       signal,
     });
@@ -147,7 +152,8 @@ export class SandboxEchoClient {
     );
   }
 
-  async browserOperation(
+  async operation(
+    name: "browser" | "desktop",
     sandboxId: string,
     generation: number,
     conversationId: string,
@@ -168,7 +174,7 @@ export class SandboxEchoClient {
           execution_id: executionId,
         },
         lease_id: leaseId,
-        name: "browser",
+        name,
         arguments: args,
       },
       signal,

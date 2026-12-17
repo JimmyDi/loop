@@ -11,41 +11,88 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 8px 12px;
-  border-bottom: 1px solid var(--border);
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--line);
   flex: none;
 }
 
 .sandbox-desktop-state {
-  display: inline-flex;
+  color: var(--ink-muted);
+}
+
+.sandbox-desktop-state[data-phase="connected"] {
+  color: light-dark(#16734d, #72dbac);
+}
+
+.sandbox-desktop-state[data-phase="connected"][data-mode="control"] {
+  color: light-dark(#ae510e, #ffb66c);
+}
+
+.sandbox-desktop-state[data-phase="disconnected"] {
+  color: var(--error-ink);
+}
+
+.sandbox-desktop-state .action-button.icon {
+  display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 12px;
-  color: var(--ink-muted);
-  min-width: 0;
+  padding: 5px 9px;
+  border-radius: 14px;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  width: auto;
+  color: inherit;
 }
 
-.sandbox-desktop-dot {
-  width: 7px;
-  height: 7px;
+.sandbox-desktop-state .action-button.icon:hover:not(:disabled) {
+  color: inherit;
+  background: color-mix(in srgb, currentColor 18%, transparent);
+}
+
+.sandbox-desktop-state .action-button.icon svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.sandbox-desktop-state .action-button.icon::before {
+  content: "";
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
-  background: var(--ink-muted);
-  flex: none;
+  background: currentColor;
 }
 
-.sandbox-desktop-state[data-phase="connected"] .sandbox-desktop-dot {
-  background: var(--accent, #2e9e5b);
-}
-
-.sandbox-desktop-state[data-mode="control"] .sandbox-desktop-dot {
-  background: #e07a22;
+.sandbox-desktop-state .icon-action-tooltip {
+  inset-inline: 0 auto;
+  width: max-content;
+  max-width: min(240px, 85vw);
+  white-space: normal;
 }
 
 .sandbox-desktop-actions {
   display: flex;
   align-items: center;
-  gap: 6px;
-  flex: none;
+  gap: 3px;
+}
+
+.sandbox-desktop-actions .icon-action:last-child {
+  margin-inline-start: 5px;
+  padding-inline-start: 8px;
+  border-inline-start: 1px solid var(--line);
+}
+
+.sandbox-desktop-actions .icon-action:last-child button {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.sandbox-desktop-actions .icon-action:last-child button:hover:not(:disabled) {
+  color: var(--on-accent);
+  background: var(--accent-solid);
 }
 
 .sandbox-desktop-viewport {
@@ -60,4 +107,21 @@
   height: 100%;
   border: 0;
   display: block;
+}
+
+.sandbox-desktop-panel[data-fullscreen="true"] {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  width: 100%;
+}
+
+.sandbox-desktop-toolbar,
+.sandbox-desktop-actions {
+  flex-wrap: wrap;
+}
+
+.sandbox-desktop-fallback {
+  color: var(--ink-muted);
+  padding: 4px 12px;
 }

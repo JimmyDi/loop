@@ -1,3 +1,5 @@
+import type { SubmissionCheck } from "./submission-check";
+
 export type FileInput = { accept: string; multiple: boolean; directory: boolean };
 export type UploadedFile = { name: string; type: string; data: string };
 export type FormTarget = { address: string; method: string };
@@ -33,7 +35,12 @@ export type PageRequest = {
   origin: string;
   address: string;
   reference?: string | null;
-  expected?: (Partial<ControlInfo> & { form?: FormTarget }) | null;
+  expected?:
+    | (Partial<ControlInfo> & {
+        form?: FormTarget;
+        submissionCheck?: SubmissionCheck;
+      })
+    | null;
   locator?: { role?: string; text?: string; selector?: string } | null;
   point?: { x?: number; y?: number } | null;
   value?: string | null;

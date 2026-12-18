@@ -1,4 +1,4 @@
-import { lazy } from "react";
+import { lazy, memo } from "react";
 import type { ComponentType } from "react";
 import type { ComponentProps } from "react";
 
@@ -50,6 +50,6 @@ export const ProjectTerminalPanel = lazy(() =>
 
 export const SandboxDesktopPanel = lazy(() =>
   import("../components/chat/SandboxDesktopPanel").then((module) => ({
-    default: module.SandboxDesktopPanel,
+    default: memo(module.SandboxDesktopPanel),
   })),
 );

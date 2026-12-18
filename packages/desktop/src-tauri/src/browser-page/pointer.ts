@@ -1,9 +1,11 @@
+import { submissionStatus } from "./submission-check";
 import type { PageRequest, ResolvedControl } from "./types";
 import { pageDocument } from "./page-state";
 import { visible, blocked, pointerControl } from "./controls";
 import { failure, success, snapshotKey, baselineKey } from "./page-state";
 
-export const screenshotPoint = ({ point: visualPoint }: PageRequest) => {
+export const screenshotPoint = (request: PageRequest) => {
+  const visualPoint = request.point;
   const width = window.innerWidth;
   const height = window.innerHeight;
   const { x: relativeX = NaN, y: relativeY = NaN } = visualPoint ?? {};
@@ -19,6 +21,11 @@ export const screenshotPoint = ({ point: visualPoint }: PageRequest) => {
   }
   if (!hit || blocked(hit) || hit.matches('iframe, frame, input[type="file"]'))
     return failure("The screenshot point does not target an available page control");
+  if (
+    request.expected?.submissionCheck &&
+    submissionStatus(request.expected.submissionCheck, hit) !== "ready"
+  )
+    return failure("Submission changed before dispatch");
   const anchor = hit.closest<HTMLAnchorElement>("a[href]");
   if (anchor && !["http:", "https:"].includes(new URL(anchor.href, location.href).protocol))
     return failure("Unsupported link destination");
@@ -68,49 +75,39 @@ export const hoverControl = (
   return success(point);
 };
 
-export const clickControl = (
+export const checkInteraction = (
   { address }: PageRequest,
-  {
-    el,
-    owner,
-    interaction,
-    selector,
-    info,
-    matchesSelector,
-    readControl,
-    consume,
-  }: ResolvedControl,
+  { el, owner, interaction, info, matchesSelector, readControl }: ResolvedControl,
 ) => {
+  if (typeof owner.elementFromPoint !== "function") return;
+  const ownerAddress = owner.URL;
+  const exposed = () => {
+    const rect = el.getBoundingClientRect();
+    const hit = owner.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+    return !!hit && el.contains(hit);
+  };
+  if (exposed()) return;
+  el.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
+  if (
+    location.href !== address ||
+    owner.URL !== ownerAddress ||
+    el.ownerDocument !== owner ||
+    !el.isConnected ||
+    !visible(el) ||
+    blocked(el) ||
+    !matchesSelector() ||
+    (interaction === "pointer" && !pointerControl(el)) ||
+    JSON.stringify(readControl()) !== JSON.stringify(info)
+  )
+    return failure("Control changed while scrolling. Take a new snapshot.");
+  if (!exposed())
+    return failure("Control is covered or outside the viewport. Take a new snapshot.");
+};
+
+export const clickControl = ({ el, info, consume }: ResolvedControl) => {
   if (info.destination && !["http:", "https:"].includes(new URL(info.destination).protocol))
     return failure("Unsupported link destination");
-  if (interaction || selector) {
-    const ownerAddress = owner.URL;
-    const hitTarget = () => {
-      const rect = el.getBoundingClientRect();
-      const hit = owner.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
-      return hit && el.contains(hit);
-    };
-    if (!hitTarget()) {
-      el.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
-      if (
-        location.href !== address ||
-        owner.URL !== ownerAddress ||
-        el.ownerDocument !== owner ||
-        !el.isConnected ||
-        !visible(el) ||
-        blocked(el) ||
-        !matchesSelector() ||
-        (interaction === "pointer" && !pointerControl(el)) ||
-        JSON.stringify(readControl()) !== JSON.stringify(info)
-      )
-        return failure("Control changed while scrolling. Find it again before clicking.");
-      if (!hitTarget())
-        return failure(
-          "Control is covered or outside the viewport. Observe it again before clicking.",
-        );
-    }
-  }
-  (el as HTMLElement).click();
   consume();
+  (el as HTMLElement).click();
   return success({ performed: "click" });
 };

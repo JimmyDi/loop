@@ -863,11 +863,14 @@ test("denied website navigation never reaches the desktop host", async () => {
   expect(transport).not.toHaveBeenCalled();
 });
 
-test("open recovers a lost tab reply by inspecting the intended page without opening it twice", async () => {
+test.each([
+  "WebKit navigation timed out",
+  "BrowserError: WebKit browser timed out",
+  "Load request cancelled",
+  "Open this chat in Loop Desktop before opening a website",
+])("open verifies the active page without replay after %s", async (message) => {
   const { transport, requestApproval, tool } = setup("allowed-once");
-  transport.mockRejectedValueOnce(
-    new Error("Open this chat in Loop Desktop before opening a website"),
-  );
+  transport.mockRejectedValueOnce(new Error(message));
   const signal = new AbortController().signal;
   await expect(tool.execute({ action: "open", url: target.address }, signal)).resolves.toEqual([
     { type: "text", text: JSON.stringify({ opened: target.address }) },

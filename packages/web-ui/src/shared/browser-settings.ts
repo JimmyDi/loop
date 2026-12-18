@@ -25,6 +25,8 @@ export type SandboxDesktopStatus = {
   sandboxId: string;
   state: "starting" | "running" | "stopped" | "error";
   controller: SandboxDesktopController;
+  lastAction?: { name: string; durationMs: number };
+  lastNavigationMs?: number;
   leaseExpiresAt?: number;
 };
 

@@ -3,7 +3,9 @@ export const clean = (text: string | null | false | undefined) =>
   (text || "").replace(/\s+/g, " ").trim().slice(0, 160);
 export const visible = (el: Element) => {
   const rect = el.getBoundingClientRect();
-  return rect.width > 0 && rect.height > 0 && getComputedStyle(el).visibility === "visible";
+  if (!(rect.width > 0 && rect.height > 0)) return false;
+  const style = getComputedStyle(el);
+  return style.visibility === "visible" && style.opacity !== "0";
 };
 export const editableHost = (el: Element) =>
   (el as HTMLElement).isContentEditable && !el.parentElement?.isContentEditable;

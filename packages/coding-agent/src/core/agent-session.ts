@@ -46,7 +46,12 @@ import { SessionTrace } from "./telemetry/session-trace";
 import { traceModelRuntime } from "./telemetry/model-trace";
 
 import { UserInputService } from "./user-input/user-input-service";
-import type { UserInputHandler, UserInputResponse } from "./user-input/types";
+import type {
+  UserInputHandler,
+  UserInputQuestion,
+  UserInputResponse,
+  UserInputResult,
+} from "./user-input/types";
 
 export class AgentSession {
   private readonly userInput: UserInputService;
@@ -198,6 +203,15 @@ export class AgentSession {
   registerUserInputHandler(handler: UserInputHandler): () => void {
     if (this.disposed) throw new Error("Session is disposed");
     return this.userInput.registerHandler(handler);
+  }
+
+  requestUserInput(
+    questions: UserInputQuestion[],
+    signal: AbortSignal,
+    delivery: "handler" | "session" = "handler",
+  ): Promise<UserInputResult> {
+    if (this.disposed) throw new Error("Session is disposed");
+    return this.userInput.request(questions, signal, delivery);
   }
 
   respondToUserInput(response: UserInputResponse): boolean {

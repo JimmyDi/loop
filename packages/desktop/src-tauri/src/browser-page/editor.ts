@@ -89,6 +89,8 @@ export const editControl = (
     el.dispatchEvent(new realm.Event("input", { bubbles: true }));
     el.dispatchEvent(new realm.Event("change", { bubbles: true }));
     consume();
+    if (!el.isConnected || (el as HTMLInputElement).value !== value)
+      return failure("Field did not retain the requested value. Check the page before continuing.");
     return success({ performed: "fill" });
   }
   if (!info.fillable || typeof value !== "string" || !value || value.length > 2000)

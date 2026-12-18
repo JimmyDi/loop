@@ -5,6 +5,14 @@ import type { BrowserTransport } from "./browser-transport";
 import { tabList } from "./browser-page-schemas";
 import { visualBrowserAction } from "./browser-visual";
 
+export const browserKeyboard = (
+  key?: string,
+  code?: string,
+  modifiers?: string[],
+  holdMs?: number,
+) =>
+  key && { key, ...(code && { code }), ...(modifiers && { modifiers }), ...(holdMs && { holdMs }) };
+
 export const prepareBrowserAction = async (
   select: BrowserHost["select"] | undefined,
   desktop: BrowserTransport,

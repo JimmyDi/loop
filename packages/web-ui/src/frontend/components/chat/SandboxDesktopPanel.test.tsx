@@ -5,7 +5,25 @@ import { afterEach, expect, test, vi } from "vitest";
 import i18n from "i18next";
 import "../../i18n/setup";
 import { useTheme } from "../../state/theme-store";
+import { desktopSize } from "./useDesktopViewport";
 import { SandboxDesktopPanel } from "./SandboxDesktopPanel";
+
+test("adaptive desktop stays within the fixed pixel budget", () => {
+  for (const [w, h] of [
+    [400, 900],
+    [500, 900],
+    [750, 980],
+    [2560, 1440],
+    [250, 3000],
+    [3000, 250],
+  ] as const) {
+    const { width, height } = desktopSize(w, h);
+    expect(width).toBeGreaterThanOrEqual(800);
+    expect(height).toBeGreaterThanOrEqual(480);
+    expect(Math.max(width, height)).toBeLessThanOrEqual(1920);
+    expect(width * height).toBeLessThanOrEqual(1280 * 800);
+  }
+});
 
 const commandMock = vi.fn();
 
@@ -88,8 +106,8 @@ test("resizes only the connected viewer, switches to fixed mode and supports ful
     measure(750, 980);
     await waitFor(() =>
       expect(commandMock).toHaveBeenCalledWith("/sandbox-desktop/chat-1/resize", {
-        width: 960,
-        height: 1254,
+        width: 800,
+        height: 1045,
         theme: "dark",
       }),
     );

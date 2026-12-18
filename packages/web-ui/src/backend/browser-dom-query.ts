@@ -2,6 +2,14 @@ import { z } from "zod";
 
 const selector = z.string().trim().min(1).max(512);
 
+export const submissionChecks = z.strictObject({
+  account: selector,
+  target: selector,
+  editor: selector,
+  control: selector,
+  receipt: selector,
+});
+
 export const browserDomQuery = z.strictObject({
   selector: selector.describe(
     "CSS selector for rendered elements. Use :scope > * to inspect direct children.",

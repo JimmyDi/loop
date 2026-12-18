@@ -8,8 +8,9 @@ import {
   openBrowserPage,
 } from "./browser-observation";
 import { browserApprovalReasons, browserToolDefinition } from "./browser-tool-description";
+import type { BrowserReview } from "./browser-review";
 import type { BrowserTransport } from "./browser-transport";
-import { findBrowserTab, prepareBrowserAction } from "./browser-action";
+import { browserKeyboard, findBrowserTab, prepareBrowserAction } from "./browser-action";
 import type { BrowserHost, BrowserToolSession } from "./browser-host";
 import { inspectBrowserFiles, readBrowserFiles, waitForBrowserFiles } from "./browser-upload";
 import { detailSchema, selectorActionAllowed, targetSchema } from "./browser-page-schemas";
@@ -19,12 +20,14 @@ export const createBrowserTool = (
   desktop: BrowserTransport,
   getSession: () => BrowserToolSession,
   select?: BrowserHost["select"],
+  review?: BrowserReview,
 ): PermissionTool => ({
   name: "browser",
   ...browserToolDefinition,
   execute: async (args, outerSignal, approval) => {
     const {
       action: operation,
+      submission,
       ref,
       point,
       color,
@@ -60,7 +63,7 @@ export const createBrowserTool = (
     const request = { sessionId: session.sessionId, reference: ref };
     const selectionRequest = { ...request, ...(requireWebView && { requireWebView }) };
     const url = address ? new URL(address) : undefined;
-    const { transport, signal } = await prepareBrowserAction(
+    const { transport: selected, signal } = await prepareBrowserAction(
       select,
       desktop,
       operation === "open"
@@ -70,6 +73,7 @@ export const createBrowserTool = (
       approval,
       session.state.planning?.mode === "plan",
     );
+    const transport = review?.(selected, submission) ?? selected;
     const tabOperation = operation === "list" || operation === "select" || operation === "close";
     const tab = await findBrowserTab(transport, session.sessionId, tabId, signal);
     const observing = operation === "snapshot" || operation === "find" || operation === "query";
@@ -114,12 +118,7 @@ export const createBrowserTool = (
       if (destination) subject += " → " + destination.origin;
     }
     const files = paths && (await inspectBrowserFiles(paths, signal));
-    const keyboard = key && {
-      key,
-      ...(code && { code }),
-      ...(modifiers && { modifiers }),
-      ...(holdMs && { holdMs }),
-    };
+    const keyboard = browserKeyboard(key, code, modifiers, holdMs);
     const approvalStarted = performance.now();
     const decision = await approval.request(
       {
@@ -127,6 +126,7 @@ export const createBrowserTool = (
         origin: target.origin,
         action: operation,
         arguments: {
+          ...(submission && { submission }),
           ...(url && { url: url.href }),
           ...(newTab && { newTab }),
           ...(value !== undefined && { value }),

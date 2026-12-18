@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import type { SandboxDesktopStatus } from "../../../shared/browser-settings";
 import { command } from "../../lib/api";
+import { DesktopPerformance } from "./DesktopPerformance";
 import { useDesktopViewport } from "./useDesktopViewport";
 import { IconActionButton, sandboxDesktopIcon } from "../ui/IconActionButton";
 import { ErrorNotice } from "../ui/ErrorNotice";
@@ -137,6 +138,7 @@ export const SandboxDesktopPanel = ({
           />
         </span>
         <div className="sandbox-desktop-actions">
+          {visible && phase === "connected" && <DesktopPerformance sessionId={sessionId} />}
           {phase === "disconnected" && (
             <IconActionButton
               tooltipPlacement="bottom"

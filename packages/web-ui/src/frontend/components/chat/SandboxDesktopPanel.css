@@ -96,6 +96,7 @@
 }
 
 .sandbox-desktop-viewport {
+  contain: layout paint;
   position: relative;
   flex: 1 1 auto;
   min-height: 0;

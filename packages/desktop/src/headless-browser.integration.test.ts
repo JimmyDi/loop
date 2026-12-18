@@ -20,7 +20,7 @@ test.runIf(process.env.LOOP_TEST_CHROMIUM === "1")(
       }
       response.writeHead(200, { "Content-Type": "text/html; charset=UTF-8" });
       response.end(
-        '<title>Browser fixture</title><label for="example">Example</label><input id="example"><button onclick="document.title = document.querySelector(\'#example\').value">Apply</button>' +
+        '<title>Browser fixture</title><span id="account">Demo</span><span id="target">Group</span><output id="receipt"></output><label for="example">Example</label><input id="example"><button onclick="document.title = document.querySelector(\'#example\').value; document.querySelector(&quot;#receipt&quot;).textContent=document.title; document.querySelector(&quot;#example&quot;).value=&quot;&quot;">Send</button>' +
           '<input type="range" value="0" style="position:fixed;left:40px;top:80px;width:200px;height:20px;margin:0" onchange="document.title = Number(this.value) > 50 ? &quot;Dragged&quot; : &quot;Unchanged&quot;">' +
           '<input type="tel" style="position:fixed;left:40px;top:120px;width:200px;height:30px" onkeyup="if (this.value === &quot;74&quot;) document.title += &quot; and typed&quot;">' +
           '<style>#card{position:absolute;top:1200px;width:160px;height:80px}#card button{visibility:hidden}#card:hover button{visibility:visible}</style><div id="card"><button onclick="document.title = &quot;Cover opened&quot;">Edit cover</button></div>' +
@@ -105,16 +105,43 @@ test.runIf(process.env.LOOP_TEST_CHROMIUM === "1")(
         },
         signal,
       );
-      const apply = (await snapshot()).controls?.find(({ name }) => name === "Apply")?.ref;
+      const submissionCheck = {
+        account: "Demo",
+        target: "Group",
+        content: "Filled value",
+        checks: {
+          account: "#account",
+          target: "#target",
+          editor: "#example",
+          control: "body > button",
+          receipt: "#receipt",
+        },
+      };
+      const check = () =>
+        selected.execute(
+          {
+            sessionId,
+            operation: "query",
+            expected: { ...target, submissionCheck },
+            query: { selector: "body", fields: [] },
+          },
+          signal,
+        );
+      expect(await check()).toEqual({ submissionStatus: "ready" });
+      const apply = (await snapshot()).controls?.find(({ name }) => name === "Send")?.ref;
       await selected.execute(
         {
           sessionId: sessionId,
           operation: "click",
           reference: apply,
-          expected: { ...target, ...(await describe(apply)) },
+          expected: {
+            ...target,
+            ...(await describe(apply)),
+          },
         },
         signal,
       );
+      expect(await check()).toEqual({ submissionStatus: "delivered" });
       expect((await snapshot()).title).toBe("Filled value");
       expect((await snapshot()).controls?.some(({ name }) => name === "Edit cover")).toBe(false);
       const {

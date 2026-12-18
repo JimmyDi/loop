@@ -6,6 +6,9 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ### Added
 
+- Coding-agent: hosts can ask a session question with `requestUserInput`.
+- Web UI and Desktop: authorized browser actions use the session permission policy without separate submission questions. Browser tools support optional duplicate protection and receipt checks. Detected sign-in, verification and access restrictions stop the task with an explanation. The Sandbox Desktop toolbar shows local frame rate and recent browser timing on demand.
+
 - Release workflows: optionally mirror main, version tags and release notes to Gitee with links to GitHub Releases. Automatic and manual syncs skip build artifacts.
 - Coding-agent and Desktop: search workspace text with bundled ripgrep, ignore build and dependency paths covered by repository rules, and return bounded results without a system ripgrep install.
 
@@ -18,6 +21,11 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 - Coding-agent: reduce startup latency for repeated read-only Bash calls on macOS by reusing a recent successful sandbox probe for the same profile.
 
 ### Fixed
+
+- Desktop: reject obscured click targets and stale sandbox pointer requests after navigation or a tab change. Check field values after editing.
+
+- Desktop: keep Sandbox Desktop tied to its workspace or chat, report connection failures by stage, verify interrupted navigation without replaying it and stop stale reads when the tab or site changes.
+- Web UI and Desktop: limit adaptive desktop pixel count, reduce read-only viewer traffic, reuse viewer scripts and flush streamed drafts when animation frames are delayed.
 
 - Website: accept blank lines in blog frontmatter so articles still build after formatting with Biome 2.6.9.
 - Coding-agent: require one-time approval before calling the same MCP tool again after an unknown external outcome, even in Full access.

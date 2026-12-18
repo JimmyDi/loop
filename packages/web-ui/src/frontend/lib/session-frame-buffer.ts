@@ -9,9 +9,15 @@ export const sessionFrameBuffer = (
 ) => {
   let pending: Frame[] = [];
   let handle: number | undefined;
-  const flush = () => {
+  let fallback: ReturnType<typeof setTimeout> | undefined;
+  const cancelPending = () => {
+    if (fallback !== undefined) clearTimeout(fallback);
+    fallback = undefined;
     if (handle !== undefined) cancel(handle);
     handle = undefined;
+  };
+  const flush = () => {
+    cancelPending();
     const frames = pending;
     pending = [];
     if (frames.length && !apply(frames)) rejected();
@@ -25,12 +31,15 @@ export const sessionFrameBuffer = (
         pending.length >= 128
       )
         flush();
-      else if (handle === undefined) handle = schedule(flush);
+      else if (handle === undefined) {
+        // Embedded viewers can delay paint callbacks even while SSE keeps flowing.
+        fallback = setTimeout(flush, 100);
+        handle = schedule(flush);
+      }
     },
     flush,
     dispose: () => {
-      if (handle !== undefined) cancel(handle);
-      handle = undefined;
+      cancelPending();
       pending = [];
     },
   };

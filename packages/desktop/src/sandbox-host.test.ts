@@ -142,6 +142,10 @@ test("sandbox desktop host reuses project computer, bridges browser actions, and
     );
     expect(snap).toEqual({ controls: [] });
     expect(createCalls).toBe(1);
+    expect(await host.sandboxDesktop.status("chat-1")).toMatchObject({
+      lastNavigationMs: expect.any(Number),
+      lastAction: { name: "snapshot", durationMs: expect.any(Number) },
+    });
     expect(zones.length).toBeGreaterThan(1);
     expect(new Set(zones)).toEqual(new Set([Intl.DateTimeFormat().resolvedOptions().timeZone]));
     expect(operations.filter((op) => op.arguments.action === "inspect")).toHaveLength(0);
@@ -397,6 +401,7 @@ test("sandbox desktop host retries same-site navigation during observation witho
 
   const actions: string[] = [];
   const evaluateUrls: string[] = [];
+  let crossed = false;
   const mockApi = createServer(async (req, res) => {
     const chunks: Buffer[] = [];
     for await (const c of req) chunks.push(c as Buffer);
@@ -444,15 +449,18 @@ test("sandbox desktop host retries same-site navigation during observation witho
         const script = String(body.arguments.script);
         const passedNext = script.includes("https://example.test/next");
         evaluateUrls.push(passedNext ? "https://example.test/next" : "https://example.test/start");
-        result = passedNext
-          ? {
-              url: "https://example.test/next",
-              value: { ok: true, value: { url: "https://example.test/next", controls: [] } },
-            }
-          : {
-              url: "https://example.test/next",
-              value: { ok: true, value: { waitingFor: "same-site navigation" } },
-            };
+        expect(body.arguments.tab_id).toBe("tab-1");
+        result = crossed
+          ? { url: "https://other.test/login", value: { error: "Browser page changed" } }
+          : passedNext
+            ? {
+                url: "https://example.test/next",
+                value: { ok: true, value: { url: "https://example.test/next", controls: [] } },
+              }
+            : {
+                url: "https://example.test/next",
+                value: { ok: true, value: { waitingFor: "same-site navigation" } },
+              };
       }
       res
         .writeHead(200, { "Content-Type": "application/json" })
@@ -496,6 +504,26 @@ test("sandbox desktop host retries same-site navigation during observation witho
     expect(snap).toEqual({ url: "https://example.test/next", controls: [] });
     expect(actions).toEqual(["evaluate", "evaluate"]);
     expect(evaluateUrls).toEqual(["https://example.test/start", "https://example.test/next"]);
+    crossed = true;
+    await expect(
+      host.execute(
+        "chat-nav",
+        "proj-1",
+        undefined,
+        0,
+        {
+          sessionId: "chat-nav",
+          operation: "snapshot",
+          expected: {
+            tab: "browser-tab-1",
+            origin: "https://example.test",
+            address: "https://example.test/next",
+          },
+        },
+        new AbortController().signal,
+      ),
+    ).rejects.toThrow("Browser tab or site changed");
+    expect(actions).toHaveLength(3);
   } finally {
     await host.shutdown();
     mockApi.close();

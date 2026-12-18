@@ -51,11 +51,22 @@ test("attachSandboxDesktopUpgrade authenticates upstream first frame and relays 
     expect(Buffer.from(handshake as Buffer).toString()).toBe("RFB 003.008\n");
     expect(firstFrame).toEqual({ token: "synthetic-token", mode: "watch" });
 
+    // Simulate a slow viewer, then drain the send queue on its write callback.
+    const queued = vi
+      .spyOn(WebSocket.prototype, "bufferedAmount", "get")
+      .mockReturnValueOnce(600 * 1024)
+      .mockReturnValue(0);
+    const pause = vi.spyOn(WebSocket.prototype, "pause");
+    const resume = vi.spyOn(WebSocket.prototype, "resume");
     client.send(Buffer.from("ping"));
     const [reply] = await once(client, "message");
     expect(Buffer.from(reply as Buffer).toString()).toBe("echo:ping");
+    expect(pause).toHaveBeenCalledOnce();
+    expect(resume).toHaveBeenCalledOnce();
+    expect(queued).toHaveBeenCalledTimes(2);
     client.close();
   } finally {
+    vi.restoreAllMocks();
     detach();
     server.close();
     upstreamWss.close();

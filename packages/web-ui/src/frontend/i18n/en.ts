@@ -453,6 +453,10 @@ export const en = {
   sandboxDesktopFallback:
     "Resize unavailable. Showing the current desktop at its original aspect ratio.",
   sandboxDesktopOpen: "Open sandbox desktop",
+  sandboxPerformance: "Desktop performance",
+  sandboxLocalUi: "Local UI",
+  sandboxLastNavigation: "Last navigation",
+  sandboxNoData: "No data",
   sandboxDesktopWatching: "Watching live (read-only)",
   sandboxDesktopControlling: "Controlling desktop",
   sandboxDesktopConnecting: "Connecting to desktop…",

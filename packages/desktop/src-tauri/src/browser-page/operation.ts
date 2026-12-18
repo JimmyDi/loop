@@ -1,8 +1,10 @@
+import { submissionStatus } from "./submission-check";
 import type { PageRequest } from "./types";
+import { pageBarrier } from "./interaction-review";
 import { pageDocument } from "./page-state";
 import { failure, success, snapshotKey, baselineKey } from "./page-state";
 import { readFileSelection, selectFiles } from "./file-input";
-import { screenshotPoint, hoverControl, clickControl } from "./pointer";
+import { screenshotPoint, hoverControl, clickControl, checkInteraction } from "./pointer";
 import { observeControls } from "./snapshot";
 import { pressPage, pressControl } from "./keyboard";
 import { resolveControl } from "./control-reference";
@@ -22,6 +24,8 @@ const runBrowserOperation = (request: PageRequest) => {
   if (observe && (!document.body || document.readyState === "loading"))
     return success({ waitingFor: "the document to become readable" });
   if (!document.body) return failure("Browser page is not ready");
+  const barrier = pageBarrier();
+  if (barrier) return failure(barrier);
   if (operation === "fileSelection") return readFileSelection(request);
   if (operation === "back" || operation === "forward") {
     delete pageDocument()[snapshotKey];
@@ -40,7 +44,14 @@ const runBrowserOperation = (request: PageRequest) => {
   }
   if (operation === "clickAt") return screenshotPoint(request);
   if (observe) return observeControls(request);
-  if (operation === "press" && !reference) return pressPage(request);
+  if (operation === "press" && !reference) {
+    if (
+      request.expected?.submissionCheck &&
+      submissionStatus(request.expected.submissionCheck, document.activeElement) !== "ready"
+    )
+      return failure("Submission changed before dispatch");
+    return pressPage(request);
+  }
 
   const { control, result } = resolveControl(request);
   if (result) return result;
@@ -54,8 +65,17 @@ const runBrowserOperation = (request: PageRequest) => {
     control.consume();
     return success({ performed: "scroll" });
   }
+  if (["click", "fill", "typeText", "press", "submit"].includes(operation)) {
+    const problem = checkInteraction(request, control);
+    if (problem) return problem;
+  }
+  if (
+    request.expected?.submissionCheck &&
+    submissionStatus(request.expected.submissionCheck, control.el) !== "ready"
+  )
+    return failure("Submission changed before dispatch");
   if (operation === "hover") return hoverControl(request, control);
-  if (operation === "click") return clickControl(request, control);
+  if (operation === "click") return clickControl(control);
   if (operation === "fill" || operation === "typeText") return editControl(request, control);
   if (operation === "press") return pressControl(request, control);
   if (operation === "submit") return submitForm(control, request);

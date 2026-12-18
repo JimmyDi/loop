@@ -95,12 +95,15 @@ test("sandboxDesktopRoutes serves status, takeover, release, viewer, and proxied
   expect(viewerRes?.status).toBe(200);
   expect(html).toContain("rfb.viewOnly = mode === 'watch'");
   expect(html).toContain("./assets/core/rfb.js");
+  expect(html).toContain("if (mode === 'watch') { rfb.qualityLevel");
+  expect(viewerRes?.headers.get("Cache-Control")).toBe("no-store");
 
   const assetRes = await route(
     new Request("http://127.0.0.1/api/sandbox-desktop/chat-1/assets/core/rfb.js"),
     new URL("http://127.0.0.1/api/sandbox-desktop/chat-1/assets/core/rfb.js"),
   );
   expect(assetRes?.status).toBe(200);
+  expect(assetRes?.headers.get("Cache-Control")).toBe("private, max-age=300");
   expect(await assetRes?.text()).toContain("class RFB");
 });
 

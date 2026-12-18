@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 
 import type { Frame, SessionEvent } from "../../shared/protocol";
 import { sessionFrameBuffer } from "./session-frame-buffer";
@@ -44,6 +44,27 @@ test("draft bursts commit once per paint and lifecycle events drain earlier draf
   buffer.dispose();
   scheduled!();
   expect(commits).toHaveLength(2);
+});
+
+test("delayed paints drain once and disposal cancels the fallback", () => {
+  vi.useFakeTimers();
+  try {
+    const apply = vi.fn(() => true);
+    const cancel = vi.fn();
+    const buffer = sessionFrameBuffer(apply, vi.fn(), () => 1, cancel);
+    buffer.push(frame(1));
+    vi.advanceTimersByTime(80);
+    buffer.push(frame(2));
+    vi.advanceTimersByTime(20);
+    expect(apply).toHaveBeenCalledExactlyOnceWith([frame(1), frame(2)]);
+    expect(cancel).toHaveBeenCalledWith(1);
+    buffer.push(frame(3));
+    buffer.dispose();
+    vi.runAllTimers();
+    expect(apply).toHaveBeenCalledOnce();
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 test("bounded pending drafts flush without a paint and rejection is reported", () => {

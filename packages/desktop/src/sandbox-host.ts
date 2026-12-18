@@ -10,7 +10,7 @@ import type {
 
 import { readBrowserPageSource } from "./browser-page-source";
 import { website } from "./headless-page";
-import { type EchoLease, SandboxEchoClient } from "./sandbox-client";
+import { type EchoLease, SandboxEchoClient, SandboxRequestError } from "./sandbox-client";
 import { resolveSandboxConnection } from "./sandbox-config";
 import { inspectPngColor } from "./screenshot-color";
 
@@ -33,6 +33,8 @@ type SandboxEntry = {
   executing: boolean;
   resizing?: Promise<void>;
   lastVerifiedAt: number;
+  lastAction?: SandboxDesktopStatus["lastAction"];
+  lastNavigationMs?: number;
   lastPage?: { origin: string; address: string };
 };
 
@@ -145,6 +147,8 @@ export const createSandboxDesktopHost = (
     sandboxId: entry.sandboxId,
     state: entry.status === "error" ? "error" : "running",
     controller: entry.humanLease ? "human" : entry.agentLease ? "agent" : "none",
+    lastAction: entry.lastAction,
+    lastNavigationMs: entry.lastNavigationMs,
     leaseExpiresAt: (entry.humanLease ?? entry.agentLease)?.expires_at,
   });
 
@@ -218,9 +222,11 @@ export const createSandboxDesktopHost = (
     let computer;
     try {
       computer = await entry.client.startComputer(entry.sandboxId, signal);
-    } catch {
+    } catch (error) {
+      if (!(error instanceof SandboxRequestError) || error.status !== 404) throw error;
       computer = await entry.client.ensureDesktopComputer(scopeKey, signal);
     }
+    entry.lastPage = undefined;
     entry.sandboxId = computer.sandbox_id;
     entry.generation = computer.generation;
     await entry.client.bindConversation(entry.sandboxId, entry.sessionId, signal);
@@ -377,9 +383,17 @@ export const createSandboxDesktopHost = (
       return { performed: "reload" };
     }
     if (operation === "screenshot") {
-      await inspectPage();
+      const current = await inspectPage();
+      const target = "expected" in request ? request.expected : undefined;
+      if (target && (target.tab !== current.tab || target.address !== current.href))
+        throw new Error("Browser tab or site changed. Take a new screenshot.");
+      const binding = {
+        url: current.href,
+        ...(current.tab !== "browser-active" && { tab_id: current.tab.slice(8) }),
+      };
       const capture = await exec({
         action: "screenshot",
+        ...binding,
         image_format: "jpeg",
         quality: 75,
         timeout_ms: 10_000,
@@ -388,6 +402,7 @@ export const createSandboxDesktopHost = (
       if (!request.color) return { data };
       const lossless = await exec({
         action: "screenshot",
+        ...binding,
         image_format: "png",
         timeout_ms: 10_000,
       });
@@ -418,6 +433,8 @@ export const createSandboxDesktopHost = (
       pageTarget = { origin: inspected.origin, address: inspected.href };
     }
 
+    const changed = () => new Error("Browser tab or site changed. Take a new snapshot.");
+    if (expectedOrigin && pageTarget.origin !== expectedOrigin) throw changed();
     const source = await readBrowserPageSource(scripts, operation);
     signal.throwIfAborted();
     const evalTimeoutMs = operation === "setFiles" || operation === "dropFiles" ? 30_000 : 10_000;
@@ -429,10 +446,23 @@ export const createSandboxDesktopHost = (
       });
       const evaluated = await exec({
         action: "evaluate",
+        ...(typeof expected?.tab === "string" &&
+          expected.tab.startsWith("browser-") &&
+          expected.tab !== "browser-active" && { tab_id: expected.tab.slice(8) }),
         script: `(${source})(${argsJson})`,
         timeout_ms: evalTimeoutMs,
       });
       const actualUrl = typeof evaluated.url === "string" ? website(evaluated.url) : undefined;
+      if (
+        observing &&
+        ((actualUrl && actualUrl.origin !== target.origin) ||
+          (typeof expected?.tab === "string" &&
+            typeof evaluated.tab_id === "string" &&
+            expected.tab !== "browser-" + evaluated.tab_id))
+      ) {
+        entry.lastPage = undefined;
+        throw changed();
+      }
       if (actualUrl) {
         if (!allowed(actualUrl)) throw new Error("Browser page is not ready");
         entry.lastPage = { origin: actualUrl.origin, address: actualUrl.href };
@@ -457,6 +487,18 @@ export const createSandboxDesktopHost = (
       result = evaluated.value as Record<string, unknown> | undefined;
     }
     if (!result || typeof result !== "object") throw new Error("Invalid browser response");
+    if (
+      observing &&
+      (result.error === "Browser page changed" ||
+        (result.value as { waitingFor?: string } | undefined)?.waitingFor ===
+          "same-site navigation")
+    ) {
+      const current = await inspectPage();
+      if (current.origin !== pageTarget.origin || (expected?.tab && expected.tab !== current.tab)) {
+        throw changed();
+      }
+      return { waitingFor: "same-site navigation" };
+    }
     if (typeof result.error === "string") throw new Error(result.error);
     if (result.ok !== true || !("value" in result))
       throw new Error("Browser page did not return a result");
@@ -466,6 +508,8 @@ export const createSandboxDesktopHost = (
         throw new Error("Invalid browser pointer position");
       await exec({
         action: operation === "clickAt" ? "mouse_click" : "mouse_move",
+        url: pageTarget.address,
+        ...(typeof evaluated.tab_id === "string" && { tab_id: evaluated.tab_id }),
         x: point.x,
         y: point.y,
       });
@@ -650,7 +694,12 @@ export const createSandboxDesktopHost = (
       entry.status = entry.humanLease ? "takeover" : "running";
       try {
         if (entry.resizing) await entry.resizing;
+        const start = performance.now();
         const result = await runBrowser(entry, request, signal);
+        const durationMs = Math.round(performance.now() - start);
+        entry.lastAction = { name: request.operation, durationMs };
+        if (request.operation === "open" || request.operation === "reload")
+          entry.lastNavigationMs = durationMs;
         entry.lastVerifiedAt = Date.now();
         return result;
       } catch (error) {

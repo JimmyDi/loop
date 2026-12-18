@@ -49,7 +49,12 @@ export const createRouter = (
             (await remote?.(request, url)) ??
             (await business(request)));
 
-      response.headers.set("Cache-Control", "no-store");
+      if (
+        !url.pathname.startsWith("/api/sandbox-desktop/") ||
+        response.headers.get("Cache-Control") !== "private, max-age=300"
+      ) {
+        response.headers.set("Cache-Control", "no-store");
+      }
 
       return response;
     } catch (error) {

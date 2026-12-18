@@ -12,6 +12,7 @@ const viewerHtml = (mode: "watch" | "control") =>
     "const base = location.pathname.replace(/\\/viewer$/, '/stream') + '?mode=' + mode;",
     "const proto = location.protocol === 'https:' ? 'wss://' : 'ws://';",
     "const rfb = new RFB(document.getElementById('screen'), proto + location.host + base);",
+    "if (mode === 'watch') { rfb.qualityLevel = 4; rfb.compressionLevel = 2; }",
     "rfb.scaleViewport = true;",
     "rfb.resizeSession = false;",
     "rfb.viewOnly = mode === 'watch';",
@@ -88,7 +89,8 @@ export const sandboxDesktopRoutes =
         status: asset.status,
         headers: {
           "Content-Type": asset.contentType,
-          "Cache-Control": "no-store",
+          "Cache-Control":
+            asset.status === 200 && assetPath.endsWith(".js") ? "private, max-age=300" : "no-store",
           "X-Content-Type-Options": "nosniff",
         },
       });

@@ -2,10 +2,19 @@ import { expect, test } from "vitest";
 
 import { desktopSize } from "./useDesktopViewport";
 
-test("fits portrait, landscape and constrained virtual screens", () => {
-  expect(desktopSize(750, 980)).toEqual({ width: 960, height: 1254 });
-  expect(desktopSize(1920, 1080)).toEqual({ width: 1920, height: 1080 });
-  expect(desktopSize(2560, 1600)).toEqual({ width: 1920, height: 1200 });
-  expect(desktopSize(320, 1200)).toEqual({ width: 800, height: 1920 });
-  expect(desktopSize(2000, 320)).toEqual({ width: 1920, height: 480 });
-});
+test.each([
+  [750, 980, 800, 1045],
+  [1024, 768, 1024, 768],
+  [1280, 800, 1280, 800],
+  [1920, 1080, 1349, 758],
+  [2560, 1600, 1280, 800],
+  [320, 1200, 800, 1280],
+  [2000, 320, 1920, 480],
+])(
+  "fits a %i × %i panel within the framebuffer budget",
+  (width, height, expectedWidth, expectedHeight) => {
+    const size = desktopSize(width, height);
+    expect(size).toEqual({ width: expectedWidth, height: expectedHeight });
+    expect(size.width * size.height).toBeLessThanOrEqual(1280 * 800);
+  },
+);

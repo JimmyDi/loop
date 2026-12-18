@@ -146,13 +146,17 @@ Switching chats preserves each session. Five minutes after its last browser task
 
 ### Sandbox Desktop sessions
 
+Loop requests the same computer for a workspace, or for the chat when there is no workspace. Allocation failures, including capacity limits, are reported without selecting another desktop. A transient connection failure can retry the same allocation or status request once. Browser operations are never replayed on a transport failure. After a reported WebKit navigation timeout, Loop can confirm an existing tab at the requested address. Explicit new tabs require their own confirmation. A changed tab or site requires a fresh snapshot and approval for the new target.
+
+Updated WebKit workers keep tabs available after a navigation timeout. Site sessions can still expire. Switching from Chromium to WebKit requires signing in again. Rebuild the sandbox API and worker images and rebuild retained computers with the updated image to apply worker changes.
+
 Loop Desktop sends the device's current IANA time zone to the configured sandbox server when creating a computer and on each operation. The shared desktop clock and newly opened pages follow that zone with updated API and worker images. Existing tabs keep their original zone. Opening a page after a time zone change can create a new tab to preserve the current page. Older servers ignore the header.
 
 Hover over the status badge or a toolbar icon, or focus it with Tab, to see its label. Click the status badge to take or return control. The pointer button also takes control and changes to a return arrow during manual control. The display button switches between adaptive and fixed sizing.
 
 The connected viewer sends Loop's current light or dark theme to the XFCE panel and browser controls, including changes to the system theme in System mode. Websites control their own colors. The shared desktop follows the most recent viewer update. Browser operations release their agent lease on completion. If the desktop is busy, the visible viewer retries the latest display settings without taking control from another user.
 
-The connected viewer adjusts the shared desktop resolution after you finish resizing the panel. Choose 1280 × 800 for a fixed layout or expand the panel to fullscreen. The viewer scales the entire desktop proportionally. Very narrow or wide panels can still show margins because the display supports widths of 800–1920 and heights of 480–1920 pixels.
+The connected viewer adjusts the shared desktop resolution after you finish resizing the panel. Adaptive mode uses at most 1,024,000 pixels. Watch mode uses lower JPEG quality and the viewer privately caches successful JavaScript assets for five minutes. Choose 1280 × 800 for a fixed layout or expand the panel to fullscreen. The viewer scales the entire desktop proportionally. Very narrow or wide panels can still show margins because the display supports widths of 800–1920 and heights of 480–1920 pixels.
 
 Use updated sandbox API and desktop images with the new Loop build. If resizing is unavailable, the viewer keeps scaling the current screen. Resizing affects everyone viewing the same desktop and invalidates previous screenshot coordinates.
 
@@ -225,3 +229,15 @@ Run pnpm typecheck, pnpm check, and pnpm exec vitest run packages/desktop packag
 Run cargo test --locked from src-tauri after building resources. The native test launches the packaged backend and exercises maintenance and shutdown. Native installer execution and signed upgrades need each target operating system and valid signing configuration. Installation failures are reported after restarting the existing app when the platform installer permits recovery.
 
 After bundling, run pnpm exec tsx packages/desktop/scripts/app-smoke.ts from the repository root. CI runs this check on all three targets to exercise native plugin initialization, packaged resource discovery, backend startup and clean shutdown.
+
+## Browser actions and diagnostics
+
+Browser actions use the session permission policy. An authorized click, coordinate click, Enter key or form submission runs directly without a browser-specific question or a delivery report. Check the account, destination and full draft before sending. Verify the result on the page. Never repeat a submission when delivery is uncertain.
+
+When the browser detects a login requirement, verification challenge or access restriction, the task stops with an explanation. Resolve the issue in the browser before starting another task. Detection uses page text and URL patterns and may miss or misclassify pages.
+
+For optional duplicate protection, supply submission with kind (message, post or comment), account, target and content on the final action. The browser tool reserves a digest of these fields and the origin under browser-submissions in the agent directory. Pending and confirmed attempts block the same declared submission across restarts. Ordinary actions without submission metadata do not use this ledger. Tool history may contain the draft.
+
+Optional submission.checks accepts top-level CSS selectors for account, target, editor, control and receipt. The first four must identify unique visible elements. Automatic delivery verification requires a cleared editor and one matching outgoing receipt across two consecutive reads. A false deliveryVerified result means the outcome still needs inspection. It does not lock the session or open a question.
+
+Open the connected desktop toolbar performance view to sample local UI frames for one second and request the last browser action and navigation durations. Local frame rate does not measure the remote video stream.

@@ -19,7 +19,7 @@ export const en = {
   heroDescription: "Let your code keep up with your ideas.",
   heroProduct: "Loop. An open-source coding harness that works locally.",
   previewLabel:
-    "Loop Desktop showing a sample five-stop New York walking route, a Skill in the composer, and the Times Square homepage open in Sandbox Desktop",
+    "Loop Desktop showing a sample five-stop New York walking route, a Skill in the composer, and the Times Square homepage in Loop Sandbox Browser",
   capabilitiesFirst: "Beyond answers.",
   capabilitiesLast: "Move work forward.",
   capabilitiesDescription:

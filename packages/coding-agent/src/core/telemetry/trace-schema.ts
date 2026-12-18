@@ -34,8 +34,7 @@ type StreamDelta<Event = AssistantMessageEvent> = Event extends unknown
   ? Omit<Event, "partial">
   : never;
 type CompactionResult =
-  | Business<"compaction_end">
-  | (Outcome & { checkpoint?: string | CompactionCheckpoint });
+  Business<"compaction_end"> | (Outcome & { checkpoint?: string | CompactionCheckpoint });
 
 /** Payload contracts before mode filtering/redaction; schema metadata contains no runtime data. */
 export const SESSION_TRACE_SCHEMA = defineTraceSchema({

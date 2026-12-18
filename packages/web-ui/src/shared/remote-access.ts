@@ -41,11 +41,4 @@ export type RemoteAccessStatus = {
 };
 
 export type RemoteAccessCommand =
-  | "install"
-  | "uninstall"
-  | "login"
-  | "start"
-  | "stop"
-  | "logout"
-  | "pause"
-  | "resume";
+  "install" | "uninstall" | "login" | "start" | "stop" | "logout" | "pause" | "resume";

@@ -4,8 +4,7 @@ import { Terminal } from "@xterm/xterm";
 import { registerDesktopTerminal, terminalTab } from "./desktop-terminal";
 
 export type TerminalStatus =
-  | { phase: "starting" | "running" | "failed" }
-  | { phase: "ended"; code: number | null };
+  { phase: "starting" | "running" | "failed" } | { phase: "ended"; code: number | null };
 
 const sessions = new Map<string, ReturnType<typeof createTerminalSession>>();
 

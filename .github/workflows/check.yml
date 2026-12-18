@@ -48,8 +48,13 @@ jobs:
       - if: runner.os == 'Linux'
         name: Prepare Linux sandbox tests
         run: |
-          sudo apt-get update
-          sudo apt-get install -y bubblewrap
+          # Bubblewrap only needs Ubuntu's archive. Ignore unrelated runner package feeds.
+          ubuntu_sources=(
+            -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources
+            -o Dir::Etc::sourceparts=-
+          )
+          sudo apt-get "${ubuntu_sources[@]}" update
+          sudo apt-get "${ubuntu_sources[@]}" install -y bubblewrap
           if [ "$(sysctl -n kernel.apparmor_restrict_unprivileged_userns 2>/dev/null || true)" = "1" ]; then
             # Permit user namespaces only for bwrap on this disposable runner.
             sudo tee /etc/apparmor.d/bwrap > /dev/null <<'PROFILE'

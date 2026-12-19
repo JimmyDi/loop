@@ -1,7 +1,35 @@
 .session-header-panel-tabs [role="tablist"] { display: flex; align-items: center; gap: 4px; overflow-x: auto; min-width: 0; flex: 1; scrollbar-width: thin; }
-.workspace-panel-tab { display: flex; align-items: center; flex: 1 1 0; min-width: 96px; max-width: 240px; border: 1px solid transparent; border-radius: 9px; color: var(--ink-muted); }
+.workspace-panel-tab {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1 1 0;
+  min-width: 96px;
+  max-width: 240px;
+  padding-block: 2px;
+  border-radius: 10px;
+  color: color-mix(in srgb, var(--ink-muted) 82%, var(--surface-header));
+}
 .workspace-panel-tab:hover { background: var(--surface-hover); }
-.workspace-panel-tab[data-active="true"] { border-color: var(--line); background: var(--surface-raised); color: var(--ink); }
+.workspace-panel-tab[data-active="true"] {
+  background: light-dark(#f1f2f2, var(--surface-selected));
+  color: var(--ink);
+}
+.workspace-panel-tab[data-active="false"] + .workspace-panel-tab[data-active="false"]::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: -2px;
+  width: 1px;
+  height: 14px;
+  background: var(--line);
+  pointer-events: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .workspace-panel-tab[data-active="false"]:not(:hover, :focus-within) .workspace-panel-tab-close {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
 .session-header-panel-tabs button { border: 0; border-radius: 6px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
 .session-header-panel-tabs button:hover { background: var(--surface-hover); }
 .session-header-panel-tabs [role="tab"]:focus-visible, .session-header-panel-tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }

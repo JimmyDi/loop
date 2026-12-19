@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 
 import { browserTab } from "../lib/desktop-browser";
 import type { BrowserRequest } from "../lib/desktop-browser";
+import { createBrowserProgress } from "./browser-progress";
+import type { BrowserProgress } from "./browser-progress";
 
 type BrowserStatus = {
   url: string | null;
@@ -22,7 +24,14 @@ export const useDesktopBrowserView = (
   const surface = useRef<HTMLDivElement>(null);
   const [address, setAddress] = useState(url);
   // null denotes an active load without an estimate, undefined denotes idle.
-  const [progress, setProgress] = useState<number | null | undefined>(null);
+  const [progress, setProgress] = useState<BrowserProgress>(null);
+  const [indicator] = useState(() => createBrowserProgress(setProgress));
+
+  useEffect(() => {
+    indicator.start();
+    return indicator.cancel;
+  }, [indicator, id, url]);
+
   const navigation = useRef(0);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -34,7 +43,7 @@ export const useDesktopBrowserView = (
         return browserTab(id, { ...request, url: current ?? request.url });
       }
       navigation.current++;
-      setProgress(null);
+      indicator.start();
       return browserTab(id, request);
     };
     void run().catch(() => setError(true));
@@ -50,6 +59,7 @@ export const useDesktopBrowserView = (
     let failed = false;
     let reading = false;
     let lastLabel = "";
+    let lastAddress: string | undefined;
     let nextRead = 0;
     let generation = navigation.current;
     const readStatus = async () => {
@@ -62,27 +72,30 @@ export const useDesktopBrowserView = (
         const raw = await browserTab(id, { action: "status" });
         if (stopped || generation !== navigation.current) return;
         if (!raw) {
-          setProgress(undefined);
+          indicator.reset();
           return;
         }
         const status: BrowserStatus = JSON.parse(raw);
-        if (status.url && /^https?:\/\//i.test(status.url)) setAddress(status.url);
-        const label = status.title?.trim() || URL.parse(status.url ?? url)?.host;
+        let addressChanged = false;
+        if (status.url && /^https?:\/\//i.test(status.url)) {
+          const page = status.url.split("#", 1)[0];
+          addressChanged = lastAddress !== undefined && lastAddress !== page;
+          lastAddress = page;
+          setAddress(status.url);
+        }
+        const label = status.title?.trim() || new URL(status.url || url).host;
         if (label && label !== lastLabel) {
           lastLabel = label;
           titleChange.current?.(label);
         }
-        if (status.loading) delay = 100;
-        const estimate = status.progress;
-        setProgress(
-          !status.loading
-            ? undefined
-            : estimate === null
-              ? null
-              : Math.round(Math.min(1, Math.max(0, estimate)) * 100),
-        );
+        if (status.loading) {
+          delay = 100;
+          indicator.update(status.progress);
+        } else {
+          indicator.finish(addressChanged);
+        }
       } catch {
-        if (!stopped && generation === navigation.current) setProgress(undefined);
+        if (!stopped && generation === navigation.current) indicator.reset();
       } finally {
         reading = false;
         nextRead = performance.now() + delay;
@@ -133,7 +146,7 @@ export const useDesktopBrowserView = (
       clearInterval(locations);
       void browserTab(id, { action: "hide" }).catch(() => {});
     };
-  }, [id, url, visible, attempt, session]);
+  }, [id, url, visible, attempt, session, indicator]);
 
   return {
     address,
@@ -143,7 +156,7 @@ export const useDesktopBrowserView = (
     action,
     retry: () => {
       setError(false);
-      setProgress(null);
+      indicator.start();
       setAttempt((value) => value + 1);
     },
   };

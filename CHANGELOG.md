@@ -4,6 +4,11 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ## [Unreleased]
 
+### Changed
+
+- Web UI and Desktop: highlight the selected panel tab with a rounded gray background and separate muted inactive tabs with short vertical dividers.
+- Desktop: keep the browser address bar loading indicator visible for at least 300 ms, then fill and fade it out so quick page loads are easier to see.
+
 ## [0.13.0] - 2026-12-19
 
 ### Added

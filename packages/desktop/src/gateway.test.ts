@@ -12,8 +12,11 @@ test("desktop gateway authenticates requests, rewrites origin and protects updat
   await once(backend, "listening");
   const backendUrl = "http://127.0.0.1:" + (backend.address() as { port: number }).port;
   const action = vi.fn();
+  let pending: Promise<void> | undefined;
+  const pendingReads = vi.fn(() => pending);
   const gateway = await createGateway({
     backend: backendUrl,
+    pendingReads,
     token: "synthetic-test-token",
     port: 0,
     assets: ".",
@@ -33,6 +36,25 @@ test("desktop gateway authenticates requests, rewrites origin and protects updat
     const proxied = await (await fetch(url + "/api/workspaces", { headers })).json();
     expect(proxied.origin).toBe(backendUrl);
     expect(proxied.cookie).toBeUndefined();
+    const ready = Promise.withResolvers<void>();
+    pending = ready.promise;
+    pendingReads.mockClear();
+    const read = fetch(url + "/api/workspaces", { headers });
+    try {
+      await vi.waitFor(() => expect(pendingReads).toHaveBeenCalledOnce());
+      const write = await fetch(url + "/api/sessions", {
+        method: "POST",
+        headers,
+        signal: AbortSignal.timeout(2000),
+      });
+      expect(write.status).toBe(200);
+      expect((await fetch(url + "/__desktop/state", { headers })).status).toBe(200);
+      expect(pendingReads).toHaveBeenCalledOnce();
+    } finally {
+      ready.resolve();
+      pending = undefined;
+    }
+    expect((await read).status).toBe(200);
     expect(
       (
         await fetch(url + "/__desktop/stop", {

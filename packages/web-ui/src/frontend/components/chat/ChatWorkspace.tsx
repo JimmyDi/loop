@@ -130,7 +130,7 @@ export const ChatWorkspace = ({ id }: { id?: string }) => {
               </div>
             )}
             {snapshot && (
-              <div className="chat-workspace-body" data-empty={empty}>
+              <div className="chat-workspace-body" data-empty={empty} data-connected={connected}>
                 {empty ? (
                   <div className="chat-welcome">
                     <LoopIcon size={64} />

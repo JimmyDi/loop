@@ -1,6 +1,10 @@
-import { memo, useMemo } from "react";
+import { memo, useContext, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
+import { filePreviewType } from "../../../shared/message-files";
+import { MessageImageContext } from "../../lib/message-image-context";
+import { openMessagePath } from "../../lib/open-message-path";
+import { isRemoteClient } from "../../lib/remote-session";
 import { useCopy } from "../../hooks/useCopy";
 import { useMermaid } from "../../hooks/useMermaid";
 import { useMarkdown } from "../../hooks/useMarkdown";
@@ -10,6 +14,8 @@ import "./MarkdownText.css";
 import "./MarkdownHighlight.css";
 
 const MarkdownTextView = ({ text, streaming = false }: { text: string; streaming?: boolean }) => {
+  const sessionId = useContext(MessageImageContext);
+  const local = !!sessionId && !isRemoteClient();
   const { t } = useTranslation();
   const { copy, status } = useCopy();
   const html = useMarkdown(text, t("copy"), t("table"));
@@ -23,6 +29,10 @@ const MarkdownTextView = ({ text, streaming = false }: { text: string; streaming
     for (const image of root.querySelectorAll("img[src]")) image.remove();
     const files: { href: string; label: string }[] = [];
     for (const anchor of root.querySelectorAll("a[data-session-file]")) {
+      const url = new URL(anchor.getAttribute("href")!, "http://localhost");
+      const path = url.searchParams.get("path") ?? "";
+      if (local) anchor.setAttribute("title", path + url.hash);
+      if (local && (!filePreviewType(path) || url.hash)) continue;
       const paragraph = anchor.parentElement;
       const standalone =
         paragraph?.tagName.toLowerCase() === "p" &&
@@ -34,14 +44,14 @@ const MarkdownTextView = ({ text, streaming = false }: { text: string; streaming
       if (standalone) {
         files.push({ href: anchor.getAttribute("href")!, label: anchor.textContent ?? "" });
         anchor.remove();
-      } else {
+      } else if (!local) {
         anchor.setAttribute("download", "");
       }
     }
     for (const element of root.querySelectorAll("p,a"))
       if (!element.textContent?.trim() && !element.children.length) element.remove();
     return { markup: { __html: root.innerHTML }, images, files };
-  }, [html]);
+  }, [html, local]);
   const ref = useMermaid(markup.__html, streaming);
 
   return (
@@ -52,6 +62,12 @@ const MarkdownTextView = ({ text, streaming = false }: { text: string; streaming
         dangerouslySetInnerHTML={markup}
         onClick={(event) => {
           const target = event.target as Element;
+          const href = target.closest("a[data-session-file]")?.getAttribute("href");
+          if (local && sessionId && href) {
+            event.preventDefault();
+            void openMessagePath(sessionId, href);
+            return;
+          }
           const button = target.closest(".markdown-code-copy");
           const code = button?.parentElement?.querySelector("code")?.textContent;
 
@@ -59,7 +75,7 @@ const MarkdownTextView = ({ text, streaming = false }: { text: string; streaming
         }}
       />
       {images.length > 0 && <MessageImageGallery images={images} />}
-      {files.length > 0 && <MessageFiles files={files} />}
+      {files.length > 0 && <MessageFiles files={files} sessionId={local ? sessionId : undefined} />}
       <span className="sr-only" aria-live="polite">
         {status !== "copy" ? t(status) : ""}
       </span>

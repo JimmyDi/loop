@@ -4,7 +4,7 @@ Coding-agent assembles base instructions, cwd, and discovered project instructio
 
 ## Prompt structure
 
-The builder keeps the preamble, default rules, cwd and project instruction files in separate internal sections before rendering the model-facing string. The preamble remains plain text. Default behavior rules use `<rules>`, the working directory uses `<cwd>`, and discovered files use `<project_context>` with one `<project_instructions path="...">` block per file. Project files retain their discovery order. Empty project context is omitted.
+The builder keeps the preamble, default rules, cwd and project instruction files in separate internal sections before rendering the model-facing string. The preamble remains plain text. Default rules ask the model to link files and directories in Markdown and use `#L30` for line references. Default behavior rules use `<rules>`, the working directory uses `<cwd>`, and discovered files use `<project_context>` with one `<project_instructions path="...">` block per file. Project files retain their discovery order. Empty project context is omitted.
 
 For example, a custom base and one discovered file produce:
 

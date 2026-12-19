@@ -3,6 +3,13 @@ import { useEffect, useRef, useState } from "react";
 import { browserTab } from "../lib/desktop-browser";
 import type { BrowserRequest } from "../lib/desktop-browser";
 
+type BrowserStatus = {
+  url: string | null;
+  title: string | null;
+  loading: boolean;
+  progress: number | null;
+};
+
 export const useDesktopBrowserView = (
   id: string,
   url: string,
@@ -14,6 +21,9 @@ export const useDesktopBrowserView = (
   titleChange.current = onTitleChange;
   const surface = useRef<HTMLDivElement>(null);
   const [address, setAddress] = useState(url);
+  // null denotes an active load without an estimate, undefined denotes idle.
+  const [progress, setProgress] = useState<number | null | undefined>(null);
+  const navigation = useRef(0);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
@@ -23,6 +33,8 @@ export const useDesktopBrowserView = (
         const current = await browserTab(id, { action: "location" });
         return browserTab(id, { ...request, url: current ?? request.url });
       }
+      navigation.current++;
+      setProgress(null);
       return browserTab(id, request);
     };
     void run().catch(() => setError(true));
@@ -36,6 +48,46 @@ export const useDesktopBrowserView = (
     let busy = false;
     let stopped = false;
     let failed = false;
+    let reading = false;
+    let lastLabel = "";
+    let nextRead = 0;
+    let generation = navigation.current;
+    const readStatus = async () => {
+      if (reading || stopped || busy || failed || previous === "hidden") return;
+      if (generation === navigation.current && performance.now() < nextRead) return;
+      generation = navigation.current;
+      reading = true;
+      let delay = 500;
+      try {
+        const raw = await browserTab(id, { action: "status" });
+        if (stopped || generation !== navigation.current) return;
+        if (!raw) {
+          setProgress(undefined);
+          return;
+        }
+        const status: BrowserStatus = JSON.parse(raw);
+        if (status.url && /^https?:\/\//i.test(status.url)) setAddress(status.url);
+        const label = status.title?.trim() || URL.parse(status.url ?? url)?.host;
+        if (label && label !== lastLabel) {
+          lastLabel = label;
+          titleChange.current?.(label);
+        }
+        if (status.loading) delay = 100;
+        const estimate = status.progress;
+        setProgress(
+          !status.loading
+            ? undefined
+            : estimate === null
+              ? null
+              : Math.round(Math.min(1, Math.max(0, estimate)) * 100),
+        );
+      } catch {
+        if (!stopped && generation === navigation.current) setProgress(undefined);
+      } finally {
+        reading = false;
+        nextRead = performance.now() + delay;
+      }
+    };
     const sync = () => {
       frame = requestAnimationFrame(sync);
       if (busy || failed) return;
@@ -70,23 +122,11 @@ export const useDesktopBrowserView = (
         })
         .finally(() => {
           busy = false;
+          if (show) void readStatus();
         });
     };
     sync();
-    const locations = window.setInterval(() => {
-      if (busy || failed || previous === "hidden") return;
-      void Promise.all([
-        browserTab(id, { action: "location" }),
-        browserTab(id, { action: "title" }),
-      ])
-        .then(([location, title]) => {
-          if (stopped) return;
-          if (location) setAddress(location);
-          const label = title?.trim() || URL.parse(location ?? url)?.host;
-          if (label) titleChange.current?.(label);
-        })
-        .catch(() => {});
-    }, 500);
+    const locations = window.setInterval(readStatus, 100);
     return () => {
       stopped = true;
       cancelAnimationFrame(frame);
@@ -97,11 +137,13 @@ export const useDesktopBrowserView = (
 
   return {
     address,
+    progress: error ? undefined : progress,
     surface,
     error,
     action,
     retry: () => {
       setError(false);
+      setProgress(null);
       setAttempt((value) => value + 1);
     },
   };

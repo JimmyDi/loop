@@ -93,6 +93,8 @@ Web composes isolated runtimes and persists their configuration through its [pro
 
 ## Model request retries
 
+Across providers, Loop recognizes `ERR_NETWORK_CHANGED`, `ERR_CONNECTION_RESET`, `ERR_INTERNET_DISCONNECTED`, `ERR_CONNECTION_TIMED_OUT` and `ERR_NAME_NOT_RESOLVED` in transport errors, model error messages and raw stop reasons. For failed responses with a generic reason, Loop also checks text beginning with an error label or a network code. Successful replies and tool results never trigger this check.
+
 Session prompts retry a transient model request up to five times after the initial attempt. The policy covers connection failures, timeouts, interrupted streams, temporary throttling, and server failures. Authentication, quota exhaustion, and invalid requests surface immediately. Retries reuse the same request and completed tool results. The session clears the active draft and retains its visible text with the retry record. The retained text stays outside model history.
 
 Retries use exponential backoff starting around 500 ms, with jitter. A valid provider retry delay takes precedence up to 60 seconds by default. A longer delay surfaces the provider error. Stop generating or use CLI `/abort` to cancel the request or backoff. SDK listeners receive `model_retry` events with `attempt` and `maxRetries`, and the session snapshot exposes those counts in `modelRetry` until output resumes or the prompt settles. Saved prompt timings retain retry activity at its history position. Consecutive retries without visible output update the same record. Direct runtime streams and auxiliary requests follow their provider adapter configuration.

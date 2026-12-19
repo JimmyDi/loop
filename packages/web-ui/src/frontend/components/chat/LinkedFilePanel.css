@@ -1,0 +1,70 @@
+.linked-file-panel {
+  height: 100%;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.linked-file-panel > header {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 4px 8px 4px 12px;
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+
+.linked-file-panel:not(:has(.project-file-code, .project-file-markdown)) header > button {
+  display: none;
+}
+
+.linked-file-panel .project-files-preview > div:has([role="alert"]) {
+  margin: auto;
+  text-align: center;
+}
+
+.linked-file-unavailable {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  margin: auto;
+  padding: 24px;
+  max-width: 34ch;
+  text-align: center;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ink-muted);
+}
+
+.linked-file-unavailable strong {
+  font-size: 15px;
+  color: var(--ink);
+}
+
+.linked-file-panel > header > .copy-button,
+.action-button.icon.linked-file-markdown-toggle {
+  border-radius: 50%;
+  background: var(--surface-hover);
+}
+
+.action-button.icon.linked-file-markdown-toggle[aria-pressed="true"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+@media (pointer: coarse) {
+  .linked-file-panel > header > .copy-button,
+  .action-button.icon.linked-file-markdown-toggle {
+    width: 44px;
+    min-height: 44px;
+  }
+}
+
+.linked-file-panel > header > .copy-button:disabled {
+  color: var(--accent);
+  opacity: 1;
+  cursor: default;
+}

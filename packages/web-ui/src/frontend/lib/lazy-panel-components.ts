@@ -24,12 +24,6 @@ export const PanelTabs = lazy(() =>
   })),
 );
 
-export const BrowserContentPanel = lazy(() =>
-  import("../components/chat/BrowserContentPanel").then((module) => ({
-    default: module.BrowserContentPanel,
-  })),
-);
-
 export const ProjectChangesPanel = lazy(() =>
   import("../components/chat/ProjectChangesPanel").then((module) => ({
     default: module.ProjectChangesPanel,

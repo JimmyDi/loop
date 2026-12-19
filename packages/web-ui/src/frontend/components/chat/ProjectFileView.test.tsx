@@ -103,3 +103,70 @@ test("pauses a playing preview when hidden and reports native playback errors", 
     await window.happyDOM.close();
   }
 });
+
+test("scrolls to and marks a linked line after the preview loads", async () => {
+  const window = new Window();
+  const previous = { window: globalThis.window, document: globalThis.document };
+  Object.assign(globalThis, { window, document: window.document });
+  const { cleanup, render } = await import("@testing-library/react/pure");
+  const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
+  client.setQueryData(["project-file-preview", "example", { link: "target" }, 0], {
+    kind: "text",
+    text: "row\n".repeat(80),
+  });
+  try {
+    const ui = render(
+      <QueryClientProvider client={client}>
+        <div>
+          <ProjectFileView
+            sessionId="example"
+            path="file.txt"
+            link="target"
+            navigation={{ line: 50 }}
+            visible
+          />
+        </div>
+      </QueryClientProvider>,
+    );
+    expect(ui.container.querySelector(".linked-file-line")).toBeTruthy();
+    expect(ui.container.querySelector("pre")?.parentElement?.scrollTop).toBeGreaterThan(0);
+  } finally {
+    cleanup();
+    client.clear();
+    Object.assign(globalThis, previous);
+    await window.happyDOM.close();
+  }
+});
+
+test("highlights large linked Markdown and displays unknown formats without a warning", async () => {
+  const window = new Window();
+  vi.stubGlobal("window", window);
+  vi.stubGlobal("document", window.document);
+  const { cleanup, render, waitFor } = await import("@testing-library/react/pure");
+  const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
+  const preview = (path: string, text: string) => {
+    client.setQueryData(["project-file-preview", "example", { link: path }, 0], {
+      kind: "text",
+      text,
+    });
+    return (
+      <QueryClientProvider client={client}>
+        <ProjectFileView key={path} sessionId="example" path={path} link={path} visible />
+      </QueryClientProvider>
+    );
+  };
+  try {
+    const ui = render(preview("other/README.md", "# Heading\n\n" + "abc ".repeat(17000)));
+    await waitFor(() =>
+      expect(ui.container.querySelector(".hljs-section")?.textContent).toContain("Heading"),
+    );
+    ui.rerender(preview("other/file.unknownext", "<example>"));
+    expect(ui.container.textContent).toBe("<example>");
+    expect(ui.container.querySelector("example")).toBeNull();
+  } finally {
+    cleanup();
+    client.clear();
+    vi.unstubAllGlobals();
+    await window.happyDOM.close();
+  }
+});

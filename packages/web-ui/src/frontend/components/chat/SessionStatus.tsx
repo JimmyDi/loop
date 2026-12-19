@@ -42,7 +42,7 @@ export const SessionStatus = ({
   return (
     <div className="session-status" role="status">
       {showConnection && (
-        <div>
+        <div className={online ? "session-reconnecting" : undefined}>
           <span>{t(online ? "reconnecting" : "connectionOffline")}</span>
           <ActionButton
             disabled={!online}

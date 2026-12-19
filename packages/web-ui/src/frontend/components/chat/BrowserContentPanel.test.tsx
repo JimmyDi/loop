@@ -10,10 +10,18 @@ import { PanelTabs } from "./PanelTabs";
 
 test("retains the native tab across session switches and closes it when removed", async () => {
   const window = new Window({ url: "http://127.0.0.1:8080" });
+  let loading = true;
+  let progress: number | null = 0.42;
   let pageTitle = "Example settings";
   const invoke = vi.fn(
     async (_command: string, { request }: { id: string; request: BrowserRequest }) => {
-      if (request.action === "title") return pageTitle;
+      if (request.action === "status")
+        return JSON.stringify({
+          url: "https://example.com/settings",
+          title: pageTitle,
+          loading,
+          progress,
+        });
       if (request.action === "location") return "https://example.com/settings";
       return null;
     },
@@ -74,12 +82,24 @@ test("retains the native tab across session switches and closes it when removed"
     await waitFor(() => expect(view.getByRole("status").textContent).toBe("Example settings"), {
       timeout: 2000,
     });
+    expect(view.getByRole("progressbar").getAttribute("aria-valuenow")).toBe("42");
+    expect(view.getByText("https://example.com/settings")).toBeTruthy();
+    expect(
+      invoke.mock.calls.some(([, args]) => ["title", "location"].includes(args.request.action)),
+    ).toBe(false);
+    loading = false;
     pageTitle = " ";
     await waitFor(() => expect(view.getByRole("status").textContent).toBe("example.com"), {
       timeout: 2000,
     });
+    expect(view.queryByRole("progressbar")).toBeNull();
+    progress = null;
+    loading = true;
     fireEvent.click(view.getByRole("button", { name: "Reload" }));
     await waitFor(() => called({ action: "reload" }));
+    expect(view.getByRole("progressbar").hasAttribute("aria-valuenow")).toBe(false);
+    loading = false;
+    await waitFor(() => expect(view.queryByRole("progressbar")).toBeNull());
     width = 320;
     await waitFor(() => called(show()));
     expect(invoke).not.toHaveBeenCalledWith("browser_tab", { id, request: { action: "hide" } });

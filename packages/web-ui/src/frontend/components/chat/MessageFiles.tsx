@@ -2,9 +2,16 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { filePreviewType } from "../../../shared/message-files";
+import { openMessagePath } from "../../lib/open-message-path";
 import "./MessageFiles.css";
 
-export const MessageFiles = ({ files }: { files: { href: string; label: string }[] }) => {
+export const MessageFiles = ({
+  files,
+  sessionId,
+}: {
+  sessionId?: string;
+  files: { href: string; label: string }[];
+}) => {
   const { t } = useTranslation();
   const [failed, setFailed] = useState<Record<string, boolean>>({});
   if (!files.length) return null;
@@ -18,7 +25,21 @@ export const MessageFiles = ({ files }: { files: { href: string; label: string }
         return (
           <section className="message-file" key={href + index} aria-label={label || name}>
             <div className="message-file-header">
-              <span title={name}>{label || name}</span>
+              <span title={name}>
+                {sessionId ? (
+                  <a
+                    href={href}
+                    onClick={(event) => {
+                      event.preventDefault();
+                      void openMessagePath(sessionId, href);
+                    }}
+                  >
+                    {label || name}
+                  </a>
+                ) : (
+                  label || name
+                )}
+              </span>
               {type === "pdf" && (
                 <a href={preview} target="_blank" rel="noopener noreferrer">
                   {t("filePreview.open")}

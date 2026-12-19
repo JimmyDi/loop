@@ -4,7 +4,7 @@ type Bounds = { x: number; y: number; width: number; height: number };
 export type BrowserRequest =
   | { action: "show"; url: string; bounds: Bounds; session?: string }
   | { action: "openExternal"; url: string }
-  | { action: "hide" | "close" | "back" | "forward" | "reload" | "location" | "title" };
+  | { action: "hide" | "close" | "back" | "forward" | "reload" | "location" | "title" | "status" };
 
 const bridge = () => {
   const desktop = globalThis.window as
@@ -45,6 +45,8 @@ export const browserTab = (id: string, request: BrowserRequest) => {
   if (!native) return Promise.reject(new Error("Desktop browser unavailable"));
   const invoke = (tabId: string, request: BrowserRequest) =>
     native.invoke("browser_tab", { id: tabId, request });
+  // A delayed read must never hold up hiding one view and showing the next.
+  if (request.action === "status") return invoke(id, request);
   const result = pending.then(async () => {
     if (request.action === "show") {
       const url = evictedLocations.get(id) ?? request.url;

@@ -167,3 +167,72 @@ test("project files are scoped to the session's registered project and serve bou
     await rm(parent, { recursive: true, force: true });
   }
 });
+
+test("local message links preview only the clicked file, including paths outside the project", async () => {
+  const parent = await mkdtemp(join(tmpdir(), "loop-message-preview-"));
+  const cwd = join(parent, "sample project");
+  const controller = {
+    workspaceId: "project",
+    snapshot: {
+      state: {
+        messages: [
+          {
+            role: "assistant",
+            content: [
+              {
+                type: "text",
+                text: "See [file](../sample.txt#L2) and [source](src/file.ts#L30). [missing](missing/)",
+              },
+            ],
+          },
+        ],
+      },
+    },
+  };
+  const route = projectFileRoutes({
+    get: async (id: string) => (id === "one" ? controller : { ...controller }),
+    assertAvailable: vi.fn(),
+    projects: { get: async () => ({ cwd }) },
+  } as unknown as SessionRegistry);
+  const call = (mode: string, source?: string, session = "one", context = localContext) => {
+    const url = new URL("http://localhost/api/sessions/" + session + "/project-files/" + mode);
+    return route(
+      new Request(
+        url,
+        source
+          ? {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(source),
+            }
+          : {},
+      ),
+      url,
+      context,
+    );
+  };
+  try {
+    await mkdir(cwd);
+    await mkdir(join(cwd, "src"));
+    await writeFile(join(cwd, "src", "file.ts"), "export const value = 1;");
+    const local = await (await call("open", "src/file.ts"))!.json();
+    expect(local.path).toBe(await realpath(join(cwd, "src", "file.ts")));
+    expect(await (await call("preview?link=" + local.id))!.json()).toEqual({
+      kind: "text",
+      text: "export const value = 1;",
+    });
+    await writeFile(join(parent, "sample.txt"), "one\ntwo");
+    await expect(call("open", "unlisted")).rejects.toMatchObject({ status: 404 });
+    await expect(call("open")).rejects.toMatchObject({ status: 405 });
+    expect(allowsRemoteBusiness("/api/sessions/one/project-files/open", "POST")).toBe(false);
+    const file = await (await call("open", "../sample.txt"))!.json();
+    expect(file.path).toBe(await realpath(join(parent, "sample.txt")));
+    const preview = "preview?link=" + file.id;
+    expect(await (await call(preview))!.json()).toEqual({ kind: "text", text: "one\ntwo" });
+    await expect(call(preview, undefined, "two")).rejects.toMatchObject({ status: 404 });
+    const missing = await (await call("open", "missing/"))!.json();
+    await expect(call("preview?link=" + missing.id)).rejects.toMatchObject({ status: 404 });
+  } finally {
+    await rm(parent, { recursive: true, force: true });
+  }
+});

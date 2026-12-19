@@ -10,7 +10,6 @@ import { usePanelArtifactSelection } from "../../hooks/usePanelArtifactSelection
 import type { usePanelTabs } from "../../hooks/usePanelTabs";
 import { artifactAddIcon, artifactDeleteIcon } from "../../lib/artifact-icon";
 import {
-  BrowserContentPanel,
   MapContentPanel,
   ProjectChangesPanel,
   ProjectTerminalPanel,
@@ -25,7 +24,9 @@ import { ArtifactPreview } from "../artifacts/ArtifactPreview";
 import { ArtifactRow } from "../artifacts/ArtifactRow";
 import { ErrorNotice } from "../ui/ErrorNotice";
 import { IconActionButton } from "../ui/IconActionButton";
+import { BrowserContentPanel } from "./BrowserContentPanel";
 import { PanelLauncher } from "./PanelLauncher";
+import { LinkedFilePanel } from "./LinkedFilePanel";
 import { ProjectFilesPanel } from "./ProjectFilesPanel";
 import "./ChatWorkspacePanel.css";
 
@@ -70,12 +71,15 @@ export const ChatWorkspacePanel = ({
                       }}
                     />
                   );
+                case "linked-file":
                 case "terminal":
                 case "project-changes":
                 case "project-files":
                 case "sandbox-desktop": {
                   if (!sessionId) return null;
                   const props = { sessionId, visible };
+                  if (content.kind === "linked-file")
+                    return <LinkedFilePanel {...props} content={content} />;
                   if (content.kind === "terminal")
                     return <ProjectTerminalPanel id={tabId} {...props} />;
                   if (content.kind === "project-changes")

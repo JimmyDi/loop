@@ -61,7 +61,13 @@ process.on("disconnect", () => {
 
 process.on(
   "message",
-  async (command: { id: number; action: string; stop?: boolean; sessionId?: string }) => {
+  async (command: {
+    id: number;
+    action: string;
+    stop?: boolean;
+    sessionId?: string;
+    expectedTasks?: number;
+  }) => {
     if (browser.receive(command)) return;
     let reply: object;
     try {
@@ -69,9 +75,12 @@ process.on(
       if (command.action === "terminal_directory" && typeof command.sessionId === "string")
         value = await backend.terminalDirectory(command.sessionId);
       else if (command.action === "status") value = maintenance.status();
-      else if (command.action === "prepare")
-        value = await maintenance.prepare(command.stop === true);
-      else if (command.action === "resume") maintenance.resume();
+      else if (command.action === "prepare") {
+        const matches =
+          command.expectedTasks === undefined ||
+          maintenance.status().tasks === command.expectedTasks;
+        value = matches && (await maintenance.prepare(command.stop === true));
+      } else if (command.action === "resume") maintenance.resume();
       else if (command.action === "shutdown") await close();
       else throw new Error("Unknown development command");
       reply = { id: command.id, ok: true, value };

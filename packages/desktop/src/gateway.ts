@@ -9,6 +9,7 @@ export type UpdateState = { phase: string; version?: string; message?: string; p
 export const createGateway = async (options: {
   backend: string | (() => string | undefined);
   frontend?: string;
+  pendingReads?: () => Promise<void> | undefined;
   token: string;
   port: number;
   assets?: string;
@@ -82,6 +83,11 @@ export const createGateway = async (options: {
           response.end(await readFile(join(options.assets, css ? "client.css" : "client.js")));
         } else response.writeHead(404).end();
         return;
+      }
+      if (incoming.method === "GET" && url.pathname.startsWith("/api/")) {
+        const pending = options.pendingReads?.();
+        if (pending) await pending;
+        if (response.destroyed) return;
       }
       const backend = target(url.pathname);
       if (!backend) {

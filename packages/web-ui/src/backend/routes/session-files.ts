@@ -38,14 +38,15 @@ const previewTypes: Record<string, string> = {
   pdf: "application/pdf",
 };
 
-const referenced = (messages: Message[], path: string): boolean => {
+export const referenced = (messages: Message[], path: string): boolean => {
   let found = false;
   for (const message of messages) {
     if (message.role !== "assistant") continue;
     for (const part of message.content) {
       if (part.type !== "text") continue;
       parser.walkTokens(parser.lexer(part.text), (token) => {
-        if (token.type === "link" && localFilePath(token.href) === path) found = true;
+        if (token.type === "link" && localFilePath(token.href.replace(/#L[1-9]\d*$/, "")) === path)
+          found = true;
       });
     }
   }

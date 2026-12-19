@@ -1,6 +1,53 @@
 .browser-content-panel { display: flex; flex-direction: column; height: 100%; }
 .browser-toolbar { display: flex; align-items: center; gap: 4px; padding: 4px 8px; border-bottom: 1px solid var(--line); }
 .browser-toolbar button { flex: 0 0 auto; padding: 0 6px; min-height: 28px; min-width: 28px; }
-.browser-address { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-muted); font-size: 12px; }
+.browser-address {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 6px;
+  color: var(--ink-muted);
+  font-size: 12px;
+}
+
+.browser-url {
+  display: block;
+  position: relative;
+  line-height: 28px;
+  padding-inline: 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.browser-address[aria-busy="true"] {
+  background: rgb(50 135 255 / 8%);
+  color: var(--ink);
+}
+
+.browser-load {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  background: rgb(50 135 255 / 24%);
+  box-shadow: inset 0 -2px #388aff;
+  transition: width 120ms linear;
+  pointer-events: none;
+}
+
+.browser-load:not([aria-valuenow]) {
+  width: 36%;
+  animation: browser-pending 1.35s ease-in-out infinite alternate;
+}
+
+@keyframes browser-pending {
+  to { transform: translateX(178%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .browser-load { transition: none; }
+  .browser-load:not([aria-valuenow]) { animation: none; width: 100%; }
+}
 .browser-surface { flex: 1; min-height: 0; }
 .browser-error { display: flex; align-items: center; gap: 8px; padding: 8px; }

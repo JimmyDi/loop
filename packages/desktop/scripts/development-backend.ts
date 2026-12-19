@@ -1,22 +1,29 @@
 import { fork } from "node:child_process";
 import type { ChildProcess } from "node:child_process";
 import { once } from "node:events";
-import { watch } from "node:fs";
+import type { ServerActivity } from "@loop/web-ui";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-export const startBackend = async (reload: () => void, send: (message: object) => void) => {
+import { buildNative, publishNative } from "./development-native";
+import { developmentUpdates } from "./development-updates";
+import { watchDevelopment } from "./development-watch";
+
+export const startBackend = async (send: (message: object) => void, onRestart: () => void) => {
   let child: ChildProcess;
   let address: string | undefined;
   let sequence = 0;
   let closed = false;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  let operation = Promise.resolve();
   const pending = new Map<
     number,
     { resolve: (value: unknown) => void; reject: (error: Error) => void }
   >();
-  const request = (action: string, stop = false, sessionId?: string): Promise<unknown> => {
+  const request = (
+    action: string,
+    stop = false,
+    sessionId?: string,
+    expectedTasks?: number,
+  ): Promise<unknown> => {
     if (!address) return Promise.reject(new Error("Development backend is restarting"));
     return new Promise((resolve, reject) => {
       const id = ++sequence;
@@ -34,7 +41,7 @@ export const startBackend = async (reload: () => void, send: (message: object) =
           reject(error);
         },
       });
-      child.send({ id, action, stop, sessionId }, (error) => {
+      child.send({ id, action, stop, sessionId, expectedTasks }, (error) => {
         if (error) {
           pending.get(id)?.reject(error);
           pending.delete(id);
@@ -120,39 +127,39 @@ export const startBackend = async (reload: () => void, send: (message: object) =
     }
   };
   await start().catch((error) => console.error("Backend startup failed. Save to retry.", error));
-  const roots = [
-    "../../web-ui/src/backend",
-    "../../web-ui/src/shared",
-    "../../coding-agent/src",
-    "../../agent/src",
-    "../../telemetry/src",
-    "../src",
-  ];
-  const watchers = roots.map((path) =>
-    watch(resolve(import.meta.dirname, path), { recursive: true }, (_, file) => {
-      if (
-        !file ||
-        !/(?<![.]test)[.](ts|tsx)$/.test(String(file)) ||
-        /^(client)[.]/.test(String(file))
-      )
-        return;
-      clearTimeout(timer);
-      timer = setTimeout(() => {
-        operation = operation
-          .then(async () => {
-            if (closed) return;
-            console.error(
-              "Backend source changed. Stopping tasks and restarting the development service.",
-            );
-            await stop();
-            await start();
-            reload();
-          })
-          .catch((error) => console.error("Backend restart failed. Save to retry.", error));
-      }, 200);
-    }),
-  );
+  const directory = process.env.LOOP_DESKTOP_DEV_BUILD;
+  const updates = developmentUpdates({
+    status: async () =>
+      address
+        ? ((await request("status")) as ServerActivity)
+        : { tasks: 0, saving: false, requests: 0 },
+    prepare: async (stop, expectedTasks) =>
+      !address || (await request("prepare", stop, undefined, expectedTasks)) === true,
+    resume: async () => {
+      if (address) await request("resume");
+    },
+    build: async (signal) => {
+      if (!directory) throw new Error("No development staging directory");
+      await buildNative(directory, signal);
+    },
+    replace: async () => {
+      if (!directory) throw new Error("No development staging directory");
+      await publishNative(directory);
+      send({ event: "quit" });
+    },
+    restart: async () => {
+      onRestart();
+      await stop();
+      if (closed) return;
+      await start();
+      // Workspace and session streams reconnect automatically through the stable gateway.
+    },
+  });
+  const unwatch = watchDevelopment(updates.changed, !!directory);
   return {
+    pendingReads: updates.pendingReads,
+    state: updates.state,
+    updateNow: updates.updateNow,
     url: () => address,
     request,
     browserResult: (message: object) => {
@@ -160,9 +167,8 @@ export const startBackend = async (reload: () => void, send: (message: object) =
     },
     close: async () => {
       closed = true;
-      clearTimeout(timer);
-      for (const watcher of watchers) watcher.close();
-      await operation;
+      unwatch();
+      await updates.close();
       await stop();
     },
   };

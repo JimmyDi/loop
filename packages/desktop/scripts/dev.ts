@@ -1,9 +1,9 @@
-import { execFileSync, spawn } from "node:child_process";
-import { once } from "node:events";
+import { execFileSync } from "node:child_process";
 import { loadEnvFile } from "node:process";
 import { resolve } from "node:path";
 
 import { watchBrowserPageScripts } from "./browser-page-watch";
+import { runDevelopmentApp } from "./development-native";
 import { ensureDesktopIcons } from "./desktop-icons";
 
 try {
@@ -26,30 +26,7 @@ const closeBrowserWatcher = await watchBrowserPageScripts(
   resolve(desktop, ".tools/browser-scripts"),
 );
 try {
-  const child = spawn(
-    process.execPath,
-    [
-      pnpm,
-      "tauri",
-      "dev",
-      "--no-dev-server",
-      "--config",
-      JSON.stringify({
-        ...(sideBySide && { identifier: "com.codewithloop.desktop.dev", productName: "Loop Dev" }),
-        bundle: { resources: [] },
-      }),
-    ],
-    {
-      stdio: "inherit",
-      cwd: desktop,
-      env: {
-        ...process.env,
-        LOOP_DESKTOP_DEV_NODE: process.execPath,
-        ...(sideBySide && { LOOP_DATA_DIR: resolve(desktop, "../../.tools/loop-dev-data") }),
-      },
-    },
-  );
-  process.exitCode = (await once(child, "exit"))[0] ?? 1;
+  await runDevelopmentApp(desktop, sideBySide);
 } finally {
   await closeBrowserWatcher();
 }

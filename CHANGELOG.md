@@ -6,6 +6,8 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ### Added
 
+- Coding-agent, local Web UI and Desktop: assistant replies can link files and folders across projects. Open files in reusable panel tabs, jump to linked lines and reveal directories in the system file manager without an approval prompt. The preview header groups the filename and ellipsis in a compact pill. The ellipsis reveals the full path and stays highlighted while it is open. Linked text previews wrap by default, with a toggle beside the path for horizontal scrolling. The preview toolbar copies the full source across all pages and shows a check mark for three seconds. Linked Markdown files open rendered with horizontally scrolling code blocks. The wrap toggle is disabled in rendered view and remembers the source view setting. Line links open at the highlighted source line. Previews highlight larger YAML and JSON files and hosts entries. Missing links show the resolved path and working directory guidance.
+
 - Coding-agent: hosts can ask a session question with `requestUserInput`.
 - Web UI and Desktop: authorized browser actions use the session permission policy without separate submission questions. Browser tools support optional duplicate protection and receipt checks. Detected sign-in, verification and access restrictions stop the task with an explanation. The Sandbox Desktop toolbar shows local frame rate and recent browser timing on demand.
 
@@ -14,6 +16,12 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ### Changed
 
+- Web UI and Desktop: restore 4px spacing between sidebar section headings on wide screens.
+
+- Desktop development: restart the backend after tasks and saves finish without forcing a page reload or flashing sidebar and retry errors during brief planned reconnects, compile Rust changes in the background, and keep the current app running on build failure. The Updating pill and the reconnect prompt no longer appear together. Retry returns after 10 seconds if the chat is still disconnected. Developers can inspect failures or confirm stopping tasks to update immediately. New Chat stays clear of update notices.
+
+- Desktop: browser tabs show a blue loading indicator behind the URL, with estimated progress on macOS. Opening tabs no longer waits for earlier page status reads.
+
 - Desktop: send the current device time zone when creating and operating a Sandbox Desktop. Updated sandbox workers apply it to the desktop clock and newly opened pages.
 - Web UI and Desktop: fit the Sandbox Desktop to the panel by default, with a compact icon toolbar for control handoff, fullscreen and fixed 1280 × 800 sizing. Use the status badge to take or return control. Hover or focus to see status and action labels. The session header aligns the browser and panel icons. The connected viewer synchronizes the desktop and toolbar theme and retries display changes when another controller is busy. Adaptive sizing requires updated sandbox API and desktop images.
 
@@ -21,6 +29,8 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 - Coding-agent: reduce startup latency for repeated read-only Bash calls on macOS by reusing a recent successful sandbox probe for the same profile.
 
 ### Fixed
+
+- Coding-agent: retry transient network errors reported in failed model responses across providers without rerunning completed tools.
 
 - Desktop: reject obscured click targets and stale sandbox pointer requests after navigation or a tab change. Check field values after editing.
 

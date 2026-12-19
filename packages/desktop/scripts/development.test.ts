@@ -33,6 +33,8 @@ test("desktop worker exits cleanly if the supervisor disconnects during shutdown
   try {
     const [ready] = await Promise.race([once(child, "message"), exited]);
     expect(ready, diagnostic).toMatchObject({ event: "ready" });
+    child.send({ id: 2, action: "prepare", stop: true, expectedTasks: 1 });
+    expect((await once(child, "message"))[0]).toMatchObject({ id: 2, ok: true, value: false });
     child.send({ id: 1, action: "shutdown" });
     child.disconnect();
     expect((await exited)[0], diagnostic).toBe(0);
@@ -45,7 +47,7 @@ test("desktop worker exits cleanly if the supervisor disconnects during shutdown
   }
 }, 20_000);
 
-test("desktop development proxies authenticated Vite updates and reloads after backend edits", async () => {
+test("desktop development keeps Vite connected and restores event streams without a page reload", async () => {
   const directory = await mkdtemp(join(tmpdir(), "loop-desktop-dev-"));
   const desktop = resolve(import.meta.dirname, "..");
   const backendSource = resolve(desktop, "../web-ui/src/backend/browser-tool-description.ts");
@@ -90,7 +92,13 @@ test("desktop development proxies authenticated Vite updates and reloads after b
     expect((await fetch(url + "/api/workspaces", { headers })).status, diagnostic).toBe(200);
     const html = await (await fetch(url, { headers })).text();
     expect(html).toContain("/@vite/client");
-    expect(html).toContain("src/client.ts");
+    const entry = html.match(/src="([^"]+scripts\/development-notice\.ts)"/)![1]!;
+    const notice = await (await fetch(url + entry, { headers })).text();
+    expect(notice).toContain("titlebar");
+    expect(notice).toContain("/__desktop/state");
+    expect(await (await fetch(url + "/__desktop/state", { headers })).json()).toEqual({
+      phase: "disabled",
+    });
     expect(html).toContain("/@react-refresh");
     const source = await (await fetch(url + "/main.tsx", { headers })).text();
     expect(source).not.toContain("startPwa();");
@@ -100,7 +108,7 @@ test("desktop development proxies authenticated Vite updates and reloads after b
     socket = new WebSocket(url.replace("http:", "ws:") + "/?token=" + token, "vite-hmr", {
       headers: { ...headers, origin: url },
     });
-    const messages: { type: string; updates?: { path: string }[] }[] = [];
+    const messages: { type: string; event?: string; updates?: { path: string }[] }[] = [];
     socket.on("message", (data) => messages.push(JSON.parse(String(data))));
     await once(socket, "open");
     const css = "/components/settings/GeneralSettings.css";
@@ -111,10 +119,40 @@ test("desktop development proxies authenticated Vite updates and reloads after b
         messages.some((message) => message.updates?.some((update) => update.path === css)),
       )
       .toBe(true);
+    const connect = async () => {
+      const response = await fetch(url + "/api/workspaces/events", {
+        headers,
+        signal: AbortSignal.timeout(20_000),
+      });
+      if (!response.ok) {
+        await response.body?.cancel();
+        return;
+      }
+      const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader();
+      let frame = "";
+      while (!frame.includes("\n\n")) {
+        const chunk = await reader.read();
+        if (chunk.done) throw new Error("Missing initial workspace event");
+        frame += chunk.value;
+      }
+      const data = JSON.parse(frame.split("data: ")[1]!);
+      expect(data.type).toBe("lists.reset");
+      return { reader, streamId: data.streamId as string };
+    };
+    const original = (await connect())!;
     await utimes(backendSource, new Date(), new Date());
-    await expect
-      .poll(() => messages.some((message) => message.type === "full-reload"), { timeout: 20_000 })
-      .toBe(true);
+    expect((await original.reader.read()).done).toBe(true);
+    const [next, sessions] = await Promise.all([
+      connect(),
+      fetch(url + "/api/sessions?scope=global", { headers }),
+    ]);
+    expect(sessions.status).toBe(200);
+    expect(next).toBeDefined();
+    expect(next!.streamId).not.toBe(original.streamId);
+    await next!.reader.cancel();
+    expect(messages.filter((message) => message.event === "loop:backend-restart")).toHaveLength(1);
+    expect(socket.readyState).toBe(WebSocket.OPEN);
+    expect(messages.some((message) => message.type === "full-reload")).toBe(false);
     expect((await fetch(url + "/api/workspaces", { headers })).status).toBe(200);
     socket.close();
     child.stdin.write(JSON.stringify({ id: 1, action: "shutdown" }) + "\n");

@@ -15,7 +15,7 @@ export const localFilePath = (source: string): string | undefined => {
   } catch {
     return;
   }
-  if (!path || path.includes(String.fromCharCode(0)) || path.endsWith("/")) return;
+  if (!path || path.includes(String.fromCharCode(0))) return;
   return path;
 };
 

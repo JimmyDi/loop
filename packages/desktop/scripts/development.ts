@@ -28,7 +28,7 @@ const vite = await createServer({
           .replace(
             "</body>",
             '<script type="module" src="/@fs/' +
-              join(desktop, "src/client.ts").replaceAll("\\", "/") +
+              join(desktop, "scripts/development-notice.ts").replaceAll("\\", "/") +
               '"></script></body>',
           );
       },
@@ -36,7 +36,9 @@ const vite = await createServer({
   ],
 });
 await vite.listen();
-const backend = await startBackend(() => vite.ws.send({ type: "full-reload" }), send);
+const backend = await startBackend(send, () => {
+  vite.ws.send({ type: "custom", event: "loop:backend-restart", data: null });
+});
 await mkdir(data, { recursive: true });
 let port = 0;
 try {
@@ -46,11 +48,12 @@ try {
 }
 const gateway = await createGateway({
   backend: backend.url,
+  pendingReads: backend.pendingReads,
   frontend: vite.resolvedUrls!.local[0]!,
   port,
   token,
-  state: () => ({ phase: "disabled" }),
-  action: () => {},
+  state: backend.state,
+  action: backend.updateNow,
 });
 port = (gateway.address() as { port: number }).port;
 await writeFile(join(data, "desktop-port"), String(port));

@@ -270,7 +270,15 @@ test("inline image file links stay in their sentence without duplicate download 
     );
     const link = root.querySelector(".markdown-text a")!;
     expect(link.getAttribute("href")).toBe("/api/sessions/example/files?path=shots%2Fresult.png");
-    expect(link.hasAttribute("download")).toBe(true);
+    expect(link.hasAttribute("download")).toBe(false);
+    const paths = renderToStaticMarkup(
+      <MessageImageContext value="example">
+        <MarkdownText text={"[line](src/a.ts#L20) [dir](src/) src/a.ts `src/a.ts`"} />
+      </MessageImageContext>,
+    );
+    expect(paths).toContain("files?path=src%2Fa.ts#L20");
+    expect(paths).toContain('files?path=src%2F"');
+    expect(paths.match(/data-session-file=/g)).toHaveLength(2);
     expect(root.querySelectorAll(".message-file")).toHaveLength(0);
     expect(root.querySelectorAll("img")).toHaveLength(1);
   } finally {

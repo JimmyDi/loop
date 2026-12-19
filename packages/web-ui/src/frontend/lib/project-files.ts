@@ -1,3 +1,6 @@
+import type { ProjectFilePreview } from "../../shared/project-files";
+import { api } from "./api";
+
 const projectFilesPath = (sessionId: string): string =>
   "/sessions/" + encodeURIComponent(sessionId) + "/project-files";
 
@@ -9,8 +12,28 @@ export const projectFilesUrl = (
   mode: "" | "/preview" | "/image" | "/media",
   path: string,
   offset = 0,
+  link?: string,
 ): string =>
   projectFilesPath(sessionId) +
   mode +
   "?" +
-  new URLSearchParams(offset ? { path, offset: String(offset) } : { path });
+  new URLSearchParams([
+    [link ? "link" : "path", link ?? path],
+    ...(offset ? [["offset", String(offset)]] : []),
+  ]);
+
+export const readProjectFileText = async (sessionId: string, path: string, link: string) => {
+  const parts: string[] = [];
+  let offset = 0;
+  while (true) {
+    const page = await api<ProjectFilePreview>(
+      projectFilesUrl(sessionId, "/preview", path, offset, link),
+    );
+    if (page.kind !== "text") throw new Error("File text unavailable");
+    parts.push(page.text);
+    if (page.nextOffset === undefined) return parts.join("");
+    if (!Number.isSafeInteger(page.nextOffset) || page.nextOffset <= offset)
+      throw new Error("Invalid file offset");
+    offset = page.nextOffset;
+  }
+};

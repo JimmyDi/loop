@@ -1,0 +1,113 @@
+/* Use the mounted pill as the single signal, even if React renders Retry later. */
+.chat-workspace-input:has(.dev-update[data-phase="switching"]) .session-reconnecting,
+.chat-workspace-input:has(.dev-update[data-phase="switching"]) .session-status:has(> .session-reconnecting:only-child) {
+  display: none;
+}
+.composer-region:has(> .dev-update) {
+  position: relative;
+}
+.dev-update {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  max-width: 100%;
+  margin: 8px 0 8px auto;
+  box-sizing: border-box;
+  padding: 2px 10px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface-raised);
+  box-shadow: 0 2px 8px var(--shadow-soft);
+  color: var(--ink-muted);
+  font-size: 12px;
+  line-height: 18px;
+}
+/* Keep the notice in flow when a session card occupies the space above the composer. */
+.chat-workspace-input > .composer-region:first-child > .dev-update,
+.chat-workspace-input > .session-status:first-child:has(> .session-reconnecting:only-child) + .composer-region > .dev-update[data-phase="switching"] {
+  position: absolute;
+  z-index: 2;
+  bottom: calc(100% + 8px);
+  right: 0;
+  margin: 0;
+}
+.timeline-region:has(+ .chat-workspace-input > .composer-region:first-child > .dev-update) {
+  container: dev-update-timeline / inline-size;
+}
+.timeline-region:has(+ .chat-workspace-input > .composer-region:first-child > .dev-update) .message-timeline {
+  padding-bottom: 46px;
+}
+@container dev-update-timeline (max-width: 640px) {
+  .timeline-region .action-button.jump-latest {
+    bottom: 48px;
+  }
+}
+.dev-update > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.dev-update::before {
+  content: "";
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #37b386;
+}
+.dev-update:is([data-phase="building"], [data-phase="switching"])::before {
+  background: transparent;
+  border: 1.5px solid var(--accent);
+  border-inline-end-color: transparent;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dev-update:is([data-phase="building"], [data-phase="switching"])::before {
+    animation: dev-update-spin 900ms linear infinite;
+  }
+}
+@keyframes dev-update-spin {
+  to { transform: rotate(360deg); }
+}
+.dev-update[data-phase="failed"]::before { background: #ea7367; }
+.dev-update button {
+  flex: none;
+  background: transparent;
+  border: none;
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  color: var(--accent);
+  padding: 3px 0;
+}
+.dev-update button:hover { text-decoration: underline; }
+.dev-update-dialog {
+  width: min(430px, calc(100% - 48px));
+  padding: 24px;
+  border-radius: 16px;
+  background: var(--surface-raised);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  box-shadow: 0 16px 52px var(--shadow-soft);
+}
+.dev-update-dialog::backdrop { background: #0008; }
+.dev-update-dialog h2 { margin: 0; font-size: 18px; }
+.dev-update-dialog p {
+  margin: 16px 0 24px;
+  font-size: 14px;
+  line-height: 1.6;
+  max-height: 45vh;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.dev-update-dialog footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
+.dev-update-dialog button {
+  cursor: pointer;
+  font-size: 13px;
+  padding: 9px 14px;
+  border-radius: 8px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--ink);
+}
+.dev-update-dialog button:last-child { background: #b63c3c; color: white; }

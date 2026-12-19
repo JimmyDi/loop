@@ -19,6 +19,7 @@ export const BrowserContentPanel = ({
 }) => {
   const { t } = useTranslation();
   const browser = useDesktopBrowserView(id, url, visible, onTitleChange, session);
+  const loading = browser.progress !== undefined;
   return (
     <div className="browser-content-panel">
       <div className="browser-toolbar" role="group" aria-label={t("browser.navigation")}>
@@ -46,9 +47,22 @@ export const BrowserContentPanel = ({
         >
           ↻
         </ActionButton>
-        <span className="browser-address" title={browser.address}>
-          {browser.address}
-        </span>
+        <div className="browser-address" title={browser.address} aria-busy={loading}>
+          {loading && (
+            <span
+              className="browser-load"
+              role="progressbar"
+              aria-label={t("loading")}
+              aria-valuenow={browser.progress ?? undefined}
+              style={
+                browser.progress == null
+                  ? undefined
+                  : { width: Math.max(3, browser.progress) + "%" }
+              }
+            />
+          )}
+          <span className="browser-url">{browser.address}</span>
+        </div>
         <ActionButton
           className="ghost"
           title={t("browser.external")}

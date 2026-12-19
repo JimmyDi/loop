@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 
+import type { CopyText } from "../../hooks/useCopy";
 import { useCopy } from "../../hooks/useCopy";
 import { ActionButton } from "./ActionButton";
 import "./CopyButton.css";
@@ -8,18 +9,21 @@ export const CopyButton = ({
   text,
   html,
   label,
+  cooldownMs,
 }: {
-  text: string;
+  text: CopyText;
+  cooldownMs?: number;
   html?: string;
   label?: string;
 }) => {
   const { t } = useTranslation();
-  const { status, copy } = useCopy();
+  const { status, copy, pending } = useCopy(cooldownMs);
   const description = status === "copy" ? (label ?? t("copy")) : t(status);
 
   return (
     <ActionButton
       className="copy-button ghost"
+      disabled={pending || (!!cooldownMs && status === "copied")}
       onClick={() => void copy(text, html)}
       aria-label={description}
       title={description}

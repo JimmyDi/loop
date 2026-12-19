@@ -4,6 +4,8 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-19
+
 ### Added
 
 - Coding-agent, local Web UI and Desktop: assistant replies can link files and folders across projects. Open files in reusable panel tabs, jump to linked lines and reveal directories in the system file manager without an approval prompt. The preview header groups the filename and ellipsis in a compact pill. The ellipsis reveals the full path and stays highlighted while it is open. Linked text previews wrap by default, with a toggle beside the path for horizontal scrolling. The preview toolbar copies the full source across all pages and shows a check mark for three seconds. Linked Markdown files open rendered with horizontally scrolling code blocks. The wrap toggle is disabled in rendered view and remembers the source view setting. Line links open at the highlighted source line. Previews highlight larger YAML and JSON files and hosts entries. Missing links show the resolved path and working directory guidance.

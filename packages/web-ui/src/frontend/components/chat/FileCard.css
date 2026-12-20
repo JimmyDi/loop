@@ -1,0 +1,23 @@
+.file-card,.file-card-title,.file-card-actions,.file-card-actions button,.file-card-menu [role="menuitem"] {display:flex;align-items:center;}
+.file-card,.file-card-title {gap:12px;min-width:0;}
+.file-card-title {flex:1;text-decoration:none;color:var(--ink);line-height:1.4;}
+.file-card-title > span {width:46px;height:46px;border-radius:12px;background:var(--surface-subtle);display:grid;place-items:center;flex:none;}
+.file-card-title .file-type-icon {width:24px;height:24px;color:var(--accent);}
+.file-card-title [data-type="spreadsheet"] {color:#159461;}
+.file-card-title :is([data-type="presentation"],[data-type="pdf"]) {color:#e35b39;}
+.file-card-title div {min-width:0;}
+.file-card-title strong {display:block;font-size:15px;font-weight:550;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.file-card-title:hover strong {text-decoration:underline;}
+.file-card-title small {display:block;color:var(--ink-muted);font-size:13px;margin-top:3px;}
+.file-card-actions {border:1px solid var(--line);border-radius:11px;overflow:hidden;box-shadow:0 1px 3px var(--shadow-soft);}
+.file-card-actions button,.file-card-menu [role="menuitem"] {cursor:pointer;color:var(--ink);font:inherit;font-size:14px;border:0;background:transparent;}
+.file-card-actions button {padding:0 11px;height:32px;}
+.file-card-actions button+button {padding:0 7px;color:var(--ink-muted);border-left:1px solid var(--line-subtle);}
+.file-card-actions[aria-busy="true"] {opacity:.6;}
+.file-card-actions button:is(:hover,:focus-visible,[aria-expanded="true"]),.file-card-menu [role="menuitem"]:is(:hover,:focus-visible){background:var(--surface-hover);}
+.file-card-menu {position:fixed;z-index:1000;width:min(240px,calc(100vw - 16px));padding:6px;border:1px solid var(--line);border-radius:18px;background:var(--surface-raised);box-shadow:0 8px 24px var(--shadow),0 1px 3px var(--shadow-soft);max-height:calc(100dvh - 16px);overflow:auto;}
+.file-card-menu [role="menuitem"] {width:100%;gap:9px;text-align:left;text-decoration:none;padding:8px 10px;min-height:37px;border-radius:10px;overflow-wrap:anywhere;}
+.file-card-apps {max-height:min(227px,48dvh);overflow:auto;border-bottom:1px solid var(--line-subtle);margin-bottom:4px;padding-bottom:4px;}
+.file-card-menu :is(img,svg){width:20px;height:20px;flex:none;}
+.file-card-menu svg {fill:none;stroke:var(--accent);stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round;}
+.file-card-error {font-size:13px;color:var(--error-ink);}

@@ -7,7 +7,7 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 ### Added
 
 - Local Web UI and Desktop: standalone document and media links show file cards with default and alternate apps, Show in folder and Download a copy.
-- Coding-agent: enable strict Codemode text limits with `strict_output` and inspect nested response sizes, retained ratios and consecutive script failures in local traces.
+- Coding-agent: fail overflowing Codemode scripts by default (`strict_output: true`, omitting partial text; set `strict_output: false` in `@options` for a truncated preview) and inspect nested response sizes, retained ratios and consecutive script failures in local traces.
 
 ### Changed
 

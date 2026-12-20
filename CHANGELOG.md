@@ -17,6 +17,8 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ### Fixed
 
+- Coding-agent: retry failed model requests when a network diagnostic follows a partially streamed reply.
+
 - Coding-agent: flag truncated Codemode output before the data, report retained sizes and preserve complete lines or JSON array elements where possible.
 
 ## [0.13.0] - 2026-12-19

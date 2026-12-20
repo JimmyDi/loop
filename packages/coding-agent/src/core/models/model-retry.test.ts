@@ -86,6 +86,9 @@ test("Google OTHER retries a network change and accepts a successful reply quoti
 
 test.each([
   [200, "OTHER", "Example: " + networkChange],
+  [200, "OTHER", "Draft. " + networkChange + " More explanation."],
+  [200, "OTHER", "Draft. Error: Authentication failed. Error Code: net::ERR_NETWORK_CHANGED."],
+  [200, "OTHER", "Draft. ERR_NETWORK_CHANGED was mentioned. Error Code: net::ERR_FAILED."],
   [200, "OTHER", "Error: Check your connection. Error Code: net::ERR_FAILED."],
   [200, "SAFETY", networkChange],
   [401, "OTHER", networkChange],
@@ -110,6 +113,7 @@ test.each([
 );
 
 test.each([
+  ["diagnostic appended to a sentence", () => googleError("正在准备。" + networkChange)],
   ["message", () => assistantError("Gateway: net::ERR_CONNECTION_RESET")],
   ["stop reason", () => assistantError("", { rawStopReason: "ERR_INTERNET_DISCONNECTED" })],
   [
@@ -120,6 +124,16 @@ test.each([
         content: [
           { type: "text", text: "Error Code: net::ERR_CONNECTION_" },
           { type: "text", text: "TIMED_OUT" },
+        ],
+      }),
+  ],
+  [
+    "diagnostic split across streamed blocks",
+    () =>
+      assistantError("Request failed", {
+        content: [
+          { type: "text", text: "Checking the billing report.\nErr" },
+          { type: "text", text: "or: Disconnected. Error Code: net::ERR_CONNECTION_RESET" },
         ],
       }),
   ],

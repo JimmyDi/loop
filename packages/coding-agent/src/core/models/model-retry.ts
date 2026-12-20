@@ -23,6 +23,15 @@ const networkCode =
 const permanentFailure =
   /\b(?:401|403)\b|unauthorized|forbidden|authentication|invalid[ _-]?api[ _-]?key|permission[ _-]?denied|quota|billing|insufficient[ _-]?(?:balance|credits?)|out of budget|safety|content[ _-]?filter|cancelled|canceled|aborted/i;
 
+// A provider may append its diagnostic directly to an unfinished streamed reply.
+const hasTrailingNetworkDiagnostic = (text: string): boolean => {
+  const start = text.lastIndexOf("Error:");
+  if (start <= 0 || !/[.!?。！？\r\n][ \t]*$/.test(text.slice(0, start))) return false;
+  const diagnostic = text.slice(start);
+  const code = /Error Code:\s*(?:net::)?(ERR_\w+)\.?$/i.exec(diagnostic)?.[1];
+  return !!code && networkCode.test(code) && !permanentFailure.test(diagnostic);
+};
+
 const hasNetworkFailure = (message: AssistantMessage): boolean => {
   if (message.stopReason !== "error") return false;
   const details = [message.rawStopReason, message.errorMessage].join(" ");
@@ -36,6 +45,7 @@ const hasNetworkFailure = (message: AssistantMessage): boolean => {
     .map((part) => part.text)
     .join("")
     .trim();
+  if (hasTrailingNetworkDiagnostic(text)) return true;
   return (
     /^(?:error(?: code)?:\s*|(?:net::)?ERR_)/i.test(text) &&
     networkCode.test(text) &&

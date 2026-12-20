@@ -33,8 +33,38 @@ test("caller options cannot enlarge text output or unbounded rejected-call summa
     },
     100_000,
   );
-  expect(JSON.stringify(content)).toContain("Output truncated");
+  expect(JSON.stringify(content)).toContain("TRUNCATED output");
   expect(JSON.stringify(content)).toContain("additional calls omitted");
   expect(JSON.stringify(content)).toContain("Nested calls");
   expect(JSON.stringify(content).length).toBeLessThan(5000);
+});
+
+test("keeps complete nested array items and reports counts and payload sizes", () => {
+  const first = { values: [1, 2], label: 'a,]"' };
+  const source = JSON.stringify([first, "x".repeat(600)]);
+  const [block] = renderCodemodeOutput(
+    { ok: true, output: [], value: source, calls: [], storeWrites: { set: {}, delete: [] } },
+    100,
+  );
+  if (block?.type !== "text") throw new Error("Missing output");
+  expect(block.text).toMatch(/^Script completed with TRUNCATED output/);
+  expect(block.text).toContain("/" + source.length + " bytes, showing 1 of 2 items");
+  expect(JSON.parse(block.text.split("\n")[2]!)).toEqual([first]);
+  expect(block.text.length).toBeLessThanOrEqual(400);
+});
+
+test("keeps complete lines and warns even for zero budget", () => {
+  const result = {
+    ok: true as const,
+    output: [],
+    value: "first\nsecond\n" + "x".repeat(600),
+    calls: [],
+    storeWrites: { set: {}, delete: [] },
+  };
+  expect(renderCodemodeOutput(result, 100)[0]).toMatchObject({
+    text: expect.stringMatching(/showing 2 of 3 lines.*\n.*\nfirst\nsecond$/),
+  });
+  expect(renderCodemodeOutput(result, 0)[0]).toMatchObject({
+    text: expect.stringContaining("kept ~0/"),
+  });
 });

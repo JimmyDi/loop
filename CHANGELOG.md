@@ -7,11 +7,18 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 ### Added
 
 - Local Web UI and Desktop: standalone document and media links show file cards with default and alternate apps, Show in folder and Download a copy.
+- Coding-agent: enable strict Codemode text limits with `strict_output` and inspect nested response sizes, retained ratios and consecutive script failures in local traces.
 
 ### Changed
 
+- Coding-agent: rank Codemode tools by identifier terms and parameter names, suggest namespaces on misses, and include nearby names or parameter summaries in script errors.
+
 - Web UI and Desktop: highlight the selected panel tab with a rounded gray background and separate muted inactive tabs with short vertical dividers.
 - Desktop: keep the browser address bar loading indicator visible for at least 300 ms, then fill and fade it out so quick page loads are easier to see.
+
+### Fixed
+
+- Coding-agent: flag truncated Codemode output before the data, report retained sizes and preserve complete lines or JSON array elements where possible.
 
 ## [0.13.0] - 2026-12-19
 

@@ -7,7 +7,8 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 ### Added
 
 - Coding-agent and local Web UI: create, upload and search documents in a shared local knowledge library. Add selected text copies to a current or new task. Project file and folder indexes support manual refresh, source locations and optional hybrid search with an OpenAI-compatible embedding endpoint.
-- Coding-agent: enable strict Codemode text limits with `strict_output` and inspect nested response sizes, retained ratios and consecutive script failures in local traces.
+- Local Web UI and Desktop: standalone document and media links show file cards with default and alternate apps, Show in folder and Download a copy.
+- Coding-agent: fail overflowing Codemode scripts by default (`strict_output: true`, omitting partial text; set `strict_output: false` in `@options` for a truncated preview) and inspect nested response sizes, retained ratios and consecutive script failures in local traces.
 
 ### Changed
 
@@ -17,6 +18,8 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 - Desktop: keep the browser address bar loading indicator visible for at least 300 ms, then fill and fade it out so quick page loads are easier to see.
 
 ### Fixed
+
+- Coding-agent: retry failed model requests when a network diagnostic follows a partially streamed reply.
 
 - Coding-agent: flag truncated Codemode output before the data, report retained sizes and preserve complete lines or JSON array elements where possible.
 

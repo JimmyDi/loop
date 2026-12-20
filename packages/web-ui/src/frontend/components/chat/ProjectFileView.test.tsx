@@ -142,7 +142,7 @@ test("highlights large linked Markdown and displays unknown formats without a wa
   const window = new Window();
   vi.stubGlobal("window", window);
   vi.stubGlobal("document", window.document);
-  const { cleanup, render, waitFor } = await import("@testing-library/react/pure");
+  const { act, cleanup, render, waitFor } = await import("@testing-library/react/pure");
   const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
   const preview = (path: string, text: string) => {
     client.setQueryData(["project-file-preview", "example", { link: path }, 0], {
@@ -161,12 +161,19 @@ test("highlights large linked Markdown and displays unknown formats without a wa
       expect(ui.container.querySelector(".hljs-section")?.textContent).toContain("Heading"),
     );
     ui.rerender(preview("other/file.unknownext", "<example>"));
+    await act(async () => vi.dynamicImportSettled());
     expect(ui.container.textContent).toBe("<example>");
     expect(ui.container.querySelector("example")).toBeNull();
   } finally {
-    cleanup();
-    client.clear();
-    vi.unstubAllGlobals();
-    await window.happyDOM.close();
+    try {
+      await act(async () => {
+        cleanup();
+        client.clear();
+        await new Promise<void>((resolve) => setImmediate(resolve));
+      });
+      await window.happyDOM.close();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   }
 });

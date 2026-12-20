@@ -34,10 +34,13 @@ test("standalone documents offer local actions while inline and line links remai
     expect(view.container.querySelectorAll(".markdown-text a")).toHaveLength(2);
     expect(await view.findByText("Word")).toBeTruthy();
     fireEvent.click(view.getByRole("link", { name: "inline" }));
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
     fireEvent.click(view.getByRole("link", { name: "output.docx Word" }));
     await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(4));
     expect(
-      fetch.mock.calls.slice(2).map(([url, options]) => [url, JSON.parse(String(options.body))]),
+      fetch.mock.calls
+        .filter(([url]) => url.includes("/files/actions?"))
+        .map(([url, options]) => [url, JSON.parse(String(options.body))]),
     ).toEqual([
       ["/api/sessions/example/files/actions?path=notes%20draft.DOCX", { action: "open" }],
       ["/api/sessions/example/files/actions?path=output.docx", { action: "open" }],

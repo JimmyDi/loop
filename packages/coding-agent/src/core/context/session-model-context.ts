@@ -8,6 +8,7 @@ import type { PermissionPreset } from "../permissions/types";
 import { buildPermissionContext } from "../permissions/permission-context";
 import { renderSystemPromptSection } from "../system-prompt";
 import { buildCapabilityPrompt } from "../capability-prompt";
+import { knowledgeTools } from "../knowledge/tools";
 import { createSkillTool } from "../skills/skill-tool";
 import { createCodemodeTool } from "../codemode/tool";
 import { isBuiltinReadTool } from "../tools/read";
@@ -29,6 +30,7 @@ export const buildSessionModelContext = (
   const ordinaryTools = [
     createUserInputTool(options.userInputService),
     ...(planning.mode === "plan" ? (options.planner?.tools() ?? []) : options.tools),
+    ...(options.knowledge ? knowledgeTools(options.knowledge) : []),
     ...(options.skillManager ? [createSkillTool(options.skillManager, cwd)] : []),
   ].map((tool) =>
     !isBuiltinReadTool(tool) || model.input.includes("image")

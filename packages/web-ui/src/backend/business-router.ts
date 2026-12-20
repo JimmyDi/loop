@@ -3,6 +3,7 @@ import type { McpManager, SkillManager } from "@loop/coding-agent";
 
 import { mcpRoutes } from "./routes/mcp";
 import { skillRoutes } from "./routes/skills";
+import { knowledgeRoutes } from "./routes/knowledge";
 import { projectRoutes } from "./routes/projects";
 import { sessionRoutes } from "./routes/sessions";
 import { sessionImageRoutes } from "./routes/session-images";
@@ -36,6 +37,7 @@ export const createBusinessRouter = (
     skills && skillRoutes(skills, registry),
     webSettings && generalSettingsRoutes(webSettings),
     providers && providerRoutes(registry, providers),
+    knowledgeRoutes(registry),
     projectRoutes(registry),
     sessionImageRoutes(registry),
     sessionFileRoutes(registry),

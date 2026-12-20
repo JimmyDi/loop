@@ -10,6 +10,7 @@ import { useProjectMenu } from "../../hooks/useProjectMenu";
 import { useWorkspace } from "../../state/workspace-store";
 import { useRequests } from "../../state/request-store";
 import { ActionButton } from "../ui/ActionButton";
+import { KnowledgeDialog } from "./KnowledgeDialog";
 import { ProjectConfirmation } from "./ProjectConfirmation";
 import "./ProjectActions.css";
 
@@ -32,6 +33,7 @@ export const ProjectActions = ({
     setOpen(true);
   }, [contextPoint, setOpen]);
   const id = useId();
+  const [knowledge, setKnowledge] = useState(false);
   const [action, setAction] = useState<"archive" | "remove">();
   const [selection, setSelection] = useState<{ ids: string[]; error?: unknown }>();
   useEffect(() => {
@@ -142,6 +144,21 @@ export const ProjectActions = ({
               </svg>
               {t("archiveChats")}
             </button>
+            <button
+              type="button"
+              role="menuitem"
+              tabIndex={-1}
+              disabled={project.accessible === false}
+              onClick={() => {
+                menu.close();
+                setKnowledge(true);
+              }}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14" />
+              </svg>
+              {t("knowledgeTitle")}
+            </button>
             <hr />
             <button type="button" role="menuitem" tabIndex={-1} onClick={() => choose("remove")}>
               <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -152,6 +169,7 @@ export const ProjectActions = ({
           </div>,
           document.body,
         )}
+      {knowledge && <KnowledgeDialog project={project} onClose={() => setKnowledge(false)} />}
       {action && (
         <ProjectConfirmation
           action={action}

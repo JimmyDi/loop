@@ -62,6 +62,7 @@ test("folder toggles independently and compose creates a session from a collapse
     fireEvent.contextMenu(folder, { clientX: 180, clientY: 120 });
     expect(ui.getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
       "Archive chats",
+      "Project knowledge",
       "Remove project",
     ]);
     expect(folder.getAttribute("aria-expanded")).toBe("false");

@@ -1,5 +1,7 @@
 # Projects and Session Navigation
 
+Open the local project menu and select **Project knowledge** to index a project-relative file or folder. Use **Refresh** after edits. Disable a collection to hide it from new searches or remove its index to delete the stored passages. The source files remain intact. See [Project knowledge](../../../../coding-agent/src/docs/knowledge.md) for supported formats, data sharing, and optional hybrid search.
+
 The sidebar groups historical sessions by project. A project represents a local directory accessible to the backend. The main area displays one selected session.
 
 The **New task** (**新建任务**) button stays above Pinned and Projects, outside the scrolling history. Local clients show **Automation** immediately below **New task**. The New task icon aligns with the left edge of the Pinned heading, including when classic scrollbars reserve space. Clicking it opens a new empty session with the selected session's workspace already selected. Without an accessible selected workspace, it opens an independent chat with no project. Creation failures keep the current session and its draft intact and show an inline error for retry.

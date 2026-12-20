@@ -63,6 +63,7 @@ export const createLoopBridge = (
     }));
 
   return {
+    agentDir,
     standaloneProject: async () => ({ id: "global", name: "Chats", cwd: standaloneRoot }),
     models: () => providers.models(),
     deleteSessions: async (project, ids, archivedOnly) => {

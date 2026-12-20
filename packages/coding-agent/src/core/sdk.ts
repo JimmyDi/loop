@@ -10,6 +10,7 @@ import { AgentSession } from "./agent-session";
 import { createAgentSessionServices } from "./agent-session-services";
 import type { ServiceOptions } from "./agent-session-services";
 import { SessionManager } from "./session-manager";
+import { KnowledgeManager } from "./knowledge/manager";
 import { BUILTIN_TOOL_NAMES, createTools } from "./tools";
 import { unavailableModel } from "./models/unavailable-model";
 import { isModelEffort } from "./models/model-effort";
@@ -105,6 +106,8 @@ export async function createAgentSession(
     ...BUILTIN_TOOL_NAMES,
     "request_user_input",
     "load_skill",
+    "knowledge_search",
+    "knowledge_read",
     "codemode",
     "submit_plan",
   ]);
@@ -190,6 +193,10 @@ export async function createAgentSession(
     title: options.title,
     permissionPolicy,
     mcpManager: options.mcpManager,
+    knowledge:
+      options.tools === undefined || options.tools.includes("read")
+        ? new KnowledgeManager(services.cwd, services.agentDir)
+        : undefined,
     skillManager: options.skillManager ?? new SkillManager(services.agentDir),
     ownsSkillManager: !options.skillManager,
   });

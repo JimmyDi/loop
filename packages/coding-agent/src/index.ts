@@ -88,6 +88,7 @@ export type {
 } from "@loop/telemetry";
 export { McpManager } from "./core/mcp/mcp-manager";
 export type { McpPromptServer, McpToolSnapshot } from "./core/mcp/mcp-manager";
+export { KnowledgeManager } from "./core/knowledge/manager";
 export { SkillManager } from "./core/skills/skill-manager";
 export { SkillError } from "./core/skills/types";
 export type {

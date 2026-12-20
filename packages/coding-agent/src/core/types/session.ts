@@ -17,6 +17,7 @@ import type { ApprovalEvent, ApprovalRequest } from "../approvals/types";
 import type { PromptTiming } from "../prompt-timing";
 import type { ContextBudget } from "../context-budget";
 import type { McpManager } from "../mcp/mcp-manager";
+import type { KnowledgeManager } from "../knowledge/manager";
 import type { SkillManager } from "../skills/skill-manager";
 import type { LoadedSkill } from "../skills/types";
 import type { CompactionCheckpoint } from "../context/compaction-checkpoint";
@@ -91,6 +92,7 @@ export type SessionOptions = {
   tools: AgentTool[];
   codemodeTools?: readonly AgentTool[];
   mcpManager?: McpManager;
+  knowledge?: KnowledgeManager;
   skillManager?: SkillManager;
   ownsSkillManager?: boolean;
   maxTurns?: number;

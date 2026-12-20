@@ -4,6 +4,10 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ## [Unreleased]
 
+### Added
+
+- Coding-agent and local Web UI: index project files and folders, refresh changed sources, and search enabled collections from chat with source locations. Configure an optional OpenAI-compatible embedding endpoint for hybrid search.
+
 ### Changed
 
 - Web UI and Desktop: highlight the selected panel tab with a rounded gray background and separate muted inactive tabs with short vertical dividers.

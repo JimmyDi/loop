@@ -68,6 +68,7 @@ test.each([true, false])(
       fireEvent.click(trigger);
       expect(ui.getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
         "Archive chats",
+        "Project knowledge",
         "Remove project",
       ]);
       expect(ui.getByRole("separator")).toBeTruthy();

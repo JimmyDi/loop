@@ -6,6 +6,7 @@ import type { Project } from "../../../shared/protocol";
 import { api } from "../../lib/api";
 import { ActionButton } from "../ui/ActionButton";
 import { Modal } from "../ui/Modal";
+import "../../i18n/knowledge";
 import "./KnowledgeDialog.css";
 
 type Snapshot = {

@@ -1,20 +1,5 @@
 export const projectsEn = {
   knowledgeTitle: "Project knowledge",
-  knowledgeHint:
-    "Enter a project-relative file or folder. Each path creates a separate collection. Refresh to apply file changes.",
-  knowledgeAdd: "Add and index",
-  knowledgePath: "Project path",
-  knowledgeCount: "{{count}} files",
-  knowledgeHybrid: "Hybrid",
-  knowledgeFullText: "Full text",
-  knowledgeRemote:
-    "Embedding is configured. Indexing and search send passages and queries to that service.",
-  knowledgeRefresh: "Refresh",
-  knowledgeRemove: "Remove index",
-  knowledgeEnable: "Enable",
-  knowledgeDisable: "Disable",
-  knowledgeError:
-    "Could not complete the operation. Check the path, format, size and embedding configuration.",
   chats: "Chats",
   noProject: "No project",
   toggleChats: "Expand or collapse chats",

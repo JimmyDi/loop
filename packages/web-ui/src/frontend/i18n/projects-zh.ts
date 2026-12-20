@@ -1,18 +1,5 @@
 export const projectsZh = {
   knowledgeTitle: "项目知识库",
-  knowledgeHint:
-    "填写相对项目根目录的文件或目录路径，每个路径建立一个独立的知识库。刷新后应用文件变更。",
-  knowledgeAdd: "添加并索引",
-  knowledgePath: "项目内路径",
-  knowledgeCount: "{{count}} 个文件",
-  knowledgeHybrid: "混合检索",
-  knowledgeFullText: "全文检索",
-  knowledgeRemote: "已配置 Embedding，索引和查询时会向该服务发送文档片段和查询文本。",
-  knowledgeRefresh: "刷新",
-  knowledgeRemove: "移除索引",
-  knowledgeEnable: "启用",
-  knowledgeDisable: "禁用",
-  knowledgeError: "操作失败。请检查文件路径、格式、大小及 Embedding 配置。",
   chats: "聊天",
   noProject: "无项目",
   toggleChats: "展开或折叠聊天",

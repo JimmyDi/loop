@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react";
+import { lazy, Suspense, useEffect, useId, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 
@@ -10,9 +10,15 @@ import { useProjectMenu } from "../../hooks/useProjectMenu";
 import { useWorkspace } from "../../state/workspace-store";
 import { useRequests } from "../../state/request-store";
 import { ActionButton } from "../ui/ActionButton";
-import { KnowledgeDialog } from "./KnowledgeDialog";
-import { ProjectConfirmation } from "./ProjectConfirmation";
 import "./ProjectActions.css";
+
+const ProjectConfirmation = lazy(() =>
+  import("./ProjectConfirmation").then((module) => ({ default: module.ProjectConfirmation })),
+);
+
+const KnowledgeDialog = lazy(() =>
+  import("./KnowledgeDialog").then((module) => ({ default: module.KnowledgeDialog })),
+);
 
 export const ProjectActions = ({
   project,
@@ -169,20 +175,22 @@ export const ProjectActions = ({
           </div>,
           document.body,
         )}
-      {knowledge && <KnowledgeDialog project={project} onClose={() => setKnowledge(false)} />}
-      {action && (
-        <ProjectConfirmation
-          action={action}
-          name={project.name}
-          count={selection?.ids.length ?? 0}
-          pending={pending}
-          loading={action === "archive" && !selection}
-          drafts={drafts}
-          error={selection?.error ?? archive.error ?? remove.error}
-          onClose={() => setAction(undefined)}
-          onConfirm={() => void confirm()}
-        />
-      )}
+      <Suspense fallback={null}>
+        {knowledge && <KnowledgeDialog project={project} onClose={() => setKnowledge(false)} />}
+        {action && (
+          <ProjectConfirmation
+            action={action}
+            name={project.name}
+            count={selection?.ids.length ?? 0}
+            pending={pending}
+            loading={action === "archive" && !selection}
+            drafts={drafts}
+            error={selection?.error ?? archive.error ?? remove.error}
+            onClose={() => setAction(undefined)}
+            onConfirm={() => void confirm()}
+          />
+        )}
+      </Suspense>
     </div>
   );
 };

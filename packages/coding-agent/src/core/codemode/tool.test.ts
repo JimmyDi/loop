@@ -182,7 +182,8 @@ test("script call and output limits prevent runaway tool batches and oversized m
     ),
   ).rejects.toThrow("64-call limit");
   expect(call).toHaveBeenCalledTimes(64);
-  const content = await run([], 'text("长".repeat(20000));');
+  await expect(run([], 'text("长".repeat(20000));')).rejects.toThrow("Script overflow");
+  const content = await run([], '// @options: {"strict_output": false}\ntext("长".repeat(20000));');
   expect(Buffer.byteLength(JSON.stringify(content))).toBeLessThan(21 * 1024);
   expect(JSON.stringify(content)).toContain("TRUNCATED output");
   await expect(run([], '// @options: {"timeout_ms": 720000}\ntext("ready");')).resolves.toEqual([
@@ -351,15 +352,21 @@ test("catching a call-limit failure cannot keep a script running", async () => {
   expect(dispatch).toHaveBeenCalledTimes(64);
 });
 
-test("strict overflow preserves completed call status and rejects without retry", async () => {
+test("overflow rejects by default while preserving completed call status and allows explicit strict_output: false previews", async () => {
   const execute = vi.fn(() => []);
   await expect(
     run(
       [{ name: "example", description: "Example", parameters: {}, execute }],
-      '// @options: {"strict_output":true,"max_output_tokens":10}\nawait tools.example({}); return "x".repeat(500);',
+      '// @options: {"max_output_tokens":10}\nawait tools.example({}); return "x".repeat(500);',
     ),
   ).rejects.toThrow(/Script overflow[\s\S]*example \(ok\)[\s\S]*not rolled back/);
   expect(execute).toHaveBeenCalledTimes(1);
+  const preview = await run(
+    [{ name: "example", description: "Example", parameters: {}, execute }],
+    '// @options: {"strict_output":false,"max_output_tokens":100}\nawait tools.example({}); return "x".repeat(500);',
+  );
+  expect(JSON.stringify(preview)).toContain("TRUNCATED output");
+  expect(execute).toHaveBeenCalledTimes(2);
   await expect(run([], '// @options: {"strict_output":"yes"}\nreturn 1;')).rejects.toThrow(
     "must be boolean",
   );

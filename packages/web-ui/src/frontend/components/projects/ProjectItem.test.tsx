@@ -56,7 +56,7 @@ test("folder toggles independently and compose creates a session from a collapse
     fireEvent.click(folder);
     expect(folder.getAttribute("aria-expanded")).toBe("false");
     expect(folder.querySelector("path")?.getAttribute("d")).not.toBe(opened);
-    fireEvent.click(ui.getByRole("button", { name: "Options for Example" }));
+    fireEvent.click(await ui.findByRole("button", { name: "Options for Example" }));
     expect(folder.getAttribute("aria-expanded")).toBe("false");
     fireEvent.keyDown(ui.getByRole("menu"), { key: "Escape" });
     fireEvent.contextMenu(folder, { clientX: 180, clientY: 120 });

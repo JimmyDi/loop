@@ -1,0 +1,32 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import { join } from "node:path";
+import { expect, test } from "vitest";
+import { KnowledgeLibrary } from "./library";
+import { KnowledgeManager } from "./manager";
+
+test("local library keeps stable references separate from project retrieval and recents", async () => {
+  const dir = await mkdtemp(join(import.meta.dirname, ".library-"));
+  try {
+    const store = new KnowledgeLibrary(dir);
+    const a = store.add("about.md", "文档检索功能");
+    const b = store.add("about.md", "unrelated");
+    expect(new KnowledgeManager(dir, dir).list()).toEqual([]);
+    expect(new KnowledgeLibrary(dir).list("检索")).toEqual([expect.objectContaining({ id: a })]);
+    expect(store.list("ABOUT")).toHaveLength(2);
+    expect(store.rename(a, "guide.md")).toBe(true);
+    store.remove([a], true);
+    expect(store.list("guide")[0]?.viewed).toBeNull();
+    expect(store.open(a)).toEqual({ name: "guide.md", text: "文档检索功能" });
+    expect(store.list("guide")[0]?.viewed).toBeTypeOf("number");
+    expect(() => store.add("../notes", "text")).toThrow();
+    expect(() => store.add("notes", "\0")).toThrow();
+    expect(() => store.add("large", "a".repeat(4 * 1024 * 1024 + 1))).toThrow();
+    store.remove([a, b], false);
+    expect(store.list()).toEqual([]);
+    expect(store.open(a)).toBeUndefined();
+    store.add("new.md", "other");
+    expect(store.list("检索")).toEqual([]);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

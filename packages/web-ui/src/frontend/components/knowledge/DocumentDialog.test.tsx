@@ -1,0 +1,45 @@
+import { setImmediate } from "node:timers/promises";
+import { expect, test, vi } from "vitest";
+import { Window } from "happy-dom";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { i18n } from "../../i18n/setup";
+import { KnowledgePage } from "./KnowledgePage";
+
+test("create a document only after entering a name and content", async () => {
+  const window = new Window({ url: "http://localhost/" });
+  vi.stubGlobal("window", window);
+  vi.stubGlobal("document", window.document);
+  const { render, fireEvent, cleanup, waitFor } = await import("@testing-library/react/pure");
+  const client = new QueryClient();
+  const language = i18n.language;
+  try {
+    await i18n.changeLanguage("en");
+    const post = vi.fn();
+    vi.stubGlobal("fetch", async (_: string, init: RequestInit) => {
+      if (init.body) post(JSON.parse(String(init.body)));
+      return Response.json([]);
+    });
+    const ui = render(
+      <QueryClientProvider client={client}>
+        <KnowledgePage />
+      </QueryClientProvider>,
+    );
+    fireEvent.click(ui.getByRole("button", { name: "New" }));
+    const save = ui.getByRole("button", { name: "Save" });
+    expect(save.hasAttribute("disabled")).toBe(true);
+    fireEvent.change(ui.getByLabelText("Document name"), { target: { value: "Guide" } });
+    fireEvent.change(ui.getByLabelText("Document content"), { target: { value: "An example" } });
+    fireEvent.click(save);
+    await waitFor(() => expect(ui.queryByRole("dialog")).toBeNull());
+    expect(post).toHaveBeenCalledWith(
+      expect.objectContaining({ action: "create", name: "Guide", text: "An example" }),
+    );
+  } finally {
+    cleanup();
+    client.clear();
+    await i18n.changeLanguage(language);
+    await setImmediate();
+    vi.unstubAllGlobals();
+    await window.happyDOM.close();
+  }
+});

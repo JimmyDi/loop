@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { Project } from "../../../shared/protocol";
@@ -9,9 +9,12 @@ import { isRemoteClient } from "../../lib/remote-session";
 import { useWorkspace } from "../../state/workspace-store";
 import { ActionButton } from "../ui/ActionButton";
 import { ErrorNotice } from "../ui/ErrorNotice";
-import { ProjectActions } from "./ProjectActions";
 import { SessionList } from "./SessionList";
 import "./ProjectItem.css";
+
+const ProjectActions = lazy(() =>
+  import("./ProjectActions").then((module) => ({ default: module.ProjectActions })),
+);
 
 export const ProjectItem = ({
   project,
@@ -79,7 +82,11 @@ export const ProjectItem = ({
           </svg>
           <span>{project.name}</span>
         </button>
-        {!isRemoteClient() && <ProjectActions project={project} contextPoint={contextPoint} />}
+        {!isRemoteClient() && (
+          <Suspense fallback={null}>
+            <ProjectActions project={project} contextPoint={contextPoint} />
+          </Suspense>
+        )}
         <ActionButton
           className="project-icon-button icon ghost"
           aria-label={t("newSession")}

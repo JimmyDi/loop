@@ -6,7 +6,7 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ### Added
 
-- Coding-agent and local Web UI: index project files and folders, refresh changed sources, and search enabled collections from chat with source locations. Configure an optional OpenAI-compatible embedding endpoint for hybrid search.
+- Coding-agent and local Web UI: create, upload and search documents in a shared local knowledge library. Add selected text copies to a current or new task. Project file and folder indexes support manual refresh, source locations and optional hybrid search with an OpenAI-compatible embedding endpoint.
 - Coding-agent: enable strict Codemode text limits with `strict_output` and inspect nested response sizes, retained ratios and consecutive script failures in local traces.
 
 ### Changed

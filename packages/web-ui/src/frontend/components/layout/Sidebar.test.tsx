@@ -89,6 +89,7 @@ test("dragging project headings reorders projects and restores the order after r
 
     expect(order()).toEqual(names.slice(0, 5));
     expect(alpha.getAttribute("data-project-draggable")).toBe("true");
+    await ui.findByRole("button", { name: "Options for Alpha" });
     expect(alpha.querySelectorAll("button")).toHaveLength(3);
     pointer(alpha, "pointerdown", 0);
     pointer(alpha, "pointermove", 2);

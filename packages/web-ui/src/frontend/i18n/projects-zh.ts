@@ -1,4 +1,5 @@
 export const projectsZh = {
+  libraryTitle: "知识库",
   knowledgeTitle: "项目知识库",
   chats: "聊天",
   noProject: "无项目",

@@ -37,6 +37,7 @@ The CLI is interactive by default. The SDK sample performs one request workflow 
 | Stream output and observe run completion | [Events](src/docs/events.md) |
 | Record execution events to local logs | [Telemetry](src/docs/telemetry.md) |
 | Inspect trace event names and business mappings | [Trace events](src/docs/trace-events.md) |
+| Store reusable documents across projects | [Knowledge library](src/docs/library.md) |
 | Index and search project documents | [Project knowledge](src/docs/knowledge.md) |
 | Read, search, bash, edit, and write | [Tools](src/docs/tools.md) |
 | Configure MCP servers and discover external tools in the background | [MCP servers](src/docs/mcp.md) |

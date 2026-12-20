@@ -34,6 +34,8 @@ type WorkspaceState = {
   attach(id: string, images: PromptImage[]): void;
   automation: boolean;
   showAutomation(open: boolean): void;
+  knowledgeOpen: boolean;
+  showKnowledge(open: boolean): void;
   artifactsOpen: boolean;
   showArtifacts(): void;
   hideArtifacts(): void;
@@ -48,6 +50,8 @@ type WorkspaceState = {
   expand(id: string, expanded: boolean): void;
   toggleSidebar(open: boolean): void;
 };
+
+const closedPages = { automation: false, artifactsOpen: false, knowledgeOpen: false };
 
 export const useWorkspace = create<WorkspaceState>((set, get) => ({
   active: readActiveSession(),
@@ -104,20 +108,19 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
     })),
   expanded: readPreference<Record<string, boolean>>("expanded", {}),
   expand: (id, expanded) => set((state) => ({ expanded: { ...state.expanded, [id]: expanded } })),
-  automation: false,
-  showAutomation: (automation) => set({ automation, artifactsOpen: false, sidebar: false }),
-  artifactsOpen: false,
-  showArtifacts: () => set({ artifactsOpen: true, automation: false, sidebar: false }),
-  hideArtifacts: () => set({ artifactsOpen: false }),
+  ...closedPages,
   sidebar: false,
+  showKnowledge: (knowledgeOpen) => set({ ...closedPages, knowledgeOpen, sidebar: false }),
+  showAutomation: (automation) => set({ ...closedPages, automation, sidebar: false }),
+  showArtifacts: () => set({ ...closedPages, artifactsOpen: true, sidebar: false }),
+  hideArtifacts: () => set({ artifactsOpen: false }),
   open: (session, messageIndex) =>
     set((state) => ({
-      automation: false,
-      artifactsOpen: false,
+      ...closedPages,
+      sidebar: false,
       active: { id: session.id, workspaceId: session.workspaceId },
       messageJump: messageIndex === undefined ? undefined : { id: session.id, index: messageIndex },
       readReceiptPausedFor: undefined,
-      sidebar: false,
       draftProjects: { ...state.draftProjects, [session.id]: session.workspaceId },
     })),
   draft: (id, text, followingSkills) =>
@@ -186,12 +189,9 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
 }));
 
 useWorkspace.subscribe((state, previous) => {
+  for (const key of ["drafts", "skills", "draftProjects", "expanded"] as const) {
+    if (state[key] !== previous[key])
+      writePreference(key === "skills" ? "draftSkills" : key, state[key]);
+  }
   if (state.active !== previous.active) writePreference("activeSession", state.active ?? null);
-  if (state.drafts !== previous.drafts) writePreference("drafts", state.drafts);
-  if (state.skills !== previous.skills) writePreference("draftSkills", state.skills);
-
-  if (state.draftProjects !== previous.draftProjects)
-    writePreference("draftProjects", state.draftProjects);
-
-  if (state.expanded !== previous.expanded) writePreference("expanded", state.expanded);
 });

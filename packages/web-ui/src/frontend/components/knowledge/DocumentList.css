@@ -1,0 +1,43 @@
+.knowledge-table { width: 100%; border-collapse: collapse; table-layout: fixed; text-align: left; }
+.knowledge-table :is(th,td) { padding: 0 6px; border-bottom: 1px solid var(--line-subtle); font-weight: 400; color: var(--ink-muted); height: 60px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13px; }
+.knowledge-table th { height: 46px; }
+.knowledge-table th:first-child, .knowledge-table th:last-child { width: 26px; }
+.knowledge-table th:nth-child(3) { width: 13%; }
+.knowledge-table th:nth-child(4) { width: 150px; }
+.knowledge-table th:nth-child(5) { width: 94px; }
+.knowledge-table input { accent-color: var(--ink); cursor: pointer; }
+.knowledge-table tbody tr:is(:hover,:focus-within,[data-checked="true"]) { background: var(--surface-hover); }
+.knowledge-name { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--ink); }
+.knowledge-name > svg { width: 20px; height: 20px; flex: none; color: #38adf2; }
+.knowledge-name button:first-of-type { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: start; }
+.knowledge-name button:first-of-type:hover { text-decoration: underline; }
+.knowledge-name .knowledge-quick { padding: 6px; color: var(--ink-muted); border-radius: 6px; }
+.knowledge-name .knowledge-quick:hover { background: var(--surface-selected); color: var(--ink); }
+.knowledge-menu, .knowledge-batch { padding: 6px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface-raised); box-shadow: 0 6px 22px #0001; }
+.knowledge-menu { position: fixed; z-index: 60; width: 164px; }
+.knowledge-menu button, .knowledge-batch button { padding: 10px 12px; text-align: start; display: block; border-radius: 8px; width: 100%; }
+.knowledge-menu button:hover, .knowledge-batch button:hover { background: var(--surface-hover); }
+.knowledge-batch { display: flex; align-items: center; flex-wrap: wrap; justify-content: center; position: sticky; bottom: 12px; margin: 16px auto 0; width: fit-content; gap: 8px; }
+.knowledge-batch button { width: auto; }
+.knowledge-batch span { padding-left: 10px; }
+@media (hover:hover) { .knowledge-table tr:not(:hover,:focus-within,[data-checked="true"]) .knowledge-quick { opacity: 0; } }
+@container (max-width: 750px) { .knowledge-table :is(td,th):nth-child(3) { display: none; } }
+@container (max-width: 610px) { .knowledge-table :is(td,th):nth-child(5) { display: none; } }
+@container (max-width: 470px) { .knowledge-table :is(td,th):nth-child(4) { display: none; } .knowledge-name { gap: 6px; } }
+.knowledge-table td:nth-child(2) { overflow: visible; }
+.knowledge-name .knowledge-quick { position: relative; }
+.knowledge-quick:is(:hover, :focus-visible)::after {
+  content: attr(data-tip);
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  top: calc(100% + 5px);
+  transform: translateX(-50%);
+  padding: 6px 10px;
+  color: var(--ink);
+  background: var(--surface-raised);
+  font-size: 13px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  pointer-events: none;
+}

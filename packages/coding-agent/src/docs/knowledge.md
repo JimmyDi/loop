@@ -2,6 +2,8 @@
 
 Index a project file or folder once and reuse passages across sessions. In the local Web sidebar, open the project menu, choose **Project knowledge**, enter a project-relative path such as `docs` and choose **Add and index**. Ask about a topic from those files in the next prompt. Review the referenced original before relying on a passage.
 
+For reusable documents selected by hand across projects, see the [knowledge library](library.md).
+
 ## Sources and lifecycle
 
 Each path creates one enabled collection. Use **Refresh** after editing or deleting files. Loop checks file hashes, retains unchanged passages and replaces the index in one SQLite transaction after parsing and embedding succeed. A missing source empties its collection on refresh. A failed import or refresh leaves the previous snapshot intact. There is no file watcher. Disable hides a collection from future searches and reads. Remove deletes its index entries and leaves source files intact. Earlier chat messages can still contain excerpts.

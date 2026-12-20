@@ -23,7 +23,7 @@ test("standalone documents offer local actions while inline and line links remai
       </MessageImageContext>,
     );
     expect(view.container.querySelectorAll(".markdown-text a")).toHaveLength(2);
-    expect(view.getByText("Word")).toBeTruthy();
+    expect(await view.findByText("Word")).toBeTruthy();
     const toggle = () => fireEvent.click(view.getByRole("button", { name: "Open with" }));
     fireEvent.click(view.getByRole("button", { name: "Open" }));
     await vi.waitFor(() =>

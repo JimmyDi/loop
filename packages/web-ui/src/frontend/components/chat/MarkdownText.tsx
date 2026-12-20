@@ -1,4 +1,4 @@
-import { memo, useContext, useMemo } from "react";
+import { lazy, memo, Suspense, useContext, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
 import { cardFormat } from "../../../shared/message-files";
@@ -9,9 +9,12 @@ import { useCopy } from "../../hooks/useCopy";
 import { useMermaid } from "../../hooks/useMermaid";
 import { useMarkdown } from "../../hooks/useMarkdown";
 import { MessageImageGallery } from "./MessageImageGallery";
-import { MessageFiles } from "./MessageFiles";
 import "./MarkdownText.css";
 import "./MarkdownHighlight.css";
+
+const MessageFiles = lazy(() =>
+  import("./MessageFiles").then(({ MessageFiles }) => ({ default: MessageFiles })),
+);
 
 const MarkdownTextView = ({ text, streaming = false }: { text: string; streaming?: boolean }) => {
   const sessionId = useContext(MessageImageContext);
@@ -75,7 +78,11 @@ const MarkdownTextView = ({ text, streaming = false }: { text: string; streaming
         }}
       />
       {images.length > 0 && <MessageImageGallery images={images} />}
-      {files.length > 0 && <MessageFiles files={files} sessionId={local ? sessionId : undefined} />}
+      {files.length > 0 && (
+        <Suspense fallback={null}>
+          <MessageFiles files={files} sessionId={local ? sessionId : undefined} />
+        </Suspense>
+      )}
       <span className="sr-only" aria-live="polite">
         {status !== "copy" ? t(status) : ""}
       </span>

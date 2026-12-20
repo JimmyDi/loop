@@ -27,13 +27,22 @@ export const startBackend = async (send: (message: object) => void, onRestart: (
     if (!address) return Promise.reject(new Error("Development backend is restarting"));
     return new Promise((resolve, reject) => {
       const id = ++sequence;
+      let expired = false;
       const timer = setTimeout(() => {
-        pending.delete(id);
+        expired = true;
+        // A slow prepare can still lock the worker after this update has failed.
+        if (action !== "prepare") pending.delete(id);
         reject(new Error("Backend command timed out"));
       }, 60_000);
       pending.set(id, {
         resolve: (value) => {
           clearTimeout(timer);
+          if (expired && value === true && !closed) {
+            void request("resume").catch((error) =>
+              console.error("Unable to resume backend", error),
+            );
+            return;
+          }
           resolve(value);
         },
         reject: (error) => {
@@ -160,6 +169,7 @@ export const startBackend = async (send: (message: object) => void, onRestart: (
     pendingReads: updates.pendingReads,
     state: updates.state,
     updateNow: updates.updateNow,
+    nativeAction: updates.nativeAction,
     url: () => address,
     request,
     browserResult: (message: object) => {

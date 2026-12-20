@@ -28,6 +28,8 @@ test("an update follows the composer and only explicit confirmation stops tasks"
   let empty = true;
   let connected = true;
   let selectorVisible = false;
+  let showSettings = false;
+  const section = element();
   const composer = () => ({
     before: vi.fn(),
     parentElement: {
@@ -40,6 +42,7 @@ test("an update follows the composer and only explicit confirmation stops tasks"
     documentElement: { lang: "zh" },
     body: element(),
     querySelector: (selector: string) => {
+      if (selector === ".general-settings-section") return showSettings ? section : null;
       if (selector.includes("data-connected")) return connected ? null : input;
       return empty && selector.includes('data-empty="false"') ? null : input;
     },
@@ -68,7 +71,8 @@ test("an update follows the composer and only explicit confirmation stops tasks"
   try {
     const { beginRestart } = await import("./development-notice");
     await vi.advanceTimersByTimeAsync(0);
-    const [banner, message, action, dialog, , detail, cancel, confirm] = nodes;
+    const [banner, message, action, dialog, title, detail, cancel, confirm, footer, settings] =
+      nodes;
     expect(message!.textContent).toContain("后台编译");
     expect(action!.hidden).toBe(true);
     expect(input.before).not.toHaveBeenCalled();
@@ -103,7 +107,9 @@ test("an update follows the composer and only explicit confirmation stops tasks"
     expect(fetch.mock.calls.every(([url]) => url === "/__desktop/state")).toBe(true);
     await action!.onclick();
     await confirm!.onclick();
-    expect(fetch).toHaveBeenLastCalledWith("/__desktop/stop", { method: "POST" });
+    expect(fetch).toHaveBeenLastCalledWith("/__desktop/stop?revision=2&tasks=3", {
+      method: "POST",
+    });
     expect(banner!.dataset.phase).toBe("switching");
     state = { phase: "failed", message: "<example>" };
     await vi.advanceTimersByTimeAsync(1000);
@@ -150,6 +156,52 @@ test("an update follows the composer and only explicit confirmation stops tasks"
     await vi.advanceTimersByTimeAsync(1000);
     expect(banner!.dataset.phase).toBe("failed");
     expect(message!.textContent).toBe("更新失败");
+    expect(footer!.append).toHaveBeenCalledExactlyOnceWith(cancel, confirm);
+    connected = true;
+    state = { phase: "ready", tasks: 2, revision: 4 };
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(action!.textContent).toContain("更新已就绪");
+    title!.focus.mockClear();
+    const count = fetch.mock.calls.length;
+    await action!.onclick();
+    expect(dialog!.dataset.mode).toBe("stop-tasks");
+    expect(title!.focus).toHaveBeenCalledOnce();
+    expect(cancel!.focus).not.toHaveBeenCalled();
+    expect(confirm!.focus).not.toHaveBeenCalled();
+    expect(confirm!.textContent).toBe("停止任务并重启");
+    expect(detail!.textContent).toContain("2 个运行中任务");
+    await cancel!.onclick();
+    expect(dialog!.open).toBe(false);
+    expect(fetch.mock.calls).toHaveLength(count);
+    await action!.onclick();
+    await confirm!.onclick();
+    expect(fetch).toHaveBeenLastCalledWith("/__desktop/native?mode=now&revision=4&tasks=2", {
+      method: "POST",
+    });
+    state = { ...state, dismissed: true, backendRevision: 7 };
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(message!.textContent).toContain("2 个任务完成后自动更新");
+    await action!.onclick();
+    expect(confirm!.textContent).toBe("停止任务并更新");
+    await cancel!.onclick();
+    empty = true;
+    showSettings = true;
+    mount();
+    expect(section.append).toHaveBeenCalledWith(settings);
+    await settings!.onclick();
+    expect(dialog!.open).toBe(true);
+    expect(confirm!.textContent).toBe("停止任务并重启");
+    await cancel!.onclick();
+    state = { phase: "ready", revision: 5, tasks: 0 };
+    await vi.advanceTimersByTimeAsync(1000);
+    await settings!.onclick();
+    expect(dialog!.dataset.mode).toBe("default");
+    expect(confirm!.textContent).toBe("重启");
+    await confirm!.onclick();
+    expect(fetch).toHaveBeenLastCalledWith("/__desktop/native?mode=now&revision=5&tasks=0", {
+      method: "POST",
+    });
+    expect(message!.textContent).toContain("正在重启");
   } finally {
     vi.useRealTimers();
     vi.unstubAllGlobals();

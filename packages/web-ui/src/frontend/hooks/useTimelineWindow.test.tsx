@@ -109,8 +109,35 @@ test("unloaded targets use one bounded request, page both ways, and preserve the
     expect(state!.snapshot.history?.start).toBe(39);
     expect(state!.target?.key).toBe("test:40");
     ui.rerender(<View snapshot={{ ...live, streamId: "new" }} />);
-    expect(state!.detached).toBe(false);
+    expect(state!.detached).toBe(true);
+    expect(state!.snapshot.history?.start).toBe(39);
+    expect(state!.snapshot.streamId).toBe("new");
     expect(state!.target).toBeUndefined();
+    const changed = {
+      ...live,
+      streamId: "other",
+      state: { ...live.state, messages: messages.slice(98) },
+      history: { start: 98, total: 100, userStart: 98 },
+    };
+    ui.rerender(<View snapshot={changed} />);
+    expect(state!.detached).toBe(true);
+    const replaced = { ...live, streamId: "replaced", state: { ...live.state, messages: [] } };
+    ui.rerender(<View snapshot={replaced} />);
+    expect(state!.snapshot).toBe(replaced);
+    expect(state!.detached).toBe(false);
+    ui.rerender(<View />);
+    await act(async () => state!.select(4));
+    expect(state!.detached).toBe(true);
+    const expanded = {
+      ...live,
+      streamId: "expanded",
+      history: { start: 0, total: 100, userStart: 0 },
+      state: { ...live.state, messages },
+    };
+    ui.rerender(<View snapshot={expanded} />);
+    expect(state!.snapshot).toBe(expanded);
+    expect(state!.detached).toBe(false);
+    expect(state!.prepend).toBeUndefined();
   } finally {
     cleanup();
     fetcher.mockRestore();

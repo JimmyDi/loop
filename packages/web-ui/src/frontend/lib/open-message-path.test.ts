@@ -22,8 +22,30 @@ test("reuses a session file tab for line jumps and skips directory tabs", async 
     expect(state.active).toBe(state.tabs[0]?.id);
     expect(state.tabs[0]?.content).toMatchObject({ kind: "linked-file", line: 24 });
     request.mockResolvedValueOnce(Response.json({ kind: "directory" }));
-    await openMessagePath("example", "/api/sessions/example/files?path=src%2F");
+    await openMessagePath("example", "/api/sessions/example/files?path=notes.docx");
+    expect(request).toHaveBeenCalledTimes(3);
     expect(usePanelTabsStore.getState().panels.example).toBe(state);
+  } finally {
+    vi.unstubAllGlobals();
+    usePanelTabsStore.setState({ panels: {} });
+  }
+});
+
+test("shows a file action error instead of requesting an unsupported preview", async () => {
+  const request = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json({ kind: "file", path: "/tmp/report.docx", id: "preview" }))
+    .mockResolvedValueOnce(Response.json({ code: "operation_failed" }, { status: 500 }));
+  vi.stubGlobal("fetch", request);
+  try {
+    await openMessagePath("example", "/api/sessions/example/files?path=report.docx");
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(usePanelTabsStore.getState().panels.example?.tabs[0]?.content).toMatchObject({
+      kind: "linked-file",
+      path: "/tmp/report.docx",
+      link: undefined,
+      error: { code: "file_open_failed" },
+    });
   } finally {
     vi.unstubAllGlobals();
     usePanelTabsStore.setState({ panels: {} });

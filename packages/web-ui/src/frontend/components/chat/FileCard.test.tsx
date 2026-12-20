@@ -3,13 +3,22 @@ import { expect, test, vi } from "vitest";
 
 import "../../i18n/setup";
 import { MessageImageContext } from "../../lib/message-image-context";
+import { usePanelTabsStore } from "../../state/panel-tabs-store";
 import { MarkdownText } from "./MarkdownText";
 
 test("standalone documents offer local actions while inline and line links remain in the text", async () => {
   const window = new Window({ url: "https://example.test" });
-  const fetch = vi.fn(async (_url: string, _init: RequestInit) =>
-    Response.json({ apps: [{ id: "editor", name: "Editor", preferred: true }], chooser: false }),
-  );
+  const fetch = vi.fn(async (url: string, init: RequestInit) => {
+    const body = JSON.parse(String(init.body));
+    if (url.endsWith("/project-files/open"))
+      return Response.json({ kind: "file", path: body, id: "preview" });
+    if (body.action === "list")
+      return Response.json({
+        apps: [{ id: "editor", name: "Editor", preferred: true }],
+        chooser: false,
+      });
+    return new Response(null, { status: 204 });
+  });
   vi.stubGlobal("window", window);
   vi.stubGlobal("document", window.document);
   vi.stubGlobal("fetch", fetch);
@@ -18,12 +27,23 @@ test("standalone documents offer local actions while inline and line links remai
     const view = render(
       <MessageImageContext value="example">
         <MarkdownText
-          text={"See [inline](notes.docx)\n\n[Line](readme.md#L4)\n\n[Result](output.docx)"}
+          text={"See [inline](notes%20draft.DOCX)\n\n[Line](readme.md#L4)\n\n[Result](output.docx)"}
         />
       </MessageImageContext>,
     );
     expect(view.container.querySelectorAll(".markdown-text a")).toHaveLength(2);
     expect(await view.findByText("Word")).toBeTruthy();
+    fireEvent.click(view.getByRole("link", { name: "inline" }));
+    fireEvent.click(view.getByRole("link", { name: "output.docx Word" }));
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(4));
+    expect(
+      fetch.mock.calls.slice(2).map(([url, options]) => [url, JSON.parse(String(options.body))]),
+    ).toEqual([
+      ["/api/sessions/example/files/actions?path=notes%20draft.DOCX", { action: "open" }],
+      ["/api/sessions/example/files/actions?path=output.docx", { action: "open" }],
+    ]);
+    expect(usePanelTabsStore.getState().panels.example).toBeUndefined();
+    fetch.mockClear();
     const toggle = () => fireEvent.click(view.getByRole("button", { name: "Open with" }));
     fireEvent.click(view.getByRole("button", { name: "Open" }));
     await vi.waitFor(() =>
@@ -50,6 +70,32 @@ test("standalone documents offer local actions while inline and line links remai
       { action: "list" },
       { action: "reveal" },
     ]);
+  } finally {
+    cleanup();
+    vi.unstubAllGlobals();
+    usePanelTabsStore.setState({ panels: {} });
+    await window.happyDOM.close();
+  }
+});
+
+test("remote document links and cards offer downloads", async () => {
+  const window = new Window({ url: "https://example.test" });
+  const remote = window.document.createElement("meta");
+  remote.name = "loop-remote";
+  window.document.head.append(remote);
+  vi.stubGlobal("window", window);
+  vi.stubGlobal("document", window.document);
+  const { render, cleanup } = await import("@testing-library/react/pure");
+  try {
+    const view = render(
+      <MessageImageContext value="example">
+        <MarkdownText text={"See [inline](notes.docx)\n\n[Result](output.docx)"} />
+      </MessageImageContext>,
+    );
+    expect(view.getByRole("link", { name: "inline" }).hasAttribute("download")).toBe(true);
+    const link = await view.findByRole("link", { name: "Download" });
+    expect(link.getAttribute("download")).toBe("output.docx");
+    expect(view.queryByRole("button", { name: "Open" })).toBeNull();
   } finally {
     cleanup();
     vi.unstubAllGlobals();

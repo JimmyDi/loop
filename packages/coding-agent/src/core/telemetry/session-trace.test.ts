@@ -425,3 +425,61 @@ test("typed observations forward save and permission records once with their rel
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+test("codemode metadata measures bytes and consecutive repairs within a run", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "loop-trace-"));
+  const recorder = await TraceRecorder.open(directory, "synthetic-session", { mode: "metadata" });
+  try {
+    const trace = new SessionTrace(recorder);
+    trace.start({ content: "synthetic", skills: [], queued: false }, false);
+    for (const [index, isError] of [true, false, false].entries()) {
+      const toolName = "codemode";
+      const toolCallId = "script" + index;
+      trace.event({ type: "tool_execution_start", toolName, toolCallId, args: {} });
+      const child = {
+        toolName: "read",
+        parentToolCallId: toolCallId,
+        toolCallId: toolCallId + "/1",
+      };
+      trace.nested({ ...child, type: "nested_tool.started" });
+      trace.nested({
+        ...child,
+        type: "nested_tool.completed",
+        outcome: "success",
+        result: [{ type: "text", text: "文字" }],
+      });
+      trace.event({
+        type: "tool_execution_end",
+        toolName,
+        toolCallId,
+        isError,
+        result: {
+          role: "toolResult",
+          toolName,
+          toolCallId,
+          isError,
+          content: [{ type: "text", text: "abc" }],
+          timestamp: 0,
+        },
+      });
+    }
+    await trace.flush();
+    const rows = (await readFile(join(directory, "events-000001.jsonl"), "utf8"))
+      .trim()
+      .split("\n")
+      .map((line) => JSON.parse(line) as TraceEvent);
+    expect(rows.find((row) => row.type === "tool.nested.completed")?.data).toMatchObject({
+      resultBytes: 6,
+    });
+    expect(
+      rows.filter((row) => row.type === "tool.completed").map((row) => row.data),
+    ).toMatchObject([
+      { firstPass: false, repairAttempts: 0 },
+      { firstPass: false, repairAttempts: 1, nestedBytes: 6, resultBytes: 3, retainedRatio: 0.5 },
+      { firstPass: true, repairAttempts: 0 },
+    ]);
+  } finally {
+    await recorder.close();
+    await rm(directory, { recursive: true, force: true });
+  }
+});

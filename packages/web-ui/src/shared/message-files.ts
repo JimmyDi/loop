@@ -25,3 +25,27 @@ export const filePreviewType = (path: string): "audio" | "video" | "pdf" | undef
   if (["mp4", "webm", "mov", "ogv"].includes(extension ?? "")) return "video";
   if (extension === "pdf") return "pdf";
 };
+
+const formats = new Map(
+  Object.entries({
+    doc: "Word",
+    docx: "Word",
+    xls: "Excel",
+    xlsx: "Excel",
+    ppt: "PowerPoint",
+    pptx: "PowerPoint",
+    pages: "Pages",
+    numbers: "Numbers",
+    key: "Keynote",
+    md: "Markdown",
+    markdown: "Markdown",
+  }),
+);
+
+export const cardFormat = (path: string) => {
+  const extension =
+    /[.](docx?|xlsx?|pptx?|pages|numbers|key|odt|ods|odp|rtf|txt|csv|tsv|md|markdown|pdf|png|jpe?g|gif|webp|zip|mp3|wav|m4a|aac|ogg|oga|flac|mp4|webm|mov|ogv)$/i
+      .exec(path)?.[1]
+      ?.toLowerCase();
+  return extension ? (formats.get(extension) ?? extension.toUpperCase()) : undefined;
+};

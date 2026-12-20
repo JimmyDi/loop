@@ -4,6 +4,10 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ## [Unreleased]
 
+### Added
+
+- Local Web UI and Desktop: standalone document and media links show file cards with default and alternate apps, Show in folder and Download a copy.
+
 ### Changed
 
 - Web UI and Desktop: highlight the selected panel tab with a rounded gray background and separate muted inactive tabs with short vertical dividers.

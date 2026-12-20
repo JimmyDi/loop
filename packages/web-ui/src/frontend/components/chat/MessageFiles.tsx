@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { filePreviewType } from "../../../shared/message-files";
-import { openMessagePath } from "../../lib/open-message-path";
+import { FileCard } from "./FileCard";
 import "./MessageFiles.css";
 
 export const MessageFiles = ({
@@ -24,31 +24,20 @@ export const MessageFiles = ({
         const preview = href + "&preview=1";
         return (
           <section className="message-file" key={href + index} aria-label={label || name}>
-            <div className="message-file-header">
-              <span title={name}>
-                {sessionId ? (
-                  <a
-                    href={href}
-                    onClick={(event) => {
-                      event.preventDefault();
-                      void openMessagePath(sessionId, href);
-                    }}
-                  >
-                    {label || name}
+            {sessionId && <FileCard sessionId={sessionId} name={name} href={href} path={path} />}
+            {(!sessionId || type === "pdf") && (
+              <div className="message-file-header">
+                {!sessionId && <span title={name}>{label || name}</span>}
+                {type === "pdf" && (
+                  <a href={preview} target="_blank" rel="noopener noreferrer">
+                    {t("filePreview.open")}
                   </a>
-                ) : (
-                  label || name
                 )}
-              </span>
-              {type === "pdf" && (
-                <a href={preview} target="_blank" rel="noopener noreferrer">
-                  {t("filePreview.open")}
+                <a href={href} download={name}>
+                  {t("filePreview.download")}
                 </a>
-              )}
-              <a href={href} download={name}>
-                {t("filePreview.download")}
-              </a>
-            </div>
+              </div>
+            )}
             {type === "audio" && (
               <audio
                 controls

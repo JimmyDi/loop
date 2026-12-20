@@ -10,7 +10,7 @@ import { HttpError } from "../http/errors";
 
 const run = promisify(execFile);
 
-const revealDirectory = async (path: string) => {
+export const revealPath = async (path: string) => {
   if (process.platform === "darwin") return run("open", ["-R", path]);
   if (process.platform === "win32") {
     try {
@@ -55,7 +55,7 @@ export const openMessagePath = async (session: object, cwd: string, source: stri
   const info = await stat(path).catch(() => undefined);
   if (info?.isDirectory()) {
     try {
-      await revealDirectory(absolute);
+      await revealPath(absolute);
       return Response.json({ kind: "directory" });
     } catch {
       throw new HttpError(500, "session_folder_open_failed");

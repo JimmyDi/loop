@@ -1,7 +1,7 @@
 import { memo, useContext, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
-import { filePreviewType } from "../../../shared/message-files";
+import { cardFormat } from "../../../shared/message-files";
 import { MessageImageContext } from "../../lib/message-image-context";
 import { openMessagePath } from "../../lib/open-message-path";
 import { isRemoteClient } from "../../lib/remote-session";
@@ -32,7 +32,7 @@ const MarkdownTextView = ({ text, streaming = false }: { text: string; streaming
       const url = new URL(anchor.getAttribute("href")!, "http://localhost");
       const path = url.searchParams.get("path") ?? "";
       if (local) anchor.setAttribute("title", path + url.hash);
-      if (local && (!filePreviewType(path) || url.hash)) continue;
+      if (local && (!cardFormat(path) || url.hash)) continue;
       const paragraph = anchor.parentElement;
       const standalone =
         paragraph?.tagName.toLowerCase() === "p" &&

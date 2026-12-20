@@ -31,6 +31,8 @@ Started/completed pairs share operationId. parentOperationId links narrower oper
 | compaction.started / compaction.completed | Manual or automatic compaction |
 | session.save.started / session.save.completed | Session history/metadata write attempt |
 
+Nested completions with results report `resultBytes` (UTF-8 text plus decoded images). Codemode completions include the final `resultBytes` including notices, total `nestedBytes` and their ratio `retainedRatio` when the denominator is positive. For each run, `repairAttempts` counts immediately preceding consecutive failed scripts. A successful script with zero preceding failures sets `firstPass`. Estimate first-pass rate from calls with zero preceding failures and mean repairs from successful calls. These are proxies because consecutive scripts can address different tasks. A successful truncated script still counts as executed successfully.
+
 ## Point events
 
 | Event | Meaning |

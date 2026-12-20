@@ -93,7 +93,7 @@ Web composes isolated runtimes and persists their configuration through its [pro
 
 ## Model request retries
 
-Across providers, Loop recognizes `ERR_NETWORK_CHANGED`, `ERR_CONNECTION_RESET`, `ERR_INTERNET_DISCONNECTED`, `ERR_CONNECTION_TIMED_OUT` and `ERR_NAME_NOT_RESOLVED` in transport errors, model error messages and raw stop reasons. For failed responses with a generic reason, Loop also checks text beginning with an error label or a network code. Successful replies and tool results never trigger this check.
+Across providers, Loop recognizes `ERR_NETWORK_CHANGED`, `ERR_CONNECTION_RESET`, `ERR_INTERNET_DISCONNECTED`, `ERR_CONNECTION_TIMED_OUT` and `ERR_NAME_NOT_RESOLVED` in transport errors, model error messages and raw stop reasons. For failed responses with a generic reason, Loop also checks text beginning with an error label or a network code. If output has already started, Loop recognizes an appended `Error:` diagnostic after a sentence or line break when it ends with `Error Code:` and a recognized network code. Successful replies and tool results never trigger this check.
 
 Session prompts retry a transient model request up to five times after the initial attempt. The policy covers connection failures, timeouts, interrupted streams, temporary throttling, and server failures. Authentication, quota exhaustion, and invalid requests surface immediately. Retries reuse the same request and completed tool results. The session clears the active draft and retains its visible text with the retry record. The retained text stays outside model history.
 

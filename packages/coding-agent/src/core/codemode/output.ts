@@ -59,11 +59,11 @@ const preview = (source: string, limit: number) => {
   return { kept: source.slice(0, end), count: "" };
 };
 
-/** Keep partial output and explicit failures; nested results stay inside the script. */
+/** Keep partial output for failures or explicit previews; reject oversized successful output by default. */
 export const renderCodemodeOutput = (
   result: CodemodeResult,
   maxOutputTokens = 5000,
-  strict = false,
+  strict = true,
 ): Awaited<ReturnType<AgentTool["execute"]>> => {
   maxOutputTokens = Math.min(5000, maxOutputTokens);
   const texts: string[] = [];

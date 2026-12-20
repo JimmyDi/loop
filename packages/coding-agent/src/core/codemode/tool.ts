@@ -19,7 +19,7 @@ const MAX_TIMEOUT_MS = 60 * 60_000;
 const parseScript = (source: string) => {
   const first = source.split("\n", 1)[0]!.trimStart();
   if (!first.startsWith(CODEMODE_OPTIONS_PREFIX))
-    return { ...parseCodemodeSource(source), strict: false };
+    return { ...parseCodemodeSource(source), strict: true };
   let options;
   try {
     options = JSON.parse(first.slice(CODEMODE_OPTIONS_PREFIX.length));
@@ -27,7 +27,7 @@ const parseScript = (source: string) => {
     throw new Error("@options must be valid JSON");
   }
   if (typeof options?.strict_output === "undefined")
-    return { ...parseCodemodeSource(source), strict: false };
+    return { ...parseCodemodeSource(source), strict: true };
   const { strict_output, ...rest } = options;
   if (typeof strict_output !== "boolean") throw new Error("strict_output must be boolean");
   const newline = source.indexOf("\n");
@@ -74,7 +74,7 @@ export const createCodemodeTool = (
   name: "codemode",
   displayName: "Codemode",
   description:
-    'Run JavaScript in an isolated QuickJS worker to discover, call and filter tools, including MCPs. Submit {code: raw JavaScript}; top-level await and return work. No Node, filesystem, fetch, imports or timers. Helpers: await searchTools(query, {limit?, namespace?}) returns names and descriptions (limit 1–50, default 10); await describeTool(name) returns parameters; await describeNamespace(serverId) lists tools; ALL_TOOLS lists all names/descriptions. Call await tools[name]({args}); MCP tools and built-in image results return {content: text/image blocks}. Other built-in results return text. Use text(value), image(block), or return to emit only needed results. Every nested call follows existing permissions and runs sequentially. Await calls; pending calls are cancelled when the script ends. Maximum 64 calls per script. Default script deadline is 5 minutes. For long-running tools, set the first line to // @options: {"timeout_ms": 720000} or another value up to 3600000 ms. Use strict_output: true in @options to fail on text overflow. Filter or paginate truncated data. Leave enough time for the tool call and approvals. Scripts start fresh; store/load are not persisted. Failures never retry or roll back earlier effects.' +
+    'Run JavaScript in an isolated QuickJS worker to discover, call and filter tools, including MCPs. Submit {code: raw JavaScript}; top-level await and return work. No Node, filesystem, fetch, imports or timers. Helpers: await searchTools(query, {limit?, namespace?}) returns names and descriptions (limit 1–50, default 10); await describeTool(name) returns parameters; await describeNamespace(serverId) lists tools; ALL_TOOLS lists all names/descriptions. Call await tools[name]({args}); MCP tools and built-in image results return {content: text/image blocks}. Other built-in results return text. Use text(value), image(block), or return to emit only needed results. Every nested call follows existing permissions and runs sequentially. Await calls; pending calls are cancelled when the script ends. Maximum 64 calls per script. Default script deadline is 5 minutes. For long-running tools, set the first line to // @options: {"timeout_ms": 720000} or another value up to 3600000 ms. Text output exceeding 20 KiB or 5000 tokens fails by default without returning partial text; filter or paginate inside the script, or set strict_output: false in @options to allow a truncated preview. Leave enough time for the tool call and approvals. Scripts start fresh; store/load are not persisted. Failures never retry or roll back earlier effects.' +
     (scriptTools.length
       ? "\nScript-only tools: " +
         scriptTools.map((tool) => tool.name).join(", ") +

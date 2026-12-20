@@ -28,7 +28,7 @@ The `code` argument is raw JavaScript evaluated as an async function body. Top-l
 
 | API | Contract |
 | --- | --- |
-| `await searchTools(query, { limit?, namespace? })` | Search names, descriptions and server IDs; return name, description and namespace metadata. Default limit 10, maximum 50. Query length is at most 1000 characters. Namespace is an exact server ID or `builtin`. |
+| `await searchTools(query, { limit?, namespace? })` | Search names, descriptions, server IDs and top-level parameter names, splitting identifiers and weighting rare terms more heavily. Return name, description and namespace metadata. Default limit 10, maximum 50. Query length is at most 1000 characters. Namespace is an exact server ID or `builtin`. |
 | `await describeTool(name)` | Return one tool's name, description, namespace and complete parameter schema. |
 | `await describeNamespace(serverId)` | List names and descriptions for one exact namespace. |
 | `ALL_TOOLS` | Script-local name/description metadata; names are JavaScript identifiers. |
@@ -39,6 +39,8 @@ The `code` argument is raw JavaScript evaluated as an async function body. Top-l
 | `exit()` | End successfully; pending tool calls are cancelled. |
 
 Scripts have no Node globals, filesystem, network, module imports or timers. Discovery helpers do not install or connect servers; they search the run's captured catalog. Nested results enter model context only when emitted. A compact nested-call status summary accompanies output. MCP `structuredContent` is not exposed by the current adapter.
+
+An empty search still returns an empty array. If the last search missed and no nested tool was attempted, the script receipt suggests available namespaces. Guard access to the first match. Unknown names in `describeTool` and uncaught missing tool member errors include up to three nearby identifiers. Argument errors include a bounded field summary with optional fields marked `?`. Use `describeTool` for nested constraints.
 
 ## Lifecycle and permissions
 
@@ -54,10 +56,14 @@ Calls execute sequentially even with `Promise.all`. Script lifetime and cancella
 - Nested calls: at most 64 per invocation.
 - VM heap: 256 MiB.
 - Deadline defaults to five minutes, including approvals and tool calls. An optional first line `// @options: {"timeout_ms": 720000}` sets a custom deadline up to 60 minutes. Each MCP call retains its own deadline. For a tool that supports a wait budget, keep that budget below the MCP call deadline and allow additional time in the script for approvals and other calls.
-- Text: at most 20 KiB and approximately 5000 tokens by default. The options field `max_output_tokens` can lower the allowance. Truncation is explicit and preserves Unicode boundaries; failure and call summaries are reported separately. Omitted text is not saved to a file; emit compact summaries.
+- Text: at most 20 KiB and approximately 5000 tokens by default. The options field `max_output_tokens` can lower the allowance. A leading `TRUNCATED` notice compares retained and original payload bytes and estimated tokens. A single JSON array keeps whole elements, multiline text keeps complete lines, and single-line text keeps whole Unicode code points. Very small budgets still receive the notice. Failure and call summaries are separate. Omitted text is not saved to a file; emit compact summaries.
 - Emitted images: at most 4 MiB decoded in total; excess images are explicitly omitted.
 
-Search uses case-insensitive term matching rather than semantic retrieval. Deferred direct declarations, persistent script state, model calls inside scripts and additional MCP exposure settings are not implemented. Scripts and emitted results enter saved tool history; full nested responses are not stored separately.
+Use `// @options: {"strict_output": true, "max_output_tokens": 1000}` to reject successful scripts that overflow the text budget. The error includes call status and omits the partial payload. Check completed effects before running another script. Filter or paginate read operations.
+
+[Local traces](trace-events.md) can measure output reduction. The [discovery tests](../core/codemode/catalog.test.ts) check 30 synthetic queries across 100 tools. The [script tests](../core/codemode/tool.test.ts) compare three computed facts against full synthetic results and check estimated output tokens. These offline checks do not measure live model accuracy or billing.
+
+Search uses case-insensitive term matching. Deferred direct declarations, persistent script state, model calls inside scripts and additional MCP exposure settings are not implemented. Scripts and emitted results enter saved tool history; full nested responses are not stored separately.
 
 ## Source and tests
 

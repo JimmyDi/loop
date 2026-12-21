@@ -20,6 +20,7 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ### Fixed
 
+- Desktop: suppress macOS verification code AutoFill suggestions in the chat composer.
 - Web UI and Desktop: keep the message list at its current reading position when the server reconnects to the same saved conversation.
 - Coding-agent: retry failed model requests when a network diagnostic follows a partially streamed reply.
 

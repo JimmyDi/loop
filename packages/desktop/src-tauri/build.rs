@@ -2,6 +2,7 @@ use std::{env, fs, path::Path};
 
 fn main() {
     println!("cargo:rerun-if-env-changed=LOOP_DESKTOP_DEV_NODE");
+    println!("cargo:rerun-if-changed=Info.plist");
     let development = env::var_os("LOOP_DESKTOP_DEV_NODE").is_some()
         && env::var("PROFILE").as_deref() == Ok("debug");
     let source = Path::new(if development {

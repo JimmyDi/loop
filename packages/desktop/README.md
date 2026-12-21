@@ -178,6 +178,8 @@ When a browser task settles, Loop starts a five-minute idle countdown for its Sa
 
 ## Runtime
 
+On macOS 26 or later, Loop requires a field to declare one-time code support before macOS offers to fill codes from Mail or Messages. The chat composer is a regular text editor.
+
 The sidebar Settings button opens a menu with Settings and Feedback. Settings opens a centered modal dialog with category navigation and a close button. Escape dismisses it and returns focus to its trigger. Conversation and sidebar state persist underneath. Feedback opens its link from the sidebar menu.
 
 The session-list toggle sits at the panel's top-right corner when expanded and moves beside the macOS window controls on a circular background when collapsed. It follows the panel width when resized. During dragging, the panel edge, content and button follow the pointer immediately with a transparent resize target. The button position and list width and opacity animate during collapse and expansion. Collapsing hides both navigation and the session list, including the panel background, and expands the conversation into their space. Hidden controls leave keyboard navigation, and reduced-motion preferences disable the transitions.

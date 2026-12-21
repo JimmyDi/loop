@@ -672,6 +672,7 @@ export const en = {
     server_closing: "The server is shutting down.",
     project_file_offset_unavailable: "This page is no longer available.",
     project_file_not_found: "The project file or folder is unavailable.",
+    file_open_failed: "Could not open the file in the default app.",
     invalid_project_file_filter: "Enter a shorter file name filter.",
     invalid_project_path: "Enter a valid project-relative path.",
     operation_failed: "Operation failed.",

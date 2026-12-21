@@ -10,6 +10,8 @@ const execute = promisify(execFile);
 
 test.each([
   ["workflow", ".github/workflows/voice-native.yml", false],
+  ["runtime", "packages/coding-agent/src/core/onnx-runtime/files.ts", true],
+  ["runtime-archive", "packages/coding-agent/src/core/voice/resources/runtime-archive.ts", true],
   ["native", "packages/coding-agent/src/core/voice/native/engine.cpp", true],
   ["catalog", "packages/coding-agent/src/core/voice/resources/catalog.ts", true],
   ["download", "packages/coding-agent/src/core/voice/resources/download.ts", true],

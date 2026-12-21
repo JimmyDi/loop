@@ -1,5 +1,6 @@
 import { join } from "node:path";
 
+import { seedVoiceRuntime } from "./runtime-install";
 import { validActivation } from "./activation";
 import {
   publishedVoiceModels,
@@ -25,6 +26,10 @@ export const installVoiceResources = async (
   const active = AbortSignal.any([...(signal ? [signal] : []), AbortSignal.timeout(3_600_000)]);
   active.throwIfAborted();
   const previous = await readJson(join(directory, "active.json"));
+  if (validActivation(previous) && !previous.engine.component.runtimeArchive) {
+    // A damaged or partially removed older installation must remain repairable.
+    await seedVoiceRuntime(directory, previous.engine.component, active).catch(() => {});
+  }
   const tts = options.tts === true || (validActivation(previous) && previous.tts);
   state.packages ??= {};
   const results = await Promise.allSettled(

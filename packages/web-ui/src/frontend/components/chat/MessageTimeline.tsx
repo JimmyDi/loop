@@ -54,15 +54,12 @@ export const MessageTimeline = ({
   const snapshot = window.snapshot;
   const projection = useTimelineProjection(snapshot);
   const { hasMessages, turns } = projection;
-  const disclosures = useMemo(
-    () => new Map<string, boolean>(),
-    [snapshot.sessionId, snapshot.streamId],
-  );
+  const disclosures = useMemo(() => new Map<string, boolean>(), [snapshot.sessionId]);
+  const latestUser = live.state.messages.findLastIndex((message) => message.role === "user");
   const scroll = useAutoScroll({
     sessionId: snapshot.sessionId,
-    userMessageIndex:
-      (live.history?.start ?? 0) +
-      live.state.messages.findLastIndex((message) => message.role === "user"),
+    streamId: live.streamId,
+    userMessageIndex: latestUser < 0 ? -1 : (live.history?.start ?? 0) + latestUser,
     running: snapshot.operation === "prompt",
     activityKey: snapshot.operation === "compact" ? snapshot.compactionStartedAt : undefined,
     revision: snapshot,
@@ -150,7 +147,7 @@ export const MessageTimeline = ({
                 {!hasMessages && !looping && <p className="timeline-empty">{t("emptySession")}</p>}
                 <OpenUiActionContext value={sendOpenUiAction}>
                   <TimelineMessages
-                    key={snapshot.sessionId + ":" + snapshot.streamId}
+                    key={snapshot.sessionId}
                     snapshot={snapshot}
                     projection={projection}
                     start={history.start}

@@ -1,9 +1,15 @@
 import { useLayoutEffect, useRef, useState } from "react";
 
-type TimelinePosition = { sessionId: string; userMessageIndex: number; activityKey?: number };
+type TimelinePosition = {
+  sessionId: string;
+  streamId?: string;
+  userMessageIndex: number;
+  activityKey?: number;
+};
 
 export const useAutoScroll = ({
   sessionId,
+  streamId,
   userMessageIndex,
   running,
   activityKey,
@@ -112,11 +118,13 @@ export const useAutoScroll = ({
 
   useLayoutEffect(() => {
     const opening = previous.current?.sessionId !== sessionId;
+    const reconnected = !opening && previous.current?.streamId !== streamId;
     const newUser =
       userMessageIndex >= 0 && previous.current?.userMessageIndex !== userMessageIndex;
-    const alignUser = !navigating && userMessageIndex >= 0 && (opening ? running : newUser);
+    const alignUser =
+      !navigating && !reconnected && userMessageIndex >= 0 && (opening ? running : newUser);
 
-    if (opening) {
+    if (opening || (reconnected && previous.current?.userMessageIndex !== userMessageIndex)) {
       anchored.current = false;
       followingUser.current = false;
     }
@@ -128,15 +136,18 @@ export const useAutoScroll = ({
 
     if (
       !alignUser &&
-      (opening || (activityKey !== undefined && previous.current?.activityKey !== activityKey))
+      (opening ||
+        (!reconnected &&
+          activityKey !== undefined &&
+          previous.current?.activityKey !== activityKey))
     ) {
       jump();
     } else if (followingUser.current) {
       alignUserMessage();
     }
     onScroll();
-    previous.current = { sessionId, userMessageIndex, activityKey };
-  }, [sessionId, userMessageIndex, running, revision, activityKey]);
+    previous.current = { sessionId, streamId, userMessageIndex, activityKey };
+  }, [sessionId, streamId, userMessageIndex, running, revision, activityKey]);
 
   useLayoutEffect(() => {
     const element = ref.current;

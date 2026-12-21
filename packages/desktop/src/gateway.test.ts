@@ -12,6 +12,8 @@ test("desktop gateway authenticates requests, rewrites origin and protects updat
   await once(backend, "listening");
   const backendUrl = "http://127.0.0.1:" + (backend.address() as { port: number }).port;
   const action = vi.fn();
+  const nativeAction = vi.fn((_mode: string, revision: number) => revision === 1);
+  const updateNow = vi.fn((revision: number, tasks: number) => revision === 2 && tasks === 3);
   let pending: Promise<void> | undefined;
   const pendingReads = vi.fn(() => pending);
   const gateway = await createGateway({
@@ -20,6 +22,13 @@ test("desktop gateway authenticates requests, rewrites origin and protects updat
     token: "synthetic-test-token",
     port: 0,
     assets: ".",
+    state: () => ({ phase: "idle" }),
+    development: { nativeAction, updateNow },
+  });
+  const packaged = await createGateway({
+    backend: backendUrl,
+    token: "synthetic-test-token",
+    port: 0,
     state: () => ({ phase: "idle" }),
     action,
   });
@@ -63,16 +72,41 @@ test("desktop gateway authenticates requests, rewrites origin and protects updat
         })
       ).status,
     ).toBe(403);
-    expect(action).not.toHaveBeenCalled();
+    expect(updateNow).not.toHaveBeenCalled();
     expect((await fetch(url + "/__desktop/check", { method: "POST", headers })).status).toBe(404);
     expect(action).not.toHaveBeenCalled();
-    expect((await fetch(url + "/__desktop/stop", { method: "POST", headers })).status).toBe(202);
-    expect(action).toHaveBeenCalledWith("stop");
+    const stop = (query = "") =>
+      fetch(url + "/__desktop/stop" + query, { method: "POST", headers });
+    expect((await stop()).status).toBe(400);
+    expect(updateNow).not.toHaveBeenCalled();
+    expect((await stop("?revision=2&tasks=2")).status).toBe(409);
+    expect((await stop("?revision=2&tasks=3")).status).toBe(202);
+    expect(updateNow).toHaveBeenLastCalledWith(2, 3);
+    const post = (query: string, authenticated = true) =>
+      fetch(url + "/__desktop/native?" + query, {
+        method: "POST",
+        headers: authenticated ? headers : {},
+      });
+    expect((await post("mode=now&revision=1&tasks=2", false)).status).toBe(401);
+    expect((await post("mode=bad&revision=1&tasks=2")).status).toBe(400);
+    expect((await post("mode=now&revision=1")).status).toBe(400);
+    expect(nativeAction).not.toHaveBeenCalled();
+    expect((await post("mode=idle&revision=2&tasks=2")).status).toBe(409);
+    expect((await post("mode=now&revision=1&tasks=2")).status).toBe(202);
+    expect(nativeAction).toHaveBeenLastCalledWith("now", 1, 2);
+    const packagedUrl = "http://127.0.0.1:" + (packaged.address() as { port: number }).port;
+    const packagedPost = (path: string) =>
+      fetch(packagedUrl + path, { method: "POST", headers: { cookie, origin: packagedUrl } });
+    expect((await packagedPost("/__desktop/native?mode=now&revision=1&tasks=2")).status).toBe(404);
+    expect((await packagedPost("/__desktop/stop")).status).toBe(202);
+    expect(action).toHaveBeenCalledExactlyOnceWith("stop");
   } finally {
     gateway.closeAllConnections();
+    packaged.closeAllConnections();
     backend.closeAllConnections();
     await Promise.all([
       new Promise<void>((resolve) => gateway.close(() => resolve())),
+      new Promise<void>((resolve) => packaged.close(() => resolve())),
       new Promise<void>((resolve) => backend.close(() => resolve())),
     ]);
   }

@@ -1,5 +1,10 @@
 import { updatePanelTabs } from "../state/panel-tabs-store";
-import { api } from "./api";
+import { ApiError, command } from "./api";
+
+const defaultAppDocument = /[.](?:docx?|xlsx?|pptx?|pages|numbers|key|odt|ods|odp|rtf|pdf)$/i;
+
+export const fileActionsPath = (sessionId: string, path: string) =>
+  "/sessions/" + encodeURIComponent(sessionId) + "/files/actions?path=" + encodeURIComponent(path);
 
 export const openMessagePath = async (sessionId: string, href: string) => {
   const url = new URL(href, "http://localhost");
@@ -10,12 +15,21 @@ export const openMessagePath = async (sessionId: string, href: string) => {
   let link: string | undefined;
   let error: unknown;
   try {
-    const result = await api<{ kind: "directory" } | { kind: "file"; path: string; id: string }>(
-      "/sessions/" + encodeURIComponent(sessionId) + "/project-files/open",
-      { method: "POST", body: JSON.stringify(source) },
-    );
+    const result = await command<
+      { kind: "directory" } | { kind: "file"; path: string; id: string }
+    >("/sessions/" + encodeURIComponent(sessionId) + "/project-files/open", source);
     if (result.kind === "directory") return;
     path = result.path;
+    if (!line && defaultAppDocument.test(path)) {
+      try {
+        await command(fileActionsPath(sessionId, source), { action: "open" });
+      } catch (cause) {
+        const status = cause instanceof ApiError ? cause.status : 0;
+        const code = status === 404 ? "project_file_not_found" : "file_open_failed";
+        throw new ApiError(code, "Could not open the file in the default app.", status);
+      }
+      return;
+    }
     link = result.id;
   } catch (cause) {
     error = cause;

@@ -1,5 +1,6 @@
 import { readdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import { runtimeFiles } from "../../onnx-runtime/files";
 import { readReviewedMetadata, reviewedReleaseComponent } from "./release-assets";
 import type { VoiceComponent } from "../resources/resource-types";
 import {
@@ -21,6 +22,24 @@ for (const name of selectedMetadataFiles(await readdir(directory), targets)) {
     components.push(await reviewedReleaseComponent(directory, tag, item));
 }
 const { engines, models } = selectReleaseCatalog(components, targets);
+// Publish a self-contained descriptor so other consumers need no speech catalog or engine.
+for (const platform of targets) {
+  const component = engines[platform]!;
+  if (!component.runtimeArchive) continue;
+  const files = runtimeFiles(component.files, platform).map(({ path, bytes, sha256 }) => ({
+    path,
+    bytes,
+    sha256,
+  }));
+  await writeFile(
+    join(directory, "reviewed-onnxruntime-" + platform + ".json"),
+    JSON.stringify(
+      { schemaVersion: 1, platform, archive: component.runtimeArchive, files },
+      null,
+      2,
+    ) + "\n",
+  );
+}
 const source =
   'import type { VoiceComponent, VoicePlatform } from "./resource-types";\n\n' +
   "export const publishedVoiceEngines: Partial<Record<VoicePlatform, VoiceComponent>> = " +

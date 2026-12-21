@@ -1,9 +1,8 @@
+import { developmentDialog, text } from "./development-dialog";
 import type { DevelopmentState } from "./development-updates";
 import "../src/titlebar";
 import "./development-notice.css";
 
-const text = (zh: string, en: string) =>
-  (document.documentElement.lang || navigator.language).startsWith("zh") ? zh : en;
 const banner = document.createElement("div");
 banner.className = "dev-update";
 const description = document.createElement("span");
@@ -11,20 +10,11 @@ description.setAttribute("role", "status");
 const action = document.createElement("button");
 action.type = "button";
 banner.append(description, action);
-const dialog = document.createElement("dialog");
-dialog.className = "dev-update-dialog";
-dialog.setAttribute("aria-labelledby", "dev-update-title");
-const title = document.createElement("h2");
-title.id = "dev-update-title";
-const detail = document.createElement("p");
-const cancel = document.createElement("button");
-cancel.autofocus = true;
-cancel.onclick = () => dialog.close();
-const confirm = document.createElement("button");
-const buttons = document.createElement("footer");
-buttons.append(cancel, confirm);
-dialog.append(title, detail, buttons);
-document.body.append(dialog);
+const menu = developmentDialog((native) => submit(native));
+const { dialog } = menu;
+const settings = document.createElement("button");
+settings.type = "button";
+settings.className = "dev-update-settings";
 let current: DevelopmentState = { phase: "disabled" };
 let disposed = false;
 let pending = false;
@@ -39,16 +29,24 @@ const finishRestart = () => {
   restartTimer = undefined;
 };
 
+// A dismissed desktop build stays available in Settings while the backend waits.
+const bannerPhase = (state: DevelopmentState) =>
+  state.dismissed && state.backendRevision ? "waiting" : state.phase;
+
 const mount = () => {
+  const section =
+    current.phase === "ready" ? document.querySelector(".general-settings-section") : null;
+  if (!section) settings.remove();
+  else if (settings.parentElement !== section) section.append(settings);
   const input =
-    current.phase === "disabled"
+    current.phase === "disabled" || (current.dismissed && !current.backendRevision)
       ? null
       : document.querySelector(
           '.chat-workspace-body[data-empty="false"] .composer-region > .chat-composer',
         );
   if (!input || input.parentElement?.querySelector(".composer-project-selector")) {
     banner.remove();
-    if (dialog.open) dialog.close();
+    if (dialog.open && !section) dialog.close();
     return;
   }
   if (input.previousElementSibling !== banner) input.before(banner);
@@ -61,10 +59,14 @@ observer.observe(document.body, {
 });
 
 const render = (state: DevelopmentState) => {
-  const { phase, tasks = 0 } = state;
+  const { tasks = 0 } = state;
+  const phase = bannerPhase(state);
   if (
     dialog.open &&
-    (phase !== current.phase || current.revision !== state.revision || current.tasks !== tasks)
+    (phase !== bannerPhase(current) ||
+      current.revision !== state.revision ||
+      current.backendRevision !== state.backendRevision ||
+      current.tasks !== tasks)
   )
     dialog.close();
   current = state;
@@ -72,26 +74,38 @@ const render = (state: DevelopmentState) => {
   const messages = {
     disabled: "",
     building: text("正在后台编译…", "Building update…"),
-    switching: text("正在更新…", "Updating…"),
-    waiting: tasks
-      ? text(
-          tasks + " 个任务完成后自动更新",
-          "Auto-update after " + tasks + (tasks === 1 ? " task" : " tasks"),
-        )
-      : text("保存后自动更新", "Waiting to update…"),
+    ready: "",
+    switching: state.native ? text("正在重启…", "Restarting…") : text("正在更新…", "Updating…"),
+    waiting: state.native
+      ? text("等待空闲后重启", "Waiting to restart")
+      : tasks
+        ? text(
+            tasks + " 个任务完成后自动更新",
+            "Auto-update after " + tasks + (tasks === 1 ? " task" : " tasks"),
+          )
+        : text("保存后自动更新", "Waiting to update…"),
     failed: state.buildFailed
       ? text("编译失败", "Build failed")
       : text("更新失败", "Update failed"),
   };
   description.textContent = messages[phase];
-  action.hidden = phase !== "failed" && (phase !== "waiting" || !tasks);
+  settings.textContent = text("重启以应用桌面更新", "Restart to apply the desktop update");
+  action.title =
+    phase === "ready" ? text("重启以应用桌面更新", "Restart to apply the desktop update") : "";
+  action.hidden = phase !== "ready" && phase !== "failed" && (phase !== "waiting" || !tasks);
   action.textContent =
-    phase === "failed" ? text("查看错误", "View error") : text("立即更新", "Update now");
+    phase === "ready"
+      ? text("更新已就绪 ↻", "Update ready ↻")
+      : phase === "failed"
+        ? text("查看错误", "View error")
+        : state.native
+          ? text("立即重启", "Restart now")
+          : text("立即更新", "Update now");
   mount();
 };
 
 // Polling, manual confirmation and Vite can report the same switch in any order.
-export const beginRestart = () => {
+export const beginRestart = (native = false) => {
   generation++;
   if (restartTimer !== undefined || restartTimedOut) return;
   restartTimer = setTimeout(() => {
@@ -100,11 +114,11 @@ export const beginRestart = () => {
     render({ phase: "disabled" });
     finishRestart();
   }, 10_000);
-  render({ phase: "switching" });
+  render({ phase: "switching", native });
 };
 
 const sync = (state: DevelopmentState) => {
-  if (state.phase === "switching") return beginRestart();
+  if (state.phase === "switching") return beginRestart(state.native);
   restartTimedOut = false;
   if (
     restartTimer !== undefined &&
@@ -136,46 +150,45 @@ const refresh = async () => {
   }
 };
 
-action.onclick = () => {
-  const failed = current.phase === "failed";
-  title.textContent = failed
-    ? text("更新失败", "Update failed")
-    : text("立即更新 Loop？", "Update Loop now?");
-  detail.textContent = failed
-    ? (current.message ?? "")
-    : text(
-        "立即更新会停止所有会话中正在运行的 " +
-          current.tasks +
-          " 个任务并重启服务。已保存的会话记录将保留。",
-        "Updating stops running tasks across all chats (" +
-          current.tasks +
-          ") and restarts the service. Saved history is preserved.",
-      );
-  cancel.textContent = failed ? text("关闭", "Close") : text("等待任务完成", "Wait for tasks");
-  confirm.hidden = failed;
-  confirm.textContent = text("停止任务并更新", "Stop tasks and update");
-  dialog.showModal();
-  cancel.focus();
-};
-confirm.onclick = async () => {
-  if (pending || current.phase !== "waiting" || !current.tasks) return;
+action.onclick = () => menu.open({ ...current, phase: bannerPhase(current) });
+settings.onclick = () => menu.open(current);
+const submit = async (native: boolean) => {
+  if (pending || disposed) return;
+  const selected = current;
   pending = true;
+  generation++;
   dialog.close();
-  action.disabled = true;
+  action.disabled = settings.disabled = true;
   try {
     const latest = await read();
     if (disposed) return;
     if (
-      latest.phase !== "waiting" ||
-      latest.tasks !== current.tasks ||
-      latest.revision !== current.revision
+      latest.phase !== selected.phase ||
+      bannerPhase(latest) !== bannerPhase(selected) ||
+      latest.backendRevision !== selected.backendRevision ||
+      latest.tasks !== selected.tasks ||
+      latest.revision !== selected.revision
     ) {
       sync(latest);
       return;
     }
-    const response = await fetch("/__desktop/stop", { method: "POST" });
+    const revision = native ? latest.revision : (latest.backendRevision ?? latest.revision);
+    const endpoint =
+      (native ? "/__desktop/native?" : "/__desktop/stop?") +
+      new URLSearchParams({
+        ...(native && { mode: "now" }),
+        revision: String(revision),
+        tasks: String(latest.tasks ?? 0),
+      });
+    const response = await fetch(endpoint, { method: "POST" });
+    if (disposed) return;
+    if (response.status === 409) {
+      const state = await read();
+      if (!disposed) sync(state);
+      return;
+    }
     if (!response.ok) throw new Error();
-    if (!disposed) beginRestart();
+    beginRestart(native);
   } catch {
     if (!disposed)
       description.textContent = text(
@@ -184,7 +197,7 @@ confirm.onclick = async () => {
       );
   } finally {
     pending = false;
-    action.disabled = false;
+    action.disabled = settings.disabled = false;
   }
 };
 void refresh();
@@ -192,13 +205,14 @@ const timer = setInterval(refresh, 1000);
 
 if (import.meta.hot) {
   import.meta.hot.accept();
-  import.meta.hot.on("loop:backend-restart", beginRestart);
+  import.meta.hot.on("loop:backend-restart", () => beginRestart());
   import.meta.hot.dispose(() => {
     disposed = true;
     finishRestart();
     clearInterval(timer);
     observer.disconnect();
     banner.remove();
+    settings.remove();
     dialog.remove();
   });
 }

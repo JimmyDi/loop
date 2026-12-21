@@ -6,7 +6,7 @@ import { artifactType } from "../../../shared/artifacts";
 import { cardFormat } from "../../../shared/message-files";
 import { useProjectMenu } from "../../hooks/useProjectMenu";
 import { command } from "../../lib/api";
-import { openMessagePath } from "../../lib/open-message-path";
+import { fileActionsPath, openMessagePath } from "../../lib/open-message-path";
 import { FileTypeIcon } from "../ui/FileTypeIcon";
 import "./FileCard.css";
 
@@ -31,11 +31,7 @@ export const FileCard = ({
   const [choices, setChoices] = useState<Choices>();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-  const endpoint =
-    "/sessions/" +
-    encodeURIComponent(sessionId) +
-    "/files/actions?path=" +
-    encodeURIComponent(path);
+  const endpoint = fileActionsPath(sessionId, path);
   const run = async (action: "open" | "choose" | "reveal", id?: string) => {
     if (menu.open) menu.close();
     setBusy(true);

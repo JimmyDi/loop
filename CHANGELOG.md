@@ -7,10 +7,13 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 ### Added
 
 - Coding-agent and local Web UI: create, upload and search documents in a shared local knowledge library. Add selected text copies to a current or new task. Project file and folder indexes support manual refresh, source locations and optional hybrid search with an OpenAI-compatible embedding endpoint.
-- Local Web UI and Desktop: standalone document and media links show file cards with default and alternate apps, Show in folder and Download a copy.
+- Local Web UI and Desktop: standalone document and media links show file cards with default and alternate apps, Show in folder and Download a copy. Click an Office, OpenDocument, Apple productivity, RTF or PDF link or its card filename to open it in the system default app.
 - Coding-agent: fail overflowing Codemode scripts by default (`strict_output: true`, omitting partial text; set `strict_output: false` in `@options` for a truncated preview) and inspect nested response sizes, retained ratios and consecutive script failures in local traces.
 
 ### Changed
+
+- Coding-agent and Web UI: Voice reuses a verified, platform-specific ONNX Runtime across installations. The engine download size excludes cached runtime files. Uninstalling Voice leaves the shared runtime available.
+- Desktop development: native builds keep the current window open. Confirm a restart to apply the update now, or cancel and apply it on the next launch. Restart is also available in Settings → General, and backend updates still apply automatically when idle.
 
 - Coding-agent: rank Codemode tools by identifier terms and parameter names, suggest namespaces on misses, and include nearby names or parameter summaries in script errors.
 
@@ -19,6 +22,8 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ### Fixed
 
+- Desktop: suppress macOS verification code AutoFill suggestions in the chat composer.
+- Web UI and Desktop: keep the message list at its current reading position when the server reconnects to the same saved conversation.
 - Coding-agent: retry failed model requests when a network diagnostic follows a partially streamed reply.
 
 - Coding-agent: flag truncated Codemode output before the data, report retained sizes and preserve complete lines or JSON array elements where possible.

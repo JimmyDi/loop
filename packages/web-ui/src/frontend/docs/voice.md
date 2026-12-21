@@ -12,7 +12,7 @@ Open **Settings → Voice** and follow the three setup steps:
 
 Management is available only on the host computer; paired phones can select and test components already installed there. Missing published engine assets or unsupported platforms remain unavailable rather than silently falling back to a different speech service. Downloads support cancellation, without a separate pause control.
 
-Component sizes distinguish the download archive, the installed file size required even before installation, and bytes currently installed. Temporary download and extraction space is additional.
+Component sizes distinguish the download archive, the installed file size required even before installation, and bytes currently installed. Temporary download and extraction space is additional. The engine download estimate includes ONNX Runtime only when the matching platform files are missing from the shared cache. Voice uninstall keeps this cache for reuse.
 
 Use **Verify and repair** for an installed profile to recheck file hashes and replace damaged downloadable components. A locally imported engine may require another local import when its files are damaged. Updates become available when the installed activation differs from the available catalog.
 

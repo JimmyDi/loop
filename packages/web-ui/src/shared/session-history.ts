@@ -31,6 +31,22 @@ export const pageSnapshot = (snapshot: SessionSnapshot): SessionSnapshot => {
   };
 };
 
+/** A new event stream can resume the same saved conversation with a shorter window. */
+export const resumesHistory = (previous: SessionSnapshot, next: SessionSnapshot): boolean => {
+  if (previous.sessionId !== next.sessionId || !previous.history || !next.history) return false;
+  const previousEnd = previous.history.start + previous.state.messages.length;
+  const nextEnd = next.history.start + next.state.messages.length;
+  const start = Math.max(previous.history.start, next.history.start);
+  if (previousEnd > nextEnd || start >= previousEnd) return false;
+
+  for (let index = start; index < previousEnd; index++) {
+    const before = previous.state.messages[index - previous.history.start];
+    const after = next.state.messages[index - next.history.start];
+    if (before !== after && JSON.stringify(before) !== JSON.stringify(after)) return false;
+  }
+  return true;
+};
+
 export const mergeHistorySnapshot = (
   previous: SessionSnapshot | undefined,
   next: SessionSnapshot,
@@ -38,12 +54,13 @@ export const mergeHistorySnapshot = (
   if (
     !previous?.history ||
     !next.history ||
-    previous.streamId !== next.streamId ||
+    previous.sessionId !== next.sessionId ||
     previous.history.start >= next.history.start
   )
     return next;
   const count = next.history.start - previous.history.start;
   if (count > previous.state.messages.length) return next;
+  if (previous.streamId !== next.streamId && !resumesHistory(previous, next)) return next;
   const messages = [...previous.state.messages.slice(0, count), ...next.state.messages];
   return {
     ...next,

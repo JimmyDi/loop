@@ -31,9 +31,13 @@ export type VoiceComponent = {
   license: string;
   files: readonly VoiceResourceFile[];
   archive?: VoiceArchive;
+  runtimeArchive?: VoiceArchive;
 };
 
-export type VoiceInstalledComponent = Omit<VoiceComponent, "files"> & {
+export type VoiceInstalledComponent = Omit<
+  VoiceComponent,
+  "files" | "archive" | "runtimeArchive"
+> & {
   installed: boolean;
   downloadBytes: number;
   requiredBytes: number;

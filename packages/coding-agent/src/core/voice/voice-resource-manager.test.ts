@@ -6,6 +6,7 @@ import { gzipSync } from "node:zlib";
 import { pack } from "tar-stream";
 import { afterEach, expect, test, vi } from "vitest";
 
+import { hasOnnxRuntime } from "../onnx-runtime/store";
 import type { VoiceActivation } from "./resources/activation-types";
 import { publishedVoiceEngines, sourceVoiceModels, voicePlatform } from "./resources/catalog";
 import { engineComponent } from "./resources/engine-manifest";
@@ -289,4 +290,24 @@ test("installs a published engine archive even though individual file URLs are e
   await expect(manager.install()).rejects.toThrow("voice_resource_asset_unavailable");
   expect(fetcher).toHaveBeenCalledOnce();
   expect((await manager.status()).components[0]).toMatchObject({ installed: true });
+});
+
+test("a legacy engine seeds the shared runtime during offline acquisition", async () => {
+  const { root, manager, manifest } = await fixture();
+  const library =
+    process.platform === "win32"
+      ? "onnxruntime.dll"
+      : process.platform === "darwin"
+        ? "lib/libonnxruntime.dylib"
+        : "lib/libonnxruntime.so.1";
+  const bytes = Buffer.from("synthetic native engine");
+  manifest.files.push({ ...manifest.files[0]!, path: library });
+  const { engine } = await activate(manager, manifest);
+  const directory = componentDirectory(manager.directory, engine.component);
+  await mkdir(join(directory, "lib"), { recursive: true });
+  for (const file of manifest.files) await writeFile(join(directory, file.path), bytes);
+  const lease = await manager.acquireRuntime();
+  lease.release();
+  await manager.uninstall();
+  expect(await hasOnnxRuntime(join(root, "data"), [manifest.files[1]!], true)).toBe(true);
 });

@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { RefObject } from "react";
 
 import type { SessionHistoryPage, SessionSnapshot } from "../../shared/protocol";
+import { resumesHistory } from "../../shared/session-history";
 import { projectTools } from "../../shared/tool-projection";
 import { api } from "../lib/api";
 
@@ -20,15 +21,31 @@ export const useTimelineWindow = (
   const [target, setTarget] = useState<{ key: string; request: number }>();
   const [selected, setSelected] = useState(false);
   const sequence = useRef(0);
-  const current =
-    page?.sessionId === live.sessionId && page.streamId === live.streamId ? page : undefined;
+  const previous = useRef(live);
+  const [scope, setScope] = useState({ sessionId: live.sessionId, streamId: live.streamId });
+  if (scope.sessionId !== live.sessionId || scope.streamId !== live.streamId) {
+    const resumes = resumesHistory(previous.current, live);
+    setScope({ sessionId: live.sessionId, streamId: live.streamId });
+    setPage(page && resumes ? { ...page, streamId: live.streamId } : undefined);
+    if (!resumes) setSelected(false);
+    setTarget(undefined);
+    setLoading(false);
+    setError(false);
+  }
+  useLayoutEffect(() => {
+    previous.current = live;
+  }, [live]);
   const liveStart = live.history?.start ?? 0;
+  const current =
+    page?.sessionId === live.sessionId && page.streamId === live.streamId && page.start < liveStart
+      ? page
+      : undefined;
   const liveMessages = live.state.messages;
   const joined = current !== undefined && current.end >= liveStart;
   const messages = useMemo(() => {
     if (!current) return liveMessages;
     if (!joined) return current.messages;
-    return [...current.messages.slice(0, Math.max(0, liveStart - current.start)), ...liveMessages];
+    return [...current.messages.slice(0, liveStart - current.start), ...liveMessages];
   }, [current, joined, liveStart, liveMessages]);
   const historyTools = useMemo(() => (current ? projectTools(messages) : {}), [current, messages]);
   const tools = useMemo(
@@ -58,14 +75,7 @@ export const useTimelineWindow = (
     setLoading(false);
     setError(false);
   };
-  useEffect(() => {
-    setPage(undefined);
-    setSelected(false);
-    setTarget(undefined);
-    setLoading(false);
-    setError(false);
-    return () => request.current?.abort();
-  }, [live.sessionId, live.streamId]);
+  useLayoutEffect(() => () => request.current?.abort(), [live.sessionId, live.streamId]);
   const load = (index: number, jump: boolean) => {
     cancel();
     const abort = new AbortController();
@@ -86,13 +96,13 @@ export const useTimelineWindow = (
     )
       .then((result) => {
         if (abort.signal.aborted || result.streamId !== streamId) return;
-        setPage((previous) =>
-          !jump && previous?.end === result.start
+        setPage((priorPage) =>
+          !jump && priorPage?.end === result.start
             ? {
-                ...previous,
+                ...priorPage,
                 end: result.end,
                 total: result.total,
-                messages: [...previous.messages, ...result.messages],
+                messages: [...priorPage.messages, ...result.messages],
               }
             : { ...result, sessionId },
         );

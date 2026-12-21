@@ -17,11 +17,12 @@ const selection = (ids: unknown): string[] => {
 };
 
 export const libraryRoutes = (registry: SessionRegistry) => {
-  const resources = new KnowledgeResources(registry.loop.agentDir);
+  let resources: KnowledgeResources | undefined;
   return async (request: Request, url: URL, context: BusinessContext) => {
     const session = /^\/api\/sessions\/([^/]+)\/knowledge$/.exec(url.pathname)?.[1];
     if (!session && url.pathname !== "/api/knowledge") return;
     if (context.remote) throw new HttpError(403, "forbidden");
+    resources ??= new KnowledgeResources(registry.loop.agentDir);
     const library = new KnowledgeLibrary(registry.loop.agentDir);
     const reply = (data: unknown) =>
       Response.json(data, { headers: { "Cache-Control": "no-store" } });

@@ -1,6 +1,8 @@
 import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { runtimeId, splitEngineFiles, validArchive } from "../resources/runtime-archive";
+import { voiceReleaseBase } from "../resources/release-version";
 import { extractComponent } from "../resources/archive";
 import {
   sourceVoiceModels,
@@ -11,7 +13,7 @@ import { hashFile } from "../resources/download";
 import type { VoiceComponent, VoicePlatform } from "../resources/resource-types";
 import { componentHash, safeResourcePath } from "../resources/resource-paths";
 import { assertReleaseFilesClean } from "./release-scan";
-import type { ReviewedVoiceComponent } from "./release-assets-types";
+import type { ReviewedVoiceArchive, ReviewedVoiceComponent } from "./release-assets-types";
 
 export const releaseVoicePlatforms: readonly VoicePlatform[] = [
   "darwin-arm64",
@@ -35,10 +37,6 @@ export const reviewedReleaseComponent = async (
     typeof item.id !== "string" ||
     !/^[a-zA-Z0-9_-]+$/.test(item.id) ||
     archive.filename !== item.id + ".tar.gz" ||
-    !Number.isSafeInteger(archive.bytes) ||
-    archive.bytes <= 0 ||
-    archive.bytes > 512 * 1024 * 1024 ||
-    !/^[a-f0-9]{64}$/.test(archive.sha256) ||
     !Array.isArray(item.files) ||
     !item.files.length ||
     item.files.length > 64 ||
@@ -52,7 +50,7 @@ export const reviewedReleaseComponent = async (
         !/^[a-f0-9]{64}$/.test(file.sha256),
     ) ||
     new Set(item.files.map((file) => file.path)).size !== item.files.length ||
-    archive.expandedBytes !== item.files.reduce((sum, file) => sum + file.bytes, 0)
+    (item.kind !== "engine" && item.runtimeArchive !== undefined)
   )
     throw new Error("Invalid voice asset metadata");
   let component: VoiceComponent;
@@ -86,29 +84,48 @@ export const reviewedReleaseComponent = async (
       !source ||
       item.kind !== source.kind ||
       item.version !== source.version ||
-      componentHash({ ...item, archive: undefined }) !== componentHash(source)
+      componentHash(item) !== componentHash(source)
     )
       throw new Error("Voice model differs from pinned source catalog");
     component = { ...source, files: source.files.map((file) => ({ ...file, url: "" })) };
   }
-  const path = join(directory, archive.filename);
-  if ((await stat(path)).size !== archive.bytes || (await hashFile(path)) !== archive.sha256)
-    throw new Error("Voice release archive integrity mismatch");
-  const temporary = await mkdtemp(join(tmpdir(), "loop-voice-release-"));
-  try {
-    await extractComponent(path, temporary, component);
-    await assertReleaseFilesClean(temporary, component);
-  } finally {
-    await rm(temporary, { recursive: true, force: true });
-  }
+  const platform = component.id.slice("loop-voice-".length);
+  const separate = item.runtimeArchive !== undefined;
+  if (component.kind === "engine" && !tag.startsWith("voice-v1.") && !separate)
+    throw new Error("Missing ONNX Runtime archive");
+  const { engine, runtime } = separate
+    ? splitEngineFiles(component.files, platform)
+    : { engine: component.files, runtime: [] };
+  const review = async (
+    id: string,
+    bundle: ReviewedVoiceArchive,
+    files: VoiceComponent["files"],
+  ) => {
+    if (!bundle || bundle.filename !== id + ".tar.gz" || !validArchive(bundle, files))
+      throw new Error("Invalid voice asset metadata");
+    const path = join(directory, bundle.filename);
+    if ((await stat(path)).size !== bundle.bytes || (await hashFile(path)) !== bundle.sha256)
+      throw new Error("Voice release archive integrity mismatch");
+    const temporary = await mkdtemp(join(tmpdir(), "loop-voice-release-"));
+    try {
+      await extractComponent(path, temporary, { ...component, files });
+      await assertReleaseFilesClean(temporary, { files });
+    } finally {
+      await rm(temporary, { recursive: true, force: true });
+    }
+    return {
+      url: voiceReleaseBase(tag.slice(7)) + bundle.filename,
+      bytes: bundle.bytes,
+      expandedBytes: bundle.expandedBytes,
+      sha256: bundle.sha256,
+    };
+  };
   return {
     ...component,
-    archive: {
-      url: "https://github.com/JimmyDi/loop/releases/download/" + tag + "/" + archive.filename,
-      bytes: archive.bytes,
-      expandedBytes: archive.expandedBytes,
-      sha256: archive.sha256,
-    },
+    archive: await review(component.id, archive, engine),
+    ...(separate
+      ? { runtimeArchive: await review(runtimeId(platform), item.runtimeArchive!, runtime) }
+      : {}),
   };
 };
 

@@ -1,7 +1,7 @@
 import { chmod, copyFile, lstat, mkdir, rename, rm } from "node:fs/promises";
 import { join } from "node:path";
 
-import { extractComponent } from "./archive";
+import { stageVoiceArchive, seedVoiceRuntime } from "./runtime-install";
 import { componentPresent } from "./component-integrity";
 import { downloadResource, matchesResource } from "./download";
 import { verifyLocalComponent } from "./local-component-verification";
@@ -19,23 +19,15 @@ export const installComponent = async (
   const staging = join(root, "staging", componentHash(component));
   if (component.archive) {
     await mkdir(join(root, "staging"), { recursive: true, mode: 0o700 });
-    const archive = staging + ".tar.gz";
-    await downloadResource(
-      { path: "bundle.tar.gz", ...component.archive },
-      archive,
-      signal,
-      (received) => progress(received, component.archive!.bytes),
-    );
     await rm(staging, { recursive: true, force: true });
     await mkdir(staging, { recursive: true, mode: 0o700 });
     try {
-      await extractComponent(archive, staging, component, signal);
+      await stageVoiceArchive(root, component, staging, signal, progress);
       signal.throwIfAborted();
       await placeComponent(root, component, staging);
     } finally {
       await rm(staging, { recursive: true, force: true });
     }
-    await rm(archive, { force: true });
     return;
   }
   await mkdir(staging, { recursive: true, mode: 0o700 });
@@ -101,6 +93,7 @@ export const importEngineFiles = async (
       if (file.executable && process.platform !== "win32") await chmod(destination, 0o700);
     }
     await placeComponent(root, component, staging);
+    await seedVoiceRuntime(root, component);
   } finally {
     await rm(staging, { recursive: true, force: true });
   }

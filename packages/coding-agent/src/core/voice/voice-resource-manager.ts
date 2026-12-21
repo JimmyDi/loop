@@ -7,6 +7,7 @@ import { importEngineFiles, removeManagedTree } from "./resources/install";
 import { installVoiceResources } from "./resources/install-resources";
 import { atomicJson, readJson } from "./resources/json-storage";
 import { acquireResourceLock } from "./resources/lock";
+import { seedVoiceRuntime } from "./resources/runtime-install";
 import { voiceResourceStatus } from "./resources/resource-status";
 import type {
   VoiceEngineManifest,
@@ -91,6 +92,9 @@ export class VoiceResourceManager {
           : active;
       if (!(await activationPresent(this.directory, selected, true)))
         throw new Error("voice_resource_integrity_failed");
+      // A cache failure must not prevent a verified older engine from running offline.
+      if (!active.engine.component.runtimeArchive)
+        await seedVoiceRuntime(this.directory, active.engine.component).catch(() => {});
       let released = false;
       return {
         resources: activationResources(this.directory, selected),

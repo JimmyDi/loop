@@ -1,32 +1,10 @@
-import { createHash } from "node:crypto";
-import { constants, createReadStream } from "node:fs";
+import { constants } from "node:fs";
 import { lstat, open, rename, unlink } from "node:fs/promises";
 
+import { hashFile } from "../../resources/file-integrity";
 import type { VoiceResourceFile } from "./resource-types";
 
-export const hashFile = async (file: string, signal?: AbortSignal): Promise<string> => {
-  const hash = createHash("sha256");
-  for await (const chunk of createReadStream(file, { signal })) hash.update(chunk);
-  return hash.digest("hex");
-};
-
-export const matchesResource = async (
-  path: string,
-  file: Pick<VoiceResourceFile, "bytes" | "sha256">,
-): Promise<boolean> => {
-  try {
-    const stat = await lstat(path);
-    return (
-      stat.isFile() &&
-      !stat.isSymbolicLink() &&
-      stat.size === file.bytes &&
-      (await hashFile(path)) === file.sha256
-    );
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return false;
-    throw error;
-  }
-};
+export { hashFile, matchesResource } from "../../resources/file-integrity";
 
 const trustedDownload = (url: URL): boolean =>
   url.protocol === "https:" &&

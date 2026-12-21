@@ -11,6 +11,7 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ### Changed
 
+- Coding-agent and Web UI: Voice reuses a verified, platform-specific ONNX Runtime across installations. The engine download size excludes cached runtime files. Uninstalling Voice leaves the shared runtime available.
 - Desktop development: native builds keep the current window open. Confirm a restart to apply the update now, or cancel and apply it on the next launch. Restart is also available in Settings → General, and backend updates still apply automatically when idle.
 
 - Coding-agent: rank Codemode tools by identifier terms and parameter names, suggest namespaces on misses, and include nearby names or parameter summaries in script errors.

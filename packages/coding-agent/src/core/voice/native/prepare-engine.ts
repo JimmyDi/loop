@@ -5,6 +5,8 @@ import { createHash } from "node:crypto";
 import { createGzip } from "node:zlib";
 import { pipeline } from "node:stream/promises";
 import { pack } from "tar-stream";
+import { runtimeId, splitEngineFiles } from "../resources/runtime-archive";
+import type { VoiceComponent } from "../resources/resource-types";
 import { validateEngineManifest, engineComponent } from "../resources/engine-manifest";
 import { verifyLocalComponent } from "../resources/local-component-verification";
 import { assertReleaseFilesClean } from "./release-scan";
@@ -21,39 +23,49 @@ const manifest = validateEngineManifest(
 const component = engineComponent(manifest);
 await verifyLocalComponent(directory, component);
 await assertReleaseFilesClean(directory, component);
-const filename = component.id + ".tar.gz";
-const tar = pack();
-const writing = pipeline(tar, createGzip({ level: 9 }), createWriteStream(join(output, filename)));
-for (const file of component.files) {
-  await new Promise<void>((yes, no) => {
-    const entry = tar.entry(
-      {
-        name: file.path,
-        size: file.bytes,
-        mode: file.executable ? 0o700 : 0o600,
-        mtime: new Date(0),
-        uid: 0,
-        gid: 0,
-      },
-      (error) => (error ? no(error) : yes()),
-    );
-    void pipeline(createReadStream(join(directory, file.path)), entry).catch(no);
-  });
-}
-tar.finalize();
-await writing;
-const bytes = await readFile(join(output, filename));
+const { engine, runtime } = splitEngineFiles(component.files, manifest.platform);
+if (!runtime.length) throw new Error("Missing ONNX Runtime library");
+const packArchive = async (id: string, files: VoiceComponent["files"]) => {
+  const filename = id + ".tar.gz";
+  const tar = pack();
+  const writing = pipeline(
+    tar,
+    createGzip({ level: 9 }),
+    createWriteStream(join(output, filename)),
+  );
+  for (const file of files) {
+    await new Promise<void>((yes, no) => {
+      const entry = tar.entry(
+        {
+          name: file.path,
+          size: file.bytes,
+          mode: file.executable ? 0o700 : 0o600,
+          mtime: new Date(0),
+          uid: 0,
+          gid: 0,
+        },
+        (error) => (error ? no(error) : yes()),
+      );
+      void pipeline(createReadStream(join(directory, file.path)), entry).catch(no);
+    });
+  }
+  tar.finalize();
+  await writing;
+  const bytes = await readFile(join(output, filename));
+  return {
+    filename,
+    sha256: createHash("sha256").update(bytes).digest("hex"),
+    bytes: bytes.length,
+    expandedBytes: files.reduce((sum, file) => sum + file.bytes, 0),
+  };
+};
 await writeFile(
   join(output, "reviewed-engine-" + manifest.platform + ".json"),
   JSON.stringify(
     {
       ...component,
-      archive: {
-        filename,
-        sha256: createHash("sha256").update(bytes).digest("hex"),
-        bytes: bytes.length,
-        expandedBytes: component.files.reduce((sum, file) => sum + file.bytes, 0),
-      },
+      archive: await packArchive(component.id, engine),
+      runtimeArchive: await packArchive(runtimeId(manifest.platform), runtime),
     },
     null,
     2,

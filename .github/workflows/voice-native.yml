@@ -12,6 +12,8 @@ on:
       - "!packages/coding-agent/src/core/voice/native/**/*.md"
       - "packages/coding-agent/src/core/voice/native/licenses/**"
       - "packages/coding-agent/src/core/voice/resources/catalog.ts"
+      - "packages/coding-agent/src/core/voice/resources/runtime-archive.ts"
+      - "packages/coding-agent/src/core/onnx-runtime/files.ts"
       - "packages/coding-agent/src/core/voice/resources/download.ts"
       - "packages/coding-agent/src/core/voice/resources/resource-types.ts"
       - "packages/coding-agent/src/core/voice/resources/release-version.ts"
@@ -62,6 +64,8 @@ jobs:
               ':(exclude,glob)packages/coding-agent/src/core/voice/native/**/*.test.ts' \
               ':(exclude,glob)packages/coding-agent/src/core/voice/native/**/*.md' \
               'packages/coding-agent/src/core/voice/resources/catalog.ts' \
+              'packages/coding-agent/src/core/voice/resources/runtime-archive.ts' \
+              'packages/coding-agent/src/core/onnx-runtime/files.ts' \
               'packages/coding-agent/src/core/voice/resources/download.ts' \
               'packages/coding-agent/src/core/voice/resources/resource-types.ts' \
               'packages/coding-agent/src/core/voice/resources/release-version.ts' \

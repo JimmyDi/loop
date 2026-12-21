@@ -9,6 +9,7 @@ import {
   voicePlatform,
 } from "./catalog";
 import { componentPresent } from "./component-integrity";
+import { runtimeDownloadBytes } from "./runtime-install";
 import { resolveVoiceEngine } from "./engine-resolution";
 import { readJson } from "./json-storage";
 import type {
@@ -45,15 +46,16 @@ export const voiceResourceStatus = async (
     definitions.map(async (component) => {
       const installed = !!component.files.length && (await componentPresent(directory, component));
       const bytes = component.files.reduce((sum, file) => sum + file.bytes, 0);
-      const { files: _files, archive: _archive, ...metadata } = component;
+      const { files: _files, archive: _archive, runtimeArchive: _runtime, ...metadata } = component;
       return {
         ...metadata,
         installed,
         downloadBytes:
-          (component.kind === "engine"
+          (await runtimeDownloadBytes(directory, component)) +
+          ((component.kind === "engine"
             ? component
             : (state.release?.models[component.id] ?? publishedVoiceModels[component.id])
-          )?.archive?.bytes ?? bytes,
+          )?.archive?.bytes ?? bytes),
         requiredBytes: bytes,
         installedBytes: installed ? bytes : 0,
       };

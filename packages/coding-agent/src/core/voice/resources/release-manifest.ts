@@ -1,3 +1,4 @@
+import { runtimeId, splitEngineFiles, validArchive } from "./runtime-archive";
 import { sourceVoiceModels, VOICE_ENGINE_VERSION } from "./catalog";
 import { componentHash, safeResourcePath } from "./resource-paths";
 import { voiceReleaseBase } from "./release-version";
@@ -34,10 +35,6 @@ export const validateReleaseManifest = (input: unknown, version: string): VoiceR
       typeof item.license !== "string" ||
       !item.archive ||
       item.archive.url !== voiceReleaseBase(version) + item.id + ".tar.gz" ||
-      !Number.isSafeInteger(item.archive.bytes) ||
-      item.archive.bytes <= 0 ||
-      item.archive.bytes > 512 * 1024 * 1024 ||
-      !/^[a-f0-9]{64}$/.test(item.archive.sha256) ||
       item.files.some(
         (file) =>
           !file ||
@@ -48,14 +45,25 @@ export const validateReleaseManifest = (input: unknown, version: string): VoiceR
           !/^[a-f0-9]{64}$/.test(file.sha256),
       ) ||
       new Set(item.files.map((file) => file.path)).size !== item.files.length ||
-      item.archive.expandedBytes !== item.files.reduce((sum, file) => sum + file.bytes, 0)
+      (item.kind !== "engine" && item.runtimeArchive !== undefined)
     )
       return invalid();
+    if (item.runtimeArchive !== undefined) {
+      const { engine, runtime } = splitEngineFiles(item.files, key);
+      if (
+        !item.runtimeArchive ||
+        item.runtimeArchive.url !== voiceReleaseBase(version) + runtimeId(key) + ".tar.gz" ||
+        !validArchive(item.runtimeArchive, runtime) ||
+        !validArchive(item.archive, engine)
+      )
+        return invalid();
+    } else if (!validArchive(item.archive, item.files)) return invalid();
     if (item.kind === "engine") {
       if (
         !["darwin-arm64", "darwin-x64", "linux-arm64", "linux-x64", "win32-x64"].includes(key) ||
         item.id !== "loop-voice-" + key ||
         item.version !== VOICE_ENGINE_VERSION ||
+        (!version.startsWith("1.") && !item.runtimeArchive) ||
         value.models[key] ||
         !item.files.some(
           (file) =>

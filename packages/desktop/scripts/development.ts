@@ -53,7 +53,7 @@ const gateway = await createGateway({
   port,
   token,
   state: backend.state,
-  action: backend.updateNow,
+  development: { updateNow: backend.updateNow, nativeAction: backend.nativeAction },
 });
 port = (gateway.address() as { port: number }).port;
 await writeFile(join(data, "desktop-port"), String(port));

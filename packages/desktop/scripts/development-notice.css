@@ -57,7 +57,7 @@
 }
 .dev-update:is([data-phase="building"], [data-phase="switching"])::before {
   background: transparent;
-  border: 1.5px solid var(--accent);
+  border: 1.5px solid var(--ink-muted);
   border-inline-end-color: transparent;
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -68,7 +68,23 @@
 @keyframes dev-update-spin {
   to { transform: rotate(360deg); }
 }
-.dev-update[data-phase="failed"]::before { background: #ea7367; }
+.dev-update[data-phase="failed"]::before { background: #e79538; }
+.dev-update[data-phase="waiting"]::before { background: #388aff; }
+.dev-update[data-phase="ready"] { gap: 0; padding: 2px 0 2px 10px; }
+.dev-update[data-phase="ready"] button { padding-inline: 8px 10px; color: var(--ink); }
+.dev-update-settings {
+  margin-top: 12px;
+  padding: 12px 16px;
+  width: 100%;
+  text-align: start;
+  color: var(--accent);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-subtle);
+  cursor: pointer;
+  font-size: 13px;
+}
+.dev-update-settings:hover { text-decoration: underline; }
 .dev-update button {
   flex: none;
   background: transparent;
@@ -81,33 +97,67 @@
 }
 .dev-update button:hover { text-decoration: underline; }
 .dev-update-dialog {
-  width: min(430px, calc(100% - 48px));
-  padding: 24px;
-  border-radius: 16px;
-  background: var(--surface-raised);
-  color: var(--ink);
-  border: 1px solid var(--line);
-  box-shadow: 0 16px 52px var(--shadow-soft);
-}
-.dev-update-dialog::backdrop { background: #0008; }
-.dev-update-dialog h2 { margin: 0; font-size: 18px; }
-.dev-update-dialog p {
-  margin: 16px 0 24px;
-  font-size: 14px;
-  line-height: 1.6;
-  max-height: 45vh;
+  box-sizing: border-box;
+  width: min(400px, calc(100% - 32px));
+  max-height: 85dvh;
   overflow: auto;
+  padding: 22px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  color: var(--ink);
+  background: var(--surface-raised);
+  box-shadow: 0 16px 48px var(--shadow);
+}
+.dev-update-dialog::backdrop { background: var(--backdrop); }
+.dev-update-dialog h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 650;
+  line-height: 1.35;
+}
+.dev-update-dialog h2:focus { outline: none; }
+.dev-update-dialog p {
+  margin: 8px 0 20px;
+  color: var(--ink-muted);
+  font-size: 13px;
+  line-height: 1.55;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.dev-update-dialog footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
+.dev-update-dialog footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
 .dev-update-dialog button {
   cursor: pointer;
+  min-height: 34px;
+  padding: 6px 12px;
+  font: inherit;
   font-size: 13px;
-  padding: 9px 14px;
+  font-weight: 500;
   border-radius: 8px;
-  background: var(--surface);
   border: 1px solid var(--line);
   color: var(--ink);
+  background: transparent;
 }
-.dev-update-dialog button:last-child { background: #b63c3c; color: white; }
+.dev-update-dialog button:hover { background: var(--surface-hover); }
+.dev-update-dialog button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.dev-update-dialog .dev-update-confirm {
+  color: var(--on-accent);
+  background: var(--accent-solid);
+  border-color: transparent;
+}
+.dev-update-dialog .dev-update-confirm:hover { background: var(--accent-hover); }
+.dev-update-dialog[data-mode="stop-tasks"] .dev-update-confirm {
+  color: var(--error-ink);
+  background: var(--error-surface);
+  border-color: var(--error-line);
+}
+.dev-update-dialog[data-mode="stop-tasks"] .dev-update-confirm:hover {
+  background: color-mix(in srgb, var(--error-surface), var(--error-ink) 10%);
+}

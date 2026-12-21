@@ -14,7 +14,11 @@ export const createGateway = async (options: {
   port: number;
   assets?: string;
   state: () => UpdateState;
-  action: (action: "stop") => void;
+  action?: (action: "stop") => void;
+  development?: {
+    nativeAction: (mode: "now" | "idle" | "dismiss", revision: number, tasks: number) => boolean;
+    updateNow: (revision: number, tasks: number) => boolean;
+  };
 }) => {
   const target = (path: string) => {
     const backend = typeof options.backend === "function" ? options.backend() : options.backend;
@@ -70,7 +74,34 @@ export const createGateway = async (options: {
           response
             .writeHead(200, { "Content-Type": "application/json" })
             .end(JSON.stringify(options.state()));
-        } else if (url.pathname === "/__desktop/stop" && incoming.method === "POST") {
+        } else if (
+          options.development &&
+          (url.pathname === "/__desktop/native" || url.pathname === "/__desktop/stop") &&
+          incoming.method === "POST"
+        ) {
+          const mode = url.pathname === "/__desktop/stop" ? "now" : url.searchParams.get("mode");
+          const revision = Number(url.searchParams.get("revision") ?? NaN);
+          const tasks = Number(url.searchParams.get("tasks") ?? NaN);
+          if (
+            (mode !== "now" && mode !== "idle" && mode !== "dismiss") ||
+            !Number.isSafeInteger(revision) ||
+            revision < 1 ||
+            !Number.isSafeInteger(tasks) ||
+            tasks < 0
+          ) {
+            response.writeHead(400).end();
+            return;
+          }
+          const accepted =
+            url.pathname === "/__desktop/stop"
+              ? options.development.updateNow(revision, tasks)
+              : options.development.nativeAction(mode, revision, tasks);
+          response.writeHead(accepted ? 202 : 409).end();
+        } else if (
+          options.action &&
+          url.pathname === "/__desktop/stop" &&
+          incoming.method === "POST"
+        ) {
           options.action("stop");
           response.writeHead(202).end();
         } else if (

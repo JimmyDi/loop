@@ -11,6 +11,8 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ### Changed
 
+- Desktop development: native builds keep the current window open. Confirm a restart to apply the update now, or cancel and apply it on the next launch. Restart is also available in Settings → General, and backend updates still apply automatically when idle.
+
 - Coding-agent: rank Codemode tools by identifier terms and parameter names, suggest namespaces on misses, and include nearby names or parameter summaries in script errors.
 
 - Web UI and Desktop: highlight the selected panel tab with a rounded gray background and separate muted inactive tabs with short vertical dividers.
@@ -18,6 +20,8 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ### Fixed
 
+- Desktop: suppress macOS verification code AutoFill suggestions in the chat composer.
+- Web UI and Desktop: keep the message list at its current reading position when the server reconnects to the same saved conversation.
 - Coding-agent: retry failed model requests when a network diagnostic follows a partially streamed reply.
 
 - Coding-agent: flag truncated Codemode output before the data, report retained sizes and preserve complete lines or JSON array elements where possible.

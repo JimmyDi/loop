@@ -172,7 +172,7 @@ export const TimelineMessages = ({
   );
   return (
     <VirtualList
-      key={snapshot.sessionId + ":" + snapshot.streamId}
+      key={snapshot.sessionId}
       rows={rows}
       viewport={viewport}
       pinned={pinned}

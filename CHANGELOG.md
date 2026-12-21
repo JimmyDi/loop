@@ -6,7 +6,7 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ### Added
 
-- Local Web UI and Desktop: standalone document and media links show file cards with default and alternate apps, Show in folder and Download a copy.
+- Local Web UI and Desktop: standalone document and media links show file cards with default and alternate apps, Show in folder and Download a copy. Click an Office, OpenDocument, Apple productivity, RTF or PDF link or its card filename to open it in the system default app.
 - Coding-agent: fail overflowing Codemode scripts by default (`strict_output: true`, omitting partial text; set `strict_output: false` in `@options` for a truncated preview) and inspect nested response sizes, retained ratios and consecutive script failures in local traces.
 
 ### Changed

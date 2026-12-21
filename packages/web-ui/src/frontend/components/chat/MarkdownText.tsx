@@ -1,9 +1,8 @@
-import { lazy, memo, Suspense, useContext, useMemo } from "react";
+import { lazy, memo, Suspense, useContext, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { cardFormat } from "../../../shared/message-files";
 import { MessageImageContext } from "../../lib/message-image-context";
-import { openMessagePath } from "../../lib/open-message-path";
 import { isRemoteClient } from "../../lib/remote-session";
 import { useCopy } from "../../hooks/useCopy";
 import { useMermaid } from "../../hooks/useMermaid";
@@ -20,6 +19,7 @@ const MarkdownTextView = ({ text, streaming = false }: { text: string; streaming
   const sessionId = useContext(MessageImageContext);
   const local = !!sessionId && !isRemoteClient();
   const { t } = useTranslation();
+  const [fileOpenFailed, setFileOpenFailed] = useState(false);
   const { copy, status } = useCopy();
   const html = useMarkdown(text, t("copy"), t("table"));
   const { markup, images, files } = useMemo(() => {
@@ -68,7 +68,10 @@ const MarkdownTextView = ({ text, streaming = false }: { text: string; streaming
           const href = target.closest("a[data-session-file]")?.getAttribute("href");
           if (local && sessionId && href) {
             event.preventDefault();
-            void openMessagePath(sessionId, href);
+            setFileOpenFailed(false);
+            void import("../../lib/open-message-path")
+              .then(({ openMessagePath }) => openMessagePath(sessionId, href))
+              .catch(() => setFileOpenFailed(true));
             return;
           }
           const button = target.closest(".markdown-code-copy");
@@ -77,6 +80,7 @@ const MarkdownTextView = ({ text, streaming = false }: { text: string; streaming
           if (code !== null && code !== undefined) void copy(code);
         }}
       />
+      {fileOpenFailed && <p role="alert">{t("filePreview.actionError")}</p>}
       {images.length > 0 && <MessageImageGallery images={images} />}
       {files.length > 0 && (
         <Suspense fallback={null}>

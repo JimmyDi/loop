@@ -44,13 +44,13 @@ export const linkedFile = (session: object, id: string) => {
   return { root: dirname(path), name: basename(path) };
 };
 
+export const resolveMessagePath = (cwd: string, source: string) =>
+  source.startsWith("~/") ? resolve(homedir(), source.slice(2)) : resolve(cwd, source);
+
 export const openMessagePath = async (session: object, cwd: string, source: string) => {
   if (!source || source.includes("\0") || /^[/\\]{2}/.test(source))
     throw new HttpError(400, "invalid_project_path");
-  const absolute = resolve(
-    cwd,
-    source.startsWith("~/") ? resolve(homedir(), source.slice(2)) : source,
-  );
+  const absolute = resolveMessagePath(cwd, source);
   const path = await realpath(absolute).catch(() => absolute);
   const info = await stat(path).catch(() => undefined);
   if (info?.isDirectory()) {

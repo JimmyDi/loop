@@ -650,6 +650,7 @@ export const zh = {
     server_closing: "服务正在关闭。",
     project_file_offset_unavailable: "此页已不可用。",
     project_file_not_found: "项目文件或文件夹不可用。",
+    file_open_failed: "无法使用系统默认应用打开文件。",
     invalid_project_file_filter: "请输入更短的文件名筛选条件。",
     invalid_project_path: "请输入有效的项目相对路径。",
     operation_failed: "操作失败。",

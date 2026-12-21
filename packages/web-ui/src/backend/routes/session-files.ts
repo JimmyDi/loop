@@ -9,6 +9,7 @@ import { localFilePath } from "../../shared/message-files";
 import type { Message } from "../../shared/protocol";
 import { localContext } from "../http/business-context";
 import { fileAction } from "../projects/file-actions";
+import { resolveMessagePath } from "../projects/message-path";
 import { HttpError } from "../http/errors";
 import type { SessionRegistry } from "../session-registry";
 
@@ -94,7 +95,8 @@ export const sessionFileRoutes =
     let target: string;
     let file: Awaited<ReturnType<typeof open>>;
     try {
-      target = await realpath(resolve(project.cwd, path));
+      const candidate = acting ? resolveMessagePath(project.cwd, path) : resolve(project.cwd, path);
+      target = await realpath(candidate);
       const roots = await Promise.all(
         [project.cwd, tmpdir(), ...(process.platform === "win32" ? [] : ["/tmp"])].map((root) =>
           realpath(root),

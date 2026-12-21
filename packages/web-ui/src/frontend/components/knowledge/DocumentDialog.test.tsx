@@ -17,14 +17,19 @@ test("create a document only after entering a name and content", async () => {
     const post = vi.fn();
     vi.stubGlobal("fetch", async (_: string, init: RequestInit) => {
       if (init.body) post(JSON.parse(String(init.body)));
-      return Response.json([]);
+      return Response.json({
+        documents: [],
+        limits: { documentBytes: 1048576, nameCharacters: 32, documents: 10 },
+      });
     });
     const ui = render(
       <QueryClientProvider client={client}>
         <KnowledgePage />
       </QueryClientProvider>,
     );
+    await ui.findByText(/up to 1 MiB each/);
     fireEvent.click(ui.getByRole("button", { name: "New" }));
+    expect(ui.getByLabelText("Document name").getAttribute("maxlength")).toBe("32");
     const save = ui.getByRole("button", { name: "Save" });
     expect(save.hasAttribute("disabled")).toBe(true);
     fireEvent.change(ui.getByLabelText("Document name"), { target: { value: "Guide" } });

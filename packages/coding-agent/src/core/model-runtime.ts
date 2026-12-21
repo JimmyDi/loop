@@ -21,7 +21,11 @@ import { getApiProvider, getApiProviders } from "@earendil-works/pi-ai/compat";
 import { builtinModels } from "@earendil-works/pi-ai/providers/all";
 
 import type { AgentTool, ModelInputMetadata, StreamFn } from "@loop/agent";
-import { embeddingProvider } from "./knowledge/embedding";
+import {
+  localKnowledgeModel,
+  createKnowledgeModel,
+  closeKnowledgeModel,
+} from "./knowledge/inference";
 import { DEFAULT_MODEL, DEFAULT_PROVIDER } from "../config";
 import type { ProviderCatalogEntry, ProviderRuntimeConfig } from "./models/provider-config";
 import { withModelRetry } from "./models/model-retry";
@@ -330,11 +334,6 @@ export function createModelRuntime(options: ModelRuntimeOptions = {}): ModelRunt
   };
 }
 
-export const knowledgeEmbedding = () => {
-  const {
-    LOOP_EMBEDDING_URL: url,
-    LOOP_EMBEDDING_MODEL: model,
-    LOOP_EMBEDDING_API_KEY: key,
-  } = process.env;
-  return url && model ? embeddingProvider(url, model, key) : undefined;
-};
+export const knowledgeModel = (agentDir: string) => localKnowledgeModel(agentDir);
+
+export { createKnowledgeModel, closeKnowledgeModel };

@@ -1,6 +1,8 @@
 import { useQueryClient } from "@tanstack/react-query";
 
 import type { Project, SessionSnapshot } from "../../shared/protocol";
+import { isRemoteClient } from "../lib/remote-session";
+import { taskSources, updateSources } from "../lib/task-sources";
 import { createProjectDraft } from "../lib/create-project-draft";
 import { useWorkspace } from "../state/workspace-store";
 import { useAsyncAction } from "./useAsyncAction";
@@ -26,8 +28,12 @@ export const useComposerProject = (snapshot: SessionSnapshot, enabled: boolean) 
       client.setQueryData(["session", next.sessionId], next);
       if (useWorkspace.getState().active?.id !== snapshot.sessionId) return;
       const target = { id: next.sessionId, workspaceId: project?.id ?? null };
+      const from = snapshot.sessionId;
+      if (!isRemoteClient() && (await client.ensureQueryData(taskSources(from))).length) {
+        await updateSources(client, target.id, { action: "move", from });
+      }
       useWorkspace.getState().moveDraft(snapshot.sessionId, target);
-      useWorkspace.getState().open(target);
+      if (useWorkspace.getState().active?.id === from) useWorkspace.getState().open(target);
       selected = true;
     });
     return selected;

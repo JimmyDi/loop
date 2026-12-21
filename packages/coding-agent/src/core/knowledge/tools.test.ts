@@ -1,16 +1,25 @@
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { createAssistantMessageEventStream } from "@earendil-works/pi-ai";
 import { expect, test, vi } from "vitest";
 import { createAgentSession } from "../sdk";
-import { createModelRuntime } from "../model-runtime";
+import { createModelRuntime, knowledgeModel } from "../model-runtime";
 import { SessionManager } from "../session-manager";
 import { SettingsManager } from "../settings-manager";
-import { KnowledgeManager } from "./manager";
+import { KnowledgeLibrary } from "./library";
+vi.mock("../model-runtime", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../model-runtime")>()),
+  knowledgeModel: vi.fn(),
+}));
 
-test("a running session discovers a new collection on the next prompt and reads the cited result", async () => {
+test("a running session discovers a selected source on the next prompt and reads the cited result", async () => {
   const root = await mkdtemp(join(import.meta.dirname, ".test-"));
-  vi.stubEnv("LOOP_EMBEDDING_URL", undefined);
+  vi.mocked(knowledgeModel).mockReturnValue({
+    id: "test",
+    embed: async (texts) => texts.map(() => new Float32Array([1, 0])),
+    query: async () => new Float32Array([1, 0]),
+    rank: async () => [1],
+  });
   const model = createModelRuntime().getModel("anthropic", "claude-opus-4-5")!;
   let step = 0;
   const { session } = await createAgentSession({
@@ -28,13 +37,14 @@ test("a running session discovers a new collection on the next prompt and reads 
         const available = context.tools?.map((t) => t.name) ?? [];
         expect(available.includes("knowledge_search")).toBe(step >= 1 && step <= 3);
         const last = context.messages.at(-1);
-        let id = 0;
+        let id = "";
         if (step === 2 || step === 3) {
           if (last?.role !== "toolResult" || last.content[0]?.type !== "text")
             throw new Error("Expected result");
           const result = JSON.parse(last.content[0].text);
           if (step === 2) {
             expect(result[0].path).toBe("guide.md");
+            expect(result[0].id).toBeTypeOf("string");
             id = result[0].id;
           } else expect(result).toMatchObject({ line: 1, body: "Example policy" });
         }
@@ -80,17 +90,17 @@ test("a running session discovers a new collection on the next prompt and reads 
   });
   try {
     await session.prompt("Start");
-    const manager = new KnowledgeManager(root, join(root, "data"));
-    await writeFile(join(root, "guide.md"), "Example policy");
-    const id = await manager.add("guide.md");
+    const library = new KnowledgeLibrary(join(root, "data"));
+    const id = library.add("guide.md", "Example policy");
+    await library.addSources(session.sessionId, [id]);
     await session.prompt("Find policy");
-    manager.setEnabled(id, false);
+    library.removeSources(session.sessionId);
     await session.prompt("Done");
     expect(step).toBe(5);
   } finally {
     session.dispose();
     await session.flushTrace();
-    vi.unstubAllEnvs();
+    vi.resetAllMocks();
     await rm(root, { recursive: true, force: true });
   }
 });

@@ -2,7 +2,7 @@
 .knowledge-table :is(th,td) { padding: 0 6px; border-bottom: 1px solid var(--line-subtle); font-weight: 400; color: var(--ink-muted); height: 60px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13px; }
 .knowledge-table th { height: 46px; }
 .knowledge-table th:first-child, .knowledge-table th:last-child { width: 26px; }
-.knowledge-table th:nth-child(3) { width: 13%; }
+.knowledge-table th:nth-child(3) { width: 154px; }
 .knowledge-table th:nth-child(4) { width: 150px; }
 .knowledge-table th:nth-child(5) { width: 94px; }
 .knowledge-table input { accent-color: var(--ink); cursor: pointer; }
@@ -21,9 +21,9 @@
 .knowledge-batch button { width: auto; }
 .knowledge-batch span { padding-left: 10px; }
 @media (hover:hover) { .knowledge-table tr:not(:hover,:focus-within,[data-checked="true"]) .knowledge-quick { opacity: 0; } }
-@container (max-width: 750px) { .knowledge-table :is(td,th):nth-child(3) { display: none; } }
-@container (max-width: 610px) { .knowledge-table :is(td,th):nth-child(5) { display: none; } }
-@container (max-width: 470px) { .knowledge-table :is(td,th):nth-child(4) { display: none; } .knowledge-name { gap: 6px; } }
+@container (max-width: 750px) { .knowledge-table :is(td,th):nth-child(5) { display: none; } }
+@container (max-width: 610px) { .knowledge-table :is(td,th):nth-child(4) { display: none; } }
+@container (max-width: 470px) { .knowledge-table :is(td,th):nth-child(3) { width: 98px; white-space: normal; } .knowledge-name { gap: 6px; } }
 .knowledge-table td:nth-child(2) { overflow: visible; }
 .knowledge-name .knowledge-quick { position: relative; }
 .knowledge-quick:is(:hover, :focus-visible)::after {

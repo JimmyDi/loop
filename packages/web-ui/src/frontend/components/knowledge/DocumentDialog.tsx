@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { ModelSetup } from "./ModelSetup";
 import { Modal } from "../ui/Modal";
 import type { useLibrary, Editor } from "./useLibrary";
 import "./DocumentDialog.css";
@@ -15,6 +16,7 @@ export const DocumentDialog = ({
   const { action, ids } = editor;
   const [name, setName] = useState(editor.name ?? "");
   const [text, setText] = useState("");
+  const [source, setSource] = useState(false);
   const editing = action === "create" || action === "rename";
   return (
     <Modal
@@ -42,18 +44,39 @@ export const DocumentDialog = ({
       {action === "attach" && (
         <>
           <strong>{name || t("library.selected", { count: ids.length })}</strong>
-          <p>{t("library.note")}</p>
+          <div className="library-mode">
+            {[false, true].map((choice) => (
+              <label key={String(choice)}>
+                <input
+                  type="radio"
+                  name="mode"
+                  checked={choice === source}
+                  disabled={lib.busy}
+                  onChange={() => setSource(choice)}
+                />
+                {t(choice ? "library.source" : "library.attachment")}
+              </label>
+            ))}
+          </div>
+          <p>{t(source ? "library.sourceNote" : "library.note")}</p>
+          {source && lib.models && !lib.models.installed && (
+            <ModelSetup status={lib.models} manage={lib.manage} inline />
+          )}
           <footer>
             {lib.active && (
-              <button type="button" disabled={lib.busy} onClick={() => lib.submit()}>
+              <button
+                type="button"
+                disabled={lib.busy || (source && !lib.models?.installed)}
+                onClick={() => lib.submit(undefined, undefined, false, source)}
+              >
                 {t("library.current")}
               </button>
             )}
             <button
               type="button"
               className="primary"
-              disabled={lib.busy}
-              onClick={() => lib.submit(undefined, undefined, true)}
+              disabled={lib.busy || (source && !lib.models?.installed)}
+              onClick={() => lib.submit(undefined, undefined, true, source)}
             >
               {t("library.newTask")}
             </button>
@@ -71,7 +94,7 @@ export const DocumentDialog = ({
             {t("library.title")}
             <input
               required
-              maxLength={240}
+              maxLength={lib.limits?.nameCharacters}
               value={name}
               onChange={(e) => setName(e.target.value)}
             />

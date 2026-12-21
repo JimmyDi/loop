@@ -195,7 +195,7 @@ export async function createAgentSession(
     mcpManager: options.mcpManager,
     knowledge:
       options.tools === undefined || options.tools.includes("read")
-        ? new KnowledgeManager(services.cwd, services.agentDir)
+        ? new KnowledgeManager(sessionManager.getSessionId(), services.agentDir)
         : undefined,
     skillManager: options.skillManager ?? new SkillManager(services.agentDir),
     ownsSkillManager: !options.skillManager,

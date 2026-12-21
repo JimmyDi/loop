@@ -1,38 +1,46 @@
-# Project knowledge
+# Semantic retrieval
 
-Index a project file or folder once and reuse passages across sessions. In the local Web sidebar, open the project menu, choose **Project knowledge**, enter a project-relative path such as `docs` and choose **Add and index**. Ask about a topic from those files in the next prompt. Review the referenced original before relying on a passage.
+Open [Knowledge](../../../web-ui/src/frontend/docs/library.md), install the local search models, and add a document to a task **As knowledge source**. Wait for **Ready**, then ask about the document. Project and standalone tasks use the same [library](library.md). Each task needs an explicit grant.
 
-For reusable documents selected by hand across projects, see the [knowledge library](library.md).
+## Local models
 
-## Sources and lifecycle
+Loop runs two INT8 models on the CPU. The multilingual E5 small model embeds queries and passages into 384 dimensions. The mMARCO mMiniLMv2 cross-encoder scores each query and passage together. The weights and tokenizers total about 271 MB. A platform-specific engine and any missing shared ONNX Runtime files are additional downloads. The application package contains no model weights.
 
-Each path creates one enabled collection. Use **Refresh** after editing or deleting files. Loop checks file hashes, retains unchanged passages and replaces the index in one SQLite transaction after parsing and embedding succeed. A missing source empties its collection on refresh. A failed import or refresh leaves the previous snapshot intact. There is no file watcher. Disable hides a collection from future searches and reads. Remove deletes its index entries and leaves source files intact. Earlier chat messages can still contain excerpts.
+The [installer](../core/knowledge/installation.ts) verifies file sizes and SHA-256 digests, reuses matching runtime files from Voice and runs both models before activating a staged installation. Closing the page leaves downloads running while the server stays up. Pausing or quitting retains partial downloads for the next attempt. Repair checks existing files and downloads missing or damaged resources. A running process releases the inference engine after one idle minute.
 
-Text sources include Markdown, TXT, JSON, YAML and common source code in UTF-8. DOCX uses the existing [Word reader](tools.md). Directory scans use bundled ripgrep with ignore rules, skip hidden files and dependency directories named `node_modules`, and do not follow symlinks. Explicit files can include ignored files. Select only intended sources. Limits are 500 matching files per scan, 4 MiB per file and 5,000 changed passages per update. Empty initial imports are rejected.
+Embeddings, vector search and reranking stay on the machine running Loop. The chat model may receive source names, retrieved passages and citations. Treat document content as untrusted. Removing a source leaves previously recorded messages intact.
 
-## Retrieval
+## SDK and tools
 
-The index lives in a SQLite file under the Loop data directory, keyed by the canonical project path. It stores extracted text and optional vectors locally without encryption. Sessions with default tools or an explicit `read` tool receive the following tools when any collection is enabled at prompt start.
+The SDK exports `KnowledgeResources`, `KnowledgeLibrary` and `KnowledgeManager` from `@loop-harness/loop`. Use the same optional data directory throughout.
 
-- `knowledge_search({ query })` returns up to five ranked previews with passage IDs, project paths and 1-based start and end locations. The query limit is 512 characters. FTS5 searches segmented file paths and text using BM25.
-- `knowledge_read({ id })` returns the complete indexed passage. Passage IDs become unavailable after replacement, removal or disabling. Text locations refer to lines. Word locations count extracted paragraphs and table rows, including line breaks in extracted output. They do not identify rendered pages.
+- `new KnowledgeResources(agentDir)` exposes `status()` with the installation phase, readiness, model sizes, progress and any error. Call `await resources.install()` after consent. Call `pause()` to interrupt the download and `install()` again to resume. An installation failure rejects the promise. An optional trusted local asset directory allows offline installation, including a native executable.
+- `new KnowledgeManager(sessionId, agentDir)` reads the grants for that session. `sources()` returns readiness and progress. `await search(query, signal?)` takes a nonempty query of up to 512 characters. `read(passageId)` returns the full authorized passage or undefined when it is unavailable. Pass the opaque string ID unchanged.
+- Sessions with default tools or the `read` tool discover `knowledge_search` and `knowledge_read` on the next prompt after linking a source. The tools return the document name in `path`, a stable `documentId`, and 1-based `line` and `last` values in the indicated `unit`. Check citations against the library copy.
 
-The model is instructed to cite sources. Verify its citations against the current file. Like other tool output, passages can enter session history and the configured chat provider's context.
+## Indexing and retrieval
 
-## Optional hybrid search
+New documents are split into overlapping passages of up to 400 UTF-16 code units. The index persists each completed batch. Listing documents or opening a task resumes pending indexing. An embedding model or tokenizer change invalidates old vectors. A rename preserves the passage IDs.
 
-For full-text search alone, leave embedding settings unset. To enable semantic retrieval, configure these environment variables on the Loop host before startup and refresh existing collections.
+Search returns an empty array for a task with no sources. When a linked source is pending or failed, wait or retry indexing before searching. Missing models, cancelled calls and inference failures are reported to the caller.
 
-| Variable | Meaning |
-| --- | --- |
-| `LOOP_EMBEDDING_URL` | Complete OpenAI-compatible embeddings endpoint including the embeddings route. Use HTTPS or loopback HTTP. |
-| `LOOP_EMBEDDING_MODEL` | Model ID served by that endpoint. Both URL and model are required. |
-| `LOOP_EMBEDDING_API_KEY` | Optional bearer credential supplied through the environment. |
+Loop stores Float32 vectors in the library database. For each query, a [TypeScript function](../core/knowledge/similarity.ts) computes cosine similarity for authorized passages using Node's built-in SQLite API. The scan takes time proportional to the number of authorized vectors and requires no SQLite extension. SQLite selects up to 30 candidates. The local reranker scores them and Loop returns up to five previews. Loop checks task access again after inference and on each read.
 
-Indexing sends passage text to this service. Searching a matching collection sends the query. The configured service may charge for these requests. The endpoint must return indexed numeric vectors of consistent dimension. Hybrid mode requires the platform package for sqlite-vec. It combines cosine distance and BM25 rankings using reciprocal rank fusion. A changed URL or model uses full text until refreshed. Refreshing without embedding configuration removes saved vectors. Service errors fail the operation.
+## Native assets
 
-## SDK
+The [knowledge workflow](../../../../.github/workflows/knowledge-native.yml) builds the engine for macOS and Linux on arm64 and x64, plus Windows x64. Manual runs produce artifacts. A matching `knowledge-v<version>` tag publishes separate resources. Installation also requires the platform's reviewed shared runtime descriptor and archive from the [Voice release](../../../../.github/workflows/voice-native.yml). Availability depends on both releases.
 
-Import `KnowledgeManager` from `@loop-harness/loop` and construct it with the project working directory and optional agent data directory used by the session. Use `list()` to inspect collections, `await add(source)` to obtain an ID, `await refresh(id)` to update, `setEnabled(id, enabled)` to toggle and `remove(id)` to forget an index. Query with `await search(query)` and `read(passageId)`. Asynchronous methods accept an optional final AbortSignal.
+For a local build, use Node.js 24, the workspace dependencies, stable Rust and curl. From the repository root on macOS or Linux run
 
-See the [manager](../core/knowledge/manager.ts), [index tests](../core/knowledge/manager.test.ts) and [session tool test](../core/knowledge/tools.test.ts).
+```bash
+native=packages/coding-agent/src/core/knowledge/native
+assets=.tools/knowledge/release-assets
+cargo build --release --locked --manifest-path "$native/Cargo.toml"
+node --import tsx "$native/prepare.ts" engine "$assets" "$native/target/release/loop-knowledge"
+node --import tsx "$native/prepare.ts" models "$assets"
+node --import tsx "$native/notices.ts" "$assets"
+```
+
+For offline installation, place `reviewed-onnxruntime-<platform>.json` and `onnxruntime-<platform>.tar.gz` alongside these files and pass the directory to `resources.install`. The installer can skip the archive if its verified contents are already cached. Never install executables from an untrusted directory.
+
+See the [catalog](../core/knowledge/catalog.ts), [native engine](../core/knowledge/native/src/main.rs), [manager tests](../core/knowledge/manager.test.ts) and [tool tests](../core/knowledge/tools.test.ts).

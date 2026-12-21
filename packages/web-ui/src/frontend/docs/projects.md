@@ -1,6 +1,6 @@
 # Projects and Session Navigation
 
-Open the local project menu and select **Project knowledge** to index a project-relative file or folder. Use **Refresh** after edits. Disable a collection to hide it from new searches or remove its index to delete the stored passages. The source files remain intact. See [Project knowledge](../../../../coding-agent/src/docs/knowledge.md) for supported formats, data sharing, and optional hybrid search.
+Use [Knowledge](library.md) below **Artifacts** to manage documents for any project or standalone task. Grant access to selected documents from **Add to task**.
 
 The sidebar groups historical sessions by project. A project represents a local directory accessible to the backend. The main area displays one selected session.
 

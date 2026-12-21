@@ -6,9 +6,13 @@ import type { ReactNode } from "react";
 import type { SessionSnapshot } from "../../shared/protocol";
 import { useWorkspace } from "../state/workspace-store";
 
-test.each([false, true])(
-  "switching draft project preserves input and configuration; failure=%s",
-  async (failure) => {
+test.each([
+  [false, false],
+  [false, true],
+  [true, false],
+])(
+  "switching draft project preserves input and configuration; failure=%s, sources=%s",
+  async (failure, withSources) => {
     const window = new Window();
     const previous = {
       window: globalThis.window,
@@ -22,6 +26,7 @@ test.each([false, true])(
     const client = new QueryClient({
       defaultOptions: { queries: { retry: false, staleTime: Infinity } },
     });
+    client.setQueryData(["task-sources", "old"], withSources ? [{ id: "one", name: "Guide" }] : []);
     const a = { id: "a", name: "First", cwd: "/first" };
     const b = { id: "b", name: "Second", cwd: "/second" };
     client.setQueryData(["projects"], [a, b]);
@@ -62,6 +67,7 @@ test.each([false, true])(
           ...next,
           state: { ...next.state, permissionPreset: snapshot.state.permissionPreset },
         };
+      if (String(url).endsWith("/knowledge")) return Response.json([{ id: "one", name: "Guide" }]);
       return Response.json(next);
     }) as typeof fetch;
     const wrapper = ({ children }: { children: ReactNode }) => (
@@ -92,7 +98,15 @@ test.each([false, true])(
           "/api/sessions",
           "/api/sessions/new/model",
           "/api/sessions/new/permission",
+          ...(withSources ? ["/api/sessions/new/knowledge"] : []),
         ]);
+        if (withSources) {
+          expect(writes[3]?.body).toEqual({ action: "move", from: "old" });
+          expect(client.getQueryData(["task-sources", "old"])).toEqual([]);
+          expect(client.getQueryData(["task-sources", "new"])).toEqual([
+            { id: "one", name: "Guide" },
+          ]);
+        }
         expect(writes[0]?.body).toEqual({ workspaceId: "b" });
         expect(useWorkspace.getState().active).toEqual({ id: "new", workspaceId: "b" });
         expect(useWorkspace.getState().drafts.new).toBe("Keep text");

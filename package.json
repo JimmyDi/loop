@@ -56,7 +56,6 @@
     "@vscode/ripgrep": "1.18.0",
     "cron-parser": "^5.10.6",
     "rrule-temporal": "2.3.0",
-    "sqlite-vec": "0.1.9",
     "tar-stream": "^3.2.2",
     "which": "^6.0.0",
     "ws": "^8.22.0",

@@ -4,6 +4,7 @@ import { TEXT_FILE_ACCEPT } from "../../../shared/prompt-files";
 import { useWorkspace } from "../../state/workspace-store";
 import { useLibrary } from "./useLibrary";
 import { DocumentList } from "./DocumentList";
+import { ModelSetup } from "./ModelSetup";
 import { DocumentDialog } from "./DocumentDialog";
 import "../../i18n/library";
 import "./KnowledgePage.css";
@@ -29,11 +30,12 @@ export const KnowledgePage = () => {
           <h1>{t("libraryTitle")}</h1>
         </header>
         <p>{t("library.subtitle")}</p>
+        {!lib.editor && lib.models && <ModelSetup status={lib.models} manage={lib.manage} />}
         <div className="knowledge-tools">
           <button
             type="button"
             className="primary"
-            disabled={lib.busy}
+            disabled={lib.busy || !lib.limits}
             onClick={() => lib.start("create", [])}
           >
             <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -43,8 +45,8 @@ export const KnowledgePage = () => {
           </button>
           <button
             type="button"
-            disabled={lib.busy}
-            title={t("library.format")}
+            disabled={lib.busy || !lib.limits}
+            title={lib.format}
             onClick={() => input.current?.click()}
           >
             <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -105,7 +107,7 @@ export const KnowledgePage = () => {
             <strong>
               {t(lib.query ? "library.missing" : lib.recent ? "library.empty" : "library.start")}
             </strong>
-            <p>{t("library.format")}</p>
+            <p>{lib.format}</p>
           </div>
         )}
         {lib.editor && <DocumentDialog key={lib.editor.action} library={lib} editor={lib.editor} />}

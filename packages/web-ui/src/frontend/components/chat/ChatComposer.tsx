@@ -1,8 +1,10 @@
-import { ComposerPlanControls } from "./ComposerPlanControls";
-import { useComposerMode } from "../../hooks/useComposerMode";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { ComposerPlanControls } from "./ComposerPlanControls";
+import { useComposerMode } from "../../hooks/useComposerMode";
+import { isRemoteClient } from "../../lib/remote-session";
+import { TaskSources } from "../knowledge/TaskSources";
 import type { ChatComposerProps } from "./chat-composer-types";
 import { useAsyncAction } from "../../hooks/useAsyncAction";
 import { usePrompt } from "../../hooks/usePrompt";
@@ -91,14 +93,9 @@ export const ChatComposer = ({ snapshot, connected }: ChatComposerProps) => {
     void prompt.submit();
   };
   const error = composerError([
-    prompt.error,
-    queue.error,
-    compact.error,
-    stopping.error,
-    model.error,
-    ...[permission.error, planning.error],
-    attachments.error,
-    project.error,
+    ...[prompt, queue, compact, stopping, model, permission, planning, attachments, project].map(
+      (item) => item.error,
+    ),
     unsupportedImages ? new ApiError("model_images_unsupported", "", 400) : undefined,
   ]);
   return (
@@ -127,6 +124,9 @@ export const ChatComposer = ({ snapshot, connected }: ChatComposerProps) => {
           submit();
         }}
       >
+        {!isRemoteClient() && (
+          <TaskSources key={snapshot.sessionId} session={snapshot.sessionId} disabled={blocked} />
+        )}
         <ChatAttachments
           images={prompt.images}
           files={prompt.files}

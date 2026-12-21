@@ -15,7 +15,10 @@ test("document row context actions distinguish forgetting and deleting", async (
   try {
     await i18n.changeLanguage("en");
     vi.stubGlobal("fetch", async () =>
-      Response.json([{ id: "one", name: "guide.md", size: 4, viewed: 1, created: 1 }]),
+      Response.json({
+        documents: [{ id: "one", name: "guide.md", size: 4, viewed: 1, created: 1 }],
+        limits: { documentBytes: 1048576, nameCharacters: 32, documents: 10 },
+      }),
     );
     const ui = render(
       <QueryClientProvider client={client}>

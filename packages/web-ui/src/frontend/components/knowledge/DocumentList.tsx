@@ -4,19 +4,17 @@ import type { LibraryDocument } from "../../../shared/knowledge";
 import type { useLibrary, LibraryAction } from "./useLibrary";
 import "./DocumentList.css";
 
-const size = (n: number) =>
-  n < 1024
-    ? n + " B"
-    : n < 1048576
-      ? (n / 1024).toFixed(2) + " KB"
-      : (n / 1048576).toFixed(2) + " MB";
+const size = (n: number) => {
+  if (n < 1024) return n + " B";
+  return n < 1048576 ? (n / 1024).toFixed(2) + " KB" : (n / 1048576).toFixed(2) + " MB";
+};
 
 export const DocumentList = ({ library: lib }: { library: ReturnType<typeof useLibrary> }) => {
   const { t, i18n } = useTranslation();
   const [menu, setMenu] = useState<{ doc: LibraryDocument; x: number; y: number }>();
   const panel = useRef<HTMLDivElement>(null);
   const all = useRef<HTMLInputElement>(null);
-  const { selected, rows, recent, setChecked, start } = lib;
+  const { selected, rows, recent, setChecked, start, manage } = lib;
   const removal = recent ? "forget" : "remove";
   const format = new Intl.DateTimeFormat(i18n.language, {
     month: "2-digit",
@@ -70,7 +68,7 @@ export const DocumentList = ({ library: lib }: { library: ReturnType<typeof useL
               />
             </th>
             <th>{t("library.name")}</th>
-            <th>{t("library.owner")}</th>
+            <th>{t("library.status")}</th>
             <th aria-sort={lib.ascending ? "ascending" : "descending"}>
               <button type="button" onClick={() => lib.setAscending(!lib.ascending)}>
                 {t(recent ? "library.viewed" : "library.created")} {lib.ascending ? "↑" : "↓"}
@@ -126,7 +124,17 @@ export const DocumentList = ({ library: lib }: { library: ReturnType<typeof useL
                     </button>
                   </div>
                 </td>
-                <td>{t("library.me")}</td>
+                <td>
+                  {doc.embedding?.failed ? (
+                    <button type="button" onClick={() => manage("retryIndex", doc.id)}>
+                      {t("library.vectorFailed")}
+                    </button>
+                  ) : doc.embedding ? (
+                    t("library.vectorProgress", doc.embedding)
+                  ) : (
+                    t(doc.ready ? "library.ready" : "library.waiting")
+                  )}
+                </td>
                 <td>{format.format(recent ? (doc.viewed ?? doc.created) : doc.created)}</td>
                 <td>{size(doc.size)}</td>
                 <td>

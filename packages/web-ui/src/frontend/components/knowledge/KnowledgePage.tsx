@@ -74,6 +74,7 @@ export const KnowledgePage = () => {
             <input
               type="search"
               value={lib.query}
+              maxLength={lib.limits?.nameCharacters}
               aria-label={t("library.search")}
               placeholder={t("library.search")}
               onChange={(e) => {

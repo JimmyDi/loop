@@ -19,4 +19,4 @@ Hover over a row or select documents and choose **Add to task**. Pick the curren
 
 The [embedding and reranking models](../../../../coding-agent/src/docs/knowledge.md) run on the local server. Source names and retrieved passages may enter the chat model's context. Deleting a document revokes every task's access. Earlier attachments and conversation history are preserved.
 
-The local-only endpoint `GET /api/knowledge?includeLimits` returns `documents`, `models` and `limits`. Without `includeLimits` it returns the document array. See the [library routes](../../backend/routes/library.ts) and [SDK](../../../../coding-agent/src/docs/library.md).
+The local-only endpoint `GET /api/knowledge` returns `documents`, `models` and `limits`. The optional `q` parameter filters documents by name using the same search as `KnowledgeLibrary.list`. See the [library routes](../../backend/routes/library.ts) and [SDK](../../../../coding-agent/src/docs/library.md).

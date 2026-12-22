@@ -6,7 +6,7 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ### Added
 
-- Coding-agent and local Web UI: create or import documents into a single, initially empty knowledge library. Attach copies or grant individual tasks access to selected sources. Download local embedding and reranking models on demand, reuse the shared ONNX Runtime and resume interrupted indexing. Semantic search uses Node's built-in SQLite without a native database extension and returns source locations.
+- Coding-agent and local Web UI: create, import and find documents by name in one knowledge library. Attach copies or grant individual tasks access to selected sources. Download local embedding and reranking models on demand, reuse the shared ONNX Runtime and resume interrupted indexing. Semantic search uses Node's built-in SQLite without a native database extension and returns source locations.
 - Local Web UI and Desktop: standalone document and media links show file cards with default and alternate apps, Show in folder and Download a copy. Click an Office, OpenDocument, Apple productivity, RTF or PDF link or its card filename to open it in the system default app.
 - Coding-agent: fail overflowing Codemode scripts by default (`strict_output: true`, omitting partial text; set `strict_output: false` in `@options` for a truncated preview) and inspect nested response sizes, retained ratios and consecutive script failures in local traces.
 

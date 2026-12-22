@@ -5,7 +5,7 @@ import { createInterface } from "node:readline";
 import { runtimeFiles } from "../onnx-runtime/files";
 import { matchesResource } from "../resources/file-integrity";
 import {
-  embeddingId,
+  embedding,
   executable,
   installedDirectory,
   modelFiles,
@@ -125,7 +125,7 @@ class Inference {
             "\n",
         );
         const data = await reply.promise;
-        const expected = query === undefined ? 384 : 1;
+        const expected = query === undefined ? embedding.dimensions : 1;
         if (
           !Array.isArray(data) ||
           data.length !== texts.length ||
@@ -165,16 +165,16 @@ export const createKnowledgeModel = (directory: string, assets: Installation): K
   const engine = engines.get(root) ?? new Inference(root, assets);
   engines.set(root, engine);
   return {
-    id: embeddingId,
+    id: embedding.id,
     embed: async (texts, signal) =>
       (
         await engine.embed(
-          texts.map((text) => "passage: " + text),
+          texts.map((text) => embedding.passagePrefix + text),
           signal,
         )
       ).map((v) => Float32Array.from(v)),
     query: async (text, signal) =>
-      Float32Array.from((await engine.request(["query: " + text], signal))[0]!),
+      Float32Array.from((await engine.request([embedding.queryPrefix + text], signal))[0]!),
     rank: async (query, texts, signal) => {
       const scores: number[] = [];
       for (let start = 0; start < texts.length; start += knowledgeLimits.batchSize) {

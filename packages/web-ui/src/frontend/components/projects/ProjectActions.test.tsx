@@ -78,9 +78,7 @@ test.each([true, false])(
       expect(document.activeElement).toBe(trigger);
       fireEvent.click(trigger);
       fireEvent.click(ui.getByRole("menuitem", { name: "Remove project" }));
-      expect((await ui.findByRole("dialog", { name: "Remove Example?" })).parentElement).toBe(
-        document.body,
-      );
+      expect(ui.getByRole("dialog", { name: "Remove Example?" }).parentElement).toBe(document.body);
       expect(ui.getByText(/unsent drafts/)).toBeTruthy();
       expect(deletes).toBe(0);
       fireEvent.click(ui.getByRole("button", { name: "Cancel" }));

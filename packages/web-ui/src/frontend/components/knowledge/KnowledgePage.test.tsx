@@ -6,6 +6,59 @@ import { i18n } from "../../i18n/setup";
 import { useWorkspace } from "../../state/workspace-store";
 import { KnowledgePage } from "./KnowledgePage";
 
+test("name searches cancel superseded requests and clear the previous selection", async () => {
+  const window = new Window({ url: "http://localhost/" });
+  vi.stubGlobal("window", window);
+  vi.stubGlobal("document", window.document);
+  const { render, fireEvent, cleanup, waitFor } = await import("@testing-library/react/pure");
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const language = i18n.language;
+  try {
+    await i18n.changeLanguage("en");
+    const urls: string[] = [];
+    let pending: AbortSignal | null | undefined;
+    vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+      urls.push(url);
+      const query = new URL(url, window.location.href).searchParams.get("q");
+      if (query === "旧") {
+        pending = init.signal;
+        return new Promise<Response>((_, reject) => {
+          init.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+        });
+      }
+      const name = query ?? "Start";
+      return Response.json({
+        documents: [{ id: name, name, size: 1, created: 1, viewed: 1 }],
+        limits: { documentBytes: 1048576, nameCharacters: 32, documents: 10 },
+      });
+    });
+    const ui = render(
+      <QueryClientProvider client={client}>
+        <KnowledgePage />
+      </QueryClientProvider>,
+    );
+    fireEvent.click(await ui.findByRole("checkbox", { name: "Start" }));
+    expect(urls).toEqual(["/api/knowledge"]);
+    const input = ui.getByRole("searchbox");
+    fireEvent.change(input, { target: { value: "旧" } });
+    await waitFor(() => expect(pending?.aborted).toBe(false));
+    expect(ui.queryByText("Start")).toBeNull();
+    fireEvent.change(input, { target: { value: "  中文 & C++  " } });
+    await ui.findByText("中文 & C++");
+    expect(pending?.aborted).toBe(true);
+    fireEvent.change(input, { target: { value: "" } });
+    const original = await ui.findByRole("checkbox", { name: "Start" });
+    expect((original as HTMLInputElement).checked).toBe(false);
+  } finally {
+    cleanup();
+    client.clear();
+    await i18n.changeLanguage(language);
+    await setImmediate();
+    vi.unstubAllGlobals();
+    await window.happyDOM.close();
+  }
+});
+
 test("add to current draft preserves its text and existing attachments, without sending", async () => {
   const window = new Window({ url: "http://localhost/" });
   vi.stubGlobal("window", window);

@@ -52,14 +52,11 @@ export const libraryRoutes = (registry: SessionRegistry) => {
       return reply(library.sources(session));
     }
     if (request.method === "GET") {
-      const documents = library.list(url.searchParams.get("q") ?? "");
-      if (url.searchParams.has("includeLimits"))
-        return reply({
-          documents,
-          models: resources.status(),
-          limits: KnowledgeLibrary.limits,
-        } satisfies LibrarySnapshot);
-      return reply(documents);
+      return reply({
+        documents: library.list(url.searchParams.get("q") ?? ""),
+        models: resources.status(),
+        limits: KnowledgeLibrary.limits,
+      } satisfies LibrarySnapshot);
     }
     if (request.method !== "POST") throw new HttpError(405, "method_not_allowed");
     const body = await readBody(request, 2 * KnowledgeLibrary.limits.documentBytes);

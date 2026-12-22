@@ -41,7 +41,13 @@ export const components = [
   { role: "reranking", name: "mmarco-mMiniLMv2-L12-H384-v1 · INT8", files: rankingFiles },
 ] as const;
 export const modelFiles = components.flatMap((component) => component.files);
-// Only changes to the embedding weights, tokenizer or document encoding invalidate vectors.
-export const embeddingId = createHash("sha256")
-  .update(JSON.stringify([embeddingFiles, "e5-mean-v1"]))
-  .digest("hex");
+
+export const embedding = {
+  dimensions: 384,
+  passagePrefix: "passage: ",
+  queryPrefix: "query: ",
+  // Bump the encoding version when the passage prefix or pooling changes.
+  id: createHash("sha256")
+    .update(JSON.stringify([embeddingFiles, "e5-mean-v1"]))
+    .digest("hex"),
+} as const;

@@ -32,15 +32,16 @@ test("library needs no project and rejects remote access to metadata and content
         { remote, principal: "test" },
       );
     const { id } = await (await call({ action: "create", name: "Test", text: "content" })).json();
-    expect(await (await call()).json()).toEqual([expect.objectContaining({ id, name: "Test" })]);
-    const snapshot = await route(
-      new Request("http://localhost/api/knowledge?includeLimits&q=Test"),
-    );
-    expect(await snapshot.json()).toEqual({
-      documents: [expect.objectContaining({ id })],
+    const snapshot = await (await call()).json();
+    expect(snapshot).toEqual({
+      documents: [expect.objectContaining({ id, name: "Test" })],
       limits: KnowledgeLibrary.limits,
       models: expect.objectContaining({ installed: false, phase: "idle" }),
     });
+    const search = (q: string) =>
+      route(new Request("http://localhost/api/knowledge?" + new URLSearchParams({ q })));
+    expect(await (await search("esT")).json()).toEqual(snapshot);
+    expect(await (await search("content")).json()).toEqual({ ...snapshot, documents: [] });
     await expect(call(undefined, true)).rejects.toMatchObject({ status: 403 });
     await expect(call({ action: "open", id }, true)).rejects.toMatchObject({ status: 403 });
     await expect(call({ action: "installModels" }, true)).rejects.toMatchObject({ status: 403 });
@@ -50,7 +51,7 @@ test("library needs no project and rejects remote access to metadata and content
       text: "content",
     });
     await call({ action: "forget", ids: [id] });
-    expect((await (await call()).json())[0].viewed).toBeNull();
+    expect((await (await call()).json()).documents[0].viewed).toBeNull();
     await call({ action: "remove", ids: [id] });
     await expect(call({ action: "open", id })).rejects.toMatchObject({ status: 404 });
   } finally {

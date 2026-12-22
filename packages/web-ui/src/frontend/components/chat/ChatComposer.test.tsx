@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import type { SessionSnapshot } from "../../../shared/protocol";
 import "../../i18n/setup";
+import { taskSources } from "../../lib/task-sources";
 import { ChatComposer } from "./ChatComposer";
 import type { VoiceComposerControl } from "../../hooks/voice-composer-types";
 
@@ -66,6 +67,15 @@ const snapshot: SessionSnapshot = {
   },
 };
 
+const createComposerClient = (model = snapshot.model) => {
+  const client = new QueryClient({
+    defaultOptions: { queries: { staleTime: Infinity, retry: false } },
+  });
+  client.setQueryData(taskSources(snapshot.sessionId).queryKey, []);
+  client.setQueryData(["models"], [model]);
+  return client;
+};
+
 test("ChatComposer renders the session state without unsupported controls", () => {
   const client = new QueryClient();
   const html = renderToStaticMarkup(
@@ -101,12 +111,8 @@ test.each([
     const edits = useQueueEdits.getState();
     Object.assign(globalThis, { window, document: window.document });
     const { render, fireEvent, cleanup } = await import("@testing-library/react/pure");
-    const client = new QueryClient({
-      defaultOptions: { queries: { staleTime: Infinity, retry: false } },
-    });
+    const client = createComposerClient();
     client.setQueryData(["projects"], [{ id: "project", name: "Example", cwd: "/example" }]);
-    client.setQueryData(["task-sources", snapshot.sessionId], []);
-    client.setQueryData(["models"], [snapshot.model]);
     const current: SessionSnapshot = {
       ...snapshot,
       operation,
@@ -195,12 +201,8 @@ test("composer keeps icon-only voice actions immediately before send through con
   const { render, fireEvent, within, cleanup, waitFor } = await import(
     "@testing-library/react/pure"
   );
-  const client = new QueryClient({
-    defaultOptions: { queries: { staleTime: Infinity, retry: false } },
-  });
+  const client = createComposerClient();
   client.setQueryData(["projects"], [{ id: "project", name: "Example", cwd: "/example" }]);
-  client.setQueryData(["task-sources", snapshot.sessionId], []);
-  client.setQueryData(["models"], [snapshot.model]);
   client.setQueryData(["voice-status"], {
     supported: true,
     installed: true,
@@ -300,11 +302,7 @@ test.each(["running", "paused", "idle"])(
     const edits = useQueueEdits.getState();
     Object.assign(globalThis, { window, document: window.document });
     const { render, fireEvent, act, cleanup } = await import("@testing-library/react/pure");
-    const client = new QueryClient({
-      defaultOptions: { queries: { staleTime: Infinity, retry: false } },
-    });
-    client.setQueryData(["task-sources", snapshot.sessionId], []);
-    client.setQueryData(["models"], [snapshot.model]);
+    const client = createComposerClient();
     const item = {
       id: "a",
       content: "Complete queued text\nNext line",
@@ -405,11 +403,7 @@ test("queued follow-up drafts show only Send until cleared or accepted", async (
   const requests = useRequests.getState();
   Object.assign(globalThis, { window, document: window.document });
   const { render, fireEvent, act, cleanup } = await import("@testing-library/react/pure");
-  const client = new QueryClient({
-    defaultOptions: { queries: { staleTime: Infinity, retry: false } },
-  });
-  client.setQueryData(["task-sources", snapshot.sessionId], []);
-  client.setQueryData(["models"], [snapshot.model]);
+  const client = createComposerClient();
   const current: SessionSnapshot = {
     ...snapshot,
     state: {
@@ -481,12 +475,8 @@ test("Stop becomes a resume control that preserves queued items and drafts throu
   const requests = useRequests.getState();
   Object.assign(globalThis, { window, document: window.document });
   const { render, fireEvent, act, cleanup } = await import("@testing-library/react/pure");
-  const client = new QueryClient({
-    defaultOptions: { queries: { staleTime: Infinity, retry: false } },
-  });
+  const client = createComposerClient();
   client.setQueryData(["projects"], [{ id: "project", name: "Example", cwd: "/example" }]);
-  client.setQueryData(["task-sources", snapshot.sessionId], []);
-  client.setQueryData(["models"], [snapshot.model]);
   const response = Promise.withResolvers<Response>();
   const writes: string[] = [];
   globalThis.fetch = (async (url) => {
@@ -574,12 +564,8 @@ test.each(["success", "error", "cancelled"] as const)(
     const requests = useRequests.getState();
     Object.assign(globalThis, { window, document: window.document });
     const { render, fireEvent, act, cleanup } = await import("@testing-library/react/pure");
-    const client = new QueryClient({
-      defaultOptions: { queries: { staleTime: Infinity, retry: false } },
-    });
+    const client = createComposerClient();
     client.setQueryData(["projects"], [{ id: "project", name: "Example", cwd: "/example" }]);
-    client.setQueryData(["task-sources", snapshot.sessionId], []);
-    client.setQueryData(["models"], [snapshot.model]);
     const response = Promise.withResolvers<Response>();
     let submitted = 0;
     globalThis.fetch = (async () => {
@@ -694,12 +680,8 @@ test("new and switched composers focus drafts and restore focus after sending", 
   const requests = useRequests.getState();
   Object.assign(globalThis, { window, document: window.document });
   const { render, fireEvent, act, cleanup } = await import("@testing-library/react/pure");
-  const client = new QueryClient({
-    defaultOptions: { queries: { staleTime: Infinity, retry: false } },
-  });
+  const client = createComposerClient();
   client.setQueryData(["projects"], [{ id: "project", name: "Example", cwd: "/example" }]);
-  client.setQueryData(["task-sources", snapshot.sessionId], []);
-  client.setQueryData(["models"], [snapshot.model]);
   let submitted = 0;
   globalThis.fetch = (async (_url) => {
     submitted++;
@@ -715,8 +697,8 @@ test("new and switched composers focus drafts and restore focus after sending", 
   try {
     useWorkspace.setState({ drafts: { test: "Restored draft" }, images: {}, files: {} });
     useRequests.setState({ pending: {} });
-    client.setQueryData(["task-sources", "new-session"], []);
     const fresh = { ...snapshot, sessionId: "new-session", operation: "idle" as const };
+    client.setQueryData(taskSources(fresh.sessionId).queryKey, []);
     const ui = render(composer(fresh, false));
     expect(document.activeElement).not.toBe(ui.getByRole("textbox"));
     ui.rerender(composer(fresh, true));
@@ -781,12 +763,8 @@ test("attachment errors can be closed without losing drafts and reappear on the 
   Object.assign(globalThis, { window, document: window.document });
   const { render, fireEvent, act, cleanup } = await import("@testing-library/react/pure");
   const current = { ...snapshot, operation: "idle" as const };
-  const client = new QueryClient({
-    defaultOptions: { queries: { staleTime: Infinity, retry: false } },
-  });
+  const client = createComposerClient(current.model);
   client.setQueryData(["projects"], [{ id: "project", name: "Example", cwd: "/example" }]);
-  client.setQueryData(["task-sources", snapshot.sessionId], []);
-  client.setQueryData(["models"], [current.model]);
   const files = [{ name: "example.txt", text: "Keep attachment" }];
   const invalid = new File([new Uint8Array([0])], "binary.txt");
   try {
@@ -835,18 +813,14 @@ test("composer owns model controls, blocks send while switching and preserves dr
   Object.assign(globalThis, { window, document: window.document });
   const { render, fireEvent, act, cleanup, within } = await import("@testing-library/react/pure");
   const language = i18n.language;
-  const client = new QueryClient({
-    defaultOptions: { queries: { staleTime: Infinity, retry: false } },
-  });
   const current: SessionSnapshot = {
     ...snapshot,
     operation: "idle",
     model: { ...snapshot.model, efforts: ["default", "low", "high"] },
     effort: "low",
   };
+  const client = createComposerClient(current.model);
   client.setQueryData(["projects"], [{ id: "project", name: "Example", cwd: "/example" }]);
-  client.setQueryData(["task-sources", snapshot.sessionId], []);
-  client.setQueryData(["models"], [current.model]);
   let finish!: (response: Response) => void;
   const requests: string[] = [];
   globalThis.fetch = (async (url) => {
@@ -926,13 +900,9 @@ test.each([false, true])(
     const requests = useRequests.getState();
     Object.assign(globalThis, { window, document: window.document });
     const { render, fireEvent, act, cleanup } = await import("@testing-library/react/pure");
-    const client = new QueryClient({
-      defaultOptions: { queries: { staleTime: Infinity, retry: false } },
-    });
-    client.setQueryData(["projects"], [{ id: "project", name: "Example", cwd: "/example" }]);
     const model = { ...snapshot.model, input: ["text"] } satisfies SessionSnapshot["model"];
-    client.setQueryData(["task-sources", snapshot.sessionId], []);
-    client.setQueryData(["models"], [model]);
+    const client = createComposerClient(model);
+    client.setQueryData(["projects"], [{ id: "project", name: "Example", cwd: "/example" }]);
     const writes: string[] = [];
     globalThis.fetch = (async (url) => {
       writes.push(String(url));

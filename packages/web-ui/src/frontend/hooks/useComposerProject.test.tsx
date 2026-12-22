@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 
 import type { SessionSnapshot } from "../../shared/protocol";
+import { taskSources } from "../lib/task-sources";
 import { useWorkspace } from "../state/workspace-store";
 
 test.each([
@@ -26,7 +27,10 @@ test.each([
     const client = new QueryClient({
       defaultOptions: { queries: { retry: false, staleTime: Infinity } },
     });
-    client.setQueryData(["task-sources", "old"], withSources ? [{ id: "one", name: "Guide" }] : []);
+    client.setQueryData(
+      taskSources("old").queryKey,
+      withSources ? [{ id: "one", name: "Guide" }] : [],
+    );
     const a = { id: "a", name: "First", cwd: "/first" };
     const b = { id: "b", name: "Second", cwd: "/second" };
     client.setQueryData(["projects"], [a, b]);
@@ -102,8 +106,8 @@ test.each([
         ]);
         if (withSources) {
           expect(writes[3]?.body).toEqual({ action: "move", from: "old" });
-          expect(client.getQueryData(["task-sources", "old"])).toEqual([]);
-          expect(client.getQueryData(["task-sources", "new"])).toEqual([
+          expect(client.getQueryData(taskSources("old").queryKey)).toEqual([]);
+          expect(client.getQueryData(taskSources("new").queryKey)).toEqual([
             { id: "one", name: "Guide" },
           ]);
         }

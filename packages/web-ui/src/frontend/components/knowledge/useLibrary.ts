@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { embeddingPollInterval, type LibrarySnapshot } from "../../../shared/knowledge";
 import type { SessionSnapshot } from "../../../shared/protocol";
@@ -25,7 +25,7 @@ export const useLibrary = () => {
   const client = useQueryClient();
   const work = useAsyncAction();
   const [query, setQuery] = useState("");
-  const filter = query.trim().toLowerCase();
+  const filter = query.trim();
   const [recent, setRecent] = useState(true);
   const [editor, setEditor] = useState<Editor>();
   const [notice, setNotice] = useState("");
@@ -33,17 +33,21 @@ export const useLibrary = () => {
   const [ascending, setAscending] = useState(false);
   const active = useWorkspace((state) => state.active);
   const list = useQuery({
-    queryKey: ["library"],
+    queryKey: ["library", filter],
+    queryFn: ({ signal }) =>
+      api<LibrarySnapshot>(filter ? path + "?" + new URLSearchParams({ q: filter }) : path, {
+        signal,
+      }),
+    placeholderData: keepPreviousData,
     refetchInterval: ({ state }) =>
       state.data?.models?.phase === "installing"
         ? 900
         : embeddingPollInterval(state.data?.documents),
-    queryFn: () => api<LibrarySnapshot>(path + "?includeLimits"),
   });
   const limits = list.data?.limits;
   const maxMiB = limits && limits.documentBytes / (1024 * 1024);
-  const rows = (list.data?.documents ?? [])
-    .filter((row) => (!recent || row.viewed !== null) && row.name.toLowerCase().includes(filter))
+  const rows = (list.isPlaceholderData ? [] : (list.data?.documents ?? []))
+    .filter((row) => !recent || row.viewed !== null)
     .sort(
       (a, b) =>
         (ascending ? 1 : -1) *
@@ -188,6 +192,6 @@ export const useLibrary = () => {
     message,
     active,
     busy: work.pending,
-    loading: list.isPending,
+    loading: list.isPending || list.isPlaceholderData,
   };
 };

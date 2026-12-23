@@ -111,3 +111,13 @@ The workflow rejects existing npm versions and stops if registry availability ca
 Package publication uses npm only; GitHub Packages is not part of this workflow. Already published package versions and public voice assets are never overwritten by these workflows. If GitHub Release creation fails after npm publication succeeds, rerun only failed jobs to avoid publishing the same npm version again.
 
 If validation, tests or authentication fail, publishing stops. Configure npm trust before retrying an authentication failure. Before retrying an uncertain publish, check npm for that version: published versions cannot be overwritten. Do not move an existing release tag; prepare a new version for changed code. The already published `0.1.0` is not a test release for this workflow.
+
+## Knowledge resource releases
+
+The [Knowledge workflow](../.github/workflows/knowledge-native.yml) publishes the embedding and reranking models, tokenizers, CPU engines, licenses and checksums to a separate GitHub Release. It leaves npm and the latest application release unchanged.
+
+- **Pushing to `main`** triggers publication when the native engine, packaging code, model files, integrity checks or bundled licenses change. Bump `version` in the [catalog](../packages/coding-agent/src/core/knowledge/catalog.ts) in the same change. The workflow creates the matching tag on the pushed commit. Changes limited to the workflow, its change detector or model display names only run validation builds. Tests and ordinary documentation do not trigger builds.
+- **Pushing a `knowledge-vX.Y.Z` tag** requests publication of a prepared version. The tag must match the catalog version on that commit.
+- **Manual runs** only build artifacts. The optional `release_tag` must match the catalog. Leave `targets` blank to build all five platforms or pass a comma-separated subset of `darwin-arm64`, `darwin-x64`, `linux-arm64`, `linux-x64` and `win32-x64`.
+
+Automatic runs build all five platforms. Publication waits for model verification and every engine build. The workflow uploads to a draft and publishes it after uploading `SHA256SUMS`. Rerun a failed upload on the same commit to resume its draft. Choose a new version if the release is public or if its tag or draft points to a different commit.

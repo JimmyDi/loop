@@ -40,6 +40,13 @@ test("blocks imports until models are ready and refreshes if they disappear duri
     );
     const create = ui.getByRole("button", { name: "New" });
     const upload = ui.getByRole("button", { name: "Upload" });
+    const checkImportHint = (hint: string | null) => {
+      for (const button of [create, upload]) {
+        const wrapper = button.closest(".knowledge-import");
+        expect(wrapper?.getAttribute("title")).toBe(hint);
+        if (hint) expect(button.title).toBe(hint);
+      }
+    };
     const input = ui.container.querySelector<HTMLInputElement>('input[type="file"]')!;
     const file = new File(["Example"], "sample.txt");
     const choose = () => fireEvent.change(input, { target: { files: [file] } });
@@ -57,6 +64,8 @@ test("blocks imports until models are ready and refreshes if they disappear duri
     checkDisabled();
     await ui.findByText(i18n.t("library.modelsRequired"));
     checkDisabled();
+    checkImportHint(null);
+    for (const button of [create, upload]) expect(button.hasAttribute("title")).toBe(false);
     fireEvent.click(create);
     expect(ui.queryByRole("dialog")).toBeNull();
     choose();
@@ -64,6 +73,7 @@ test("blocks imports until models are ready and refreshes if they disappear duri
       await refresh({ ...ready, phase });
       await ui.findByRole("button", { name: "Manage search models in Settings" });
       checkDisabled();
+      checkImportHint("Manage search models in Settings");
     }
     expect(post).not.toHaveBeenCalled();
     await refresh(ready);
@@ -76,8 +86,21 @@ test("blocks imports until models are ready and refreshes if they disappear duri
     expect(post.mock.calls).toEqual([[{ action: "create", name: "sample.txt", text: "Example" }]]);
     expect(ui.getByRole("button", { name: "Set up" })).toBeTruthy();
     checkDisabled();
+    checkImportHint("Click “Set up” in the top right to configure search models.");
+    expect(ui.getByRole("button", { name: "Add" }).title).toBe("Add to task");
+    expect(ui.getByRole("button", { name: "Delete" }).title).toBe("Delete document");
+    await act(async () => {
+      await i18n.changeLanguage("zh");
+    });
+    checkImportHint("点击右上角的「前往设置启用语义检索」完成配置。");
+    await act(async () => {
+      await i18n.changeLanguage("en");
+    });
     await refresh(ready);
     await ui.findByText("Create or upload your first document");
+    checkImportHint(null);
+    expect(create.hasAttribute("title")).toBe(false);
+    expect(upload.title).toBe(i18n.t("library.format", { maxMiB: 1 }));
     expect(ui.queryByRole("alert")).toBeNull();
   } finally {
     cleanup();

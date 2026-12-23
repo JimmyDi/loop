@@ -43,11 +43,14 @@ export class KnowledgeResources {
     this.phase = "installing";
     this.progress = undefined;
     this.error = undefined;
+    const idle = new AbortController();
+    const timeout = setTimeout(() => idle.abort(), 3_600_000).unref();
     try {
       await installModels(
         this.agentDir,
-        AbortSignal.any([stop.signal, AbortSignal.timeout(3600000)]),
+        AbortSignal.any([stop.signal, idle.signal]),
         (data) => {
+          timeout.refresh();
           this.progress = data;
         },
         localAssets,
@@ -66,6 +69,7 @@ export class KnowledgeResources {
           : "install_failed";
       throw error;
     } finally {
+      clearTimeout(timeout);
       this.stop = undefined;
     }
   }

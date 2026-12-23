@@ -2,8 +2,44 @@ import { setImmediate } from "node:timers/promises";
 import { expect, test, vi } from "vitest";
 import { Window } from "happy-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+
 import { i18n } from "../../i18n/setup";
 import { KnowledgePage } from "./KnowledgePage";
+
+test("shows the setup icon only for an empty library without search models", async () => {
+  const window = new Window({ url: "http://localhost/" });
+  vi.stubGlobal("window", window);
+  vi.stubGlobal("document", window.document);
+  const { render, fireEvent, cleanup } = await import("@testing-library/react/pure");
+  const client = new QueryClient();
+  vi.stubGlobal("fetch", async () =>
+    Response.json({
+      documents: [],
+      models: { installed: false, phase: "idle", components: [] },
+    }),
+  );
+  try {
+    const ui = render(
+      <QueryClientProvider client={client}>
+        <KnowledgePage />
+      </QueryClientProvider>,
+    );
+    const prompt = await ui.findByText(i18n.t("library.modelsRequired"));
+    const viewport = prompt.closest(".knowledge-viewport");
+    expect(viewport?.hasAttribute("data-setup")).toBe(true);
+    expect(prompt.previousElementSibling?.matches('svg[aria-hidden="true"]')).toBe(true);
+    fireEvent.change(ui.getByRole("searchbox"), { target: { value: "missing" } });
+    await ui.findByText(i18n.t("library.missing"));
+    expect(viewport?.hasAttribute("data-setup")).toBe(false);
+    expect(ui.container.querySelector(".knowledge-empty svg")).toBeNull();
+  } finally {
+    cleanup();
+    client.clear();
+    await setImmediate();
+    vi.unstubAllGlobals();
+    await window.happyDOM.close();
+  }
+});
 
 test("document actions copy links silently and require confirmation before deletion", async () => {
   const window = new Window({ url: "http://localhost/" });
@@ -113,6 +149,7 @@ test("requests server ordering and confirms batch deletion in page order", async
     expect(post).not.toHaveBeenCalled();
     fireEvent.click(dialog.getByRole("button", { name: "Delete document" }));
     await ui.findByText("Create or upload your first document");
+    expect(ui.container.querySelector(".knowledge-empty svg")).toBeNull();
     expect(post).toHaveBeenCalledWith(
       expect.objectContaining({ action: "remove", ids: ["one", "two"] }),
     );

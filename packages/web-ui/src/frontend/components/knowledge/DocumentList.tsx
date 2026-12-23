@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+
 import type { LibraryDocument } from "../../../shared/knowledge";
+import { knowledgeIcon } from "../../lib/knowledge-icon";
 import type { useLibrary } from "./useLibrary";
 import { DocumentRows } from "./DocumentRows";
 import "./DocumentList.css";
@@ -14,6 +16,9 @@ export const DocumentList = ({ library: lib }: { library: ReturnType<typeof useL
   const panel = useRef<HTMLDivElement>(null);
   const all = useRef<HTMLInputElement>(null);
   const { selected, rows, setChecked, start } = lib;
+  const empty = !rows.length && !lib.loading && !lib.message;
+  const searching = !!lib.query.trim();
+  const showSetup = empty && !searching && !lib.modelsReady;
   const emptyLabel = lib.modelsReady ? "library.start" : "library.modelsRequired";
   const show = (doc: LibraryDocument, x: number, y: number) =>
     setMenu({
@@ -45,7 +50,7 @@ export const DocumentList = ({ library: lib }: { library: ReturnType<typeof useL
   }, [menu]);
   return (
     <>
-      <div className="knowledge-viewport" ref={viewport}>
+      <div className="knowledge-viewport" ref={viewport} data-setup={showSetup || undefined}>
         <table
           aria-busy={lib.loading}
           aria-rowcount={rows.length + 1}
@@ -78,9 +83,14 @@ export const DocumentList = ({ library: lib }: { library: ReturnType<typeof useL
           </thead>
           <DocumentRows key={lib.pageKey} viewport={viewport} library={lib} show={show} />
         </table>
-        {!rows.length && !lib.loading && !lib.message && (
+        {empty && (
           <div className="knowledge-empty">
-            <strong>{t(lib.query.trim() ? "library.missing" : emptyLabel)}</strong>
+            {showSetup && (
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d={knowledgeIcon} />
+              </svg>
+            )}
+            <strong>{t(searching ? "library.missing" : emptyLabel)}</strong>
             {lib.modelsReady && <p>{lib.format}</p>}
           </div>
         )}

@@ -47,7 +47,7 @@ test("requires explicit installation and can pause and retry without exposing a 
   }
 });
 
-test("attributes partial downloads to the active model without counting the engine", async () => {
+test("resumes only the interrupted model and keeps progress separate from the engine", async () => {
   const dir = await mkdtemp(join(import.meta.dirname, ".library-"));
   const digest = { bytes: 1, sha256: createHash("sha256").update("x").digest("hex") };
   const path =
@@ -71,12 +71,26 @@ test("attributes partial downloads to the active model without counting the engi
         },
       }),
     )
-    .mockResolvedValueOnce(new Response("x"))
-    .mockResolvedValueOnce(new Response("partial"));
+    .mockImplementationOnce(async () => {
+      vi.advanceTimersByTime(35 * 60_000);
+      return new Response("x");
+    })
+    .mockImplementationOnce(async () => {
+      vi.advanceTimersByTime(35 * 60_000);
+      return new Response("partial");
+    })
+    .mockRejectedValueOnce(new TypeError("fetch failed"))
+    .mockResolvedValueOnce(new Response(null, { status: 404 }));
   vi.stubGlobal("fetch", fetcher);
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   try {
     const resources = new KnowledgeResources(dir);
-    await expect(resources.install()).rejects.toThrow("incomplete");
+    await expect(resources.install()).rejects.toThrow("voice_download_failed");
+    expect(fetcher).toHaveBeenCalledTimes(6);
+    for (const [url, options] of fetcher.mock.calls.slice(4)) {
+      expect(String(url)).toBe(String(fetcher.mock.calls[3]![0]));
+      expect(new Headers(options?.headers).get("range")).toBe("bytes=7-");
+    }
     expect(resources.status()).toMatchObject({
       phase: "error",
       installed: false,
@@ -87,6 +101,7 @@ test("attributes partial downloads to the active model without counting the engi
       ],
     });
   } finally {
+    vi.useRealTimers();
     vi.unstubAllGlobals();
     await rm(dir, { recursive: true, force: true });
   }

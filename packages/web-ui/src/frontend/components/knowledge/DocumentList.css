@@ -1,4 +1,15 @@
 .knowledge-viewport { container-type: inline-size; min-height: 0; flex: 1; overflow: auto; overflow-anchor: none; scroll-padding-top: 46px; }
+.knowledge-empty { text-align: center; padding: 70px 0; }
+.knowledge-viewport[data-setup] { display: grid; grid-template-rows: max-content 1fr; }
+.knowledge-viewport[data-setup] .knowledge-empty {
+  align-self: center;
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 16px;
+  text-wrap: balance;
+}
+.knowledge-viewport .knowledge-empty > svg { width: 64px; height: 64px; stroke-width: 1.35; color: var(--ink-muted); }
 .knowledge-table thead { position: sticky; top: 0; z-index: 3; background: var(--surface); box-shadow: 0 1px var(--line-subtle); }
 .knowledge-table { --control-width: 36px; width: 100%; border-collapse: collapse; table-layout: fixed; text-align: left; }
 .knowledge-table :is(th,td) { padding: 0 6px; border-bottom: 1px solid var(--line-subtle); font-weight: 400; color: var(--ink-muted); height: 60px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13px; }

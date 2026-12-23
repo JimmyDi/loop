@@ -5,6 +5,27 @@ import { voiceReleaseBase } from "../voice/resources/release-version";
 import { executable, platform } from "./catalog";
 import { installModels } from "./installation";
 
+test("retries temporary manifest failures and stops on permanent errors", async () => {
+  const root = await mkdtemp(join(import.meta.dirname, ".library-"));
+  const fetcher = vi
+    .fn<typeof fetch>()
+    .mockRejectedValueOnce(new DOMException("Timed out", "TimeoutError"))
+    .mockResolvedValueOnce(new Response(null, { status: 503 }))
+    .mockResolvedValueOnce(Response.json({ path: "wrong" }))
+    .mockResolvedValue(new Response(null, { status: 404 }));
+  vi.stubGlobal("fetch", fetcher);
+  try {
+    const install = () => installModels(root, new AbortController().signal, vi.fn());
+    await expect(install()).rejects.toThrow("invalid_manifest");
+    expect(fetcher).toHaveBeenCalledTimes(3);
+    await expect(install()).rejects.toThrow("assets_unavailable");
+    expect(fetcher).toHaveBeenCalledTimes(4);
+  } finally {
+    vi.unstubAllGlobals();
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 test("rejects incompatible runtime manifests and corrupt executables before starting inference", async () => {
   const root = await mkdtemp(join(import.meta.dirname, ".library-"));
   try {

@@ -1,5 +1,6 @@
 import { chmod, copyFile, mkdir, readFile, rename, rm, statfs, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import { runtimeFiles } from "../onnx-runtime/files";
 import { hasOnnxRuntime, installOnnxRuntime } from "../onnx-runtime/store";
 import { acquireDirectoryLock } from "../resources/directory-lock";
@@ -33,17 +34,38 @@ export type InstallProgress = {
   files: Readonly<Record<string, number>>;
 };
 
-const descriptor = async <T>(
-  name: string,
-  base: string,
-  signal: AbortSignal,
-  local?: string,
-): Promise<T> => {
-  if (local) return JSON.parse(await readFile(join(local, name), "utf8"));
-  const response = await fetch(base + name, {
-    signal: AbortSignal.any([signal, AbortSignal.timeout(30000)]),
+class TemporaryResponseError extends Error {}
+
+const retryDownload = async <T>(signal: AbortSignal, download: () => Promise<T>): Promise<T> => {
+  for (let attempt = 0; ; attempt++) {
+    signal.throwIfAborted();
+    try {
+      return await download();
+    } catch (error) {
+      signal.throwIfAborted();
+      const transient =
+        error instanceof TemporaryResponseError ||
+        error instanceof TypeError ||
+        (error instanceof Error &&
+          (error.name === "TimeoutError" ||
+            error.cause instanceof TypeError ||
+            error.message === "voice_download_incomplete"));
+      if (!transient || attempt >= 2) throw error;
+      await delay(500 * 2 ** attempt, undefined, { signal });
+    }
+  }
+};
+
+const fetchDescriptor = async (url: string, signal: AbortSignal) => {
+  const response = await fetch(url, {
+    signal: AbortSignal.any([signal, AbortSignal.timeout(30_000)]),
   });
-  if (!response.ok || !response.body) throw new Error("assets_unavailable");
+  if (!response.ok || !response.body) {
+    await response.body?.cancel();
+    if (response.status === 408 || response.status === 429 || response.status >= 500)
+      throw new TemporaryResponseError("assets_unavailable");
+    throw new Error("assets_unavailable");
+  }
   const chunks: Uint8Array[] = [];
   let size = 0;
   const reader = response.body.getReader();
@@ -59,7 +81,19 @@ const descriptor = async <T>(
     await reader.cancel().catch(() => {});
   }
 
-  return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+  return Buffer.concat(chunks).toString("utf8");
+};
+
+const descriptor = async <T>(
+  name: string,
+  base: string,
+  signal: AbortSignal,
+  local?: string,
+): Promise<T> => {
+  const text = local
+    ? await readFile(join(local, name), "utf8")
+    : await retryDownload(signal, () => fetchDescriptor(base + name, signal));
+  return JSON.parse(text);
 };
 
 const valid = (asset: Asset) =>
@@ -142,7 +176,10 @@ export const installModels = async (
       report(0);
       await rm(target, { force: true });
       if (local) await copyFile(join(local, asset.path), target);
-      else await downloadResource({ ...asset, url: base + asset.path }, target, signal, report);
+      else
+        await retryDownload(signal, () =>
+          downloadResource({ ...asset, url: base + asset.path }, target, signal, report),
+        );
       if (!(await matchesResource(target, asset))) throw new Error("invalid_resource");
       report(asset.bytes);
       completed += asset.bytes;

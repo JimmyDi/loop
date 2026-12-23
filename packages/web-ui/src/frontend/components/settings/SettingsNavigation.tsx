@@ -1,6 +1,7 @@
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 
+import { knowledgeIcon } from "../../lib/knowledge-icon";
 import { ActionButton } from "../ui/ActionButton";
 import { SettingsIcon } from "../ui/SettingsIcon";
 import { settingsGroups } from "./settings-sections";
@@ -110,7 +111,7 @@ export const SettingsNavigation = ({
                         <path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-4 0h8" />
                       </>
                     ) : item === "knowledge" ? (
-                      <path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14" />
+                      <path d={knowledgeIcon} />
                     ) : item === "debug" ? (
                       <path d="M8 6l4-4 4 4M8 6h8v9a4 4 0 0 1-8 0V6ZM5 8l3 2m8 0 3-2M4 13h4m8 0h4M5 19l3-2m8 0 3 2" />
                     ) : item === "appearance" ? (

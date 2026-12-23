@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 
 import { artifactIcon } from "../../lib/artifact-icon";
+import { knowledgeIcon } from "../../lib/knowledge-icon";
 import { isRemoteClient } from "../../lib/remote-session";
 import { useWorkspace } from "../../state/workspace-store";
 import { ActionButton } from "../ui/ActionButton";
@@ -82,7 +83,7 @@ export const SidebarUtilities = () => {
             strokeLinejoin="round"
             aria-hidden="true"
           >
-            <path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14" />
+            <path d={knowledgeIcon} />
           </svg>
           {t("libraryTitle")}
         </ActionButton>

@@ -16,7 +16,12 @@ export const KnowledgePage = () => {
   const { t } = useTranslation();
   const lib = useLibrary();
   const input = useRef<HTMLInputElement>(null);
-  const setupHint = lib.modelsReady ? undefined : t("library.modelsRequired");
+  const setupHint =
+    !lib.models || lib.modelsReady || lib.editor || lib.error
+      ? undefined
+      : lib.models.phase === "idle"
+        ? t("library.setupHint", { action: t("library.setupLink") })
+        : t("library.manageLink");
   const selectionDisabled = lib.busy || !lib.selected.length;
   return (
     <main className="knowledge-page">
@@ -34,32 +39,36 @@ export const KnowledgePage = () => {
           <span className="knowledge-selection" aria-live="polite" aria-atomic="true">
             {t("library.selected", { count: lib.selected.length })}
           </span>
-          <button
-            type="button"
-            className="library-toolbar-button"
-            aria-label={t("library.create")}
-            disabled={!lib.canImport}
-            title={setupHint}
-            onClick={() => lib.start("create", [])}
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M12 5v14M5 12h14" />
-            </svg>
-            <span>{t("library.create")}</span>
-          </button>
-          <button
-            type="button"
-            className="library-toolbar-button"
-            aria-label={t("library.upload")}
-            disabled={!lib.canImport}
-            title={setupHint ?? lib.format}
-            onClick={() => input.current?.click()}
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5" />
-            </svg>
-            <span>{t("library.upload")}</span>
-          </button>
+          <span className="knowledge-import" title={setupHint}>
+            <button
+              type="button"
+              className="library-toolbar-button"
+              aria-label={t("library.create")}
+              disabled={!lib.canImport}
+              title={setupHint}
+              onClick={() => lib.start("create", [])}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 5v14M5 12h14" />
+              </svg>
+              <span>{t("library.create")}</span>
+            </button>
+          </span>
+          <span className="knowledge-import" title={setupHint}>
+            <button
+              type="button"
+              className="library-toolbar-button"
+              aria-label={t("library.upload")}
+              disabled={!lib.canImport}
+              title={lib.canImport ? lib.format : setupHint}
+              onClick={() => input.current?.click()}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5" />
+              </svg>
+              <span>{t("library.upload")}</span>
+            </button>
+          </span>
           <input
             hidden
             ref={input}

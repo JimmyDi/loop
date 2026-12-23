@@ -16,6 +16,7 @@ test.each([
   ["v10.0.0", true],
   ["voice-v1.0.1", false],
   ["voice-v2.0.0", false],
+  ["knowledge-v1.0.0", false],
   ["main", false],
 ])("application tag filter handles %s", async (tag, expected) => {
   const patterns: string[] = (await workflow()).on.push.tags;

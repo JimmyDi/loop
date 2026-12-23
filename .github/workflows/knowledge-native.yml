@@ -1,0 +1,92 @@
+name: Knowledge models and engine
+on:
+  workflow_dispatch:
+  push:
+    tags: ["knowledge-v*"]
+
+permissions:
+  contents: read
+
+env:
+  NATIVE: packages/coding-agent/src/core/knowledge/native
+  ASSETS: .tools/knowledge/release-assets
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  models:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Verify pinned models and tokenizers
+        run: |
+          node --import tsx "$NATIVE/prepare.ts" models "$ASSETS"
+          cp "$NATIVE/THIRD_PARTY_LICENSES.md" "$ASSETS/"
+          cp LICENSE "$ASSETS/loop-license.txt"
+          cp "$NATIVE/../../voice/native/licenses/onnxruntime.txt" "$ASSETS/model-mit.txt"
+          cp "$NATIVE/../../voice/native/licenses/kokoro.txt" "$ASSETS/model-apache-2.0.txt"
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: knowledge-models
+          path: ${{ env.ASSETS }}/
+          if-no-files-found: error
+
+  engine:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-15-intel, ubuntu-22.04, ubuntu-22.04-arm, windows-2022]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build CPU engine with dynamic ONNX Runtime loading
+        run: |
+          export RUSTFLAGS="--remap-path-prefix=$GITHUB_WORKSPACE=. --remap-path-prefix=$HOME=~"
+          cargo fmt --manifest-path "$NATIVE/Cargo.toml" --check
+          cargo build --release --locked --manifest-path "$NATIVE/Cargo.toml"
+          binary="$NATIVE/target/release/loop-knowledge"
+          if [[ "$RUNNER_OS" == Windows ]]; then binary+=".exe"; fi
+          node --import tsx "$NATIVE/prepare.ts" engine "$ASSETS" "$binary"
+          node --import tsx "$NATIVE/notices.ts" "$ASSETS"
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: knowledge-engine-${{ matrix.os }}
+          path: ${{ env.ASSETS }}/
+          if-no-files-found: error
+
+  publish:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/knowledge-v')
+    needs: [models, engine]
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: knowledge-*
+          merge-multiple: true
+          path: release-assets
+      - name: Publish versioned assets separately from application releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cd release-assets
+          sha256sum -- * > SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --verify-tag --latest=false \
+            --title "Loop knowledge $GITHUB_REF_NAME" \
+            --notes "Local embedding and reranking models, tokenizers and CPU engines. Requires the matching shared ONNX Runtime. See the attached licenses and checksums." -- *

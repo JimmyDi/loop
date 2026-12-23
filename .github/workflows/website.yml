@@ -62,6 +62,7 @@ jobs:
         env:
           NODE_ENV: production
           WEBSITE_ORIGIN: https://codewithloop.com
+          INDEXNOW_KEY: ${{ vars.INDEXNOW_KEY }}
         run: pnpm --filter @loop/website build --base=/
       - name: Scan built website before upload
         env:
@@ -71,6 +72,12 @@ jobs:
         uses: actions/upload-pages-artifact@v5.0.0
         with:
           path: website/dist
+      - if: github.event_name != 'pull_request' && vars.INDEXNOW_KEY != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: website-sitemap
+          path: website/dist/sitemap.xml
+          retention-days: 1
   deploy:
     if: github.event_name != 'pull_request' && needs.build.result == 'success'
     needs: build
@@ -90,3 +97,24 @@ jobs:
       - name: Deploy verified website artifact
         id: deployment
         uses: actions/deploy-pages@v5.0.1
+      - if: vars.INDEXNOW_KEY != ''
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+          ref: main
+      - if: vars.INDEXNOW_KEY != ''
+        uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 24
+      - if: vars.INDEXNOW_KEY != ''
+        uses: actions/download-artifact@v4
+        with:
+          name: website-sitemap
+          path: website/dist
+      - name: Notify IndexNow after deployment
+        if: vars.INDEXNOW_KEY != ''
+        env:
+          WEBSITE_ORIGIN: https://codewithloop.com
+          WEBSITE_BASE: /
+          INDEXNOW_KEY: ${{ vars.INDEXNOW_KEY }}
+        run: node website/scripts/indexnow.mjs website/dist/sitemap.xml

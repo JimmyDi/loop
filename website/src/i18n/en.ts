@@ -1,9 +1,9 @@
 export const en = {
   title: "Loop — From idea to implementation.",
   description:
-    "Loop is a local-first, open-source coding harness. Turn ideas into code with your chosen model through the Web, CLI, or TypeScript SDK.",
+    "Loop is an open-source, local-first AI coding agent built in TypeScript. Turn ideas into code with your chosen model through Desktop, Web, CLI, or TypeScript SDK.",
   socialDescription:
-    "A local-first, open-source coding harness. Your projects, your models, your way of working.",
+    "Open-source, local-first AI coding agent built in TypeScript. Your projects, your models, your way of working.",
   home: "Loop home",
   blog: "Blog",
   docs: "Docs",

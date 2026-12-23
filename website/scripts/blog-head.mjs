@@ -12,6 +12,7 @@ const homepageData = (url, description, version) => {
   const project = url + "#organization";
   const application = url + "#software";
   const repository = "https://github.com/JimmyDi/loop";
+  const npmPackage = "https://www.npmjs.com/package/@loop-harness/loop";
   const license = repository + "/blob/main/LICENSE";
   return {
     "@graph": [
@@ -19,6 +20,7 @@ const homepageData = (url, description, version) => {
         "@type": "WebSite",
         "@id": url + "#website",
         name: "Loop",
+        alternateName: "Loop AI Coding Agent",
         url,
         inLanguage: ["zh-CN", "en"],
         publisher: { "@id": project },
@@ -30,19 +32,34 @@ const homepageData = (url, description, version) => {
         name: "Loop",
         url,
         logo: new URL("brand/loop-mark-dark.svg", url).href,
-        sameAs: [repository],
+        sameAs: [repository, npmPackage],
       },
       {
         "@type": "SoftwareApplication",
         "@id": application,
         name: "Loop",
+        alternateName: "Loop AI Coding Agent",
         url,
         description,
         applicationCategory: "DeveloperApplication",
         operatingSystem: ["macOS", "Windows", "Linux"],
         softwareRequirements: "Node.js 24 or newer",
         softwareVersion: version,
-        downloadUrl: "https://www.npmjs.com/package/@loop-harness/loop",
+        downloadUrl: npmPackage,
+        isAccessibleForFree: true,
+        offers: {
+          "@type": "Offer",
+          price: "0",
+          priceCurrency: "USD",
+        },
+        featureList: [
+          "Local-first Desktop (macOS/Windows), Web UI, CLI, and TypeScript SDK",
+          "Read-only mode with single-action file write approvals and OS process sandboxing",
+          "Bring your own model provider, custom gateway, or local endpoint",
+          "MCP server orchestration inside an isolated QuickJS CodeMode worker",
+          "Reusable SKILL.md workflows and local speech recognition",
+        ],
+        sameAs: [repository, npmPackage],
         license,
         publisher: { "@id": project },
       },
@@ -120,6 +137,20 @@ export const routeHead = (html, route, metadata, posts, origin, base) => {
         "homepage-structured-data",
         homepageData(url, metadata.description, metadata.softwareVersion),
       );
+    } else if (route.startsWith("docs/")) {
+      const siteRoot = new URL(base, origin).href;
+      head += jsonLd("docs-structured-data", {
+        "@type": "TechArticle",
+        headline: metadata.title,
+        description: metadata.description,
+        inLanguage: "en",
+        url,
+        mainEntityOfPage: url,
+        ...(metadata.softwareVersion ? { version: metadata.softwareVersion } : {}),
+        ...(metadata.dateModified ? { dateModified: metadata.dateModified } : {}),
+        about: { "@id": siteRoot + "#software" },
+        publisher: { "@type": "Organization", name: "Loop", url: siteRoot },
+      });
     }
     if (normalized.startsWith("blog/")) {
       for (const [locale, prefix] of [

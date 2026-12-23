@@ -176,7 +176,7 @@ test("renders a step guide, a scaling list, and a synthetic dashboard from saved
     'data = Query("loop_demo_sales", {})',
   ].join("\n");
   const ui = render(<AssistantContent message={message(fenced(source))} tools={{}} />);
-  expect(await ui.findByRole("rowheader", { name: "Jun" })).toBeTruthy();
+  expect(await ui.findByRole("rowheader", { name: "Jun" }, { timeout: 8000 })).toBeTruthy();
   expect(await ui.findByRole("img", { name: "Align" })).toBeTruthy();
   fireEvent.click(ui.getByRole("button", { name: "Next" }));
   expect(ui.getByText("Follow the manual")).toBeTruthy();

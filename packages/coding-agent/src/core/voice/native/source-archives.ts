@@ -8,6 +8,7 @@ import type { ReadableStream as NodeReadableStream } from "node:stream/web";
 import { extract } from "tar-stream";
 import { hashFile } from "../resources/download";
 import { sourceCommand } from "./source-command";
+import { fetchSource } from "./source-file-download";
 
 export const verifiedSourceArchive = async (
   cache: string,
@@ -22,15 +23,23 @@ export const verifiedSourceArchive = async (
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
   }
-  const response = await fetch(url, { signal: AbortSignal.timeout(600_000) });
-  if (!response.ok || !response.body) throw new Error("Voice source archive download failed");
   const temporary = archive + ".partial";
-  await pipeline(
-    Readable.fromWeb(response.body as NodeReadableStream),
-    createWriteStream(temporary, { flags: "w", mode: 0o600 }),
-  );
-  if ((await hashFile(temporary)) !== sha256)
-    throw new Error("Voice source archive integrity mismatch");
+  try {
+    await fetchSource(url, { timeoutMs: 600_000 }, (body) =>
+      pipeline(
+        Readable.fromWeb(body as NodeReadableStream),
+        createWriteStream(temporary, { flags: "w", mode: 0o600 }),
+      ),
+    );
+  } catch (cause) {
+    await rm(temporary, { force: true });
+    const source = name + " from " + new URL(url).hostname;
+    throw new Error("Voice source archive download failed for " + source, { cause });
+  }
+  if ((await hashFile(temporary)) !== sha256) {
+    await rm(temporary, { force: true });
+    throw new Error("Voice source archive integrity mismatch for " + name);
+  }
   await rename(temporary, archive);
   return archive;
 };

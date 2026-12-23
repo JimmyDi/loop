@@ -1,12 +1,7 @@
 export type TraceMode = "metadata" | "content" | "stream";
 
 export type TraceData =
-  | null
-  | boolean
-  | number
-  | string
-  | TraceData[]
-  | { [key: string]: TraceData };
+  null | boolean | number | string | TraceData[] | { [key: string]: TraceData };
 
 export type TraceInput = {
   type: string;

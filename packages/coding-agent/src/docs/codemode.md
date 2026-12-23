@@ -55,6 +55,7 @@ Calls execute sequentially even with `Promise.all`. Script lifetime and cancella
 - Source: at most 64 KiB.
 - Nested calls: at most 64 per invocation.
 - VM heap: 256 MiB.
+- A `// @options:` line after the first line fails before the script executes.
 - Deadline defaults to five minutes, including approvals and tool calls. An optional first line `// @options: {"timeout_ms": 720000}` sets a custom deadline up to 60 minutes. Each MCP call retains its own deadline. For a tool that supports a wait budget, keep that budget below the MCP call deadline and allow additional time in the script for approvals and other calls.
 - Text: at most 20 KiB and approximately 5000 tokens by default. The options field `max_output_tokens` can lower the allowance. Successful scripts that exceed the text budget fail by default (`strict_output: true`) without returning partial text; the error reports payload sizes, call status and no-rollback guidance so the script can filter or paginate read operations.
 - Emitted images: at most 4 MiB decoded in total; excess images are explicitly omitted.

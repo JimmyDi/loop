@@ -12,6 +12,7 @@
       "!!website/**",
       "!**/docs/assets/**",
       "!**/.tools/**",
+      "!packages/coding-agent/src/core/knowledge/native/target/**",
       "!**/src-tauri/target/**",
       "!**/src-tauri/gen/**"
     ]

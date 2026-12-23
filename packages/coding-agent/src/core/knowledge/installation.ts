@@ -26,7 +26,12 @@ type Descriptor = {
   archive: Asset & { url: string; expandedBytes: number };
   files: Asset[];
 };
-export type InstallProgress = { received: number; total: number; current: string };
+export type InstallProgress = {
+  received: number;
+  total: number;
+  current: string;
+  files: Readonly<Record<string, number>>;
+};
 
 const descriptor = async <T>(
   name: string,
@@ -103,24 +108,36 @@ export const installModels = async (
     const cached = await hasOnnxRuntime(agentDir, files, true);
     const assets = [engine, ...modelFiles];
     const total = assets.reduce((sum, file) => sum + file.bytes, cached ? 0 : archive.bytes);
+    const received: Record<string, number> = {};
     let completed = 0;
     const missing = [];
     for (const asset of assets) {
       const target = join(stage, asset.path);
-      if (await matchesResource(target, asset)) completed += asset.bytes;
-      else if (await matchesResource(join(root, asset.path), asset)) {
+      if (!(await matchesResource(target, asset))) {
+        if (!(await matchesResource(join(root, asset.path), asset))) {
+          missing.push(asset);
+          continue;
+        }
         await rm(target, { force: true });
         await copyFile(join(root, asset.path), target);
-        completed += asset.bytes;
-      } else missing.push(asset);
+      }
+      received[asset.path] = asset.bytes;
+      completed += asset.bytes;
     }
     const disk = await statfs(stage);
     if (disk.bavail * disk.bsize < total - completed + (cached ? 0 : archive.expandedBytes))
       throw new Error("disk_space");
     const obtain = async (asset: Asset, base = release) => {
       const target = join(stage, asset.path);
-      const report = (bytes: number) =>
-        progress({ current: asset.path, received: completed + bytes, total });
+      const report = (bytes: number) => {
+        received[asset.path] = bytes;
+        progress({
+          current: asset.path,
+          received: completed + bytes,
+          total,
+          files: { ...received },
+        });
+      };
       signal.throwIfAborted();
       report(0);
       await rm(target, { force: true });
@@ -140,7 +157,7 @@ export const installModels = async (
       await rm(bundle);
     });
     const activation = { version, engine, runtime: files };
-    progress({ current: "verify", received: total, total });
+    progress({ current: "verify", received: total, total, files: received });
     const model = createKnowledgeModel(stage, activation);
     try {
       await model.query("test", signal);

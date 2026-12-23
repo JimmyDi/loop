@@ -4,6 +4,7 @@ import { expect, test } from "vitest";
 import "../../i18n/setup";
 import { usePanelTabs } from "../../hooks/usePanelTabs";
 import { removeSessionPanels } from "../../state/panel-tabs-store";
+import { useWorkspace } from "../../state/workspace-store";
 import { ArtifactsWorkspace } from "./ArtifactsWorkspace";
 
 const scope = "artifacts-preview-test";
@@ -37,8 +38,13 @@ test("uses the shared panel to switch, hide, resize and close artifact tabs", as
   const previous = { window: globalThis.window, document: globalThis.document };
   Object.assign(globalThis, { window, document: window.document });
   const { cleanup, fireEvent, render } = await import("@testing-library/react/pure");
+  const before = useWorkspace.getState();
+  const active = { id: "chat", workspaceId: null };
   try {
+    before.open(active);
+    before.showArtifacts();
     const ui = render(<Workspace />);
+    expect(ui.getByRole("heading", { name: "Artifacts" })).toBeTruthy();
     expect(ui.queryByRole("tablist")).toBeNull();
     const open = (name: string) => fireEvent.click(ui.getByRole("button", { name }));
     open("first.mp4");
@@ -60,8 +66,11 @@ test("uses the shared panel to switch, hide, resize and close artifact tabs", as
     expect(ui.getByRole("tabpanel", { name: "first.mp4" })).toBeTruthy();
     open("Close first.mp4 tab");
     expect(ui.queryByRole("separator")).toBeNull();
+    open("Back to chat");
+    expect(useWorkspace.getState()).toMatchObject({ active, artifactsOpen: false });
   } finally {
     cleanup();
+    useWorkspace.setState(before, true);
     removeSessionPanels([scope]);
     Object.assign(globalThis, previous);
     await window.happyDOM.close();

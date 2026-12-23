@@ -1,29 +1,20 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { LibraryDocument } from "../../../shared/knowledge";
-import type { useLibrary, LibraryAction } from "./useLibrary";
+import type { useLibrary } from "./useLibrary";
+import { DocumentRows } from "./DocumentRows";
 import "./DocumentList.css";
 
-const size = (n: number) => {
-  if (n < 1024) return n + " B";
-  return n < 1048576 ? (n / 1024).toFixed(2) + " KB" : (n / 1048576).toFixed(2) + " MB";
-};
+const actions = ["open", "copy", "rename", "remove"] as const;
 
 export const DocumentList = ({ library: lib }: { library: ReturnType<typeof useLibrary> }) => {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const [menu, setMenu] = useState<{ doc: LibraryDocument; x: number; y: number }>();
+  const viewport = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const all = useRef<HTMLInputElement>(null);
-  const { selected, rows, recent, setChecked, start, manage } = lib;
-  const removal = recent ? "forget" : "remove";
-  const format = new Intl.DateTimeFormat(i18n.language, {
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  });
-  const actions: LibraryAction[] = ["open", "copy", "rename", removal];
+  const { selected, rows, setChecked, start } = lib;
+  const emptyLabel = lib.modelsReady ? "library.start" : "library.modelsRequired";
   const show = (doc: LibraryDocument, x: number, y: number) =>
     setMenu({
       doc,
@@ -54,108 +45,46 @@ export const DocumentList = ({ library: lib }: { library: ReturnType<typeof useL
   }, [menu]);
   return (
     <>
-      <table className="knowledge-table">
-        <thead>
-          <tr>
-            <th>
-              <input
-                type="checkbox"
-                ref={all}
-                aria-label={t("library.all")}
-                disabled={!rows.length}
-                checked={rows.length > 0 && selected.length === rows.length}
-                onChange={(e) => setChecked(e.target.checked ? rows.map((d) => d.id) : [])}
-              />
-            </th>
-            <th>{t("library.name")}</th>
-            <th>{t("library.status")}</th>
-            <th aria-sort={lib.ascending ? "ascending" : "descending"}>
-              <button type="button" onClick={() => lib.setAscending(!lib.ascending)}>
-                {t(recent ? "library.viewed" : "library.created")} {lib.ascending ? "↑" : "↓"}
-              </button>
-            </th>
-            <th>{t("library.size")}</th>
-            <th aria-label={t("library.more")} />
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((doc) => {
-            const checked = selected.includes(doc.id);
-            return (
-              <tr
-                key={doc.id}
-                data-checked={checked}
-                onContextMenu={(e) => {
-                  e.preventDefault();
-                  show(doc, e.clientX, e.clientY);
-                }}
-              >
-                <td>
-                  <input
-                    type="checkbox"
-                    checked={checked}
-                    aria-label={doc.name}
-                    onChange={() =>
-                      setChecked(
-                        checked ? selected.filter((id) => id !== doc.id) : [...selected, doc.id],
-                      )
-                    }
-                  />
-                </td>
-                <td>
-                  <div className="knowledge-name">
-                    <svg aria-hidden="true" viewBox="0 0 24 24">
-                      <path d="M5 2h9l5 5v15H5z" fill="currentColor" stroke="currentColor" />
-                      <path d="M14 2v6h5M9 12h6M9 16h5" stroke="white" />
-                    </svg>
-                    <button type="button" title={doc.name} onClick={() => start("open", [doc.id])}>
-                      {doc.name}
-                    </button>
-                    <button
-                      className="knowledge-quick"
-                      type="button"
-                      aria-label={t("library.attach")}
-                      data-tip={t("library.attach")}
-                      onClick={() => start("attach", [doc.id], doc.name)}
-                    >
-                      <svg viewBox="0 0 24 24" aria-hidden="true">
-                        <path d="M20 10a8.5 8.5 0 1 0-15 7L3 21l5-2q2 1 4 1m6-6v8m-4-4h8" />
-                      </svg>
-                    </button>
-                  </div>
-                </td>
-                <td>
-                  {doc.embedding?.failed ? (
-                    <button type="button" onClick={() => manage("retryIndex", doc.id)}>
-                      {t("library.vectorFailed")}
-                    </button>
-                  ) : doc.embedding ? (
-                    t("library.vectorProgress", doc.embedding)
-                  ) : (
-                    t(doc.ready ? "library.ready" : "library.waiting")
-                  )}
-                </td>
-                <td>{format.format(recent ? (doc.viewed ?? doc.created) : doc.created)}</td>
-                <td>{size(doc.size)}</td>
-                <td>
-                  <button
-                    type="button"
-                    title={t("library.more")}
-                    aria-label={t("library.more")}
-                    aria-haspopup="menu"
-                    onClick={(e) => {
-                      const rect = e.currentTarget.getBoundingClientRect();
-                      show(doc, rect.right - 180, rect.bottom);
-                    }}
-                  >
-                    •••
-                  </button>
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+      <div className="knowledge-viewport" ref={viewport}>
+        <table
+          aria-busy={lib.loading}
+          aria-rowcount={rows.length + 1}
+          className="knowledge-table"
+          aria-label={t("libraryTitle")}
+        >
+          <thead>
+            <tr>
+              <th>
+                <input
+                  type="checkbox"
+                  ref={all}
+                  aria-label={t("library.allPage")}
+                  title={t("library.allPage")}
+                  disabled={lib.loading || !rows.length}
+                  checked={rows.length > 0 && selected.length === rows.length}
+                  onChange={(e) => setChecked(e.target.checked ? rows.map((d) => d.id) : [])}
+                />
+              </th>
+              <th>{t("library.name")}</th>
+              <th>{t("library.status")}</th>
+              <th aria-sort={lib.ascending ? "ascending" : "descending"}>
+                <button type="button" onClick={() => lib.setAscending(!lib.ascending)}>
+                  {t("library.created")} {lib.ascending ? "↑" : "↓"}
+                </button>
+              </th>
+              <th>{t("library.size")}</th>
+              <th aria-label={t("library.more")} />
+            </tr>
+          </thead>
+          <DocumentRows key={lib.pageKey} viewport={viewport} library={lib} show={show} />
+        </table>
+        {!rows.length && !lib.loading && !lib.message && (
+          <div className="knowledge-empty">
+            <strong>{t(lib.query.trim() ? "library.missing" : emptyLabel)}</strong>
+            {lib.modelsReady && <p>{lib.format}</p>}
+          </div>
+        )}
+      </div>
       {menu && (
         <div
           className="knowledge-menu"
@@ -179,17 +108,6 @@ export const DocumentList = ({ library: lib }: { library: ReturnType<typeof useL
               {t("library." + action)}
             </button>
           ))}
-        </div>
-      )}
-      {selected.length > 0 && (
-        <div className="knowledge-batch">
-          <span>{t("library.selected", { count: selected.length })}</span>
-          <button type="button" onClick={() => start("attach", selected)}>
-            {t("library.attach")}
-          </button>
-          <button type="button" onClick={() => start(removal, selected)}>
-            {t("library." + removal)}
-          </button>
         </div>
       )}
     </>

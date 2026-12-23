@@ -1,2 +1,2 @@
-.sidebar-new-task.sidebar-utility { padding-top: 0; }
+.sidebar-new-task.sidebar-utility { padding-top: var(--sidebar-heading-gap); }
 .sidebar-utility .action-button[aria-current="page"] { background: var(--surface-selected); }

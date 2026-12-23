@@ -1,6 +1,6 @@
 # Semantic retrieval
 
-Open [Knowledge](../../../web-ui/src/frontend/docs/library.md), install the local search models, and add a document to a task **As knowledge source**. Wait for **Ready**, then ask about the document. Project and standalone tasks use the same [library](library.md). Each task needs an explicit grant.
+Install both local search models in [Settings → Knowledge](../../../web-ui/src/frontend/docs/library.md#enable-semantic-search). In the library, add a document to a task **As knowledge source**. Wait for **Ready**, then ask about the document. Project and standalone tasks use the same [library](library.md). Each task needs an explicit grant.
 
 ## Local models
 
@@ -14,7 +14,7 @@ Embeddings, vector search and reranking stay on the machine running Loop. The ch
 
 The SDK exports `KnowledgeResources`, `KnowledgeLibrary` and `KnowledgeManager` from `@loop-harness/loop`. Use the same optional data directory throughout.
 
-- `new KnowledgeResources(agentDir)` exposes `status()` with the installation phase, readiness, model sizes, progress and any error. Call `await resources.install()` after consent. Call `pause()` to interrupt the download and `install()` again to resume. An installation failure rejects the promise. An optional trusted local asset directory allows offline installation, including a native executable.
+- `new KnowledgeResources(agentDir)` exposes `status()` with the installation phase, readiness, progress and any error. Each entry in `components` reports the model’s `role` and `name`, its size in `bytes`, the bytes `received` in this installation including reused files, and whether the current file belongs to it (`active`). Use `installed` for readiness. Call `await resources.install()` after consent. Call `pause()` to interrupt the download and `install()` again to resume. An installation failure rejects the promise. An optional trusted local asset directory allows offline installation, including a native executable.
 - `new KnowledgeManager(sessionId, agentDir)` reads the grants for that session. `sources()` returns readiness and progress. `await search(query, signal?)` takes a nonempty query of up to 512 characters. `read(passageId)` returns the full authorized passage or undefined when it is unavailable. Pass the opaque string ID unchanged.
 - Sessions with default tools or the `read` tool discover `knowledge_search` and `knowledge_read` on the next prompt after linking a source. The tools return the document name in `path`, a stable `documentId`, and 1-based `line` and `last` values in the indicated `unit`. Check citations against the library copy.
 

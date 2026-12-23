@@ -1,9 +1,0 @@
-.knowledge-models { padding: 16px 18px; margin: 0 0 20px; border-radius: 12px; background: var(--surface-hover); font-size: 13px; }
-.knowledge-models[data-compact="true"] { background: none; padding: 0; color: var(--ink-muted); }
-.knowledge-models div { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
-.knowledge-models div + div { margin-top: 8px; }
-.knowledge-models button { border: 0; background: transparent; cursor: pointer; color: inherit; font: inherit; text-decoration: underline; }
-.knowledge-models .primary { margin-top: 14px; background: var(--ink); color: var(--surface); text-decoration: none; padding: 8px 12px; border-radius: 8px; }
-.knowledge-models span { overflow-wrap: anywhere; }
-.knowledge-models p { margin: 8px 0 12px; color: var(--ink-muted); }
-.knowledge-models progress { accent-color: var(--ink); max-width: 100%; }

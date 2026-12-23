@@ -1,0 +1,28 @@
+.knowledge-name { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--ink); }
+.knowledge-name > svg { width: 20px; height: 20px; flex: none; color: #38adf2; }
+.knowledge-name button:first-of-type { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: start; }
+.knowledge-name button:first-of-type:hover { text-decoration: underline; }
+.knowledge-name .knowledge-quick { padding: 6px; color: var(--ink-muted); border-radius: 6px; }
+.knowledge-name .knowledge-quick:hover { background: var(--surface-selected); color: var(--ink); }
+.knowledge-table td:nth-child(2) { overflow: visible; }
+.knowledge-name .knowledge-quick { position: relative; }
+@container (max-width: 470px) { .knowledge-name { gap: 6px; } }
+@container (max-width: 350px) {
+  .knowledge-table .knowledge-name > svg { display: none; }
+  .knowledge-name { gap: 2px; }
+}
+.knowledge-quick:is(:hover, :focus-visible)::after {
+  content: attr(data-tip);
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  top: calc(100% + 5px);
+  transform: translateX(-50%);
+  padding: 6px 10px;
+  color: var(--ink);
+  background: var(--surface-raised);
+  font-size: 13px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  pointer-events: none;
+}

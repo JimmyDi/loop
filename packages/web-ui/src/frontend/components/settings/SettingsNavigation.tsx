@@ -7,6 +7,12 @@ import { settingsGroups } from "./settings-sections";
 import type { SettingsSection } from "./settings-sections";
 import "./SettingsNavigation.css";
 
+const labels: Partial<Record<SettingsSection, string>> = {
+  skills: "skills.title",
+  voice: "voice.title",
+  knowledge: "libraryTitle",
+};
+
 export const SettingsNavigation = ({
   id,
   section,
@@ -103,6 +109,8 @@ export const SettingsNavigation = ({
                         <rect x="9" y="2" width="6" height="13" rx="3" />
                         <path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-4 0h8" />
                       </>
+                    ) : item === "knowledge" ? (
+                      <path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14" />
                     ) : item === "debug" ? (
                       <path d="M8 6l4-4 4 4M8 6h8v9a4 4 0 0 1-8 0V6ZM5 8l3 2m8 0 3-2M4 13h4m8 0h4M5 19l3-2m8 0 3 2" />
                     ) : item === "appearance" ? (
@@ -115,7 +123,7 @@ export const SettingsNavigation = ({
                     )}
                   </svg>
                 )}
-                {t(item === "skills" ? "skills.title" : item === "voice" ? "voice.title" : item)}
+                {t(labels[item] ?? item)}
               </ActionButton>
             ))}
           </div>

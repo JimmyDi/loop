@@ -1,17 +1,25 @@
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
-import { useWorkspace } from "../../state/workspace-store";
-import { ActionButton } from "../ui/ActionButton";
-import { SessionHeader } from "../layout/SessionHeader";
-import { PanelTabs } from "../chat/PanelTabs";
 import type { usePanelTabs } from "../../hooks/usePanelTabs";
-import "./ArtifactsHeader.css";
+import { PanelTabs } from "../chat/PanelTabs";
+import { ActionButton } from "../ui/ActionButton";
+import { SessionHeader } from "./SessionHeader";
+import "./LibraryHeader.css";
 
-export const ArtifactsHeader = ({ panel }: { panel?: ReturnType<typeof usePanelTabs> }) => {
+type LibraryHeaderProps = {
+  title: string;
+  onBack: () => void;
+  panel?: ReturnType<typeof usePanelTabs>;
+  trailing?: ReactNode;
+};
+
+export const LibraryHeader = ({ title, onBack, panel, trailing }: LibraryHeaderProps) => {
   const { t } = useTranslation();
   return (
     <SessionHeader
-      className="artifacts-header"
+      className="library-header"
+      trailing={trailing}
       panel={panel?.tabs.length ? panel : undefined}
       tabs={
         panel && (
@@ -26,10 +34,10 @@ export const ArtifactsHeader = ({ panel }: { panel?: ReturnType<typeof usePanelT
       leading={
         <>
           <ActionButton
-            className="icon ghost artifacts-back"
+            className="icon ghost library-back"
             aria-label={t("automationBack")}
             title={t("automationBack")}
-            onClick={() => useWorkspace.getState().hideArtifacts()}
+            onClick={onBack}
           >
             <svg
               viewBox="0 0 24 24"
@@ -43,7 +51,7 @@ export const ArtifactsHeader = ({ panel }: { panel?: ReturnType<typeof usePanelT
               <path d="M20 12H4m7-7-7 7 7 7" />
             </svg>
           </ActionButton>
-          <h1>{t("artifacts.title")}</h1>
+          <h1>{title}</h1>
         </>
       }
     />

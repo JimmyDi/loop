@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { embeddingPollInterval, type LibrarySnapshot } from "../../../shared/knowledge";
+import { knowledgeModelsReady, type LibraryIndexStatus } from "../../../shared/knowledge";
 import type { SessionSnapshot } from "../../../shared/protocol";
 import {
   isTextFileName,
@@ -9,63 +9,56 @@ import {
   validTextFiles,
   type PromptFile,
 } from "../../../shared/prompt-files";
-import { api, command } from "../../lib/api";
+import { ApiError, command } from "../../lib/api";
 import { updateSources } from "../../lib/task-sources";
 import { upload } from "./upload";
 import { useWorkspace } from "../../state/workspace-store";
+import { useLibraryPage } from "./useLibraryPage";
 import { useAsyncAction } from "../../hooks/useAsyncAction";
 
-export type LibraryAction = "open" | "copy" | "attach" | "remove" | "forget" | "rename" | "create";
+type LibraryAction = "open" | "copy" | "attach" | "remove" | "rename" | "create";
 export type Editor = { action: LibraryAction; ids: string[]; name?: string; text?: string };
 const path = "/knowledge";
 const read = (id: string) => command<PromptFile>(path, { action: "open", id });
+
+const modelsRequired = (error: unknown) =>
+  error instanceof ApiError && error.code === "knowledge_models_required";
 
 export const useLibrary = () => {
   const { t } = useTranslation();
   const client = useQueryClient();
   const work = useAsyncAction();
-  const [query, setQuery] = useState("");
-  const filter = query.trim();
-  const [recent, setRecent] = useState(true);
+  const page = useLibraryPage();
+  const { limits, setQuery, setChecked } = page;
+  const modelsReady = !page.error && knowledgeModelsReady(page.models);
+  const canImport = modelsReady && !!limits && !work.pending;
   const [editor, setEditor] = useState<Editor>();
-  const [notice, setNotice] = useState("");
-  const [checked, setChecked] = useState<string[]>([]);
-  const [ascending, setAscending] = useState(false);
   const active = useWorkspace((state) => state.active);
-  const list = useQuery({
-    queryKey: ["library", filter],
-    queryFn: ({ signal }) =>
-      api<LibrarySnapshot>(filter ? path + "?" + new URLSearchParams({ q: filter }) : path, {
-        signal,
-      }),
-    placeholderData: keepPreviousData,
-    refetchInterval: ({ state }) =>
-      state.data?.models?.phase === "installing"
-        ? 900
-        : embeddingPollInterval(state.data?.documents),
-  });
-  const limits = list.data?.limits;
   const maxMiB = limits && limits.documentBytes / (1024 * 1024);
-  const rows = (list.isPlaceholderData ? [] : (list.data?.documents ?? []))
-    .filter((row) => !recent || row.viewed !== null)
-    .sort(
-      (a, b) =>
-        (ascending ? 1 : -1) *
-        (recent ? Number(a.viewed) - Number(b.viewed) : a.created - b.created),
-    );
-  const selected = rows.filter((row) => checked.includes(row.id)).map((row) => row.id);
   const reload = () => client.invalidateQueries({ queryKey: ["library"] });
-  const manage = (action: "installModels" | "pauseModels" | "retryIndex", id?: string) =>
+  const run = (operation: () => Promise<void>) =>
     void work.run(async () => {
-      await command(path, { action, id });
-      await reload();
+      try {
+        await operation();
+      } catch (error) {
+        if (modelsRequired(error)) await reload();
+        throw error;
+      }
+    });
+  const retryIndex = (id: string) =>
+    run(async () => {
+      const status = await command<Omit<LibraryIndexStatus, "id">>(path, {
+        action: "retryIndex",
+        id,
+      });
+      page.updateStatus({ id, ...status });
     });
   const close = () => {
     setEditor(undefined);
     work.clearError();
   };
   const start = (action: LibraryAction, ids: string[], name?: string) => {
-    setNotice("");
+    if (action === "create" && !canImport) return;
     work.clearError();
     if (action === "copy")
       return void work.run(async () => {
@@ -73,13 +66,11 @@ export const useLibrary = () => {
         url.search = "";
         url.hash = "knowledge=" + ids[0];
         await navigator.clipboard.writeText(url.href);
-        setNotice(t("library.copied"));
       });
     if (action === "open")
       return void work.run(async () => {
         const file = await read(ids[0]!);
         setEditor({ action, ids, ...file });
-        await reload();
       });
     setEditor({ action, ids, name });
   };
@@ -123,9 +114,11 @@ export const useLibrary = () => {
     workspace.open(target);
   };
   const submit = (name?: string, text?: string, create = false, source = false) =>
-    void work.run(async () => {
+    run(async () => {
       if (!editor || !limits) return;
       const { action, ids } = editor;
+      if (action === "create" && !canImport) return;
+      if (action === "attach" && source && !modelsReady) return;
       if (ids.length > limits.documents) throw new Error("selectionLimit");
       if (action === "attach") {
         await attach(ids, create, source);
@@ -139,59 +132,50 @@ export const useLibrary = () => {
       }
       setChecked([]);
       close();
-      await reload();
+      if (action !== "attach") await reload();
     });
-  const addFiles = (files: File[]) =>
+  const addFiles = (files: File[]) => {
+    if (!canImport || !limits) return;
     void work.run(async () => {
-      setNotice("");
       setQuery("");
-      setChecked([]);
       try {
-        if (!limits) return;
         for (const file of files) await upload(file, limits.documentBytes);
-      } catch {
+      } catch (error) {
+        if (modelsRequired(error)) throw error;
         throw new Error("format");
       } finally {
         await reload();
       }
     });
-  const error = work.error || list.error;
-  const message =
-    error instanceof Error && /Model unavailable/i.test(error.message)
-      ? t("library.model")
-      : error instanceof Error &&
-          ["format", "invalid", "limit", "selectionLimit"].includes(error.message)
-        ? t("library." + error.message, {
-            maxMiB,
-            maxDocuments: limits?.documents,
-            maxFiles: MAX_TEXT_FILES,
-          })
-        : error
-          ? t("library.failed")
-          : "";
+  };
+  const errorMessage = (error: unknown) => {
+    if (!error) return "";
+    if (modelsRequired(error)) return modelsReady ? "" : t("library.modelsRequired");
+    if (error instanceof Error) {
+      if (/Model unavailable/i.test(error.message)) return t("library.model");
+      if (["format", "invalid", "limit", "selectionLimit"].includes(error.message)) {
+        return t("library." + error.message, {
+          maxMiB,
+          maxDocuments: limits?.documents,
+          maxFiles: MAX_TEXT_FILES,
+        });
+      }
+    }
+    return t("library.failed");
+  };
   return {
-    rows,
-    models: list.data?.models,
-    manage,
-    limits,
+    ...page,
+    modelsReady,
+    canImport,
+    retryIndex,
     format: limits ? t("library.format", { maxMiB }) : "",
-    query,
-    setQuery,
-    recent,
-    setRecent,
-    ascending,
-    setAscending,
-    selected,
-    setChecked,
     start,
     submit,
     close,
     addFiles,
     editor,
-    notice,
-    message,
+    message: errorMessage(work.error || page.error),
     active,
     busy: work.pending,
-    loading: list.isPending || list.isPlaceholderData,
   };
 };

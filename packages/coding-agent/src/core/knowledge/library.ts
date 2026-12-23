@@ -8,6 +8,7 @@ import { readDocx } from "../tools/readers/docx";
 import { knowledgeModel } from "../model-runtime";
 import { libraryFile, withLibrary } from "./store";
 import { indexSelection, indexStatus } from "./library-sources";
+import { libraryQueries, type LibraryPageOptions } from "./library-page";
 import { pauseEmbedding } from "./embedding-jobs";
 import { knowledgeLimits, type IndexingMode } from "./limits";
 
@@ -40,29 +41,25 @@ export class KnowledgeLibrary {
   }
 
   list(search = "") {
-    const query = search.trim().slice(0, knowledgeLimits.nameCharacters);
-    const provider = knowledgeModel(this.agentDir);
-    return this.use((db) => {
-      const rows = db
-        .prepare(
-          "SELECT id,name,size,created,viewed FROM library WHERE instr(lower(name),lower(?))>0 ORDER BY created DESC",
-        )
-        .all(query);
-      return rows.map((row) => ({
-        id: String(row.id),
-        name: String(row.name),
-        size: Number(row.size),
-        created: Number(row.created),
-        viewed: row.viewed === null ? null : Number(row.viewed),
-        ...indexStatus(db, this.file, String(row.id), provider),
-      }));
-    });
+    return this.use((db) => this.queries(db).read({ search }).documents);
+  }
+
+  private queries(db: DatabaseSync) {
+    return libraryQueries(db, this.file, knowledgeModel(this.agentDir));
+  }
+
+  page({ limit = 50, ...options }: LibraryPageOptions = {}) {
+    return this.use((db) => this.queries(db).read({ ...options, limit }));
+  }
+
+  indexStatuses(ids: string[]) {
+    return this.use((db) => this.queries(db).statuses(ids));
   }
 
   retryIndex(id: string) {
     const provider = knowledgeModel(this.agentDir);
     if (!provider) throw new Error("knowledge_models_required");
-    return this.use((db) => indexStatus(db, this.file, id, provider, true));
+    return this.use((db) => indexStatus(db, this.file, id, provider, { retry: true }));
   }
 
   add(name: string, text: string) {
@@ -78,14 +75,11 @@ export class KnowledgeLibrary {
     )
       throw new Error("Invalid document content");
     const id = randomUUID();
-    const now = Date.now();
     const title = cleanName(name);
     this.use((db) =>
       db
-        .prepare(
-          "INSERT INTO library(id,name,body,size,created,viewed,unit) VALUES (?,?,?,?,?,?,?)",
-        )
-        .run(id, title, text, size, now, now, unit),
+        .prepare("INSERT INTO library(id,name,body,size,created,unit) VALUES (?,?,?,?,?,?)")
+        .run(id, title, text, size, Date.now(), unit),
     );
     const provider = knowledgeModel(this.agentDir);
     if (provider) this.use((db) => indexStatus(db, this.file, id, provider));
@@ -109,9 +103,7 @@ export class KnowledgeLibrary {
   }
 
   open(id: string) {
-    const row = this.use((db) =>
-      db.prepare("UPDATE library SET viewed=? WHERE id=? RETURNING name, body").get(Date.now(), id),
-    );
+    const row = this.use((db) => db.prepare("SELECT name,body FROM library WHERE id=?").get(id));
     if (row) return { name: String(row.name), text: String(row.body) };
   }
 
@@ -177,12 +169,14 @@ export class KnowledgeLibrary {
       );
   }
 
-  remove(ids: string[], recentOnly: boolean) {
-    if (!ids.length || ids.length > knowledgeLimits.documents) throw new Error("Invalid selection");
-    const sql = recentOnly ? "UPDATE library SET viewed=NULL" : "DELETE FROM library";
+  remove(ids: string[]) {
+    if (arguments.length !== 1 || !ids.length || ids.length > knowledgeLimits.documents)
+      throw new Error("Invalid selection");
     this.use((db) =>
-      db.prepare(sql + " WHERE id IN (" + ids.map(() => "?").join(",") + ")").run(...ids),
+      db
+        .prepare("DELETE FROM library WHERE id IN (" + ids.map(() => "?").join(",") + ")")
+        .run(...ids),
     );
-    if (!recentOnly) for (const id of ids) pauseEmbedding(this.file, id);
+    for (const id of ids) pauseEmbedding(this.file, id);
   }
 }

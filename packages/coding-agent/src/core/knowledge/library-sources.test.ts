@@ -38,13 +38,12 @@ test("shares an index across tasks without sharing authorization", async () => {
   const passage = String((await manager.search("query"))[0]?.id);
   expect(other.read(passage)).toBeUndefined();
   library.rename(id, "renamed.md");
-  library.remove([id], true);
   expect(manager.read(passage)).toMatchObject({ path: "renamed.md", body: "body" });
   library.moveSources("second", "other");
   library.removeSources("task", [id]);
   expect(manager.read(passage)).toBeUndefined();
   expect(other.read(passage)).toBeDefined();
-  library.remove([id], false);
+  library.remove([id]);
   expect(other.sources()).toEqual([]);
   expect(other.read(passage)).toBeUndefined();
 });
@@ -56,7 +55,7 @@ test("selection is atomic even on cancellation, missing documents and concurrent
   await expect(library.addSources("task", [a], AbortSignal.abort())).rejects.toThrow();
   expect(embed).not.toHaveBeenCalled();
   embed.mockImplementationOnce(async () => {
-    library.remove([a], false);
+    library.remove([a]);
     return [vector()];
   });
   await expect(library.addSources("task", [a, b])).rejects.toThrow();

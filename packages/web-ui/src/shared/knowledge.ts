@@ -3,24 +3,36 @@ export type ModelStatus = {
   phase: "idle" | "installing" | "error" | "paused";
   progress?: { current: string; received: number; total: number };
   error?: string;
-  components: { role: "embedding" | "reranking"; name: string; bytes: number }[];
+  components: {
+    role: "embedding" | "reranking";
+    name: string;
+    bytes: number;
+    received: number;
+    active: boolean;
+  }[];
 };
 
-export type TaskSource = {
+export const knowledgeModelsReady = (status?: ModelStatus) =>
+  status?.installed === true && status.phase === "idle";
+
+export type LibraryIndexStatus = {
   id: string;
-  name: string;
   ready: boolean;
   embedding?: { done: number; total: number; failed: boolean };
 };
 
+export type TaskSource = LibraryIndexStatus & { name: string };
+
 export type LibraryDocument = TaskSource & {
   size: number;
   created: number;
-  viewed: number | null;
 };
 
 export type LibrarySnapshot = {
   documents: LibraryDocument[];
+  total: number;
+  pageSize: number;
+  nextCursor?: string;
   models: ModelStatus;
   limits: { documentBytes: number; nameCharacters: number; documents: number };
 };

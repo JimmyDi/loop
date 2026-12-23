@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ModelSetup } from "./ModelSetup";
+import { KnowledgeSettingsLink } from "./KnowledgeSettingsLink";
 import { Modal } from "../ui/Modal";
 import type { useLibrary, Editor } from "./useLibrary";
 import "./DocumentDialog.css";
@@ -58,15 +58,15 @@ export const DocumentDialog = ({
               </label>
             ))}
           </div>
-          <p>{t(source ? "library.sourceNote" : "library.note")}</p>
-          {source && lib.models && !lib.models.installed && (
-            <ModelSetup status={lib.models} manage={lib.manage} inline />
-          )}
+          <p>
+            {t(source ? "library.sourceNote" : "library.note")}{" "}
+            {source && <KnowledgeSettingsLink status={lib.models} />}
+          </p>
           <footer>
             {lib.active && (
               <button
                 type="button"
-                disabled={lib.busy || (source && !lib.models?.installed)}
+                disabled={lib.busy || (source && !lib.modelsReady)}
                 onClick={() => lib.submit(undefined, undefined, false, source)}
               >
                 {t("library.current")}
@@ -75,7 +75,7 @@ export const DocumentDialog = ({
             <button
               type="button"
               className="primary"
-              disabled={lib.busy || (source && !lib.models?.installed)}
+              disabled={lib.busy || (source && !lib.modelsReady)}
               onClick={() => lib.submit(undefined, undefined, true, source)}
             >
               {t("library.newTask")}
@@ -105,6 +105,7 @@ export const DocumentDialog = ({
               <textarea required rows={9} value={text} onChange={(e) => setText(e.target.value)} />
             </label>
           )}
+          {action === "create" && <KnowledgeSettingsLink status={lib.models} />}
           <footer>
             <button type="button" onClick={lib.close} disabled={lib.busy}>
               {t("cancel")}
@@ -112,20 +113,20 @@ export const DocumentDialog = ({
             <button
               type="submit"
               className="primary"
-              disabled={lib.busy || !name.trim() || (action === "create" && !text.trim())}
+              disabled={
+                lib.busy ||
+                !name.trim() ||
+                (action === "create" && (!lib.canImport || !text.trim()))
+              }
             >
               {t("library.save")}
             </button>
           </footer>
         </form>
       )}
-      {(action === "remove" || action === "forget") && (
+      {action === "remove" && (
         <>
-          <p>
-            {action === "remove"
-              ? t("library.confirm", { count: ids.length })
-              : t("library.forgetConfirm")}
-          </p>
+          <p>{t("library.confirm", { count: ids.length })}</p>
           <footer>
             <button type="button" onClick={lib.close} disabled={lib.busy}>
               {t("cancel")}
@@ -136,7 +137,7 @@ export const DocumentDialog = ({
               className="primary"
               onClick={() => lib.submit()}
             >
-              {t("library." + action)}
+              {t("library.remove")}
             </button>
           </footer>
         </>

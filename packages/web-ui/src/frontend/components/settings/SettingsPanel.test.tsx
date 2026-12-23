@@ -69,6 +69,7 @@ test("Settings opens from its menu in a dialog and closes without losing workspa
       "Models",
       "Appearance",
       "Voice",
+      "Knowledge",
       "MCPs",
       "Skills",
       "Remote access",
@@ -101,11 +102,15 @@ test("Settings opens from its menu in a dialog and closes without losing workspa
     expect(document.activeElement).toBe(general);
     expect(view.getByRole("tabpanel", { name: "General" })).toBeTruthy();
     fireEvent.keyDown(general, { key: "End" });
+    const knowledge = view.getByRole("tab", { name: "Knowledge" });
+    expect(document.activeElement).toBe(knowledge);
+    expect(view.getByRole("tabpanel", { name: "Knowledge" })).toBeTruthy();
+    fireEvent.keyDown(knowledge, { key: "ArrowUp" });
     const voice = view.getByRole("tab", { name: "Voice" });
     expect(document.activeElement).toBe(voice);
     fireEvent.keyDown(voice, { key: "ArrowUp" });
     expect((view.getByRole("radio", { name: "Dark" }) as HTMLInputElement).checked).toBe(true);
-    fireEvent.keyDown(voice, { key: "ArrowDown" });
+    fireEvent.keyDown(knowledge, { key: "ArrowDown" });
     expect(document.activeElement).toBe(general);
     fireEvent.keyDown(general, { key: "ArrowDown" });
     expect(document.activeElement).toBe(models);
@@ -120,6 +125,7 @@ test("Settings opens from its menu in a dialog and closes without losing workspa
     expect(view.getByRole("heading", { name: "通用", level: 3 })).toBeTruthy();
     expect(view.getByRole("heading", { name: "通用", level: 4 })).toBeTruthy();
     expect(view.getByRole("tab", { name: "通用" }).getAttribute("aria-selected")).toBe("true");
+    expect(view.getByRole("tab", { name: "知识库" })).toBeTruthy();
     expect(view.getByRole("navigation", { name: "设置分类" })).toBeTruthy();
     expect(view.getByRole("tablist", { name: "归档" })).toBeTruthy();
     expect(view.getByRole("tab", { name: "已归档会话" })).toBeTruthy();

@@ -6,7 +6,7 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ### Added
 
-- Coding-agent and local Web UI: create, import and find documents by name in one knowledge library. Attach copies or grant individual tasks access to selected sources. Download local embedding and reranking models on demand, reuse the shared ONNX Runtime and resume interrupted indexing. Semantic search uses Node's built-in SQLite without a native database extension and returns source locations.
+- Coding-agent and local Web UI: create and import knowledge documents, search by name and sort by creation time. In the Web UI, New and Upload stay disabled until both local search models are ready. Existing documents remain available to manage and attach. Add and Delete become available when you select documents. The virtualized table shows 50 documents per page, with bottom-right navigation and progress updates for pending documents on the current page. Wide layouts keep document details and row actions together using the default Artifacts column widths. The SDK adds cursor pagination and batch status queries. Copy local links silently, attach copies or grant a task search access. Choose **Set up** to inspect and install both search models in Settings → Knowledge. A red exclamation mark beside the setup link indicates missing models or a failed installation. Loop verifies the models and reuses the shared ONNX Runtime. Semantic search resumes interrupted indexing, uses Node's built-in SQLite without a native database extension and returns source locations.
 - Local Web UI and Desktop: standalone document and media links show file cards with default and alternate apps, Show in folder and Download a copy. Click an Office, OpenDocument, Apple productivity, RTF or PDF link or its card filename to open it in the system default app.
 - Coding-agent: fail overflowing Codemode scripts by default (`strict_output: true`, omitting partial text; set `strict_output: false` in `@options` for a truncated preview) and inspect nested response sizes, retained ratios and consecutive script failures in local traces.
 
@@ -22,6 +22,7 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ### Fixed
 
+- Web UI and Desktop: keep a 4px gap between sidebar shortcuts so hover and selection highlights stay separate.
 - Desktop: suppress macOS verification code AutoFill suggestions in the chat composer.
 - Web UI and Desktop: keep the message list at its current reading position when the server reconnects to the same saved conversation.
 - Coding-agent: retry failed model requests when a network diagnostic follows a partially streamed reply.

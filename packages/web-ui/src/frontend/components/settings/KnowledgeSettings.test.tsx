@@ -1,0 +1,130 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { Window } from "happy-dom";
+import { expect, test, vi } from "vitest";
+
+import type { ModelStatus } from "../../../shared/knowledge";
+import { i18n } from "../../i18n/setup";
+import { KnowledgeSettings } from "./KnowledgeSettings";
+
+test("checks status without downloading, tracks each model and supports recovery and repair", async () => {
+  const window = new Window({ url: "http://localhost/" });
+  vi.stubGlobal("window", window);
+  vi.stubGlobal("document", window.document);
+  const { render, fireEvent, cleanup, act } = await import("@testing-library/react/pure");
+  const language = i18n.language;
+  const client = new QueryClient();
+  const status: ModelStatus = {
+    phase: "idle",
+    installed: false,
+    components: [
+      { role: "embedding", name: "Encoder", bytes: 1000000, received: 0, active: false },
+      { role: "reranking", name: "Ranker", bytes: 2000000, received: 0, active: false },
+    ],
+  };
+  const progress = { current: "weights", received: 1500000, total: 3000000 };
+  const downloading: ModelStatus = {
+    ...status,
+    phase: "installing",
+    progress,
+    components: [
+      { ...status.components[0]!, received: 1000000 },
+      { ...status.components[1]!, received: 500000, active: true },
+    ],
+  };
+  const actions: string[] = [];
+  let response: ModelStatus = status;
+  let offline = true;
+  vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+    if (init.body) {
+      expect(url).toBe("/api/knowledge");
+      actions.push(JSON.parse(String(init.body)).action);
+    } else {
+      expect(url).toBe("/api/knowledge/models");
+      if (offline) return new Response(null, { status: 503 });
+    }
+    return Response.json(response);
+  });
+  try {
+    await i18n.changeLanguage("en");
+    const ui = render(
+      <QueryClientProvider client={client}>
+        <KnowledgeSettings />
+      </QueryClientProvider>,
+    );
+    const click = async (name: string, next: ModelStatus) => {
+      const button = await ui.findByRole("button", { name });
+      response = next;
+      fireEvent.click(button);
+    };
+    expect((await ui.findByRole("alert")).textContent).toContain("Could not load");
+    offline = false;
+    await click("Reload status", status);
+    await ui.findByText("Embedding");
+    expect(ui.getByText("Reranking")).toBeTruthy();
+    expect(ui.queryByText("Encoder")).toBeNull();
+    expect(ui.queryByText("Ranker")).toBeNull();
+    const encoder = ui.getByRole("button", { name: "Embedding model details" });
+    const ranker = ui.getByRole("button", { name: "Reranking model details" });
+    expect(ui.getByText("1 MB").parentElement?.contains(encoder)).toBe(true);
+    expect(ui.getByText("2 MB").parentElement?.contains(ranker)).toBe(true);
+    fireEvent.click(encoder);
+    expect(ui.getByRole("tooltip").textContent).toBe("Encoder");
+    fireEvent.click(ranker);
+    expect(ui.getByRole("tooltip").textContent).toBe("Ranker");
+    fireEvent.click(ranker);
+    expect(ui.queryByRole("tooltip")).toBeNull();
+    expect(ui.getByRole("status").textContent).toBe(
+      "Loop tests both models automatically after installation.",
+    );
+    expect(actions).toEqual([]);
+    const download = ui.getByRole("button", { name: "Download and install" });
+    expect(download.textContent).toBe("");
+    expect(download.title).toBe("Download and install");
+    expect(download.querySelector('svg[aria-hidden="true"]')).toBeTruthy();
+    await click("Download and install", downloading);
+    expect((await ui.findByRole("button", { name: "Pause" })).title).toBe("Pause");
+    expect(ui.getByText("2 MB / 3 MB")).toBeTruthy();
+    const ring = await ui.findByRole("progressbar", { name: "Reranking" });
+    expect(ring.getAttribute("aria-valuenow")).toBe("25");
+    expect(ui.getByRole("img", { name: "Embedding · Completed" }).getAttribute("data-state")).toBe(
+      "completed",
+    );
+    await click("Pause", { ...downloading, phase: "paused" });
+    await ui.findByText(/Download paused/);
+    await click("Resume download", { ...status, phase: "error", error: "assets_unavailable" });
+    expect((await ui.findByRole("alert")).textContent).toContain("unavailable");
+    const verifying = {
+      ...downloading,
+      progress: { current: "verify", received: progress.total, total: progress.total },
+      components: status.components.map((item) => ({ ...item, received: item.bytes })),
+    };
+    await click("Retry setup", verifying);
+    await ui.findByText("Checking both models…");
+    expect(ui.queryByRole("button", { name: "Pause" })).toBeNull();
+    expect(ui.queryByText(/Both models are ready/)).toBeNull();
+    response = { ...verifying, phase: "error", error: "install_failed" };
+    await act(async () => {
+      await client.invalidateQueries();
+    });
+    expect((await ui.findByRole("alert")).textContent).toContain("verification failed");
+    expect(ui.queryByText(/Both models are ready/)).toBeNull();
+    await click("Retry setup", { ...status, installed: true });
+    await ui.findByText(/Both models are ready/);
+    await click("Repair installation", { ...status, phase: "error", error: "disk_space" });
+    expect((await ui.findByRole("alert")).textContent).toContain("disk space");
+    expect(actions).toEqual([
+      "installModels",
+      "pauseModels",
+      "installModels",
+      "installModels",
+      "installModels",
+      "installModels",
+    ]);
+  } finally {
+    cleanup();
+    client.clear();
+    await i18n.changeLanguage(language);
+    vi.unstubAllGlobals();
+    await window.happyDOM.close();
+  }
+});

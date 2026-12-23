@@ -41,10 +41,13 @@ test("resumes missing batches after failure and preserves progress on reopen", a
   const reopened = new KnowledgeLibrary(dir);
   const progress = reopened.list()[0]!.embedding!;
   expect(progress.done).toBeGreaterThan(0);
+  expect(reopened.page().documents[0]?.embedding).toEqual(progress);
+  expect(reopened.indexStatuses([id])).toEqual([{ id, ready: false, embedding: progress }]);
   await expect(manager.search("one")).rejects.toThrow("indexing failed");
   expect(query).not.toHaveBeenCalled();
   expect(reopened.retryIndex(id).embedding?.done).toBe(progress.done);
   await vi.waitFor(() => expect(manager.sources()[0]?.ready).toBe(true));
+  expect(reopened.indexStatuses([id])).toEqual([{ id, ready: true }]);
   expect(embed.mock.calls.slice(2).flatMap(([texts]) => texts)).toHaveLength(
     progress.total - progress.done,
   );
@@ -60,7 +63,7 @@ test("deleting an indexing document aborts its work and prevents late writes", a
   });
   const grant = library.addSources("task", [id]);
   const signal = await started.promise;
-  library.remove([id], false);
+  library.remove([id]);
   expect(signal.aborted).toBe(true);
   result.resolve([vector()]);
   await expect(grant).rejects.toThrow();

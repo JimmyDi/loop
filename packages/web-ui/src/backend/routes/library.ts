@@ -1,9 +1,16 @@
 import { KnowledgeLibrary, KnowledgeResources } from "@loop/coding-agent";
-import type { LibrarySnapshot } from "../../shared/knowledge";
+import { setImmediate } from "node:timers/promises";
+
+import { knowledgeModelsReady, type LibrarySnapshot } from "../../shared/knowledge";
 import type { BusinessContext } from "../http/business-context";
 import { HttpError } from "../http/errors";
 import { readBody, requiredString } from "../http/input";
 import type { SessionRegistry } from "../session-registry";
+
+const requireModels = (resources: KnowledgeResources) => {
+  if (!knowledgeModelsReady(resources.status()))
+    throw new HttpError(409, "knowledge_models_required");
+};
 
 const selection = (ids: unknown): string[] => {
   if (
@@ -16,16 +23,38 @@ const selection = (ids: unknown): string[] => {
   return ids;
 };
 
+const readPage = (library: KnowledgeLibrary, params: URLSearchParams) => {
+  const order = params.get("order") ?? "desc";
+  if (order !== "asc" && order !== "desc") throw new HttpError(400, "invalid_order");
+  try {
+    return library.page({
+      search: params.get("q") ?? "",
+      ascending: order === "asc",
+      cursor: params.get("cursor") ?? undefined,
+      limit: params.has("limit") ? Number(params.get("limit")) : undefined,
+    });
+  } catch (error) {
+    if (error instanceof Error && ["invalid_cursor", "invalid_limit"].includes(error.message))
+      throw new HttpError(400, error.message);
+    throw error;
+  }
+};
+
 export const libraryRoutes = (registry: SessionRegistry) => {
   let resources: KnowledgeResources | undefined;
   return async (request: Request, url: URL, context: BusinessContext) => {
     const session = /^\/api\/sessions\/([^/]+)\/knowledge$/.exec(url.pathname)?.[1];
-    if (!session && url.pathname !== "/api/knowledge") return;
+    const models = url.pathname === "/api/knowledge/models";
+    if (!session && !models && url.pathname !== "/api/knowledge") return;
     if (context.remote) throw new HttpError(403, "forbidden");
     resources ??= new KnowledgeResources(registry.loop.agentDir);
-    const library = new KnowledgeLibrary(registry.loop.agentDir);
     const reply = (data: unknown) =>
       Response.json(data, { headers: { "Cache-Control": "no-store" } });
+    if (models) {
+      if (request.method !== "GET") throw new HttpError(405, "method_not_allowed");
+      return reply(resources.status());
+    }
+    const library = new KnowledgeLibrary(registry.loop.agentDir);
     if (session) {
       const body = request.method === "POST" ? await readBody(request) : undefined;
       const target = await registry.get(session);
@@ -33,7 +62,7 @@ export const libraryRoutes = (registry: SessionRegistry) => {
         const action = requiredString(body, "action");
         if (action === "add") {
           const ids = selection(body.ids);
-          if (!resources.status().installed) throw new HttpError(409, "knowledge_models_required");
+          requireModels(resources);
           await registry.withProject(target.workspaceId, () =>
             library.addSources(session, ids, request.signal, "background"),
           );
@@ -53,7 +82,7 @@ export const libraryRoutes = (registry: SessionRegistry) => {
     }
     if (request.method === "GET") {
       return reply({
-        documents: library.list(url.searchParams.get("q") ?? ""),
+        ...readPage(library, url.searchParams),
         models: resources.status(),
         limits: KnowledgeLibrary.limits,
       } satisfies LibrarySnapshot);
@@ -66,12 +95,20 @@ export const libraryRoutes = (registry: SessionRegistry) => {
       else
         void resources
           .install()
-          .then(() => library.list())
+          .then(async () => {
+            // Start indexing previously imported files without loading the entire library at once.
+            let cursor: string | undefined;
+            do {
+              await setImmediate();
+              cursor = library.page({ cursor }).nextCursor;
+            } while (cursor);
+          })
           .catch(() => {});
       return reply(resources.status());
     }
+    if (action === "indexStatus") return reply(library.indexStatuses(selection(body.ids)));
     if (action === "retryIndex") {
-      if (!resources.status().installed) throw new HttpError(409, "knowledge_models_required");
+      requireModels(resources);
       return reply(library.retryIndex(requiredString(body, "id")));
     }
     if (action === "open") {
@@ -79,8 +116,8 @@ export const libraryRoutes = (registry: SessionRegistry) => {
       if (!file) throw new HttpError(404, "document_missing");
       return reply(file);
     }
-    if (action === "remove" || action === "forget") {
-      library.remove(selection(body.ids), action === "forget");
+    if (action === "remove") {
+      library.remove(selection(body.ids));
       return reply({});
     }
     const name = requiredString(body, "name");
@@ -89,11 +126,10 @@ export const libraryRoutes = (registry: SessionRegistry) => {
         throw new HttpError(404, "document_missing");
       return reply({});
     }
+    if (action !== "create" && action !== "word") throw new HttpError(400, "invalid_action");
+    requireModels(resources);
     if (action === "create") return reply({ id: library.add(name, requiredString(body, "text")) });
-    if (action === "word") {
-      const data = Buffer.from(requiredString(body, "data"), "base64");
-      return reply({ id: await library.importWord(name, data, request.signal) });
-    }
-    throw new HttpError(400, "invalid_action");
+    const data = Buffer.from(requiredString(body, "data"), "base64");
+    return reply({ id: await library.importWord(name, data, request.signal) });
   };
 };

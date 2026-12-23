@@ -1,9 +1,9 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
-import { KnowledgeLibrary, KnowledgeManager } from "@loop/coding-agent";
+import { KnowledgeLibrary, KnowledgeManager, KnowledgeResources } from "@loop/coding-agent";
 import { ProviderSettings } from "../providers/provider-settings";
 import { DatabaseSync } from "node:sqlite";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { createLoopBridge } from "../loop";
 import { ProjectStore } from "../projects/project-store";
 import { SessionRegistry } from "../session-registry";
@@ -31,9 +31,38 @@ test("library needs no project and rejects remote access to metadata and content
         ),
         { remote, principal: "test" },
       );
-    const { id } = await (await call({ action: "create", name: "Test", text: "content" })).json();
+    const create = { action: "create", name: "Test", text: "content" };
+    const required = { status: 409, code: "knowledge_models_required" };
+    await expect(call(create)).rejects.toMatchObject(required);
+    await expect(call({ action: "word", name: "Test.docx", data: "YQ==" })).rejects.toMatchObject(
+      required,
+    );
+    expect((await (await call()).json()).total).toBe(0);
+    const statusCheck = vi.spyOn(KnowledgeResources.prototype, "status");
+    let id: string;
+    try {
+      const ready = { ...new KnowledgeResources(root).status(), installed: true };
+      for (const phase of ["installing", "paused", "error"] as const) {
+        statusCheck.mockReturnValueOnce({ ...ready, phase });
+        await expect(call(create)).rejects.toMatchObject(required);
+      }
+      statusCheck.mockReturnValueOnce(ready);
+      id = (await (await call(create)).json()).id;
+    } finally {
+      statusCheck.mockRestore();
+    }
     const snapshot = await (await call()).json();
+    const models = (remote: boolean, method = "GET") =>
+      route(new Request("http://localhost/api/knowledge/models", { method }), {
+        remote,
+        principal: "test",
+      });
+    expect(await (await models(false)).json()).toEqual(snapshot.models);
+    await expect(models(true)).rejects.toMatchObject({ status: 403 });
+    await expect(models(false, "POST")).rejects.toMatchObject({ status: 405 });
     expect(snapshot).toEqual({
+      total: 1,
+      pageSize: 50,
       documents: [expect.objectContaining({ id, name: "Test" })],
       limits: KnowledgeLibrary.limits,
       models: expect.objectContaining({ installed: false, phase: "idle" }),
@@ -41,17 +70,38 @@ test("library needs no project and rejects remote access to metadata and content
     const search = (q: string) =>
       route(new Request("http://localhost/api/knowledge?" + new URLSearchParams({ q })));
     expect(await (await search("esT")).json()).toEqual(snapshot);
-    expect(await (await search("content")).json()).toEqual({ ...snapshot, documents: [] });
+    await expect((await search("content")).json()).resolves.toEqual({
+      ...snapshot,
+      documents: [],
+      total: 0,
+    });
     await expect(call(undefined, true)).rejects.toMatchObject({ status: 403 });
     await expect(call({ action: "open", id }, true)).rejects.toMatchObject({ status: 403 });
     await expect(call({ action: "installModels" }, true)).rejects.toMatchObject({ status: 403 });
+    const status = { action: "indexStatus", ids: [id] };
+    await expect(call(status, true)).rejects.toMatchObject({ status: 403 });
+    await expect(call({ ...status, ids: [] })).rejects.toMatchObject({ status: 400 });
+    expect(await (await call(status)).json()).toEqual([{ id, ready: false }]);
+    const page = (params: string) => route(new Request("http://localhost/api/knowledge?" + params));
+    for (const params of ["cursor=no", "limit=-1", "limit=1.5", "order=random"]) {
+      await expect(page(params)).rejects.toMatchObject({ status: 400 });
+    }
+    const other = new KnowledgeLibrary(root).add("Test 2", "another");
+    const params = "order=asc&limit=1&q=test";
+    const first = await (await page(params)).json();
+    expect(first).toMatchObject({ total: 2, pageSize: 1, documents: [{ id }] });
+    const last = await (await page(params + "&cursor=" + first.nextCursor)).json();
+    expect(last.documents).toMatchObject([{ id: other }]);
+    expect(last.nextCursor).toBeUndefined();
+    await call({ action: "remove", ids: [other] });
     await call({ action: "rename", id, name: "Example" });
     expect(await (await call({ action: "open", id })).json()).toEqual({
       name: "Example",
       text: "content",
     });
-    await call({ action: "forget", ids: [id] });
-    expect((await (await call()).json()).documents[0].viewed).toBeNull();
+    expect((await (await call()).json()).documents).toEqual([
+      { id, name: "Example", size: 7, created: snapshot.documents[0].created, ready: false },
+    ]);
     await call({ action: "remove", ids: [id] });
     await expect(call({ action: "open", id })).rejects.toMatchObject({ status: 404 });
   } finally {

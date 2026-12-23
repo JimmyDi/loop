@@ -17,7 +17,7 @@ test("a new library starts empty and retains added documents on reopen", async (
   }
 });
 
-test("local library keeps stable references across renames and recent history changes", async () => {
+test("renaming and opening documents preserve their IDs and creation order", async () => {
   const dir = await mkdtemp(join(import.meta.dirname, ".library-"));
   try {
     const store = new KnowledgeLibrary(dir);
@@ -26,16 +26,19 @@ test("local library keeps stable references across renames and recent history ch
     expect(new KnowledgeLibrary(dir).list("检索")).toEqual([]);
     expect(store.list("ABOUT")).toHaveLength(2);
     expect(store.rename(a, "guide.md")).toBe(true);
-    store.remove([a], true);
-    expect(store.list("guide")[0]?.viewed).toBeNull();
+    const documents = store.list();
+    expect(documents.map((item) => item.id)).toEqual([b, a]);
+    expect(store.list("guide")).toEqual([documents[1]]);
     expect(store.open(a)).toEqual({ name: "guide.md", text: "文档检索功能" });
-    expect(store.list("guide")[0]?.viewed).toBeTypeOf("number");
+    expect(store.list()).toEqual(documents);
     expect(() => store.add("../notes", "text")).toThrow();
     expect(() => store.add("notes", "\0")).toThrow();
     expect(() =>
       store.add("large", "a".repeat(KnowledgeLibrary.limits.documentBytes + 1)),
     ).toThrow();
-    store.remove([a, b], false);
+    expect(() => Reflect.apply(store.remove, store, [[a], true])).toThrow("Invalid selection");
+    expect(store.list()).toEqual(documents);
+    store.remove([a, b]);
     expect(store.list()).toEqual([]);
     expect(store.open(a)).toBeUndefined();
     store.add("new.md", "other");

@@ -1,6 +1,9 @@
+import { createHash } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test, vi } from "vitest";
+import { voiceReleaseBase } from "../voice/resources/release-version";
+import { executable, platform } from "./catalog";
 import { KnowledgeResources } from "./resources";
 
 test("requires explicit installation and can pause and retry without exposing a partial model", async () => {
@@ -19,8 +22,14 @@ test("requires explicit installation and can pause and retry without exposing a 
   vi.stubGlobal("fetch", fetcher);
   try {
     const resources = new KnowledgeResources(dir);
-    expect(resources.status()).toMatchObject({ phase: "idle", installed: false });
-    expect(resources.status().components.map((c) => c.role)).toEqual(["embedding", "reranking"]);
+    expect(resources.status()).toMatchObject({
+      phase: "idle",
+      installed: false,
+      components: [
+        { role: "embedding", name: "multilingual-e5-small" },
+        { role: "reranking", name: "mmarco-mMiniLMv2-L12-H384-v1" },
+      ],
+    });
     expect(fetcher).not.toHaveBeenCalled();
     const work = resources.install();
     expect(resources.status().phase).toBe("installing");
@@ -32,6 +41,51 @@ test("requires explicit installation and can pause and retry without exposing a 
     expect(resources.status()).toMatchObject({ phase: "error", error: "assets_unavailable" });
     await expect(resources.install()).rejects.toThrow("invalid_manifest");
     expect(resources.status()).toMatchObject({ phase: "error", installed: false });
+  } finally {
+    vi.unstubAllGlobals();
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("attributes partial downloads to the active model without counting the engine", async () => {
+  const dir = await mkdtemp(join(import.meta.dirname, ".library-"));
+  const digest = { bytes: 1, sha256: createHash("sha256").update("x").digest("hex") };
+  const path =
+    process.platform === "win32"
+      ? "onnxruntime.dll"
+      : process.platform === "darwin"
+        ? "lib/libonnxruntime.dylib"
+        : "lib/libonnxruntime.so";
+  const fetcher = vi
+    .fn<typeof fetch>()
+    .mockResolvedValueOnce(Response.json({ path: executable, ...digest }))
+    .mockResolvedValueOnce(
+      Response.json({
+        schemaVersion: 1,
+        platform,
+        files: [{ path, ...digest }],
+        archive: {
+          ...digest,
+          expandedBytes: 1,
+          url: voiceReleaseBase() + "onnxruntime-" + platform + ".tar.gz",
+        },
+      }),
+    )
+    .mockResolvedValueOnce(new Response("x"))
+    .mockResolvedValueOnce(new Response("partial"));
+  vi.stubGlobal("fetch", fetcher);
+  try {
+    const resources = new KnowledgeResources(dir);
+    await expect(resources.install()).rejects.toThrow("incomplete");
+    expect(resources.status()).toMatchObject({
+      phase: "error",
+      installed: false,
+      progress: { received: 8 },
+      components: [
+        { role: "embedding", received: 7, active: true },
+        { role: "reranking", received: 0, active: false },
+      ],
+    });
   } finally {
     vi.unstubAllGlobals();
     await rm(dir, { recursive: true, force: true });

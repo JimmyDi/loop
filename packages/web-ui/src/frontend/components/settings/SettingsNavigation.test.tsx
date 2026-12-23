@@ -20,7 +20,12 @@ test("settings groups expose separate keyboard entry points and archive selectio
     );
     expect(
       ui.getByRole("tablist", { name: "Personal" }).querySelectorAll('[role="tab"]'),
-    ).toHaveLength(4);
+    ).toHaveLength(5);
+    const voice = ui.getByRole("tab", { name: "Voice" });
+    const knowledge = ui.getByRole("tab", { name: "Knowledge" });
+    fireEvent.keyDown(voice, { key: "ArrowDown" });
+    expect(document.activeElement).toBe(knowledge);
+    expect(selected.pop()).toBe("knowledge");
     const archived = ui.getByRole("tab", { name: "Archived chats" });
     const mcps = ui.getByRole("tab", { name: "MCPs" });
     const skills = ui.getByRole("tab", { name: "Skills" });

@@ -30,7 +30,7 @@ export const ArtifactTypeFilter = ({
     >
       <button
         type="button"
-        className="artifact-type-trigger"
+        className="library-toolbar-button artifact-type-trigger"
         ref={menu.trigger}
         title={label(value)}
         aria-haspopup="menu"
@@ -48,7 +48,6 @@ export const ArtifactTypeFilter = ({
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"
-          strokeWidth="1.8"
           strokeLinecap="round"
           strokeLinejoin="round"
           aria-hidden="true"

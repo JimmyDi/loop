@@ -12,15 +12,22 @@ export class KnowledgeResources {
   constructor(private readonly agentDir = getAgentDir()) {}
 
   status() {
+    const progress = this.progress;
     return {
       phase: this.phase,
       installed: !!installed(installedDirectory(this.agentDir)),
-      progress: this.progress,
+      progress: progress && {
+        current: progress.current,
+        received: progress.received,
+        total: progress.total,
+      },
       error: this.error,
       components: components.map(({ role, name, files }) => ({
         role,
         name,
         bytes: files.reduce((sum, file) => sum + file.bytes, 0),
+        received: files.reduce((sum, file) => sum + (progress?.files[file.path] ?? 0), 0),
+        active: files.some((file) => file.path === progress?.current),
       })),
     };
   }

@@ -1,8 +1,13 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 
-import { validateContent } from "./release-content/catalog";
+import { readReleaseCatalog, validateContent } from "./release-content/catalog";
 import { createReleaseContent } from "./release-content/snapshot";
+import {
+  formatDocumentationSummaryIssues,
+  readAuthoredSummaries,
+  validateDocumentationSummaries,
+} from "./release-content/summaries";
 
 const root = resolve(import.meta.dirname, "..");
 const { version } = JSON.parse(await readFile(resolve(root, "package.json"), "utf8"));
@@ -22,3 +27,14 @@ await writeFile(
   },
 );
 console.log("Prepared immutable documentation and notes for " + version + ".");
+const authored = await readAuthoredSummaries(root);
+if (authored) {
+  const snapshots = await readReleaseCatalog(root);
+  const report = validateDocumentationSummaries(content, snapshots, new Set(published), authored);
+  const issues = formatDocumentationSummaryIssues(version, report);
+  if (issues) {
+    console.warn("\nAction required before releasing " + version + ":\n" + issues);
+  } else {
+    console.log("Documentation summaries for " + version + " are complete.");
+  }
+}

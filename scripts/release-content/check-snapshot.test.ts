@@ -32,6 +32,31 @@ test("release check rejects docs edited after the snapshot was prepared", async 
     const content = await createReleaseContent(root, "1.0.0", "Synthetic summary");
     await writeFile(join(root, "releases/1.0.0.json"), JSON.stringify(content));
     await expect(checkReleaseSnapshot(root, "1.0.0")).resolves.toBeUndefined();
+    await mkdir(join(root, "website/content/docs"), { recursive: true });
+    await writeFile(
+      join(root, "website/content/docs/summaries.json"),
+      JSON.stringify({
+        "1.0.0": {
+          "getting-started":
+            "Install Loop Desktop or run the local Web UI, CLI, and TypeScript SDK in your workspace.",
+        },
+      }),
+    );
+    await expect(checkReleaseSnapshot(root, "1.0.0")).rejects.toThrow(
+      "Missing documentation summaries for 1.0.0",
+    );
+    await writeFile(
+      join(root, "website/content/docs/summaries.json"),
+      JSON.stringify({
+        "1.0.0": Object.fromEntries(
+          content.pages.map((page, index) => [
+            page.slug,
+            `Synthetic authored documentation summary number ${index + 1} for ${page.slug}.`,
+          ]),
+        ),
+      }),
+    );
+    await expect(checkReleaseSnapshot(root, "1.0.0")).resolves.toBeUndefined();
     await writeFile(
       join(root, "README.md"),
       (await readFile(join(root, "README.md"), "utf8")) + "Changed docs.",

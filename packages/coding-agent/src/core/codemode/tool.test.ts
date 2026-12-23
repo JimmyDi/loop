@@ -1,6 +1,7 @@
 import type { AgentTool } from "@loop/agent";
 import { expect, test, vi } from "vitest";
 
+import { estimateTextTokens } from "../context-budget";
 import { ToolApprovals } from "../approvals/tool-approvals";
 import { ApprovalService } from "../approvals/approval-service";
 import type { ApprovalRequest } from "../approvals/types";
@@ -122,7 +123,7 @@ test("nested invalid arguments do not dispatch and failures preserve partial out
       ],
       'text("before failure"); await tools.example({});',
     ),
-  ).rejects.toThrow("before failure");
+  ).rejects.toThrow(/before failure[\s\S]*path: string/);
   expect(call).not.toHaveBeenCalled();
 });
 
@@ -181,9 +182,10 @@ test("script call and output limits prevent runaway tool batches and oversized m
     ),
   ).rejects.toThrow("64-call limit");
   expect(call).toHaveBeenCalledTimes(64);
-  const content = await run([], 'text("长".repeat(20000));');
+  await expect(run([], 'text("长".repeat(20000));')).rejects.toThrow("Script overflow");
+  const content = await run([], '// @options: {"strict_output": false}\ntext("长".repeat(20000));');
   expect(Buffer.byteLength(JSON.stringify(content))).toBeLessThan(21 * 1024);
-  expect(JSON.stringify(content)).toContain("Output truncated");
+  expect(JSON.stringify(content)).toContain("TRUNCATED output");
   await expect(run([], '// @options: {"timeout_ms": 720000}\ntext("ready");')).resolves.toEqual([
     { type: "text", text: "Script completed.\nready" },
   ]);
@@ -348,4 +350,79 @@ test("catching a call-limit failure cannot keep a script running", async () => {
     ),
   ).rejects.toThrow("64-call limit");
   expect(dispatch).toHaveBeenCalledTimes(64);
+});
+
+test("overflow rejects by default while preserving completed call status and allows explicit strict_output: false previews", async () => {
+  const execute = vi.fn(() => []);
+  await expect(
+    run(
+      [{ name: "example", description: "Example", parameters: {}, execute }],
+      '// @options: {"max_output_tokens":10}\nawait tools.example({}); return "x".repeat(500);',
+    ),
+  ).rejects.toThrow(/Script overflow[\s\S]*example \(ok\)[\s\S]*not rolled back/);
+  expect(execute).toHaveBeenCalledTimes(1);
+  const preview = await run(
+    [{ name: "example", description: "Example", parameters: {}, execute }],
+    '// @options: {"strict_output":false,"max_output_tokens":100}\nawait tools.example({}); return "x".repeat(500);',
+  );
+  expect(JSON.stringify(preview)).toContain("TRUNCATED output");
+  expect(execute).toHaveBeenCalledTimes(2);
+  await expect(run([], '// @options: {"strict_output":"yes"}\nreturn 1;')).rejects.toThrow(
+    "must be boolean",
+  );
+});
+
+test("preserves empty arrays and offers namespace and typo guidance", async () => {
+  const tools = ["readFile", "writeFile", "listFiles", "archive"].map((name) => ({
+    name,
+    description: name,
+    parameters: {},
+    execute: () => [],
+  }));
+  const result = await run(tools, 'return await searchTools("unrelated");');
+  expect(result[0]).toMatchObject({ text: "Script completed.\n[]" });
+  expect(result[1]).toMatchObject({ text: expect.stringContaining("Namespaces: fixture") });
+  await expect(run(tools, "await tools.raedFile({});")).rejects.toThrow("Closest tools: readFile");
+  await expect(run(tools, 'await describeTool("readFiel");')).rejects.toThrow(
+    "Closest tools: readFile",
+  );
+});
+
+test("filtered multi-step scripts preserve fixture facts with under 20% of raw estimated tokens", async () => {
+  const rows = Array.from({ length: 100 }, (_, id) => ({
+    id,
+    open: id % 3 === 0,
+    notes: "synthetic details".repeat(8),
+  }));
+  const tools = ["listItems", "readItems"].map((name, index) => ({
+    name,
+    description: name,
+    parameters: { type: "object" },
+    execute: () => [
+      { type: "text" as const, text: JSON.stringify(index ? rows : rows.map((row) => row.id)) },
+    ],
+  }));
+  const raw = tools.map((tool) => tool.execute()[0]!.text);
+  const baseline = JSON.parse(raw[1]!) as typeof rows;
+  for (const [expression, expected] of [
+    ["open.length", baseline.filter((row) => row.open).length],
+    ["open.at(-1).id", baseline.findLast((row) => row.open)!.id],
+    [
+      "open.reduce((sum,row)=>sum+row.id,0)",
+      baseline.reduce((n, row) => (row.open ? n + row.id : n), 0),
+    ],
+  ] as const) {
+    const output = await run(
+      tools,
+      "const ids=JSON.parse(await tools.listItems({})); const rows=JSON.parse(await tools.readItems({ids})); const open=rows.filter(row=>row.open); return " +
+        expression +
+        ";",
+      undefined,
+      false,
+    );
+    expect(output[0]).toMatchObject({ text: "Script completed.\n" + expected });
+    expect(estimateTextTokens(JSON.stringify(output))).toBeLessThan(
+      0.2 * estimateTextTokens(raw.join("\n")),
+    );
+  }
 });

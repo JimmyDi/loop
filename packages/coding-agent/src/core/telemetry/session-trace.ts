@@ -15,9 +15,21 @@ import type { RunInput, SessionTraceData } from "./trace-schema";
 import { adaptSessionTraceEvent } from "./session-trace-event";
 import type { QueuedMessage } from "../message-queue";
 
+const bytes = (content: NonNullable<NestedToolEvent["result"]>) =>
+  content.reduce(
+    (sum, block) =>
+      sum +
+      (block.type === "text"
+        ? Buffer.byteLength(block.text)
+        : Buffer.byteLength(block.data, "base64")),
+    0,
+  );
+
 /** Business event adaptation stays here; the telemetry package has no session dependencies. */
 export class SessionTrace {
   runId?: string;
+  private nestedBytes = 0;
+  private failedScripts = 0;
   private lastRunId?: string;
   private operations = new Map<string, string>();
 
@@ -62,6 +74,7 @@ export class SessionTrace {
 
   start(data: RunInput, resume: boolean): void {
     if (!this.enabled) return;
+    this.failedScripts = 0;
     this.runId = randomUUID();
     this.record(
       "run.started",
@@ -89,6 +102,7 @@ export class SessionTrace {
     if (event.type === "message_update") return;
     if (event.type === "message_start" && event.message.role === "assistant") return;
     if (event.type === "tool_execution_start") {
+      this.nestedBytes = 0;
       this.operations.set(
         "tool:" + event.toolCallId,
         this.begin(
@@ -102,14 +116,24 @@ export class SessionTrace {
     }
     if (event.type === "tool_execution_end") {
       const key = "tool:" + event.toolCallId;
-      this.record(
-        "tool.completed",
+      const data =
         this.mode === "metadata"
           ? { toolName: event.toolName, toolCallId: event.toolCallId, isError: event.isError }
-          : event,
-        this.operations.get(key),
-        this.runId,
-      );
+          : event;
+      const resultBytes = event.toolName === "codemode" ? bytes(event.result.content) : 0;
+      const metrics =
+        event.toolName === "codemode"
+          ? {
+              resultBytes,
+              nestedBytes: this.nestedBytes,
+              retainedRatio: this.nestedBytes ? resultBytes / this.nestedBytes : undefined,
+              firstPass: this.failedScripts === 0 && !event.isError,
+              repairAttempts: this.failedScripts,
+            }
+          : {};
+      this.failedScripts =
+        event.toolName === "codemode" && event.isError ? this.failedScripts + 1 : 0;
+      this.record("tool.completed", { ...data, ...metrics }, this.operations.get(key), this.runId);
       this.operations.delete(key);
       return;
     }
@@ -175,7 +199,14 @@ export class SessionTrace {
     if (event.type === "nested_tool.started")
       this.operations.set(key, this.begin("tool.nested", event, parent));
     else {
-      this.record("tool.nested.completed", event, this.operations.get(key), parent);
+      const resultBytes = event.result && bytes(event.result);
+      this.nestedBytes += resultBytes ?? 0;
+      this.record(
+        "tool.nested.completed",
+        { ...event, resultBytes },
+        this.operations.get(key),
+        parent,
+      );
       this.operations.delete(key);
     }
   }

@@ -1,4 +1,11 @@
-.project-files-preview pre {
+.project-files-preview {
+  min-width: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.project-files-preview > pre {
   margin: 0;
   padding: 12px;
   min-width: max-content;
@@ -65,7 +72,7 @@
   font-weight: 600;
 }
 
-.project-files-preview img {
+.project-files-preview > img {
   display: block;
   max-width: 100%;
   height: auto;
@@ -122,4 +129,32 @@
 .project-file-player p {
   color: var(--ink-muted);
   text-align: center;
+}
+
+.linked-file-panel .project-file-code {
+  position: relative;
+  line-height: 20px;
+  white-space: pre;
+}
+
+.linked-file-line {
+  position: absolute;
+  inset-inline: 0;
+  height: 20px;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  box-shadow: inset 3px 0 var(--accent);
+}
+
+.project-file-markdown {
+  padding: 16px 20px 32px;
+  min-width: 0;
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--ink);
+}
+
+.project-file-markdown pre {
+  white-space: pre;
+  overflow-x: auto;
 }

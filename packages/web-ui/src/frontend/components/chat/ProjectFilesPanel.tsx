@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import { useProjectSplit } from "../../hooks/useProjectSplit";
 import { ActionButton } from "../ui/ActionButton";
+import { FileWrapToggle } from "./FileWrapToggle";
 import { ProjectFileBreadcrumbs } from "./ProjectFileBreadcrumbs";
 import { ProjectFileView } from "./ProjectFileView";
 import { ProjectFilesTree } from "./ProjectFilesTree";
@@ -59,26 +60,11 @@ export const ProjectFilesPanel = ({
             </svg>
           </ActionButton>
         )}
-        <ActionButton
-          className="project-files-wrap-toggle icon ghost"
-          aria-label={t("projectFiles.wrapLines")}
-          aria-pressed={wrap}
-          aria-controls={previewId}
-          title={t("projectFiles.wrapLines")}
-          onClick={() => setWrap((current) => !current)}
-        >
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.6"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            <path d="M4 6h16M4 11h13a3.5 3.5 0 0 1 0 7h-5m3-3-3 3 3 3M4 16h4" />
-          </svg>
-        </ActionButton>
+        <FileWrapToggle
+          previewId={previewId}
+          wrap={wrap}
+          onToggle={() => setWrap((current) => !current)}
+        />
         <ActionButton
           ref={toggle}
           className="project-files-tree-toggle icon ghost"

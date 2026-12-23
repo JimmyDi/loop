@@ -7,25 +7,31 @@ import { expect, test, vi } from "vitest";
 
 import { withModelRetry } from "./model-retry";
 
-const assistantError = (errorMessage: string) => {
+const assistantMessage = (): AssistantMessage => ({
+  role: "assistant",
+  api: "openai-completions",
+  provider: "fixture",
+  model: "fixture",
+  timestamp: 0,
+  content: [],
+  stopReason: "stop",
+  usage: {
+    input: 0,
+    output: 0,
+    cacheRead: 0,
+    cacheWrite: 0,
+    totalTokens: 0,
+    cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+  },
+});
+
+const assistantError = (errorMessage: string, overrides: Partial<AssistantMessage> = {}) => {
   const stream = createAssistantMessageEventStream();
   const error: AssistantMessage = {
-    role: "assistant",
-    api: "openai-completions",
-    provider: "fixture",
-    model: "fixture",
-    timestamp: 0,
-    content: [],
+    ...assistantMessage(),
     stopReason: "error",
     errorMessage,
-    usage: {
-      input: 0,
-      output: 0,
-      cacheRead: 0,
-      cacheWrite: 0,
-      totalTokens: 0,
-      cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
-    },
+    ...overrides,
   };
   stream.push({ type: "error", reason: "error", error });
   return stream;
@@ -33,11 +39,156 @@ const assistantError = (errorMessage: string) => {
 
 const model = { api: "openai-completions" } as Model<"openai-completions">;
 
+const networkChange = "Error: Check your connection. Error Code: net::ERR_NETWORK_CHANGED.";
+
+const googleError = (text: string, reason = "OTHER") =>
+  assistantError("Provider stopped with: " + reason, {
+    api: "google-generative-ai",
+    rawStopReason: reason,
+    content: [{ type: "text", text }],
+  });
+
 const collect = async (stream: AsyncIterable<AssistantMessageEvent>) => {
   const events: AssistantMessageEvent[] = [];
   for await (const event of stream) events.push(event);
   return events;
 };
+
+test("Google OTHER retries a network change and accepts a successful reply quoting the code", async () => {
+  let requests = 0;
+  const report = vi.fn();
+  const stream = withModelRetry(
+    async (options) => {
+      await options.onResponse?.({ status: 200, headers: {} }, model);
+      requests++;
+      if (requests === 1) return googleError(networkChange);
+      const recovered = createAssistantMessageEventStream();
+      recovered.push({
+        type: "done",
+        reason: "stop",
+        message: {
+          ...assistantMessage(),
+          api: "google-generative-ai",
+          content: [{ type: "text", text: networkChange }],
+        },
+      });
+      return recovered;
+    },
+    { maxRetryDelayMs: 1 },
+    createAssistantMessageEventStream(),
+    isRetryableAssistantError,
+    report,
+  );
+  expect((await collect(stream)).map((event) => event.type)).toEqual(["done"]);
+  expect(requests).toBe(2);
+  expect(report).toHaveBeenCalledWith({ attempt: 1, maxRetries: 5 });
+});
+
+test.each([
+  [200, "OTHER", "Example: " + networkChange],
+  [200, "OTHER", "Draft. " + networkChange + " More explanation."],
+  [200, "OTHER", "Draft. Error: Authentication failed. Error Code: net::ERR_NETWORK_CHANGED."],
+  [200, "OTHER", "Draft. ERR_NETWORK_CHANGED was mentioned. Error Code: net::ERR_FAILED."],
+  [200, "OTHER", "Error: Check your connection. Error Code: net::ERR_FAILED."],
+  [200, "SAFETY", networkChange],
+  [401, "OTHER", networkChange],
+  [429, "OTHER", networkChange],
+] as const)(
+  "ignores unrelated or permanent failures (%s, %s, %s)",
+  async (status, reason, text) => {
+    const report = vi.fn();
+    const stream = withModelRetry(
+      async (options) => {
+        await options.onResponse?.({ status, headers: {} }, model);
+        return googleError(text, reason);
+      },
+      { maxRetryDelayMs: 1 },
+      createAssistantMessageEventStream(),
+      isRetryableAssistantError,
+      report,
+    );
+    expect(await stream.result()).toMatchObject({ stopReason: "error", rawStopReason: reason });
+    expect(report).not.toHaveBeenCalled();
+  },
+);
+
+test.each([
+  ["diagnostic appended to a sentence", () => googleError("正在准备。" + networkChange)],
+  ["message", () => assistantError("Gateway: net::ERR_CONNECTION_RESET")],
+  ["stop reason", () => assistantError("", { rawStopReason: "ERR_INTERNET_DISCONNECTED" })],
+  [
+    "split text",
+    () =>
+      assistantError("Request failed", {
+        api: "anthropic-messages",
+        content: [
+          { type: "text", text: "Error Code: net::ERR_CONNECTION_" },
+          { type: "text", text: "TIMED_OUT" },
+        ],
+      }),
+  ],
+  [
+    "diagnostic split across streamed blocks",
+    () =>
+      assistantError("Request failed", {
+        content: [
+          { type: "text", text: "Checking the billing report.\nErr" },
+          { type: "text", text: "or: Disconnected. Error Code: net::ERR_CONNECTION_RESET" },
+        ],
+      }),
+  ],
+  [
+    "bare code",
+    () => assistantError("", { content: [{ type: "text", text: "ERR_NAME_NOT_RESOLVED" }] }),
+  ],
+  [
+    "transport message",
+    () => {
+      throw new Error("net::ERR_NETWORK_CHANGED");
+    },
+  ],
+  [
+    "transport code",
+    () => {
+      throw Object.assign(new Error("Disconnected"), { code: "ERR_CONNECTION_RESET" });
+    },
+  ],
+] as const)("retries a network failure from %s within the configured budget", async (_, fail) => {
+  const report = vi.fn();
+  let attempts = 0;
+  const stream = withModelRetry(
+    () => {
+      attempts++;
+      if (attempts === 1) return fail();
+      return assistantError("final failure");
+    },
+    { maxRetries: 1, maxRetryDelayMs: 1 },
+    createAssistantMessageEventStream(),
+    isRetryableAssistantError,
+    report,
+  );
+  expect(await stream.result()).toMatchObject({ errorMessage: "final failure" });
+  expect(report).toHaveBeenCalledExactlyOnceWith({ attempt: 1, maxRetries: 1 });
+});
+
+test.each([
+  "insufficient_quota",
+  "Authentication failed",
+  "content_filter",
+  "Insufficient balance",
+])("a network diagnostic cannot override %s", async (error) => {
+  const open = vi.fn(() =>
+    assistantError(error, { content: [{ type: "text", text: networkChange }] }),
+  );
+  const stream = withModelRetry(
+    open,
+    { maxRetryDelayMs: 1 },
+    createAssistantMessageEventStream(),
+    isRetryableAssistantError,
+  );
+  expect(await stream.result()).toMatchObject({ errorMessage: error });
+  expect(open).toHaveBeenCalledTimes(1);
+});
 
 test("only the last error is emitted after five retries", async () => {
   let requests = 0;

@@ -21,122 +21,151 @@
 
 # Loop
 
-Loop is a local-first, open-source coding harness built with TypeScript. Use it in your browser or terminal, or integrate it through the TypeScript SDK, to read and edit files and run commands in your projects. Connect your preferred model provider to get started.
+Loop is an open-source, local-first AI coding agent built with TypeScript. It uses the model you choose to read code, edit files, and run tests in your projects. You can approve a single file change while keeping the session read-only.
 
-Continue desktop tasks from your phone through authenticated remote access, or use optional local voice input and spoken calls in the Web UI. Your projects and the Loop service stay on your computer.
+[Download Desktop](https://codewithloop.com/) · [Run in a browser](#web) · [CLI](#cli) · [TypeScript SDK](#typescript-sdk) · [Docs](https://codewithloop.com/docs/)
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/product-desktop-dark.webp">
-    <img src="docs/assets/readme/product-desktop-light.webp" width="756" alt="Loop Desktop showing a five-stop New York walking route, a Skill in the message composer, and the Times Square website in Sandbox Desktop.">
+    <img src="docs/assets/readme/product-desktop-light.webp" width="756" alt="Loop Desktop showing a five-stop New York walking route, a Skill in the message composer, and the Times Square website in Loop Sandbox Browser.">
   </picture>
 </p>
 
-## What can Loop do?
+## Quick start
 
-Loop can:
+Desktop includes Node.js. The Web, CLI, and SDK examples require [Node.js 24 or later](https://nodejs.org/). Remote model providers receive [request data](#permissions-and-privacy) and may charge for usage.
 
-- work in your browser or terminal, or inside your application through the TypeScript SDK
-- read and edit project files, run shell commands, and execute your tests
-- connect to built-in model providers, custom gateways, and compatible local model endpoints
-- continue a desktop task from your phone through authenticated remote access
-- use optional local voice input and spoken calls in the Web UI
-- save conversations by project and restore previous sessions to continue your work
-- load reusable Skills and use external MCP tools in the Web UI or through the SDK
-- compact long conversations automatically or on demand while preserving the original history
-- control tool access with permission presets and approve operations that need additional access
+### Desktop
 
-## Why Loop
+[Download Loop](https://codewithloop.com/) for macOS 14+ (Apple silicon or Intel) or Windows 10/11 (x64). See [Desktop requirements](packages/desktop/README.md#operating-systems-and-processors).
 
-- **Local-first:** work directly in your projects, with conversations and settings stored on your machine.
-- **Three ways to work:** use the Web UI, CLI, or TypeScript SDK with the same session and tool APIs.
-- **Phone access:** pair your phone to continue desktop tasks through a private tunnel; revoke paired devices from Settings. See [remote access setup](packages/web-ui/src/backend/docs/remote-access.md).
-- **Local voice:** dictate messages or use spoken calls with explicitly installed speech resources on the backend computer. See [voice setup and limits](packages/web-ui/src/frontend/docs/voice.md).
-- **Model choice:** choose your provider and model, including compatible gateways and local endpoints.
-- **Controlled execution:** set read-only, workspace-write, or full-access permissions and review approval requests.
-- **A focused core:** a single-agent loop with inspectable TypeScript code, reusable Skills, and MCP integrations.
+### Web
 
-## Start
-
-With Node.js 24+ installed, start the published Web UI:
+From a project outside the Loop source tree, start the local service and open the Web UI in your browser.
 
 ```bash
 npx @loop-harness/loop web
 ```
 
-The browser opens when the local service is ready. Configure providers in Settings → Models. The published package includes the CLI, SDK and prebuilt Web UI; no Bun or frontend build tools are required.
+In Desktop or Web, go to **Settings → Models** and [add a provider](packages/web-ui/src/frontend/docs/models.md). Choose a model that supports tool calls, open a project, and try [approving a file change](#see-loop-in-action).
 
-To continue from a phone, configure the private tunnel and pair the device in Settings. The service and project files remain on the backend computer; see [remote access and device pairing](packages/web-ui/src/backend/docs/remote-access.md) for setup and limitations.
+If `npx` cannot find the `loop` executable inside a Loop checkout, npm may have selected the local package. Follow [Local development](#local-development) to run from source.
 
-Optional local speech input and calls are configured in Settings → Voice. Resources are installed explicitly on the backend computer; see [voice setup and limits](packages/web-ui/src/frontend/docs/voice.md).
+### CLI
+
+Explore the CLI without making a model request.
+
+```bash
+npx @loop-harness/loop --help
+```
+
+Set `LOOP_AI_PROVIDER`, `LOOP_MODEL`, and `LOOP_AI_API_KEY` in your environment or a local `.env` file. See [model configuration](packages/coding-agent/src/docs/models.md) for custom endpoints. In a project with a `package.json`, ask one question and print the answer.
+
+```bash
+npx @loop-harness/loop --tools read --print "Read package.json and list the test scripts."
+```
+
+Run `npx @loop-harness/loop` without arguments for an [interactive session](packages/coding-agent/src/docs/cli.md).
+
+### TypeScript SDK
+
+Install the package in your own Node.js project. Export the [model settings](packages/coding-agent/src/docs/models.md) from the CLI example in your shell. The SDK does not load `.env` files automatically.
+
+```bash
+npm install @loop-harness/loop
+```
+
+Save this as `example.mts` and run `node example.mts` from the project root. It asks the same question in an [in-memory session](packages/coding-agent/src/docs/sdk.md) using the built-in read tool.
+
+```typescript
+import { createAgentSession, messageText, SessionManager } from "@loop-harness/loop";
+
+const { session } = await createAgentSession({
+  sessionManager: SessionManager.inMemory(),
+  tools: ["read"],
+});
+
+try {
+  await session.prompt("Read package.json and list the test scripts.");
+  console.log(messageText(session.state.messages.at(-1)));
+} finally {
+  await session.abort();
+  session.dispose();
+}
+```
+
+## Why Loop
+
+- **Work locally.** Loop runs on your computer and stores project conversations and settings there.
+- **Choose a model.** Use a [supported provider, custom gateway, or compatible local endpoint](packages/coding-agent/src/docs/models.md).
+- **Control changes.** Set [session permissions](#permissions-and-privacy) and inspect operations that need additional access.
+- **Resume work.** Reopen [saved sessions](packages/coding-agent/src/docs/sessions.md) and [compact long conversations](packages/coding-agent/src/docs/compaction.md) while retaining the original history.
+- **Extend the agent.** Load [Skills](packages/coding-agent/src/docs/skills.md) for repeatable workflows and connect [MCP tools](packages/coding-agent/src/docs/mcp.md) through the Web UI or SDK.
+- **Continue on your phone.** [Pair a device](packages/web-ui/src/backend/docs/remote-access.md) through a private tunnel to resume desktop tasks. The Web UI also supports [local voice input and calls](packages/web-ui/src/frontend/docs/voice.md).
+
+## See Loop in action
+
+What happens if you approve one write and the agent tries to change the same file again?
+
+1. In Desktop or Web, open an empty project and select **Read only** beside the message box.
+2. Ask Loop to use the built-in `write` tool to create `status.txt` containing `draft`. Expand **Operation details** and choose **Allow once** only if the request shows that file write. Decline any request to run an unrestricted shell command for this exercise.
+3. After the write succeeds, ask Loop to use `write` again to replace the contents with `ready`. Choose **Deny** on the new request.
+
+Open `status.txt`. It should still contain `draft`, and the session should still say **Read only**. The [approval](packages/web-ui/src/frontend/docs/permissions.md) covered a single replacement. If another process changes the file while approval is pending, Loop rejects the stale operation.
+
+## Permissions and privacy
+
+| Session preset | Built-in file tools |
+| --- | --- |
+| Read only (default) | Read files and request approval for individual writes or edits. |
+| Workspace write | Modify ordinary files in the workspace. Writes outside it need approval. |
+| Full access | Write with the host user's permissions without asking. |
+
+In both restricted presets, built-in file tools cannot write to protected Loop storage, even with approval.
+
+**Shell commands.** Approving an unrestricted command gives that invocation and its children the host user's file, network, and environment access. Restricted Bash uses Seatbelt on macOS and requires Bubblewrap with working user namespaces on Linux. Windows does not support restricted Bash. See [sandbox limits](packages/coding-agent/src/docs/permissions.md) and [approval scope](packages/coding-agent/src/docs/approvals.md).
+
+**Data and costs.** Read access can extend beyond the workspace. If you choose a remote model, requests can include project context and tool results, even in a read-only session. Provider charges may apply. By default, file-backed sessions save [local execution traces](packages/coding-agent/src/docs/telemetry.md) that can contain prompts, code, and tool output.
+
+## Architecture
+
+Loop’s coding harness runs a single agent. The [coding session](packages/coding-agent/README.md) manages permissions, tools, and persistence. The [agent loop](packages/agent/src/agent-loop.ts) calls the model and runs requested tools in sequence. Events flow back to callers through subscriptions.
+
+```mermaid
+flowchart LR
+  UI[Desktop and Web] --> Session[Coding session]
+  CLI[CLI] --> Session
+  SDK[TypeScript SDK] --> Session
+  Session --> Agent[Agent loop]
+  Agent --> Model[Model API]
+```
+
+## Documentation
+
+| Topic | Guide |
+| --- | --- |
+| Using Loop | [Web UI](packages/web-ui/README.md) · [Desktop](packages/desktop/README.md) · [CLI](packages/coding-agent/src/docs/cli.md) |
+| Building integrations | [Coding agent](packages/coding-agent/README.md) · [SDK](packages/coding-agent/src/docs/sdk.md) · [Events](packages/coding-agent/src/docs/events.md) |
+| Internals | [Agent loop](packages/agent/README.md) · [Local traces](packages/telemetry/README.md) |
+| Releases | [Published docs](https://codewithloop.com/docs/) · [Changelog](CHANGELOG.md) · [Release process](docs/releases.md) |
+| Project resources | [Website](website/README.md) · [README artwork](docs/assets/readme/README.md) |
 
 ## Local development
 
-Requires Node.js 24+ and pnpm 11. Install dependencies and start the Web UI:
+From the repository root, use Node.js 24+ and pnpm 11 to install dependencies from the committed lockfile and start the Web UI with hot reloading.
 
 ```bash
 pnpm run sync
 pnpm dev
 ```
 
-Run `pnpm run sync` from the repository root to install dependencies from the committed lockfile. It fails if the lockfile is missing or inconsistent with package manifests. This command does not pull Git changes. Use `pnpm add`, `pnpm update` or `pnpm install` when intentionally changing dependencies and updating the lockfile.
+See [Development and distribution](docs/development.md) for CLI setup, production builds, and package verification.
 
-The browser opens when the loopback service is ready. Configure providers in Settings → Models.
+## Contributing
 
-Development serves React through Vite middleware on the same port as the API; frontend changes use HMR. A stable development gateway keeps the private tunnel and device authorization alive while backend source edits restart only the business worker.
-
-For the CLI, configure LOOP_AI_PROVIDER, LOOP_MODEL and LOOP_AI_API_KEY in the environment or a local .env, then run pnpm coding-agent. See [models](packages/coding-agent/src/docs/models.md) for compatible gateways and configuration.
-
-Build and launch the production application:
-
-```bash
-pnpm build
-node dist/bin.js web
-node dist/bin.js web --port 3081 --no-open
-node dist/bin.js --help
-```
-
-The public npm package is `@loop-harness/loop`; the installed executable remains `loop`. See [distribution](docs/development.md#distribution) for packaging and publication.
-
-## Architecture
-
-| Package | Responsibility |
-| --- | --- |
-| packages/agent | In-memory model and sequential tool loop |
-| packages/coding-agent | Sessions, permissions, tools, persistence, CLI and SDK |
-| packages/web-ui | Frontend, backend and shared protocol |
-| packages/telemetry | Local trace recording, storage and retention |
-
-All four are private workspace packages with independent manifests and public exports, bundled into the root distribution. Root bin.ts and sdk.ts are application distribution entries. Commands flow Web/CLI/SDK → coding-agent → agent → model API. Events flow upward through subscriptions. Only the model-runtime module configures and injects the model runtime; the loop initiates requests. pnpm check:architecture enforces dependencies and rejects cycles and private imports.
-
-Loop remains single-agent. Reliability, safety, recoverability and usability determine maturity.
-
-## Documentation
-
-The website includes versioned Docs and Changelog pages. Public content follows confirmed
-application releases; see [release documentation](docs/releases.md).
-
-The manually maintained [marketing website](website/README.md) lives in `website/`, with its own development and static build commands. It is independent of Loop application code and excluded from the application build and published package.
-
-| Area | Entry |
-| --- | --- |
-| Agent API, events and tools | [Agent](packages/agent/README.md) |
-| SDK, CLI, models and sessions | [Coding-agent](packages/coding-agent/README.md) |
-| Local execution logs | [Telemetry](packages/telemetry/README.md) |
-| Browser application and server | [Web UI](packages/web-ui/README.md) |
-| Development, build and distribution | [Development](docs/development.md) |
-| README artwork and repository social preview | [Artwork](docs/assets/readme/README.md) |
-
-## Validation
-
-Run pnpm typecheck, pnpm check, pnpm build and pnpm test. Use affected tests by default; the build is required for distribution startup tests. Model tests use synthetic local responses. The CLI PTY test requires Python 3. Confined shell tests require macOS Seatbelt or Linux Bubblewrap.
-
-See [Changelog](CHANGELOG.md), [Contributing](CONTRIBUTING.md), [Security](SECURITY.md) and [License](LICENSE).
+Read the [contribution guide](CONTRIBUTING.md) for validation and pull request checks. Run tests that cover your changes. Report security concerns through the [security policy](SECURITY.md).
 
 ## License scope
 
 The [MIT License](LICENSE) covers the software and documentation, except for the Loop icon artwork identified in the [brand asset policy](packages/web-ui/src/docs/assets/loop-brand/BRAND-ASSETS.md). That artwork is reserved under the separate policy, including copies in documentation and Loop-Icon-Delivery.zip. This exception does not restrict the software code or grant trademark rights. Bundled fonts remain under their own [SIL Open Font License](packages/web-ui/src/docs/assets/loop-brand/fonts/OFL.txt). Previously granted valid licenses are not revoked by this notice.
-
-## Desktop
-
-See [Loop Desktop](packages/desktop/README.md) for Tauri development, platform installers and automatic updates.

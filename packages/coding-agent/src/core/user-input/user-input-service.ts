@@ -9,6 +9,7 @@ import type {
 import { validAnswers, validQuestions } from "./validation";
 
 type Pending = {
+  sessionDelivery: boolean;
   request: UserInputRequest;
   signal: AbortSignal;
   resolve: (result: UserInputResult) => void;
@@ -38,11 +39,15 @@ export class UserInputService {
     return () => {
       if (this.handler !== handler) return;
       this.handler = undefined;
-      this.settle("unavailable");
+      if (!this.waiting?.sessionDelivery) this.settle("unavailable");
     };
   }
 
-  async request(questions: UserInputQuestion[], signal: AbortSignal): Promise<UserInputResult> {
+  async request(
+    questions: UserInputQuestion[],
+    signal: AbortSignal,
+    delivery: "handler" | "session" = "handler",
+  ): Promise<UserInputResult> {
     signal.throwIfAborted();
     if (!validQuestions(questions)) throw new Error("Invalid user input questions");
     if (this.waiting) throw new Error("A user input request is already pending");
@@ -55,6 +60,7 @@ export class UserInputService {
     const { promise, resolve } = Promise.withResolvers<UserInputResult>();
     const cancel = () => this.settle("cancelled");
     this.waiting = {
+      sessionDelivery: delivery === "session",
       request,
       signal,
       resolve,
@@ -64,6 +70,7 @@ export class UserInputService {
     this.emit({ type: "user_input_requested", request: structuredClone(request) });
     const handler = this.handler;
     if (this.waiting?.request.requestId !== request.requestId) return promise;
+    if (!this.disposed && delivery === "session") return promise;
     if (this.disposed || !handler) this.settle("unavailable");
     else {
       try {

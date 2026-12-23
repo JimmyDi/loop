@@ -4,10 +4,17 @@ import { command } from "../../lib/api";
 import { useTheme } from "../../state/theme-store";
 
 export const desktopSize = (width: number, height: number) => {
-  const scale = Math.min(1920 / Math.max(width, height), Math.max(1, 960 / width, 640 / height));
+  // Bound the framebuffer even when the minimum width forces letterboxing.
+  const pixels = 1280 * 800;
+  const scale = Math.min(
+    1920 / Math.max(width, height),
+    Math.sqrt(pixels / (width * height)),
+    Math.max(1, 800 / width, 480 / height),
+  );
+  const w = Math.max(800, Math.floor(width * scale));
   return {
-    width: Math.max(800, Math.round(width * scale)),
-    height: Math.max(480, Math.round(height * scale)),
+    width: w,
+    height: Math.max(480, Math.min(Math.floor(pixels / w), Math.floor(height * scale))),
   };
 };
 

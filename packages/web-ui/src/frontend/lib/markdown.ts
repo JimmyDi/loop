@@ -29,13 +29,18 @@ export const renderMarkdown = (
     async: false,
     walkTokens: (token) => {
       if ((token.type !== "image" && token.type !== "link") || !sessionId) return;
-      const path = (token.type === "image" ? localImagePath : localFilePath)(token.href);
+      const line = token.type === "link" ? /#L([1-9]\d*)$/.exec(token.href) : null;
+      const path =
+        token.type === "image"
+          ? localImagePath(token.href)
+          : localFilePath(token.href.slice(0, line?.index));
       if (path)
         token.href =
           "/api/sessions/" +
           encodeURIComponent(sessionId) +
           (token.type === "image" ? "/images?path=" : "/files?path=") +
-          encodeURIComponent(path);
+          encodeURIComponent(path) +
+          (line?.[0] ?? "");
     },
   });
   const root = document.createElement("div");

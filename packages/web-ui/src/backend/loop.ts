@@ -16,6 +16,7 @@ import { ProviderSettings } from "./providers/provider-settings";
 import { WebSettings } from "./settings/web-settings";
 import { openUiDocsTool } from "./openui-prompt";
 import { HttpError } from "./http/errors";
+import { createBrowserReview } from "./browser-review";
 import { createBrowserTool } from "./browser-tools";
 import { createArtifactTool } from "./artifact-tool";
 import type { BrowserTransport } from "./browser-transport";
@@ -133,12 +134,14 @@ export const createLoopBridge = (
       const modelRuntime = await getRuntime();
       const settingsManager = await SettingsManager.create(agentDir);
       let activeSession: AgentSession;
+      const current = () => activeSession;
+      const review = createBrowserReview(agentDir, current);
       const { session } = await createAgentSession({
         mcpManager,
         skillManager,
         additionalTools: [openUiDocsTool, createArtifactTool(sessionManager, agentDir)],
         codemodeTools: browser
-          ? [createBrowserTool(browser, () => activeSession, browserHost?.select)]
+          ? [createBrowserTool(browser, current, browserHost?.select, review)]
           : [],
         cwd,
         agentDir,
@@ -157,30 +160,23 @@ export const createLoopBridge = (
       });
 
       activeSession = session;
-      if (browserHost) {
-        const workspaceId = project.id === "global" ? null : project.id;
+      const { sessionId } = session;
+      const workspace = project.id === "global" ? null : project.id;
+      if (browserHost)
         session.subscribe((event) => {
+          if (event.type === "agent_settled") return browserHost.taskSettled(sessionId);
           if (event.type === "prompt_timing" && event.timing.finishedAt === undefined) {
-            const message = sessionManager.messages[event.timing.userMessageIndex];
-            const prompt =
-              message?.role === "user" ? timelinePreviews([message])[0]?.user : undefined;
-            browserHost.taskStarted(
-              session.sessionId,
-              workspaceId,
-              prompt,
-              message?.role === "user" ? event.timing.userMessageIndex : undefined,
-            );
+            const index = event.timing.userMessageIndex;
+            const message = sessionManager.messages[index];
+            if (message?.role !== "user") return browserHost.taskStarted(sessionId, workspace);
+            const preview = timelinePreviews([message])[0]?.user;
+            browserHost.taskStarted(sessionId, workspace, preview, index);
           } else if (event.type === "message_end" && event.message.role === "user") {
-            const prompt = timelinePreviews([event.message])[0]?.user ?? "";
-            browserHost.taskStarted(
-              session.sessionId,
-              workspaceId,
-              prompt,
-              session.state.messages.length - 1,
-            );
-          } else if (event.type === "agent_settled") browserHost.taskSettled(session.sessionId);
+            const preview = timelinePreviews([event.message])[0]?.user ?? "";
+            const index = session.state.messages.length - 1;
+            browserHost.taskStarted(sessionId, workspace, preview, index);
+          }
         });
-      }
       return session;
     },
     setModel: async (session, choice) => {

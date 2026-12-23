@@ -15,7 +15,7 @@ export const localFilePath = (source: string): string | undefined => {
   } catch {
     return;
   }
-  if (!path || path.includes(String.fromCharCode(0)) || path.endsWith("/")) return;
+  if (!path || path.includes(String.fromCharCode(0))) return;
   return path;
 };
 
@@ -24,4 +24,28 @@ export const filePreviewType = (path: string): "audio" | "video" | "pdf" | undef
   if (["mp3", "wav", "m4a", "aac", "ogg", "oga", "flac"].includes(extension ?? "")) return "audio";
   if (["mp4", "webm", "mov", "ogv"].includes(extension ?? "")) return "video";
   if (extension === "pdf") return "pdf";
+};
+
+const formats = new Map(
+  Object.entries({
+    doc: "Word",
+    docx: "Word",
+    xls: "Excel",
+    xlsx: "Excel",
+    ppt: "PowerPoint",
+    pptx: "PowerPoint",
+    pages: "Pages",
+    numbers: "Numbers",
+    key: "Keynote",
+    md: "Markdown",
+    markdown: "Markdown",
+  }),
+);
+
+export const cardFormat = (path: string) => {
+  const extension =
+    /[.](docx?|xlsx?|pptx?|pages|numbers|key|odt|ods|odp|rtf|txt|csv|tsv|md|markdown|pdf|png|jpe?g|gif|webp|zip|mp3|wav|m4a|aac|ogg|oga|flac|mp4|webm|mov|ogv)$/i
+      .exec(path)?.[1]
+      ?.toLowerCase();
+  return extension ? (formats.get(extension) ?? extension.toUpperCase()) : undefined;
 };

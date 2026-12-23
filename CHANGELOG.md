@@ -6,10 +6,47 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ### Added
 
+- Local Web UI and Desktop: standalone document and media links show file cards with default and alternate apps, Show in folder and Download a copy. Click an Office, OpenDocument, Apple productivity, RTF or PDF link or its card filename to open it in the system default app.
+- Coding-agent: fail overflowing Codemode scripts by default (`strict_output: true`, omitting partial text; set `strict_output: false` in `@options` for a truncated preview) and inspect nested response sizes, retained ratios and consecutive script failures in local traces.
+
+### Changed
+
+- Agent and Coding-agent: update `pi-ai` and `pi-codemode` to 1.10.0, refreshing the model catalog and rejecting Codemode option headers after the first line.
+- Coding-agent and Web UI: Voice reuses a verified, platform-specific ONNX Runtime across installations. The engine download size excludes cached runtime files. Uninstalling Voice leaves the shared runtime available.
+- Desktop development: native builds keep the current window open. Confirm a restart to apply the update now, or cancel and apply it on the next launch. Restart is also available in Settings → General, and backend updates still apply automatically when idle.
+
+- Coding-agent: rank Codemode tools by identifier terms and parameter names, suggest namespaces on misses, and include nearby names or parameter summaries in script errors.
+
+- Web UI and Desktop: highlight the selected panel tab with a rounded gray background and separate muted inactive tabs with short vertical dividers.
+- Desktop: keep the browser address bar loading indicator visible for at least 300 ms, then fill and fade it out so quick page loads are easier to see.
+
+### Fixed
+
+- Desktop: suppress macOS verification code AutoFill suggestions in the chat composer.
+- Web UI and Desktop: keep the message list at its current reading position when the server reconnects to the same saved conversation.
+- Coding-agent: retry failed model requests when a network diagnostic follows a partially streamed reply.
+
+- Coding-agent: flag truncated Codemode output before the data, report retained sizes and preserve complete lines or JSON array elements where possible.
+
+## [0.13.0] - 2026-12-19
+
+### Added
+
+- Coding-agent, local Web UI and Desktop: assistant replies can link files and folders across projects. Open files in reusable panel tabs, jump to linked lines and reveal directories in the system file manager without an approval prompt. The preview header groups the filename and ellipsis in a compact pill. The ellipsis reveals the full path and stays highlighted while it is open. Linked text previews wrap by default, with a toggle beside the path for horizontal scrolling. The preview toolbar copies the full source across all pages and shows a check mark for three seconds. Linked Markdown files open rendered with horizontally scrolling code blocks. The wrap toggle is disabled in rendered view and remembers the source view setting. Line links open at the highlighted source line. Previews highlight larger YAML and JSON files and hosts entries. Missing links show the resolved path and working directory guidance.
+
+- Coding-agent: hosts can ask a session question with `requestUserInput`.
+- Web UI and Desktop: authorized browser actions use the session permission policy without separate submission questions. Browser tools support optional duplicate protection and receipt checks. Detected sign-in, verification and access restrictions stop the task with an explanation. The Sandbox Desktop toolbar shows local frame rate and recent browser timing on demand.
+
 - Release workflows: optionally mirror main, version tags and release notes to Gitee with links to GitHub Releases. Automatic and manual syncs skip build artifacts.
 - Coding-agent and Desktop: search workspace text with bundled ripgrep, ignore build and dependency paths covered by repository rules, and return bounded results without a system ripgrep install.
 
 ### Changed
+
+- Web UI and Desktop: restore 4px spacing between sidebar section headings on wide screens.
+
+- Desktop development: restart the backend after tasks and saves finish without forcing a page reload or flashing sidebar and retry errors during brief planned reconnects, compile Rust changes in the background, and keep the current app running on build failure. The Updating pill and the reconnect prompt no longer appear together. Retry returns after 10 seconds if the chat is still disconnected. Developers can inspect failures or confirm stopping tasks to update immediately. New Chat stays clear of update notices.
+
+- Desktop: browser tabs show a blue loading indicator behind the URL, with estimated progress on macOS. Opening tabs no longer waits for earlier page status reads.
 
 - Desktop: send the current device time zone when creating and operating a Sandbox Desktop. Updated sandbox workers apply it to the desktop clock and newly opened pages.
 - Web UI and Desktop: fit the Sandbox Desktop to the panel by default, with a compact icon toolbar for control handoff, fullscreen and fixed 1280 × 800 sizing. Use the status badge to take or return control. Hover or focus to see status and action labels. The session header aligns the browser and panel icons. The connected viewer synchronizes the desktop and toolbar theme and retries display changes when another controller is busy. Adaptive sizing requires updated sandbox API and desktop images.
@@ -18,6 +55,13 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 - Coding-agent: reduce startup latency for repeated read-only Bash calls on macOS by reusing a recent successful sandbox probe for the same profile.
 
 ### Fixed
+
+- Coding-agent: retry transient network errors reported in failed model responses across providers without rerunning completed tools.
+
+- Desktop: reject obscured click targets and stale sandbox pointer requests after navigation or a tab change. Check field values after editing.
+
+- Desktop: keep Sandbox Desktop tied to its workspace or chat, report connection failures by stage, verify interrupted navigation without replaying it and stop stale reads when the tab or site changes.
+- Web UI and Desktop: limit adaptive desktop pixel count, reduce read-only viewer traffic, reuse viewer scripts and flush streamed drafts when animation frames are delayed.
 
 - Website: accept blank lines in blog frontmatter so articles still build after formatting with Biome 2.6.9.
 - Coding-agent: require one-time approval before calling the same MCP tool again after an unknown external outcome, even in Full access.

@@ -10,7 +10,14 @@ pub(crate) const DISABLE_DEFAULT_CONTEXT_MENU: &str =
     "window.addEventListener('contextmenu', event => event.preventDefault(), true);";
 
 #[derive(Default, Clone)]
-pub struct BrowserTitles(Arc<Mutex<HashMap<String, String>>>);
+pub struct BrowserTitles(Arc<Mutex<HashMap<String, TabState>>>);
+
+#[derive(Default)]
+struct TabState {
+    title: Option<String>,
+    #[cfg(not(target_os = "macos"))]
+    loading: bool,
+}
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -56,6 +63,7 @@ pub enum Request {
     },
     Location,
     Title,
+    Status,
 }
 
 pub(crate) fn web_url(url: &Url) -> bool {
@@ -115,8 +123,6 @@ pub async fn browser_tab(
     let titles = app.state::<BrowserTitles>().inner().clone();
     let label = format!("browser-{id}");
     let tab = app.get_webview(&label);
-    let app_origin = webview.url().map_err(|error| error.to_string())?.origin();
-    let allowed = move |url: &Url| web_url(url) && url.origin() != app_origin;
     let native = |error: tauri::Error| error.to_string();
     match request {
         Request::Show {
@@ -124,6 +130,8 @@ pub async fn browser_tab(
             bounds,
             session,
         } => {
+            let app_origin = webview.url().map_err(|error| error.to_string())?.origin();
+            let allowed = move |url: &Url| web_url(url) && url.origin() != app_origin;
             if !allowed(&url) {
                 return Err("This address cannot open in the browser pane".into());
             }
@@ -140,7 +148,19 @@ pub async fn browser_tab(
                     .disable_drag_drop_handler()
                     .on_navigation(allowed)
                     .on_page_load(|view, payload| {
-                        if matches!(payload.event(), tauri::webview::PageLoadEvent::Started) {
+                        let started =
+                            matches!(payload.event(), tauri::webview::PageLoadEvent::Started);
+                        #[cfg(not(target_os = "macos"))]
+                        {
+                            view.state::<BrowserTitles>()
+                                .0
+                                .lock()
+                                .unwrap()
+                                .entry(view.label().into())
+                                .or_default()
+                                .loading = started;
+                        }
+                        if started {
                             view.state::<BrowserTargets>().committed(view.label());
                         }
                     })
@@ -150,7 +170,9 @@ pub async fn browser_tab(
                             .0
                             .lock()
                             .unwrap()
-                            .insert(view.label().to_string(), title.chars().take(200).collect());
+                            .entry(view.label().to_string())
+                            .or_default()
+                            .title = Some(title.chars().take(200).collect());
                     })
                     .on_new_window(|_, _| NewWindowResponse::Deny)
                     .on_permission_request(|_, _| PermissionResponse::Deny)
@@ -164,9 +186,10 @@ pub async fn browser_tab(
                     .data_directory(app.path().app_data_dir().map_err(native)?.join("browser"));
                 let targets = app.state::<BrowserTargets>();
                 targets.creating(&label);
-                if let Err(error) = webview
-                    .window()
-                    .add_child(builder, bounds.position, bounds.size)
+                if let Err(error) =
+                    webview
+                        .window()
+                        .add_child(builder, bounds.position, bounds.size)
                 {
                     targets.forget(&label);
                     return Err(native(error));
@@ -191,7 +214,36 @@ pub async fn browser_tab(
                         targets.forget(&label);
                         titles.0.lock().unwrap().remove(&label);
                     }
-                    Request::Title => return Ok(titles.0.lock().unwrap().get(&label).cloned()),
+                    Request::Title => {
+                        return Ok(titles
+                            .0
+                            .lock()
+                            .unwrap()
+                            .get(&label)
+                            .and_then(|state| state.title.clone()))
+                    }
+                    Request::Status => {
+                        let title = titles
+                            .0
+                            .lock()
+                            .unwrap()
+                            .get(&label)
+                            .and_then(|state| state.title.clone());
+                        #[cfg(target_os = "macos")]
+                        let (url, loading, progress) = webkit_status(&tab).await?;
+                        #[cfg(not(target_os = "macos"))]
+                        let (url, loading, progress) = (
+                            tab.url().ok().map(|url| url.to_string()),
+                            titles
+                                .0
+                                .lock()
+                                .unwrap()
+                                .get(&label)
+                                .is_some_and(|state| state.loading),
+                            None::<f64>,
+                        );
+                        return Ok(Some(serde_json::json!({"url":url,"title":title,"loading":loading,"progress":progress}).to_string()));
+                    }
                     Request::Back => tab.eval("history.back()").map_err(native)?,
                     Request::Forward => tab.eval("history.forward()").map_err(native)?,
                     Request::Reload => tab.reload().map_err(native)?,
@@ -204,6 +256,30 @@ pub async fn browser_tab(
         }
     }
     Ok(None)
+}
+
+#[cfg(target_os = "macos")]
+async fn webkit_status(tab: &Webview) -> Result<(Option<String>, bool, Option<f64>), String> {
+    let (send, receive) = tokio::sync::oneshot::channel();
+    tab.with_webview(move |platform| {
+        // Tauri runs this callback on the main thread with a live WKWebView.
+        let (url, loading, progress) = unsafe {
+            let view = &*platform.inner().cast::<objc2_web_kit::WKWebView>();
+            (
+                view.URL()
+                    .and_then(|url| url.absoluteString())
+                    .map(|url| url.to_string()),
+                view.isLoading(),
+                view.estimatedProgress(),
+            )
+        };
+        let _ = send.send((url, loading, Some(progress)));
+    })
+    .map_err(|error| error.to_string())?;
+    tokio::time::timeout(std::time::Duration::from_secs(2), receive)
+        .await
+        .map_err(|_| "Browser status timed out")?
+        .map_err(|_| "Browser tab closed".into())
 }
 
 #[cfg(test)]

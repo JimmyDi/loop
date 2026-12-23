@@ -20,7 +20,7 @@ export const zh = {
   heroDescription: "让代码跟上你的想法。",
   heroProduct: "Loop，在本地工作的开源 coding harness。",
   previewLabel:
-    "Loop 桌面端展示纽约五站步行路线示例，输入框包含 Skill，右侧沙盒桌面打开时代广场官网",
+    "Loop 桌面端展示纽约五站步行路线示例，输入框包含 Skill，右侧沙盒桌面中的 Loop 浏览器打开时代广场官网",
   capabilitiesFirst: "不止回答。",
   capabilitiesLast: "让工作向前。",
   capabilitiesDescription:

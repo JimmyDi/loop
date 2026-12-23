@@ -28,9 +28,23 @@ Resources are written to this package's dist directory. Installers are written t
 
 Desktop generates only the PNG, ICNS, and ICO files listed in its Tauri config from assets/icon.png when they are missing or older than the source. The source uses the white-background Loop artwork. Its 1024-pixel transparent canvas contains centered 824-pixel artwork with 100-pixel margins for balanced Dock sizing.
 
-The desktop:dev command runs the backend source with the same Node installation as pnpm and serves the local frontend source through Vite with React Fast Refresh and CSS hot updates. It builds the Web static frontend at startup for phone access. To refresh those static assets after editing the frontend, run `pnpm --filter @loop/web-ui build:frontend` from the workspace root. Desktop update-control source also supports hot updates. Changes to backend, shared protocol or core source restart the development backend and reload the window. Backend restarts stop running tasks. Rust edits use Tauri's native recompilation and restart. Development updates are disabled.
+The desktop:dev command runs the backend source with the same Node installation as pnpm and serves the local frontend source through Vite with React Fast Refresh and CSS hot updates. It builds the Web static frontend at startup for phone access. To refresh those static assets after editing the frontend, run `pnpm --filter @loop/web-ui build:frontend` from the workspace root. The development update notice also supports hot updates.
 
-Frontend and application-backend edits keep the native window open. Restart desktop:dev after editing the desktop development launcher, supervisor or gateway. Tauri watches the native Rust project. When a native restart disconnects the development supervisor, the backend worker finishes shutting down and pending IPC sends fail cleanly. Resource builds write Cargo version files only when the version changes.
+### Development updates
+
+The [launcher](scripts/dev.ts) builds the Tauri debug binary with Cargo and runs a private copy. The [development supervisor](scripts/development.ts) coordinates updates across all chats. The packaged updater stays disabled in development.
+
+- Frontend and stylesheet edits use Vite immediately without an update notice.
+- Backend, shared protocol, telemetry and agent edits queue one backend restart. The open page reconnects to workspace and session event streams through the same gateway without an explicit page reload. During a planned restart the gateway holds new API GET requests for up to 10 seconds. While the Updating pill is visible, it hides the reconnect prompt in the same chat for up to 10 seconds, even when only polling detects the restart. Repeated notifications do not extend this deadline. Offline and save warnings remain visible. A failed restart or a reconnect that exceeds 10 seconds restores normal error handling. Writes are never queued or replayed. Frontend imports still follow normal Vite update rules.
+- Rust source, native permissions and Tauri configuration edits trigger a background build with Cargo's locked dependency graph. The current window stays open even when all chats are idle. Backend changes can apply while Cargo is still compiling. If compilation fails, select **View error** above the composer and save the corrected source to try again.
+
+After a successful native build, select **Update ready** above the composer or open **Settings → General**. The dialog offers **Restart** and **Cancel**. If tasks are running, it shows how many will stop and labels the action **Stop tasks and restart**. Cancel or press Escape to keep working and apply the update on the next launch. Frontend or backend features that depend on new native behavior become available after the desktop restarts.
+
+The [update coordinator](scripts/development-updates.ts) counts running tasks across chats, including those waiting for approvals or user input. Before an automatic backend update or requested native restart, the worker blocks new requests and flushes sessions. A changed task count requires renewed confirmation before stopping tasks. A reload or restart can close interactive terminals and browser tabs.
+
+In existing conversations, the update notice floats above the right edge of the composer. When a session card is open, the notice stays in the layout to avoid covering the card. It stays hidden in New Chat. Switching chats preserves the pending update. For a waiting backend update, select **Update now** and confirm **Stop tasks and update** to interrupt tasks and restart the backend only.
+
+Restart the development command manually after editing the launcher, supervisor or gateway. Closing the app normally shuts down its worker without relaunching. The next development launch builds the latest source. Resource builds write Cargo version files only when the version changes.
 
 The [browser page scripts](src-tauri/src/browser-page/) are written in TypeScript. Vite bundles them into self-contained JavaScript for WebView and Chromium. During desktop development, saving a page script rebuilds its browser bundle without restarting Tauri, and the next browser operation reads the updated bundle. Publishing retries briefly if Windows is still holding the previous bundle open. Packaged apps embed the WebView bundles and ship the same bundles for Chromium. Run pnpm desktop:build before running Cargo directly.
 
@@ -44,7 +58,7 @@ Switching chats, switching tabs and hiding the panel preserve the shell and its 
 
 ## Browser tabs
 
-Click an HTTP or HTTPS link in a chat message to open it in a browser tab next to the conversation. Browser tabs share the Plan panel’s tab bar and resize handle. Each browser tab shows the current page title or the site address when the title is empty. The toolbar provides back, forward, reload and an option to open the current address in the system browser. Use Cmd-click on macOS or Ctrl-click on Windows to open a chat link in the system browser directly.
+Click an HTTP or HTTPS link in a chat message to open it in a browser tab next to the conversation. Browser tabs share the Plan panel’s tab bar and resize handle. Each browser tab shows the current page title or the site address when the title is empty. The toolbar provides back, forward, reload and an option to open the current address in the system browser. A blue fill behind the address tracks the WebKit loading estimate on macOS. When no estimate is available, the blue band indicates an active load without a percentage. It stays still with reduced motion enabled. Opening a tab or using back, forward or reload shows the indicator immediately. It stays visible for at least 300 ms, then fills the address bar and fades out once loading finishes. Reduced motion skips the transitions. If a link finishes loading between status checks, the indicator appears when the address change is detected. Use Cmd-click on macOS or Ctrl-click on Windows to open a chat link in the system browser directly.
 
 The native view uses WKWebView on macOS and WebView2 on Windows. The tabs share a browser profile separate from the Loop interface and the system browser. Use the system browser for downloads and sign-in flows that require a separate window. Each conversation keeps its open tabs while the desktop window is running. Switching conversations hides the tabs. Loop keeps up to five hidden browser views across conversations. Recently used pages resume with their navigation history. When the limit is exceeded, Loop releases the least recently shown hidden view. Its tab stays open and reloads the last known address when selected again, starting a fresh page and navigation history. Closing a tab or removing its conversation releases its browser view.
 
@@ -146,19 +160,25 @@ Switching chats preserves each session. Five minutes after its last browser task
 
 ### Sandbox Desktop sessions
 
+Loop requests the same computer for a workspace, or for the chat when there is no workspace. Allocation failures, including capacity limits, are reported without selecting another desktop. A transient connection failure can retry the same allocation or status request once. Browser operations are never replayed on a transport failure. After a reported WebKit navigation timeout, Loop can confirm an existing tab at the requested address. Explicit new tabs require their own confirmation. A changed tab or site requires a fresh snapshot and approval for the new target.
+
+Updated WebKit workers keep tabs available after a navigation timeout. Site sessions can still expire. Switching from Chromium to WebKit requires signing in again. Rebuild the sandbox API and worker images and rebuild retained computers with the updated image to apply worker changes.
+
 Loop Desktop sends the device's current IANA time zone to the configured sandbox server when creating a computer and on each operation. The shared desktop clock and newly opened pages follow that zone with updated API and worker images. Existing tabs keep their original zone. Opening a page after a time zone change can create a new tab to preserve the current page. Older servers ignore the header.
 
 Hover over the status badge or a toolbar icon, or focus it with Tab, to see its label. Click the status badge to take or return control. The pointer button also takes control and changes to a return arrow during manual control. The display button switches between adaptive and fixed sizing.
 
 The connected viewer sends Loop's current light or dark theme to the XFCE panel and browser controls, including changes to the system theme in System mode. Websites control their own colors. The shared desktop follows the most recent viewer update. Browser operations release their agent lease on completion. If the desktop is busy, the visible viewer retries the latest display settings without taking control from another user.
 
-The connected viewer adjusts the shared desktop resolution after you finish resizing the panel. Choose 1280 × 800 for a fixed layout or expand the panel to fullscreen. The viewer scales the entire desktop proportionally. Very narrow or wide panels can still show margins because the display supports widths of 800–1920 and heights of 480–1920 pixels.
+The connected viewer adjusts the shared desktop resolution after you finish resizing the panel. Adaptive mode uses at most 1,024,000 pixels. Watch mode uses lower JPEG quality and the viewer privately caches successful JavaScript assets for five minutes. Choose 1280 × 800 for a fixed layout or expand the panel to fullscreen. The viewer scales the entire desktop proportionally. Very narrow or wide panels can still show margins because the display supports widths of 800–1920 and heights of 480–1920 pixels.
 
 Use updated sandbox API and desktop images with the new Loop build. If resizing is unavailable, the viewer keeps scaling the current screen. Resizing affects everyone viewing the same desktop and invalidates previous screenshot coordinates.
 
 When a browser task settles, Loop starts a five-minute idle countdown for its Sandbox Desktop session. Taking manual control suspends the countdown. Returning control restarts it when no browser work is waiting. After the countdown, Loop removes the session from its active list and releases any control lease it holds. Loop also removes stale entries when the sandbox is unavailable and clears idle entries when the browser mode or sandbox server changes.
 
 ## Runtime
+
+On macOS 26 or later, Loop requires a field to declare one-time code support before macOS offers to fill codes from Mail or Messages. The chat composer is a regular text editor.
 
 The sidebar Settings button opens a menu with Settings and Feedback. Settings opens a centered modal dialog with category navigation and a close button. Escape dismisses it and returns focus to its trigger. Conversation and sidebar state persist underneath. Feedback opens its link from the sidebar menu.
 
@@ -225,3 +245,15 @@ Run pnpm typecheck, pnpm check, and pnpm exec vitest run packages/desktop packag
 Run cargo test --locked from src-tauri after building resources. The native test launches the packaged backend and exercises maintenance and shutdown. Native installer execution and signed upgrades need each target operating system and valid signing configuration. Installation failures are reported after restarting the existing app when the platform installer permits recovery.
 
 After bundling, run pnpm exec tsx packages/desktop/scripts/app-smoke.ts from the repository root. CI runs this check on all three targets to exercise native plugin initialization, packaged resource discovery, backend startup and clean shutdown.
+
+## Browser actions and diagnostics
+
+Browser actions use the session permission policy. An authorized click, coordinate click, Enter key or form submission runs directly without a browser-specific question or a delivery report. Check the account, destination and full draft before sending. Verify the result on the page. Never repeat a submission when delivery is uncertain.
+
+When the browser detects a login requirement, verification challenge or access restriction, the task stops with an explanation. Resolve the issue in the browser before starting another task. Detection uses page text and URL patterns and may miss or misclassify pages.
+
+For optional duplicate protection, supply submission with kind (message, post or comment), account, target and content on the final action. The browser tool reserves a digest of these fields and the origin under browser-submissions in the agent directory. Pending and confirmed attempts block the same declared submission across restarts. Ordinary actions without submission metadata do not use this ledger. Tool history may contain the draft.
+
+Optional submission.checks accepts top-level CSS selectors for account, target, editor, control and receipt. The first four must identify unique visible elements. Automatic delivery verification requires a cleared editor and one matching outgoing receipt across two consecutive reads. A false deliveryVerified result means the outcome still needs inspection. It does not lock the session or open a question.
+
+Open the connected desktop toolbar performance view to sample local UI frames for one second and request the last browser action and navigation durations. Local frame rate does not measure the remote video stream.

@@ -20,6 +20,31 @@ import { McpManager } from "./mcp/mcp-manager";
 import type { McpConnection } from "./mcp/connection";
 import { SkillManager } from "./skills/skill-manager";
 
+test("host questions use session input and respect cancellation", async () => {
+  const { session } = await createAgentSession({
+    model,
+    modelRuntime: runtime(() => stream()),
+    noContextFiles: true,
+    settingsManager: SettingsManager.inMemory(),
+    sessionManager: SessionManager.inMemory(),
+    tools: [],
+  });
+  try {
+    const controller = new AbortController();
+    const questions = [{ id: "review", text: "Check the page" }];
+    expect((await session.requestUserInput(questions, controller.signal)).outcome).toBe(
+      "unavailable",
+    );
+    session.registerUserInputHandler(() => {});
+    const waiting = session.requestUserInput(questions, controller.signal);
+    expect(session.state.pendingUserInputs?.[0]?.questions).toEqual(questions);
+    controller.abort();
+    expect((await waiting).outcome).toBe("cancelled");
+  } finally {
+    await session.dispose();
+  }
+});
+
 test("approval APIs expose pending snapshots, isolate listeners and preserve managed authority", async () => {
   const options = {
     model,

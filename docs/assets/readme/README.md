@@ -107,7 +107,7 @@ The README displays the canvas at 756 pixels wide, keeping the window itself at
 720 pixels. The reader's system color scheme selects the matching capture.
 The New York itinerary, project sessions
 and composer draft use fictional demo data. The map retains its attribution, and
-Sandbox Desktop shows the [Times Square Alliance homepage](https://www.timessquarenyc.org/).
+Loop Sandbox Browser on the sandbox desktop shows the [Times Square Alliance homepage](https://www.timessquarenyc.org/).
 The website uses the same scene with additional Chinese captures. See the
 [homepage capture notice](../../../website/public/product/NOTICE.md).
 The older `product-light.webp` and `product-dark.webp` files remain available for

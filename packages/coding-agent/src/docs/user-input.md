@@ -30,6 +30,8 @@ The example answers a single-question request. Multiple questions require one an
 
 ## Contract
 
+Hosts can call `AgentSession.requestUserInput(questions, signal)` to use the same pending question and response channel as the tool. By default a missing handler returns unavailable. Hosts that render pending questions from session state can pass "session" as the third argument. This mode emits the usual events and waits for a response without invoking a handler. The caller supplies the cancellation signal and handles skipped answers. Disposed sessions reject requests. Questions do not grant tool permissions or extend execution deadlines.
+
 The tool accepts a non-empty `questions` array. Each question contains only `title` (non-blank, at most 2,000 characters) and optional `options`. There are no question `type`, `required` or `optional` fields. Requiring `title` in the tool schema means callers must supply question text; it does not require the user to answer. Labels such as “Required” or “Optional” inside the title are plain text and do not change validation. When provided, `options` is a non-empty array of non-blank strings (at most 300 characters each): the user selects one suggestion or enters custom text. Without `options`, the question accepts free text. The first option is preselected, but never automatically submitted. Each question must receive non-blank text, a selected option or an explicit skip.
 
 ```json

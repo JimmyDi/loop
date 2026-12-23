@@ -31,8 +31,9 @@ for (const component of sourceVoiceModels) {
   tar.finalize();
   await writing;
   const bytes = await readFile(archive);
+  const { runtimeArchive: _runtime, ...model } = component;
   prepared.push({
-    ...component,
+    ...model,
     files: component.files.map(({ url: _url, ...file }) => ({ ...file, url: "" })),
     archive: {
       filename: component.id + ".tar.gz",

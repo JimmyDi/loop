@@ -5,6 +5,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 import type { SessionSnapshot } from "../../../shared/protocol";
 import type { Message } from "../../../shared/protocol";
+import { applyFrame } from "../../../shared/session-projection";
+import { pageSnapshot } from "../../../shared/session-history";
 import { projectTools } from "../../../shared/tool-projection";
 import * as markdownRenderer from "../../lib/markdown";
 import "../../i18n/setup";
@@ -264,8 +266,76 @@ test("sending aligns the actual user message and keeps it steady through snapsho
     );
     expect(scrollTop).toBe(1900);
     expect(ui.container.querySelectorAll(".user-message")).toHaveLength(2);
+
+    // A reconnect can include a newly persisted prompt. It is not a local send.
+    userTop = 2100;
+    contentHeight = 4100;
+    scrollTop = 1100;
+    fireEvent.scroll(timeline);
+    const recovered: SessionSnapshot = {
+      ...sent,
+      streamId: "reconnected",
+      operation: "idle",
+      state: {
+        ...sent.state,
+        messages: [
+          ...sent.state.messages,
+          { role: "user", content: "Unseen prompt", timestamp: 1 },
+          { role: "user", content: "Saved remotely", timestamp: 2 },
+        ],
+        isRunning: false,
+      },
+    };
+    ui.rerender(<MessageTimeline snapshot={recovered} connected />);
+    expect(scrollTop).toBe(1100);
   } finally {
     cleanup();
+    Object.assign(globalThis, previous);
+    await window.happyDOM.close();
+  }
+});
+
+test("reconnecting preserves loaded history, the visible row and its scroll offset", async () => {
+  const window = new Window();
+  const previous = { window: globalThis.window, document: globalThis.document };
+  Object.assign(globalThis, { window, document: window.document });
+  const { render, cleanup } = await import("@testing-library/react/pure");
+  const messages: Message[] = Array.from({ length: 12 }, (_, timestamp) => ({
+    role: "user",
+    content: "Request " + timestamp,
+    timestamp,
+  }));
+  const expanded: SessionSnapshot = {
+    ...snapshot,
+    operation: "idle",
+    history: { start: 0, total: messages.length, userStart: 0 },
+    state: { ...snapshot.state, messages, isRunning: false },
+  };
+  const reconnect = pageSnapshot({ ...structuredClone(expanded), streamId: "new" });
+  const fetcher = vi
+    .spyOn(globalThis, "fetch")
+    .mockResolvedValue(Response.json({ previews: [], bookmarks: [] }));
+  try {
+    const ui = render(<MessageTimeline snapshot={expanded} connected />);
+    const viewport = ui.container.querySelector<HTMLDivElement>(".message-timeline")!;
+    const scrolledRow = () => viewport.querySelector('[data-row-key="test:3"]');
+    const before = scrolledRow();
+    expect(before).not.toBeNull();
+    viewport.scrollTop = 504;
+    ui.rerender(<MessageTimeline snapshot={expanded} connected={false} />);
+    const result = applyFrame(expanded, {
+      type: "session.snapshot",
+      sessionId: expanded.sessionId,
+      streamId: reconnect.streamId,
+      seq: 0,
+      snapshot: reconnect,
+    })!;
+    ui.rerender(<MessageTimeline snapshot={result} connected />);
+    expect(scrolledRow()).toBe(before);
+    expect(viewport.scrollTop).toBe(504);
+  } finally {
+    cleanup();
+    fetcher.mockRestore();
     Object.assign(globalThis, previous);
     await window.happyDOM.close();
   }

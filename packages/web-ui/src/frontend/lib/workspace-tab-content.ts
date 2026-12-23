@@ -8,6 +8,14 @@ export type RouteMapData = z.infer<typeof mapViewProps>;
 export type WorkspaceTabContent =
   | { kind: "launcher" }
   | { kind: "project-files" }
+  | {
+      kind: "linked-file";
+      path: string;
+      link?: string;
+      line?: number;
+      jump?: string;
+      error?: unknown;
+    }
   | { kind: "terminal" }
   | { kind: "project-changes" }
   | { kind: "plan"; planId: string }

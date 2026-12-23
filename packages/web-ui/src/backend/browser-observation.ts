@@ -16,6 +16,11 @@ const transientErrors = new Set([
 ]);
 
 const openConfirmationErrors = new Set([
+  "WebKit browser timed out",
+  "BrowserError: WebKit browser timed out",
+  "WebKit navigation timed out",
+  "Load request cancelled",
+  "The operation was cancelled.",
   "Open this chat in Loop Desktop before opening a website",
   "This chat is not currently bound to the Loop Desktop browser",
   "The desktop browser did not confirm the selected tab",

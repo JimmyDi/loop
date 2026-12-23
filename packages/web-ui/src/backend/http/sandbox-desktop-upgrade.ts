@@ -63,6 +63,7 @@ const bridge = async (
   };
   try {
     const target = await desktop.openStream(sessionId, mode);
+    if (client.readyState !== WebSocket.OPEN) return;
     const pending: Buffer[] = [];
     let ready = false;
 
@@ -72,16 +73,24 @@ const bridge = async (
       else if (pending.length < 32) pending.push(buf);
     });
 
-    upstream = new WebSocket(target.upstreamUrl, ["binary"], {
+    const source = new WebSocket(target.upstreamUrl, ["binary"], {
+      perMessageDeflate: false,
       maxPayload: 4 * 1024 * 1024,
     });
+    upstream = source;
     upstream.on("open", () => {
       upstream?.send(JSON.stringify(target.authPayload));
       ready = true;
       for (const frame of pending.splice(0)) upstream?.send(frame);
     });
     upstream.on("message", (data, isBinary) => {
-      if (client.readyState === WebSocket.OPEN) client.send(data, { binary: isBinary });
+      if (client.readyState !== WebSocket.OPEN) return;
+      // RFB updates are incremental. Pause the producer instead of dropping frames.
+      client.send(data, { binary: isBinary }, (error) => {
+        if (error) return closeBoth(1011);
+        if (source.isPaused && client.bufferedAmount < 128 * 1024) source.resume();
+      });
+      if (client.bufferedAmount >= 512 * 1024) source.pause();
     });
     upstream.on("close", () => closeBoth(1000));
     upstream.on("error", () => closeBoth(1011));

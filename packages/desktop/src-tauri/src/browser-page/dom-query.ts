@@ -1,3 +1,6 @@
+import { submissionStatus, type SubmissionCheck } from "./submission-check";
+import { pageBarrier } from "./interaction-review";
+
 type Query = {
   selector?: string;
   scope?: string;
@@ -20,10 +23,12 @@ const queryPage = ({
   origin,
   address,
   query,
+  expected,
 }: {
   origin: string;
   address: string;
   query?: Query | null;
+  expected?: { submissionCheck?: SubmissionCheck; address?: string } | null;
 }) => {
   if (location.origin !== origin) return { error: "Browser page changed" };
   if (location.href !== address) return { ok: true, value: { waitingFor: "same-site navigation" } };
@@ -31,6 +36,12 @@ const queryPage = ({
     return { ok: true, value: { waitingFor: "the document to become readable" } };
   }
 
+  const barrier = pageBarrier();
+  if (barrier) return { error: barrier };
+  if (expected?.submissionCheck) {
+    if (expected.address !== location.href) return { error: "Browser page changed" };
+    return { ok: true, value: { submissionStatus: submissionStatus(expected.submissionCheck) } };
+  }
   const { selector, scope, limit = 32, text, rect, styles = [], fields, since } = query ?? {};
   const validSelector = (value: unknown): value is string =>
     typeof value === "string" && value.trim().length > 0 && value.length <= 512;

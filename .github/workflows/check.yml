@@ -83,6 +83,21 @@ jobs:
             pnpm test
           fi
       - if: runner.os == 'macOS'
+        name: Warm up Chrome before the timed recovery tests
+        working-directory: packages/desktop
+        run: |
+          node --input-type=module <<'NODE'
+          import { chromium } from "playwright-core";
+          const browser = await chromium.launch({
+            channel: "chrome",
+            headless: true,
+            chromiumSandbox: true,
+            timeout: 60_000,
+          });
+          console.log("Chrome", browser.version());
+          await browser.close();
+          NODE
+      - if: runner.os == 'macOS'
         name: Verify headless Chromium recovery
         env:
           LOOP_TEST_CHROMIUM: '1'

@@ -18,6 +18,10 @@ const isNetworkCode = (code: string): boolean => networkCodes.some((pattern) => 
 const transportFailure =
   /fetch failed|network error|connection (?:error|closed|lost|reset|refused)|socket hang up|timed? out|\btimeout\b|stream disconnected|stream ended before/i;
 
+// A failed response can end with a complete stream diagnostic and no machine code.
+const streamInterruption =
+  /^(?:error:\s*)?(?:(?:internal )?server error[.:]\s*)?(?:response )?stream (?:was )?(?:terminated|interrupted|disconnected|closed unexpectedly|ended prematurely)[.!]?$/i;
+
 const permanentFailures = [
   /\b(?:401|403)\b|unauthorized|forbidden|authentication|invalid[ _-]?api[ _-]?key|permission[ _-]?denied/i,
   /quota|billing|insufficient[ _-]?(?:balance|credits?)|out of budget|safety|content[ _-]?filter/i,
@@ -26,11 +30,17 @@ const permanentFailures = [
   /CERT_HAS_EXPIRED|SELF_SIGNED_CERT|UNABLE_TO_VERIFY_LEAF_SIGNATURE/i,
 ];
 
-const classifyDetails = (details: string): Failure => {
+const classifyDetails = (parts: string[]): Failure => {
+  const details = parts.join(" ");
   // A socket abort can be transient even though an aborted request must stay stopped.
   const reason = details.replace(/\b(?:ERR_CONNECTION_ABORTED|ECONNABORTED)\b/gi, "");
   if (permanentFailures.some((pattern) => pattern.test(reason))) return "permanent";
-  if (transportFailure.test(details)) return "network";
+  if (
+    transportFailure.test(details) ||
+    parts.some((part) => streamInterruption.test(part.trim()))
+  ) {
+    return "network";
+  }
   return details.match(/\b(?:E|UND_ERR_)\w+\b/gi)?.some(isNetworkCode) ? "network" : undefined;
 };
 
@@ -44,16 +54,17 @@ const classifyDiagnostic = (text: string): Failure => {
   const bare = /^(?:net::)?(\w+)\.?$/i.exec(diagnostic)?.[1];
   if (bare && isNetworkCode(bare)) return "network";
   if (!/^error(?: code)?:/i.test(diagnostic)) return undefined;
+  if (start > 0 && streamInterruption.test(diagnostic)) return "network";
   if (start > 0 || /error code:/i.test(diagnostic)) {
     const code = /error code:\s*(?:net::)?(\w+)\.?$/i.exec(diagnostic)?.[1];
     if (!code || !isNetworkCode(code)) return undefined;
   }
-  return classifyDetails(diagnostic);
+  return classifyDetails([diagnostic]);
 };
 
 export const classifyModelFailure = (message: AssistantMessage): Failure => {
   if (message.stopReason !== "error") return "permanent";
-  const details = classifyDetails([message.rawStopReason, message.errorMessage].join(" "));
+  const details = classifyDetails([message.rawStopReason ?? "", message.errorMessage ?? ""]);
   if (details || message.content.some((part) => part.type === "toolCall")) return details;
   const text = message.content
     .filter((part) => part.type === "text")
@@ -77,5 +88,5 @@ export const classifyTransportFailure = (failure: unknown): Failure => {
     if ("message" in current && typeof current.message === "string") details.push(current.message);
     current = "cause" in current ? current.cause : undefined;
   }
-  return classifyDetails(details.join(" "));
+  return classifyDetails(details);
 };

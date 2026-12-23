@@ -86,6 +86,17 @@ test("recognizes an explicit timeout even when the message has no code", () => {
   expect(classifyTransportFailure(new DOMException("Expired", "TimeoutError"))).toBe("network");
 });
 
+test.each([
+  "Server error. Stream terminated",
+  "Stream was interrupted.",
+  "Response stream closed unexpectedly",
+  "Stream ended prematurely",
+])("recognizes a stream interruption without a code in %s", (reason) => {
+  expect(classifyModelFailure(failed("Error: " + reason))).toBe("network");
+  expect(classifyModelFailure({ ...failed(""), rawStopReason: reason })).toBe("network");
+  expect(classifyTransportFailure(new Error(reason))).toBe("network");
+});
+
 test("stops walking a circular error cause", () => {
   const error = new Error("Unknown failure");
   error.cause = error;

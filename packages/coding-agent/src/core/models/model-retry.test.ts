@@ -43,6 +43,8 @@ const networkChange = "Error: Check your connection. Error Code: net::ERR_NETWOR
 
 const connectionClosed = "Error: Check your connection. Error Code: net::ERR_CONNECTION_CLOSED.";
 
+const streamTerminated = "Error: Server error. Stream terminated";
+
 const googleError = (text: string, reason = "OTHER") =>
   assistantError("Provider stopped with: " + reason, {
     api: "google-generative-ai",
@@ -56,8 +58,8 @@ const collect = async (stream: AsyncIterable<AssistantMessageEvent>) => {
   return events;
 };
 
-test.each([networkChange, connectionClosed])(
-  "Google OTHER retries %s and accepts a successful reply quoting the code",
+test.each([networkChange, connectionClosed, streamTerminated])(
+  "Google OTHER retries %s and accepts a successful reply quoting the diagnostic",
   async (diagnostic) => {
     let requests = 0;
     const report = vi.fn();
@@ -91,6 +93,12 @@ test.each([networkChange, connectionClosed])(
 
 test.each([
   [200, "OTHER", "Example: " + networkChange],
+  [200, "OTHER", "Example: " + streamTerminated],
+  [200, "OTHER", "Draft. " + streamTerminated + ". More explanation."],
+  [200, "OTHER", "Error: Authentication failed. Stream terminated"],
+  [200, "OTHER", "Error: Server error. Stream terminated by user"],
+  [200, "SAFETY", streamTerminated],
+  [429, "OTHER", streamTerminated],
   [200, "OTHER", "Draft. " + networkChange + " More explanation."],
   [200, "OTHER", "Draft. Error: Authentication failed. Error Code: net::ERR_NETWORK_CHANGED."],
   [200, "OTHER", "Draft. ERR_NETWORK_CHANGED was mentioned. Error Code: net::ERR_FAILED."],
@@ -120,6 +128,18 @@ test.each([
 test.each([
   ["diagnostic appended to a sentence", () => googleError("正在准备。" + networkChange)],
   ["connection closed after partial output", () => googleError("Draft. " + connectionClosed)],
+  ["stream terminated after partial output", () => googleError("Draft. " + streamTerminated)],
+  [
+    "stream interruption split across text blocks",
+    () =>
+      assistantError("Request failed", {
+        api: "anthropic-messages",
+        content: [
+          { type: "text", text: "Draft.\nError: Response stream was inter" },
+          { type: "text", text: "rupted." },
+        ],
+      }),
+  ],
   ["gateway connection loss", () => assistantError("Connection lost")],
   ["network diagnostic without a code", () => googleError("Error: socket hang up")],
   [

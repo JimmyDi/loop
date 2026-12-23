@@ -115,15 +115,20 @@ test("keeps indexed entry count bounded and queries a large warm index within th
     mockTree(
       new Map([[root, Array.from({ length: size }, (_, index) => entry("file-" + index + ".ts"))]]),
     );
-    await searchProjectFiles(root, "", signal);
+    vi.mocked(readdir).mockClear();
+    // Warm both query paths before timing the same mix of hits and misses.
+    const hit = await searchProjectFiles(root, "file", signal);
+    expect(hit).toMatchObject({ total: Math.min(size, 200_000), truncated: true });
+    const miss = await searchProjectFiles(root, "missing", signal);
+    expect(miss).toEqual({ paths: [], total: 0, truncated: size > 200_000 });
+
     const durations = [];
     for (let index = 0; index < 24; index++) {
       const start = performance.now();
-      const result = await searchProjectFiles(root, index % 2 ? "missing" : "file", signal);
+      await searchProjectFiles(root, index % 2 ? "missing" : "file", signal);
       durations.push(performance.now() - start);
-      if (index === 0)
-        expect(result).toMatchObject({ total: Math.min(size, 200_000), truncated: true });
     }
+    expect(readdir).toHaveBeenCalledTimes(1);
     durations.sort((a, b) => a - b);
     const p95 = durations[Math.ceil(durations.length * 0.95) - 1];
     if (process.env.LOOP_PROJECT_TREE_BENCHMARK)

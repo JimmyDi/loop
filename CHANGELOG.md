@@ -24,9 +24,10 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 ### Fixed
 
 - Web UI and Desktop: keep a 4px gap between sidebar shortcuts so hover and selection highlights stay separate.
+- Coding-agent: the native Voice build downloads Sherpa dependencies directly, retries transient archive failures and identifies the failed archive and host in build errors.
 - Desktop: suppress macOS verification code AutoFill suggestions in the chat composer.
 - Web UI and Desktop: keep the message list at its current reading position when the server reconnects to the same saved conversation.
-- Coding-agent: retry failed model requests when a network diagnostic follows a partially streamed reply.
+- Coding-agent: retry temporary connection, socket, DNS and timeout failures across providers, including `ERR_CONNECTION_CLOSED` and stream interruptions reported without an error code. Loop checks nested transport errors and diagnostics after partial output. Explicit cancellation and access restrictions stop retries.
 
 - Coding-agent: flag truncated Codemode output before the data, report retained sizes and preserve complete lines or JSON array elements where possible.
 

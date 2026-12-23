@@ -78,6 +78,7 @@
 
 - When the user explicitly requests release preparation or authorizes an application release, generate release content automatically as part of that task; do not wait for a separate reminder or confirmation for this local step.
 - After the confirmed package version, dated CHANGELOG.md release section and source documentation are finalized, run `pnpm release:content "Concise release highlights"` from the repository root. Write concise English highlights based only on that release's implemented behavior.
+- If `pnpm release:content` reports missing, invalid, or duplicate documentation summaries for new or modified pages in `website/content/docs/summaries.json`, author unique 40–150 character English summaries under the new version key before building or packaging; unchanged pages reuse prior published summaries automatically, and release validation blocks publication if any page lacks a valid summary.
 - Review releases/X.Y.Z.json against the final release notes and documentation before building or packaging. Regenerate it if those sources change, and require the existing snapshot validation to pass before publication. CI validates committed content; it does not generate the snapshot for the agent.
 - Snapshot generation does not authorize additional version changes, commits, tags, pushes or publication beyond the user's requested release scope. Keep public website content restricted to npm-confirmed releases.
 

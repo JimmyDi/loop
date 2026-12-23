@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { Window } from "happy-dom";
 import { renderToStaticMarkup } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -136,6 +136,7 @@ test("composer voice actions follow connection and session changes without heade
       ),
     });
     const ui = render(page("first"));
+    await act(async () => vi.dynamicImportSettled());
     const header = ui.container.querySelector<HTMLElement>(".session-header")!;
     const composer = () => ui.container.querySelector<HTMLElement>(".chat-composer")!;
     await waitFor(() =>

@@ -30,7 +30,7 @@ test("Files loads folders on expansion and preserves the selected preview when t
     return Response.json({ kind: "text", text: "<script>sample</script>" });
   });
   Object.assign(globalThis, { window, document: window.document, fetch: get });
-  const { cleanup, fireEvent, render, waitFor } = await import("@testing-library/react/pure");
+  const { act, cleanup, fireEvent, render, waitFor } = await import("@testing-library/react/pure");
   const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
   try {
     const panel = (visible: boolean) => (
@@ -129,8 +129,17 @@ test("Files loads folders on expansion and preserves the selected preview when t
     fireEvent.click(toggle);
     const filterInput = ui.getByRole("searchbox", { name: "Filter files" });
     expect(window.document.activeElement).toBe(filterInput);
-    fireEvent.change(filterInput, { target: { value: "c" } });
-    fireEvent.change(filterInput, { target: { value: "ChatWorkspace" } });
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      fireEvent.change(filterInput, { target: { value: "c" } });
+      fireEvent.change(filterInput, { target: { value: "ChatWorkspace" } });
+      expect(get.mock.calls.some(([input]) => input.endsWith("q=chatworkspace"))).toBe(false);
+      act(() => {
+        vi.advanceTimersByTime(200);
+      });
+    } finally {
+      vi.useRealTimers();
+    }
     const match = await ui.findByRole("treeitem", { name: "ChatWorkspace.tsx" });
     expect(match.querySelector("mark")?.textContent).toBe("ChatWorkspace");
     expect(match.getAttribute("aria-level")).toBe("3");

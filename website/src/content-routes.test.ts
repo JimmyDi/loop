@@ -44,6 +44,15 @@ test("published documentation uses only authored summaries regardless of site la
   expect(pageMetadata("docs/", "zh")).toEqual(pageMetadata("docs/getting-started/", "zh"));
 });
 
+test("the latest published snapshot resolves a unique valid summary for every page", () => {
+  const latest = releases[0];
+  const copy = latest.pages.map((page) => page.summary);
+  expect(new Set(copy).size).toBe(copy.length);
+  for (const { slug, summary } of latest.pages) {
+    expect(summary, slug).toMatch(/^[A-Z].{38,148}\.$/);
+  }
+});
+
 test("the 0.10.0 snapshot has a unique authored summary for every page", async () => {
   const version = "0.10.0";
   const snapshot = JSON.parse(await readFile("../releases/" + version + ".json", "utf8")) as {

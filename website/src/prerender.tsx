@@ -27,8 +27,10 @@ export const render = (
 export const routes = contentRoutes;
 export const metadata = (path: string, language: Language) => ({
   ...pageMetadata(path, language),
-  softwareVersion: path ? undefined : releases[0].version,
+  softwareVersion: !path || path.startsWith("docs/") ? releases[0].version : undefined,
+  dateModified: !path || path.startsWith("docs/") ? releases[0].date : undefined,
 });
+export const publishedReleases = releases;
 export const languageBootstrap = (path = ""): string => {
   const en = pageMetadata(path, "en");
   const zh = pageMetadata(path, "zh");

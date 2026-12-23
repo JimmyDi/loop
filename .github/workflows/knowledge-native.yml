@@ -1,11 +1,37 @@
 name: Knowledge models and engine
 on:
-  workflow_dispatch:
   push:
+    branches: [main]
     tags: ["knowledge-v*"]
+    paths:
+      - ".github/workflows/knowledge-native.yml"
+      - "scripts/knowledge-release-inputs.ts"
+      - "packages/coding-agent/src/core/knowledge/native/**"
+      - "!packages/coding-agent/src/core/knowledge/native/**/*.test.ts"
+      - "!packages/coding-agent/src/core/knowledge/native/**/*.md"
+      - "packages/coding-agent/src/core/knowledge/native/THIRD_PARTY_LICENSES.md"
+      - "packages/coding-agent/src/core/knowledge/catalog.ts"
+      - "packages/coding-agent/src/core/resources/file-integrity.ts"
+      - "packages/coding-agent/src/core/voice/native/licenses/onnxruntime.txt"
+      - "packages/coding-agent/src/core/voice/native/licenses/kokoro.txt"
+      - "LICENSE"
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Optional tag matching the checked-in knowledge version (manual runs build only)
+        required: false
+        type: string
+      targets:
+        description: Comma-separated native targets to prepare (blank builds all platforms)
+        required: false
+        type: string
 
 permissions:
   contents: read
+
+concurrency:
+  group: knowledge-assets-publication
+  cancel-in-progress: false
 
 env:
   NATIVE: packages/coding-agent/src/core/knowledge/native
@@ -16,7 +42,70 @@ defaults:
     shell: bash
 
 jobs:
+  prepare:
+    runs-on: ubuntu-22.04
+    outputs:
+      matrix: ${{ steps.targets.outputs.matrix }}
+      release_tag: ${{ steps.version.outputs.release_tag }}
+      should_publish: ${{ steps.changes.outputs.should_publish }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - id: changes
+        name: Detect knowledge resource changes
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
+          AFTER_SHA: ${{ github.sha }}
+        run: node --import tsx scripts/knowledge-release-inputs.ts
+      - id: version
+        name: Resolve knowledge resource release version
+        env:
+          REQUESTED_TAG: ${{ inputs.release_tag }}
+          SHOULD_PUBLISH: ${{ steps.changes.outputs.should_publish }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          version=$(node --import tsx --input-type=module -e 'import { version } from "./packages/coding-agent/src/core/knowledge/catalog.ts"; console.log(version);')
+          tag="knowledge-v$version"
+          if [[ ! "$tag" =~ ^knowledge-v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "Expected a stable knowledge catalog version."
+            exit 1
+          fi
+          if [[ "$GITHUB_REF_TYPE" == "tag" && "$GITHUB_REF_NAME" != "$tag" ]] ||
+             [[ -n "$REQUESTED_TAG" && "$REQUESTED_TAG" != "$tag" ]]; then
+            echo "Knowledge tag must match the catalog version."
+            exit 1
+          fi
+          if [[ "$SHOULD_PUBLISH" == "true" ]]; then
+            if git show-ref --verify --quiet "refs/tags/$tag" &&
+               [[ "$(git rev-parse "refs/tags/$tag^{commit}")" != "$GITHUB_SHA" ]]; then
+              echo "Knowledge tag belongs to another commit. Bump the knowledge catalog version."
+              exit 1
+            fi
+            releases=$(gh api --paginate --slurp "repos/$GH_REPO/releases?per_page=100")
+            if ! jq -e --arg tag "$tag" 'all(.[][]; .tag_name != $tag or .draft == true)' <<< "$releases" >/dev/null; then
+              echo "Knowledge release already published. Bump the knowledge catalog version."
+              exit 1
+            fi
+          fi
+          echo "release_tag=$tag" >> "$GITHUB_OUTPUT"
+      - id: targets
+        name: Select native platforms using the shared runtime runner matrix
+        env:
+          VOICE_RELEASE_TARGETS: ${{ inputs.targets || 'darwin-arm64,darwin-x64,linux-arm64,linux-x64,win32-x64' }}
+        run: node --import tsx packages/coding-agent/src/core/voice/native/prepare-workflow.ts
+
   models:
+    needs: [prepare]
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v7.0.1
@@ -40,10 +129,10 @@ jobs:
           if-no-files-found: error
 
   engine:
+    needs: [prepare]
     strategy:
       fail-fast: false
-      matrix:
-        os: [macos-15, macos-15-intel, ubuntu-22.04, ubuntu-22.04-arm, windows-2022]
+      matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7.0.1
@@ -69,8 +158,8 @@ jobs:
           if-no-files-found: error
 
   publish:
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/knowledge-v')
-    needs: [models, engine]
+    if: needs.prepare.outputs.should_publish == 'true'
+    needs: [prepare, models, engine]
     runs-on: ubuntu-22.04
     permissions:
       contents: write
@@ -80,13 +169,38 @@ jobs:
           pattern: knowledge-*
           merge-multiple: true
           path: release-assets
-      - name: Publish versioned assets separately from application releases
+      - name: Publish verified knowledge assets
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          KNOWLEDGE_RELEASE_TAG: ${{ needs.prepare.outputs.release_tag }}
         run: |
+          set -euo pipefail
           cd release-assets
-          sha256sum -- * > SHA256SUMS
-          gh release create "$GITHUB_REF_NAME" --verify-tag --latest=false \
-            --title "Loop knowledge $GITHUB_REF_NAME" \
-            --notes "Local embedding and reranking models, tokenizers and CPU engines. Requires the matching shared ONNX Runtime. See the attached licenses and checksums." -- *
+          tag="$KNOWLEDGE_RELEASE_TAG"
+          title="Loop knowledge $tag"
+          assets=(*)
+          sha256sum -- "${assets[@]}" > SHA256SUMS
+          releases=$(gh api --paginate --slurp "repos/$GH_REPO/releases?per_page=100")
+          state=$(jq -er --arg tag "$tag" '[.[][] | select(.tag_name == $tag)] |
+            if length == 0 then "missing"
+            elif length == 1 and .[0].draft == true then "draft"
+            else "published" end' <<< "$releases")
+          if [[ "$state" == published ]]; then
+            echo "Knowledge release already published. Bump the knowledge catalog version."
+            exit 1
+          elif [[ "$state" == draft ]]; then
+            target=$(gh release view "$tag" --json targetCommitish --jq .targetCommitish)
+            if [[ "$target" != "$GITHUB_SHA" ]]; then
+              echo "Draft belongs to another commit. Use a new knowledge version."
+              exit 1
+            fi
+          else
+            options=(--target "$GITHUB_SHA")
+            if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then options+=(--verify-tag); fi
+            gh release create "$tag" "${options[@]}" --draft --title "$title" \
+              --notes "Local embedding and reranking models, tokenizers and CPU engines. Requires the matching shared ONNX Runtime. See the attached licenses and checksums."
+          fi
+          gh release upload "$tag" --clobber -- "${assets[@]}"
+          gh release upload "$tag" --clobber -- SHA256SUMS
+          gh release edit "$tag" --title "$title" --draft=false --latest=false

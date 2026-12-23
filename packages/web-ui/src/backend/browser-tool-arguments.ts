@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { browserDomQuery } from "./browser-dom-query";
+import { browserDomQuery, submissionChecks } from "./browser-dom-query";
 
 import {
   keyboardOptions,
@@ -11,6 +11,14 @@ import {
   websiteUrl,
 } from "./browser-page-schemas";
 import { screenshotPoint, validateScreenshotColor, visualColor } from "./browser-visual";
+
+export const submissionSchema = z.strictObject({
+  checks: submissionChecks.optional(),
+  kind: z.enum(["message", "comment", "post"]),
+  account: z.string().trim().min(1).max(100),
+  target: z.string().trim().min(1).max(200),
+  content: z.string().trim().min(1).max(10000),
+});
 
 export const browserArguments = z
   .strictObject({
@@ -39,6 +47,11 @@ export const browserArguments = z
       "select",
       "close",
     ]),
+    submission: submissionSchema
+      .optional()
+      .describe(
+        "Optional duplicate protection for a final message, post or comment. Use the actual account, destination and exact content.",
+      ),
     requireWebView: z
       .literal(true)
       .describe("Require the built-in WebView for this run. Disables automatic fallback.")
@@ -87,6 +100,15 @@ export const browserArguments = z
     path: ["url"],
     message: "Provide a website address for open only.",
   })
+  .refine(
+    ({ action, submission, key }) =>
+      !submission ||
+      action === "click" ||
+      action === "clickAt" ||
+      action === "submit" ||
+      (action === "press" && key === "Enter"),
+    { message: "Submission requires click, clickAt, submit or Enter." },
+  )
   .superRefine(({ action, query, point }, context) => {
     if ((action === "query") !== (query !== undefined))
       context.addIssue({

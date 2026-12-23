@@ -55,7 +55,7 @@ test("MarkdownText renders safe markup and a copy control", async () => {
   Object.assign(globalThis, { window, document: window.document });
 
   try {
-    const { renderToStaticMarkup } = await import("react-dom/server");
+    const { renderToStaticMarkup, renderToReadableStream } = await import("react-dom/server");
     const { MarkdownText } = await import("./MarkdownText");
 
     await import("../../i18n/setup");
@@ -73,11 +73,13 @@ test("MarkdownText renders safe markup and a copy control", async () => {
       </MessageImageContext>,
     );
     expect(image).toContain("/api/sessions/example/images?path=shots%2Fresult.png");
-    const files = renderToStaticMarkup(
+    const stream = await renderToReadableStream(
       <MessageImageContext value="example">
         <MarkdownText text={"[Movie](artifacts/movie.mp4)\n\n[Report](artifacts/report.pdf)"} />
       </MessageImageContext>,
     );
+    await stream.allReady;
+    const files = await new Response(stream).text();
     expect(files).toContain("<video");
     expect(files).toContain("/api/sessions/example/files?path=artifacts%2Fmovie.mp4&amp;preview=1");
     expect(files).toContain("Preview PDF");
@@ -270,7 +272,15 @@ test("inline image file links stay in their sentence without duplicate download 
     );
     const link = root.querySelector(".markdown-text a")!;
     expect(link.getAttribute("href")).toBe("/api/sessions/example/files?path=shots%2Fresult.png");
-    expect(link.hasAttribute("download")).toBe(true);
+    expect(link.hasAttribute("download")).toBe(false);
+    const paths = renderToStaticMarkup(
+      <MessageImageContext value="example">
+        <MarkdownText text={"[line](src/a.ts#L20) [dir](src/) src/a.ts `src/a.ts`"} />
+      </MessageImageContext>,
+    );
+    expect(paths).toContain("files?path=src%2Fa.ts#L20");
+    expect(paths).toContain('files?path=src%2F"');
+    expect(paths.match(/data-session-file=/g)).toHaveLength(2);
     expect(root.querySelectorAll(".message-file")).toHaveLength(0);
     expect(root.querySelectorAll("img")).toHaveLength(1);
   } finally {

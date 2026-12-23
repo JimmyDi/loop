@@ -1240,3 +1240,35 @@ test("waiting questions survive disconnect and reconnect; HTTP answers bind the 
     await controller.close();
   }
 });
+
+test("a host review created offline is available on first connection and after disconnect", async () => {
+  const session = new AgentSession({
+    model,
+    tools: [],
+    systemPrompt: "Test",
+    sessionManager: SessionManager.inMemory(),
+    modelRuntime: runtime(() => createAssistantMessageEventStream()),
+  });
+  const controller = new SessionController(session, "project");
+  try {
+    for (const id of ["first", "second"]) {
+      const pending = session.requestUserInput(
+        [{ id, text: "Review draft" }],
+        new AbortController().signal,
+        "session",
+      );
+      const review = controller.snapshot.state.pendingUserInputs![0]!;
+      expect(review.questions[0]?.id).toBe(id);
+      const frames: Frame[] = [];
+      const disconnect = controller.approvals.connect((frame) => frames.push(frame));
+      expect(frames[0]).toMatchObject({ snapshot: { state: { pendingUserInputs: [review] } } });
+      expect(
+        session.respondToUserInput({ ...review, answers: [{ questionId: id, type: "skipped" }] }),
+      ).toBe(true);
+      expect((await pending).outcome).toBe("answered");
+      disconnect();
+    }
+  } finally {
+    await controller.close();
+  }
+});

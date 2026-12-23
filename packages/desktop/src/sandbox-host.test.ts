@@ -19,6 +19,8 @@ test("sandbox desktop host reuses project computer, bridges browser actions, and
     { lease_id: string; holder: string; kind: string; expires_at: number }
   > = {};
   const operations: Array<{ name: string; arguments: Record<string, unknown> }> = [];
+  const zones: unknown[] = [];
+  let occupied = true;
   let createCalls = 0;
 
   const mockApi = createServer(async (req, res) => {
@@ -32,6 +34,7 @@ test("sandbox desktop host reuses project computer, bridges browser actions, and
       return;
     }
     if (req.method === "POST" && url === "/echo/computers") {
+      zones.push(req.headers["x-loop-time-zone"]);
       createCalls += 1;
       res.writeHead(200, { "Content-Type": "application/json" }).end(
         JSON.stringify({
@@ -49,6 +52,15 @@ test("sandbox desktop host reuses project computer, bridges browser actions, and
       return;
     }
     if (req.method === "POST" && url === "/echo/computers/sb-project-1/lease") {
+      if (occupied) {
+        occupied = false;
+        res
+          .writeHead(409)
+          .end(
+            JSON.stringify({ detail: "Desktop is already controlled; release its lease first" }),
+          );
+        return;
+      }
       const lease = {
         lease_id: `${body.kind}-lease-${Object.keys(leases).length + 1}`,
         holder: body.holder,
@@ -68,10 +80,14 @@ test("sandbox desktop host reuses project computer, bridges browser actions, and
       return;
     }
     if (req.method === "POST" && url === "/echo/computers/sb-project-1/operations") {
+      zones.push(req.headers["x-loop-time-zone"]);
       operations.push({ name: body.name, arguments: body.arguments });
       const action = body.arguments.action;
       let result: Record<string, unknown> = {};
-      if (action === "open") result = { tab_id: "tab-1", url: body.arguments.url };
+      if (action === "resize") {
+        expect(leases[body.lease_id]?.holder).toBe(body.actor.execution_id);
+        result = { width: body.arguments.width, height: body.arguments.height };
+      } else if (action === "open") result = { tab_id: "tab-1", url: body.arguments.url };
       else if (action === "inspect") result = { tab_id: "tab-1", url: "https://example.test/" };
       else if (action === "list_tabs")
         result = { active: "tab-1", tabs: [{ id: "tab-1", url: "https://example.test/" }] };
@@ -126,6 +142,12 @@ test("sandbox desktop host reuses project computer, bridges browser actions, and
     );
     expect(snap).toEqual({ controls: [] });
     expect(createCalls).toBe(1);
+    expect(await host.sandboxDesktop.status("chat-1")).toMatchObject({
+      lastNavigationMs: expect.any(Number),
+      lastAction: { name: "snapshot", durationMs: expect.any(Number) },
+    });
+    expect(zones.length).toBeGreaterThan(1);
+    expect(new Set(zones)).toEqual(new Set([Intl.DateTimeFormat().resolvedOptions().timeZone]));
     expect(operations.filter((op) => op.arguments.action === "inspect")).toHaveLength(0);
     expect(operations.filter((op) => op.arguments.action === "evaluate")).toHaveLength(1);
 
@@ -141,12 +163,23 @@ test("sandbox desktop host reuses project computer, bridges browser actions, and
     const watch = await host.sandboxDesktop.openStream("chat-1", "watch");
     expect(watch.authPayload).toEqual({ token: "synthetic-token", mode: "watch" });
 
+    expect(Object.keys(leases)).toHaveLength(0);
+    occupied = true;
+    expect(await host.sandboxDesktop.resize?.("chat-1", 960, 1280)).toBe("busy");
+    occupied = false;
+    expect(await host.sandboxDesktop.resize?.("chat-1", 960, 1280, "dark")).toBe("applied");
+    expect(operations.at(-1)).toEqual({
+      name: "desktop",
+      arguments: { action: "resize", width: 960, height: 1280, theme: "dark" },
+    });
     // Human takeover acquires human lease and pauses agent operations until release.
     const taken = await host.sandboxDesktop.takeControl("chat-1");
     expect(taken.controller).toBe("human");
     const controlStream = await host.sandboxDesktop.openStream("chat-1", "control");
     expect(controlStream.authPayload.lease_id).toContain("human-lease");
 
+    expect(await host.sandboxDesktop.resize?.("chat-1", 1280, 800)).toBe("applied");
+    expect(Object.keys(leases)).toEqual([controlStream.authPayload.lease_id]);
     let resumed = false;
     const waitingOp = host
       .execute(
@@ -368,6 +401,7 @@ test("sandbox desktop host retries same-site navigation during observation witho
 
   const actions: string[] = [];
   const evaluateUrls: string[] = [];
+  let crossed = false;
   const mockApi = createServer(async (req, res) => {
     const chunks: Buffer[] = [];
     for await (const c of req) chunks.push(c as Buffer);
@@ -415,15 +449,18 @@ test("sandbox desktop host retries same-site navigation during observation witho
         const script = String(body.arguments.script);
         const passedNext = script.includes("https://example.test/next");
         evaluateUrls.push(passedNext ? "https://example.test/next" : "https://example.test/start");
-        result = passedNext
-          ? {
-              url: "https://example.test/next",
-              value: { ok: true, value: { url: "https://example.test/next", controls: [] } },
-            }
-          : {
-              url: "https://example.test/next",
-              value: { ok: true, value: { waitingFor: "same-site navigation" } },
-            };
+        expect(body.arguments.tab_id).toBe("tab-1");
+        result = crossed
+          ? { url: "https://other.test/login", value: { error: "Browser page changed" } }
+          : passedNext
+            ? {
+                url: "https://example.test/next",
+                value: { ok: true, value: { url: "https://example.test/next", controls: [] } },
+              }
+            : {
+                url: "https://example.test/next",
+                value: { ok: true, value: { waitingFor: "same-site navigation" } },
+              };
       }
       res
         .writeHead(200, { "Content-Type": "application/json" })
@@ -467,6 +504,26 @@ test("sandbox desktop host retries same-site navigation during observation witho
     expect(snap).toEqual({ url: "https://example.test/next", controls: [] });
     expect(actions).toEqual(["evaluate", "evaluate"]);
     expect(evaluateUrls).toEqual(["https://example.test/start", "https://example.test/next"]);
+    crossed = true;
+    await expect(
+      host.execute(
+        "chat-nav",
+        "proj-1",
+        undefined,
+        0,
+        {
+          sessionId: "chat-nav",
+          operation: "snapshot",
+          expected: {
+            tab: "browser-tab-1",
+            origin: "https://example.test",
+            address: "https://example.test/next",
+          },
+        },
+        new AbortController().signal,
+      ),
+    ).rejects.toThrow("Browser tab or site changed");
+    expect(actions).toHaveLength(3);
   } finally {
     await host.shutdown();
     mockApi.close();

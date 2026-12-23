@@ -11,7 +11,7 @@ pub fn allowed(address: &Url, url: &Url, downloads: &Path, destination: &Path) -
     let Some(mut segments) = url.path_segments() else {
         return false;
     };
-    let (Some("api"), Some("sessions"), Some(session), Some("artifacts"), Some(item), None) = (
+    let (Some("api"), Some("sessions"), Some(session), Some(group), item, None) = (
         segments.next(),
         segments.next(),
         segments.next(),
@@ -21,8 +21,15 @@ pub fn allowed(address: &Url, url: &Url, downloads: &Path, destination: &Path) -
     ) else {
         return false;
     };
+    let supported = match (group, item) {
+        ("artifacts", Some(id)) => id == "archive" || Uuid::parse_str(id).is_ok(),
+        ("files", None) => url
+            .query_pairs()
+            .any(|(key, path)| key == "path" && !path.is_empty()),
+        _ => false,
+    };
     Uuid::parse_str(session).is_ok()
-        && (item == "archive" || Uuid::parse_str(item).is_ok())
+        && supported
         && destination.is_absolute()
         && destination.parent() == Some(downloads)
         && downloads.is_dir()
@@ -111,6 +118,10 @@ mod tests {
             .unwrap();
         let downloads = Path::new(env!("CARGO_MANIFEST_DIR"));
         let destination = downloads.join(Uuid::new_v4().to_string());
+        let file = single.join("../files?path=report.docx").unwrap();
+        assert!(allowed(&address, &file, downloads, &destination));
+        let action = single.join("../files/actions").unwrap();
+        assert!(!allowed(&address, &action, downloads, &destination));
         assert!(allowed(&address, &single, downloads, &destination));
         assert!(allowed(&address, &archive, downloads, &destination));
         assert!(!allowed(&address, &address, downloads, &destination));

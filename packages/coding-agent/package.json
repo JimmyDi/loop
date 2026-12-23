@@ -28,8 +28,8 @@
     "check": "biome check src"
   },
   "dependencies": {
-    "@earendil-works/pi-ai": "^1.5.0",
-    "@earendil-works/pi-codemode": "1.0.4",
+    "@earendil-works/pi-ai": "^1.10.0",
+    "@earendil-works/pi-codemode": "1.10.0",
     "@loop/agent": "workspace:*",
     "@loop/telemetry": "workspace:*",
     "@modelcontextprotocol/sdk": "^1.32.0",

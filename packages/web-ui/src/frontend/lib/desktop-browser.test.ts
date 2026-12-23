@@ -126,3 +126,37 @@ test("releases only the oldest hidden view and restores its last address on sele
     await window.happyDOM.close();
   }
 });
+
+test("a slow status read cannot block a new native tab", async () => {
+  const window = new Window();
+  vi.stubGlobal("window", window);
+  const read = Promise.withResolvers<string | null>();
+  const invoke = vi.fn(async (_command: string, { request }: { request: BrowserRequest }) =>
+    request.action === "status" ? read.promise : null,
+  );
+  Object.assign(window, { __LOOP_DESKTOP_BROWSER__: true, __TAURI_INTERNALS__: { invoke } });
+  const show = {
+    action: "show",
+    url: "https://example.com/",
+    bounds: { x: 0, y: 0, width: 400, height: 300 },
+  } as const;
+  try {
+    await browserTab("old", show);
+    const status = browserTab("old", { action: "status" });
+    const hide = browserTab("old", { action: "hide" });
+    const opened = browserTab("new", show);
+    await vi.waitFor(() =>
+      expect(invoke).toHaveBeenCalledWith("browser_tab", { id: "new", request: show }),
+    );
+    read.resolve(null);
+    await Promise.all([status, hide, opened]);
+  } finally {
+    read.resolve(null);
+    await Promise.all([
+      browserTab("old", { action: "close" }),
+      browserTab("new", { action: "close" }),
+    ]);
+    vi.unstubAllGlobals();
+    await window.happyDOM.close();
+  }
+});

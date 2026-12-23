@@ -12,8 +12,10 @@ export const useSessionEvents = (id?: string): void => {
   const query = useQueryClient();
   const revision = useSessions((state) => (id ? state.views[id]?.revision : undefined));
   useEffect(() => {
+    if (id) useSessions.getState().latest(id);
+  }, [id]);
+  useEffect(() => {
     if (!id) return;
-    useSessions.getState().latest(id);
 
     let disposed = false;
     const buffer = sessionFrameBuffer(

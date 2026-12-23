@@ -8,7 +8,7 @@ export const safeResourcePath = (path: unknown): path is string =>
   /^[a-zA-Z0-9_.-]+(?:\/[a-zA-Z0-9_.-]+)*$/.test(path) &&
   path.split("/").every((part) => part !== "." && part !== ".." && !part.startsWith("."));
 
-export const componentHash = (component: VoiceComponent): string =>
+export const componentHash = (component: Pick<VoiceComponent, "files">): string =>
   createHash("sha256")
     .update(
       JSON.stringify(component.files.map(({ path, sha256, bytes }) => ({ path, sha256, bytes }))),

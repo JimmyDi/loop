@@ -71,7 +71,7 @@ changes and voice tag pushes enable publication and its version checks. A missin
 comparison commit fails preparation so publication requires a verified decision.
 Bump major for incompatible contracts, minor for compatible features/models and
 patch for fixes before publishing changed resources. The current supported resource
-version is 1.0.1. For publication runs, preparation rejects already public versions
+version is 2.0.0. For publication runs, preparation rejects already public versions
 before building, and publication checks again before uploading. Each changed resource release requires
 a new semantic version. Voice tags and optional manual release_tag inputs must
 match VOICE_RELEASE_VERSION exactly; manual runs default to that checked-in version.
@@ -98,6 +98,14 @@ permissions, or an equivalent GitHub App token, to support creating release tags
 for commits that modify workflows. Keep credentials only in Actions secrets and
 replace the secret before its token expires. Publication fails explicitly when
 the secret is missing; build jobs do not receive this credential.
+Starting with voice-v2.0.0, each platform produces separate loop-voice-<platform>.tar.gz
+and onnxruntime-<platform>.tar.gz archives. The runtime includes its library files
+and license notices. The engine entry in manifest.json retains the full file list
+so existing activations keep their content identity. Its archive and runtimeArchive
+fields cover disjoint file sets. The generated reviewed-onnxruntime-<platform>.json
+contains the platform, runtime archive URL and integrity metadata for consumers
+that only need the runtime. The native protocol and executable version stay unchanged.
+
 The catalog generator verifies every compressed archive's size and SHA-256,
 extracts its exact allowed file list, verifies every expanded file, and checks
 model metadata against the pinned source catalog before emitting download URLs.
@@ -132,7 +140,7 @@ The builder and packers can also be run individually:
 
 ```bash
 node --import tsx packages/coding-agent/src/core/voice/native/prepare-engine.ts <engine-directory> <asset-directory>
-node --import tsx packages/coding-agent/src/core/voice/native/prepare-catalog.ts <complete-asset-directory> voice-v1.0.1
+node --import tsx packages/coding-agent/src/core/voice/native/prepare-catalog.ts <complete-asset-directory> voice-v2.0.0
 ```
 
 Both commands prepare local output; they do not upload it. Catalog preparation
@@ -152,6 +160,12 @@ active.json atomically records the complete compatible activation. Failed update
 leave the previous activation available. Interrupted downloads retain bounded
 partial files and verify the full digest after resuming. Uninstall removes only
 managed voice resources and is refused while a runtime lease is active.
+
+The [shared ONNX Runtime store](../../onnx-runtime/store.ts) lives outside the Voice tree.
+A per-platform content lock serializes staging across consumers and processes.
+Engine installation links verified files into its staging directory or copies them
+if the filesystem lacks hard links. Existing bundled activations can seed this cache
+when used or updated. Removing Voice leaves the shared cache intact.
 
 A call holds one resource lease. Installation, update, local import and removal
 are mutually exclusive across managers and processes using the same resource

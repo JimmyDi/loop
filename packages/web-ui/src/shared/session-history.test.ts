@@ -40,8 +40,19 @@ test("paged snapshots retain global message positions during events, prepends an
     ...messages.slice(2),
     message,
   ]);
-  expect(mergeHistorySnapshot(expanded, { ...newer, streamId: "replacement" })).toEqual({
-    ...newer,
+  const reconnected = { ...structuredClone(newer), streamId: "replacement" };
+  expect(mergeHistorySnapshot(expanded, reconnected)).toMatchObject({
     streamId: "replacement",
+    history: { start: 2, total: 9 },
+    state: { messages: [...messages.slice(2), message] },
   });
+  const changed = {
+    ...reconnected,
+    state: { ...reconnected.state, messages: [message, ...reconnected.state.messages.slice(1)] },
+  };
+  expect(mergeHistorySnapshot(expanded, changed)).toBe(changed);
+  const truncated = { ...reconnected, state: { ...reconnected.state, messages: [message] } };
+  expect(mergeHistorySnapshot(expanded, truncated)).toBe(truncated);
+  const anotherSession = { ...reconnected, sessionId: "another" };
+  expect(mergeHistorySnapshot(expanded, anotherSession)).toBe(anotherSession);
 });

@@ -1,4 +1,5 @@
 import type { BrowserHost } from "../browser-host";
+import { readBody } from "../http/input";
 import { HttpError } from "../http/errors";
 
 const viewerHtml = (mode: "watch" | "control") =>
@@ -11,6 +12,7 @@ const viewerHtml = (mode: "watch" | "control") =>
     "const base = location.pathname.replace(/\\/viewer$/, '/stream') + '?mode=' + mode;",
     "const proto = location.protocol === 'https:' ? 'wss://' : 'ws://';",
     "const rfb = new RFB(document.getElementById('screen'), proto + location.host + base);",
+    "if (mode === 'watch') { rfb.qualityLevel = 4; rfb.compressionLevel = 2; }",
     "rfb.scaleViewport = true;",
     "rfb.resizeSession = false;",
     "rfb.viewOnly = mode === 'watch';",
@@ -32,7 +34,7 @@ export const sandboxDesktopRoutes =
   (host: BrowserHost) =>
   async (request: Request, url: URL): Promise<Response | undefined> => {
     const match =
-      /^\/api\/sandbox-desktop\/([A-Za-z0-9_-]{1,128})\/(status|takeover|release|viewer|assets\/(.+))$/.exec(
+      /^\/api\/sandbox-desktop\/([A-Za-z0-9_-]{1,128})\/(status|resize|takeover|release|viewer|assets\/(.+))$/.exec(
         url.pathname,
       );
     if (!match) return;
@@ -44,6 +46,25 @@ export const sandboxDesktopRoutes =
       const current = await desktop.status(sessionId!);
       if (!current) throw new HttpError(404, "sandbox_desktop_not_found");
       return Response.json(current);
+    }
+    if (action === "resize") {
+      if (request.method !== "POST") throw new HttpError(405, "method_not_allowed");
+      const { width, height, theme } = await readBody(request, 256);
+      if (
+        (theme !== undefined && theme !== "dark" && theme !== "light") ||
+        typeof width !== "number" ||
+        typeof height !== "number" ||
+        !Number.isInteger(width) ||
+        !Number.isInteger(height) ||
+        width < 800 ||
+        width > 1920 ||
+        height < 480 ||
+        height > 1920
+      ) {
+        throw new HttpError(400, "invalid_desktop_size");
+      }
+      const status = (await desktop.resize?.(sessionId!, width, height, theme)) ?? "unavailable";
+      return Response.json({ status });
     }
     if (action === "takeover") {
       if (request.method !== "POST") throw new HttpError(405, "method_not_allowed");
@@ -68,7 +89,8 @@ export const sandboxDesktopRoutes =
         status: asset.status,
         headers: {
           "Content-Type": asset.contentType,
-          "Cache-Control": "no-store",
+          "Cache-Control":
+            asset.status === 200 && assetPath.endsWith(".js") ? "private, max-age=300" : "no-store",
           "X-Content-Type-Options": "nosniff",
         },
       });

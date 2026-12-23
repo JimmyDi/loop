@@ -31,6 +31,20 @@ test("session files download safely and support media byte ranges and PDF previe
     await writeFile(join(root, "movie.mp4"), "0123456789");
     await expect(call("movie.mp4")).rejects.toMatchObject({ status: 404 });
     reference("movie.mp4");
+    const actions = new URL("http://localhost/api/sessions/example/files/actions?path=movie.mp4");
+    const action = () =>
+      new Request(actions, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ action: "invalid" }),
+      });
+    await expect(
+      route(action(), actions, { remote: true, principal: "example" }),
+    ).rejects.toMatchObject({ status: 403 });
+    await expect(route(new Request(actions), actions)).rejects.toMatchObject({ status: 405 });
+    await expect(route(action(), actions)).rejects.toMatchObject({ status: 400 });
+    actions.searchParams.set("path", "unreferenced.docx");
+    await expect(route(action(), actions)).rejects.toMatchObject({ status: 404 });
     const download = (await call("movie.mp4"))!;
     expect(download.headers.get("content-disposition")).toContain("attachment;");
     expect(download.headers.get("content-type")).toBe("application/octet-stream");

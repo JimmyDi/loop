@@ -2,8 +2,11 @@
 
 The homepage shows Loop Desktop with a five-stop Midtown Manhattan walking route,
 pinned chats, unread and approval indicators, and a draft using the trip-planner
-Skill. Sandbox Desktop shows the Times Square Alliance homepage in a window above
-its Dock. [Times Square Alliance](https://www.timessquarenyc.org/)
+Skill. The sandbox desktop uses a solid teal background in both themes.
+The light version adapts the captured desktop panel, Dock and browser controls
+to match the light Loop window.
+Loop Sandbox Browser displays the Times Square Alliance homepage above the Dock.
+The compact toolbar is composed from the current Loop icons and theme colors. [Times Square Alliance](https://www.timessquarenyc.org/)
 
 The captures use the real Loop Desktop interface with fictional conversations,
 projects, Skill data and model configuration. The chat uses demo responses.

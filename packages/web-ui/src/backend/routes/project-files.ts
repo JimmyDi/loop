@@ -2,11 +2,13 @@ import { filePreviewType } from "../../shared/message-files";
 import type { ProjectFilePreview } from "../../shared/project-files";
 import type { BusinessContext } from "../http/business-context";
 import { HttpError } from "../http/errors";
+import { linkedFile, openMessagePath } from "../projects/message-path";
 import { searchProjectFiles } from "../projects/project-file-index";
 import { listProjectDirectory, openProjectFile } from "../projects/project-files";
 import { projectTextPreview } from "../projects/project-text-preview";
 import type { SessionRegistry } from "../session-registry";
 import {
+  referenced,
   sessionFileStreamLimit,
   sessionImagePreviewType,
   streamSessionFile,
@@ -20,19 +22,44 @@ export const projectFileRoutes =
   (registry: SessionRegistry) =>
   async (request: Request, url: URL, context: BusinessContext): Promise<Response | undefined> => {
     const match =
-      /^\/api\/sessions\/([^/]+)\/project-files(?:\/(preview|image|media|search))?$/.exec(
+      /^\/api\/sessions\/([^/]+)\/project-files(?:\/(open|preview|image|media|search))?$/.exec(
         url.pathname,
       );
     if (!match) return;
     if (context.remote) throw new HttpError(403, "forbidden");
     const mode = match[2];
-    if (request.method !== "GET" && !(mode === "media" && request.method === "HEAD"))
+    const opening = mode === "open";
+    if (
+      opening
+        ? request.method !== "POST"
+        : request.method !== "GET" && !(mode === "media" && request.method === "HEAD")
+    )
       throw new HttpError(405, "method_not_allowed");
-    const { workspaceId } = await registry.get(match[1]!);
-    if (workspaceId === null) throw new HttpError(404, "project_file_not_found");
-    const { cwd } = await registry.projects.get(workspaceId);
+    const controller = await registry.get(match[1]!);
+    const { workspaceId } = controller;
+    const link = url.searchParams.get("link");
+    if (link !== null && mode !== "preview" && mode !== "image" && mode !== "media")
+      throw new HttpError(400, "invalid_project_path");
+    if (workspaceId === null && !opening && link === null)
+      throw new HttpError(404, "project_file_not_found");
     registry.assertAvailable(workspaceId);
-    const path = url.searchParams.get("path") ?? "";
+    const linked = link === null ? undefined : linkedFile(controller, link);
+    const cwd =
+      linked?.root ??
+      (workspaceId === null
+        ? controller.session.sessionManager.getCwd()
+        : (await registry.projects.get(workspaceId)).cwd);
+    if (opening) {
+      if (request.headers.get("content-type") !== "application/json")
+        throw new HttpError(400, "invalid_project_path");
+      const source: unknown = await request.json().catch(() => null);
+      if (typeof source !== "string") throw new HttpError(400, "invalid_project_path");
+      const { messages, draft } = controller.snapshot.state;
+      if (!referenced(draft ? [...messages, draft] : [...messages], source))
+        throw new HttpError(404, "project_file_not_found");
+      return openMessagePath(controller, cwd, source);
+    }
+    const path = linked?.name ?? url.searchParams.get("path") ?? "";
     if (mode === "search") {
       const filter = url.searchParams.get("q") ?? "";
       if (filter.length > 255) throw new HttpError(400, "invalid_project_file_filter");
@@ -73,7 +100,8 @@ export const projectFileRoutes =
     try {
       if (mode !== "preview") throw new HttpError(404, "project_file_not_found");
       if (kind) return response({ kind: size > BigInt(limit) ? "too-large" : kind });
-      return response(await projectTextPreview(file, size, /\.jsonl?$/i.test(path), offset));
+      const paged = /\.jsonl?$/i.test(path) && (!linked || size > 512n * 1024n);
+      return response(await projectTextPreview(file, size, paged, offset));
     } finally {
       await file.close();
     }

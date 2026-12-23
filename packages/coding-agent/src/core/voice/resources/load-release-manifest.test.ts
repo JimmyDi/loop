@@ -31,7 +31,21 @@ const fixture = () => {
     schemaVersion: 1,
     protocolVersion: 1,
     version: VOICE_RELEASE_VERSION,
-    engines: { "darwin-arm64": archive(engine) },
+    engines: {
+      "darwin-arm64": {
+        ...archive(engine),
+        files: [
+          ...engine.files,
+          { path: "lib/libonnxruntime.dylib", bytes: 2, sha256: "c".repeat(64), url: "" },
+        ],
+        runtimeArchive: {
+          url: voiceReleaseBase() + "onnxruntime-darwin-arm64.tar.gz",
+          bytes: 3,
+          expandedBytes: 2,
+          sha256: "d".repeat(64),
+        },
+      },
+    },
     models: Object.fromEntries(sourceVoiceModels.map((model) => [model.id, archive(model)])),
   };
 };
@@ -49,10 +63,20 @@ test("loads a predictable versioned manifest and validates pinned model identiti
 
 test.each([
   (value: ReturnType<typeof fixture>) => {
+    value.engines["darwin-arm64"].runtimeArchive.url =
+      voiceReleaseBase() + "onnxruntime-linux-x64.tar.gz";
+  },
+  (value: ReturnType<typeof fixture>) => {
+    value.engines["darwin-arm64"].runtimeArchive.expandedBytes++;
+  },
+  (value: ReturnType<typeof fixture>) => {
+    value.engines["darwin-arm64"].files[1]!.path = "lib/other.dylib";
+  },
+  (value: ReturnType<typeof fixture>) => {
     value.protocolVersion = 2;
   },
   (value: ReturnType<typeof fixture>) => {
-    value.version = "2.0.0";
+    value.version = "99.0.0";
   },
   (value: ReturnType<typeof fixture>) => {
     value.engines["darwin-arm64"].archive.url = "https://example.test/engine.tar.gz";

@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
+import { setTimeout as delay } from "node:timers/promises";
 
 import type { ResolvedSandboxConnection } from "./sandbox-config";
 
@@ -24,6 +25,24 @@ export type EchoOperationResult = {
   error?: { status?: number; message?: string };
 };
 
+const requestStage = (path: string) => {
+  if (path === "/echo/computers") return "allocation";
+  if (path.includes("/lease")) return "lease";
+  if (path.endsWith("/operations")) return "operation";
+  if (path.endsWith("/start")) return "start";
+  if (path.endsWith("/bindings")) return "binding";
+  return "status";
+};
+
+export class SandboxRequestError extends Error {
+  constructor(
+    readonly status: number,
+    detail: string,
+  ) {
+    super(detail);
+  }
+}
+
 export class SandboxEchoClient {
   constructor(private readonly connection: ResolvedSandboxConnection) {}
 
@@ -47,14 +66,46 @@ export class SandboxEchoClient {
     path: string,
     body?: unknown,
     signal?: AbortSignal,
+    retry = true,
   ): Promise<T> {
-    const response = await fetch(`${this.connection.baseUrl}${path}`, {
-      method,
-      headers: this.headers(body !== undefined),
-      body: body !== undefined ? JSON.stringify(body) : undefined,
-      signal,
-    });
-    const text = await response.text();
+    const headers = this.headers(body !== undefined);
+    if (method === "POST" && (path === "/echo/computers" || path.endsWith("/operations"))) {
+      const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      if (zone) headers["X-Loop-Time-Zone"] = zone;
+    }
+    let response: Response;
+    let text: string;
+    try {
+      response = await fetch(`${this.connection.baseUrl}${path}`, {
+        method,
+        headers,
+        body: body !== undefined ? JSON.stringify(body) : undefined,
+        signal,
+      });
+      text = await response.text();
+    } catch (error) {
+      signal?.throwIfAborted();
+      const cause = error instanceof Error ? error.cause : undefined;
+      const code = cause && typeof cause === "object" && "code" in cause ? cause.code : undefined;
+      const reason =
+        typeof code === "string" && /^(?:E[A-Z0-9_]+|UND_ERR_[A-Z_]+|CERT_[A-Z_]+)$/.test(code)
+          ? code
+          : "connection failed";
+      if (
+        retry &&
+        (method === "GET" || path === "/echo/computers") &&
+        ["ECONNRESET", "EPIPE", "EAI_AGAIN", "UND_ERR_SOCKET", "ECONNREFUSED"].includes(reason)
+      ) {
+        await delay(200, undefined, { signal });
+        return this.request<T>(method, path, body, signal, false);
+      }
+      throw new TypeError(
+        "Loop Sandbox " + requestStage(path) + " request failed (" + reason + ")",
+        {
+          cause: error,
+        },
+      );
+    }
     let parsed: unknown;
     try {
       parsed = text ? JSON.parse(text) : undefined;
@@ -66,30 +117,20 @@ export class SandboxEchoClient {
         parsed && typeof parsed === "object" && "detail" in parsed
           ? String((parsed as { detail: unknown }).detail)
           : `Loop Sandbox request failed (${response.status})`;
-      throw new Error(detail);
+      throw new SandboxRequestError(response.status, detail);
     }
     return parsed as T;
   }
 
   async ensureDesktopComputer(scopeKey: string, signal?: AbortSignal): Promise<EchoComputer> {
     const reqId = "loop-" + createHash("sha256").update(scopeKey).digest("hex").slice(0, 24);
-    let computer: EchoComputer;
-    try {
-      computer = await this.request<EchoComputer>(
-        "POST",
-        "/echo/computers",
-        { request_id: reqId, desktop: true, idle_seconds: 1800 },
-        signal,
-      );
-    } catch (error) {
-      // Reuse an existing desktop computer if capacity (4) is already reached.
-      const list = await this.request<EchoComputer[]>("GET", "/echo/computers", undefined, signal);
-      const existing =
-        list.find((item) => item.desktop && item.state === "running") ??
-        list.find((item) => item.desktop && item.state !== "destroyed");
-      if (!existing) throw error;
-      computer = existing;
-    }
+    // Only the idempotent scope request identifies the correct browser profile.
+    let computer = await this.request<EchoComputer>(
+      "POST",
+      "/echo/computers",
+      { request_id: reqId, desktop: true, idle_seconds: 1800 },
+      signal,
+    );
     if (computer.state !== "running") {
       computer = await this.request<EchoComputer>(
         "POST",
@@ -147,7 +188,8 @@ export class SandboxEchoClient {
     );
   }
 
-  async browserOperation(
+  async operation(
+    name: "browser" | "desktop",
     sandboxId: string,
     generation: number,
     conversationId: string,
@@ -168,7 +210,7 @@ export class SandboxEchoClient {
           execution_id: executionId,
         },
         lease_id: leaseId,
-        name: "browser",
+        name,
         arguments: args,
       },
       signal,

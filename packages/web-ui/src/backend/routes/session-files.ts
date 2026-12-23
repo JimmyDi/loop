@@ -7,6 +7,9 @@ import { Marked } from "marked";
 
 import { localFilePath } from "../../shared/message-files";
 import type { Message } from "../../shared/protocol";
+import { localContext } from "../http/business-context";
+import { fileAction } from "../projects/file-actions";
+import { resolveMessagePath } from "../projects/message-path";
 import { HttpError } from "../http/errors";
 import type { SessionRegistry } from "../session-registry";
 
@@ -38,14 +41,15 @@ const previewTypes: Record<string, string> = {
   pdf: "application/pdf",
 };
 
-const referenced = (messages: Message[], path: string): boolean => {
+export const referenced = (messages: Message[], path: string): boolean => {
   let found = false;
   for (const message of messages) {
     if (message.role !== "assistant") continue;
     for (const part of message.content) {
       if (part.type !== "text") continue;
       parser.walkTokens(parser.lexer(part.text), (token) => {
-        if (token.type === "link" && localFilePath(token.href) === path) found = true;
+        if (token.type === "link" && localFilePath(token.href.replace(/#L[1-9]\d*$/, "")) === path)
+          found = true;
       });
     }
   }
@@ -69,10 +73,15 @@ const byteRange = (header: string, size: number): [number, number] | undefined =
 
 export const sessionFileRoutes =
   (registry: SessionRegistry) =>
-  async (request: Request, url: URL): Promise<Response | undefined> => {
-    const match = url.pathname.match(/^[/]api[/]sessions[/]([^/]+)[/]files$/);
+  async (request: Request, url: URL, context = localContext): Promise<Response | undefined> => {
+    const match = url.pathname.match(/^[/]api[/]sessions[/]([^/]+)[/]files([/]actions)?$/);
     if (!match) return;
-    if (!["GET", "HEAD"].includes(request.method)) throw new HttpError(405, "method_not_allowed");
+    const acting = !!match[2];
+    if (acting && context.remote) throw new HttpError(403, "forbidden");
+    if (acting ? request.method !== "POST" : !["GET", "HEAD"].includes(request.method))
+      throw new HttpError(405, "method_not_allowed");
+    if (acting && request.headers.get("content-type") !== "application/json")
+      throw new HttpError(400, "invalid_project_path");
     const controller = await registry.get(match[1]!);
     registry.assertAvailable(controller.workspaceId);
     const path = url.searchParams.get("path") ?? "";
@@ -83,9 +92,11 @@ export const sessionFileRoutes =
       controller.workspaceId === null
         ? { cwd: controller.session.sessionManager.getCwd() }
         : await registry.projects.get(controller.workspaceId);
+    let target: string;
     let file: Awaited<ReturnType<typeof open>>;
     try {
-      const target = await realpath(resolve(project.cwd, path));
+      const candidate = acting ? resolveMessagePath(project.cwd, path) : resolve(project.cwd, path);
+      target = await realpath(candidate);
       const roots = await Promise.all(
         [project.cwd, tmpdir(), ...(process.platform === "win32" ? [] : ["/tmp"])].map((root) =>
           realpath(root),
@@ -95,6 +106,19 @@ export const sessionFileRoutes =
       file = await open(target, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
     } catch {
       throw new HttpError(404, "file_not_found");
+    }
+    if (acting) {
+      try {
+        const info = await file.stat();
+        if (!info.isFile() || (process.platform !== "win32" && info.mode & 0o111))
+          throw new HttpError(400, "invalid_project_path");
+        return await fileAction(target, await request.json().catch(() => null));
+      } catch (error) {
+        if (error instanceof HttpError) throw error;
+        throw new HttpError(500, "operation_failed");
+      } finally {
+        await file.close();
+      }
     }
     return streamSessionFile(request, file, path, url.searchParams.get("preview") === "1");
   };

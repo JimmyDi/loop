@@ -16,6 +16,8 @@ export const validActivation = (value: unknown): value is VoiceActivation => {
     /^[a-zA-Z0-9_-]+$/.test(item.id) &&
     typeof item.version === "string" &&
     /^[a-zA-Z0-9_.-]+$/.test(item.version) &&
+    item.version !== "." &&
+    item.version !== ".." &&
     ["engine", "asr", "vad", "tts"].includes(item.kind) &&
     Array.isArray(item.files) &&
     item.files.length > 0 &&

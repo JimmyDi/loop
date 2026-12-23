@@ -7,8 +7,9 @@ export type ReviewedVoiceArchive = {
   sha256: string;
 };
 
-export type ReviewedVoiceComponent = Omit<VoiceComponent, "archive"> & {
+export type ReviewedVoiceComponent = Omit<VoiceComponent, "archive" | "runtimeArchive"> & {
   archive: ReviewedVoiceArchive;
+  runtimeArchive?: ReviewedVoiceArchive;
 };
 
 export type VoiceReleaseScanInput = {

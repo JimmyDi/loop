@@ -25,6 +25,7 @@ test("default instructions require a text plan before every tool batch in the sa
   expect(prompt).toContain("put the plan only in thinking or tool arguments");
   expect(prompt).toContain("standalone plan response without the intended calls");
   expect(prompt).toContain("do not claim success before tool results confirm it");
+  expect(prompt).toContain("[file.ts:30](src/file.ts#L30)");
   expect(prompt).toContain("summarize the outcome and relevant verification");
   expect(prompt).not.toContain("several calls and subsequent tool batches");
   expect(prompt).toContain("Do not reveal private chain-of-thought");

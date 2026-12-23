@@ -81,7 +81,22 @@ test("persistent disconnection shows retry after a grace period and resets on se
       <SessionStatus snapshot={{ ...snapshot, sessionId: "other" }} connected={false} />,
     );
     expect(view.queryByRole("button", { name: "Retry" })).toBeNull();
-    act(() => vi.advanceTimersByTime(1_000));
+    act(() => vi.advanceTimersByTime(3_000));
+    const retry = view.getByRole("button", { name: "Retry" });
+    expect(retry.closest(".session-reconnecting")).toBeTruthy();
+    view.rerender(
+      <SessionStatus
+        snapshot={{
+          ...snapshot,
+          sessionId: "other",
+          state: { ...snapshot.state, hasPendingSave: true },
+        }}
+        connected={false}
+      />,
+    );
+    expect(
+      view.getByRole("button", { name: "Retry save" }).closest(".session-reconnecting"),
+    ).toBeNull();
     view.rerender(<SessionStatus snapshot={{ ...snapshot, sessionId: "other" }} connected />);
     act(() => vi.advanceTimersByTime(2_000));
     expect(view.queryByRole("button", { name: "Retry" })).toBeNull();
@@ -89,6 +104,7 @@ test("persistent disconnection shows retry after a grace period and resets on se
     act(() => window.dispatchEvent(new window.Event("offline")));
     view.rerender(<SessionStatus snapshot={snapshot} connected={false} />);
     expect(view.getByRole("button", { name: "Retry" }).hasAttribute("disabled")).toBe(true);
+    expect(view.container.querySelector(".session-reconnecting")).toBeNull();
   } finally {
     cleanup();
     vi.useRealTimers();

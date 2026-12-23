@@ -105,10 +105,21 @@ export const SESSION_TRACE_SCHEMA = defineTraceSchema({
       Business<"tool_execution_start"> | { toolName: string; toolCallId: string }
     >("Tool execution started"),
     "tool.completed": defineTraceEvent<
-      Business<"tool_execution_end"> | { toolName: string; toolCallId: string; isError: boolean }
+      (
+        | Business<"tool_execution_end">
+        | { toolName: string; toolCallId: string; isError: boolean }
+      ) & {
+        resultBytes?: number;
+        nestedBytes?: number;
+        retainedRatio?: number;
+        firstPass?: boolean;
+        repairAttempts?: number;
+      }
     >("Tool execution settled"),
     "tool.nested.started": defineTraceEvent<NestedToolEvent>("Nested tool execution started"),
-    "tool.nested.completed": defineTraceEvent<NestedToolEvent>("Nested tool execution settled"),
+    "tool.nested.completed": defineTraceEvent<NestedToolEvent & { resultBytes?: number }>(
+      "Nested tool execution settled",
+    ),
     "approval.started": defineTraceEvent<
       | Business<"approval_requested">
       | { requestId: string; toolCallId: string; toolName: string; policy: "ask" | "never" }

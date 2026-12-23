@@ -1,0 +1,16 @@
+.action-button.icon.project-files-wrap-toggle {
+  border-radius: 50%;
+  background: var(--surface-hover);
+}
+
+.action-button.icon.project-files-wrap-toggle[aria-pressed="true"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+@media (pointer: coarse) {
+  .action-button.icon.project-files-wrap-toggle {
+    width: 44px;
+    min-height: 44px;
+  }
+}

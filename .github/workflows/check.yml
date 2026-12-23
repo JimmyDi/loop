@@ -37,7 +37,10 @@ jobs:
       matrix:
         # Keep the sandbox runner on a verified LTS image; latest may change bwrap support.
         os: [ubuntu-24.04, macos-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
+    # Avoid ARM64 queues on PRs while keeping the required macOS check name.
+    runs-on: >-
+      ${{ github.event_name == 'pull_request' && matrix.os == 'macos-latest'
+      && 'macos-15-intel' || matrix.os }}
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: pnpm/action-setup@v6.1.1
@@ -69,13 +72,22 @@ jobs:
       - run: pnpm check
       - run: pnpm build
       - if: runner.os != 'Windows'
-        run: pnpm test
+        name: Run tests
+        run: |
+          if [[ "$RUNNER_OS" == "macOS" && "$RUNNER_ARCH" == "X64" ]]; then
+            # Measure warm search latency without competing Vitest workers on Intel.
+            index_test=packages/web-ui/src/backend/projects/project-file-index.test.ts
+            LOOP_PROJECT_TREE_BENCHMARK=1 pnpm test "$index_test"
+            pnpm test --exclude "$index_test" --maxWorkers=2
+          else
+            pnpm test
+          fi
       - if: runner.os == 'macOS'
         name: Verify headless Chromium recovery
         env:
           LOOP_TEST_CHROMIUM: '1'
         run: >-
-          pnpm exec vitest run
+          pnpm exec vitest run --no-file-parallelism
           packages/desktop/src/chromium-guardian.test.ts
           packages/desktop/src/headless-browser.test.ts
           packages/desktop/src/headless-browser.integration.test.ts

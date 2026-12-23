@@ -72,7 +72,11 @@ jobs:
       - run: pnpm check
       - run: pnpm build
       - if: runner.os != 'Windows'
-        run: pnpm test
+        name: Run the file index benchmark separately from the parallel suite
+        run: |
+          index_test=packages/web-ui/src/backend/projects/project-file-index.test.ts
+          LOOP_PROJECT_TREE_BENCHMARK=1 pnpm exec vitest run "$index_test"
+          pnpm test --exclude "$index_test"
       - if: runner.os == 'macOS'
         name: Verify headless Chromium recovery
         env:

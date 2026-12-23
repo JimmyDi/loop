@@ -18,7 +18,10 @@ jobs:
       matrix:
         # Keep the sandbox runner on a verified LTS image; latest may change bwrap support.
         os: [ubuntu-24.04, macos-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
+    # Avoid ARM64 queues on PRs while keeping the required macOS check name.
+    runs-on: >-
+      ${{ github.event_name == 'pull_request' && matrix.os == 'macos-latest'
+      && 'macos-15-intel' || matrix.os }}
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: pnpm/action-setup@v6.1.1

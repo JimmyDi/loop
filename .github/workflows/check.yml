@@ -72,16 +72,16 @@ jobs:
       - run: pnpm check
       - run: pnpm build
       - if: runner.os != 'Windows'
-        name: Run the file index benchmark separately from the parallel suite
+        name: Run tests
         run: |
-          index_test=packages/web-ui/src/backend/projects/project-file-index.test.ts
-          LOOP_PROJECT_TREE_BENCHMARK=1 pnpm exec vitest run "$index_test"
-          test_args=(--exclude "$index_test")
-          # Leave CPU time for React updates and lazy imports on Intel macOS runners.
-          if [[ "$RUNNER_OS" == macOS && "$RUNNER_ARCH" == X64 ]]; then
-            test_args+=(--maxWorkers=2)
+          if [[ "$RUNNER_OS" == "macOS" && "$RUNNER_ARCH" == "X64" ]]; then
+            # Measure warm search latency without competing Vitest workers on Intel.
+            index_test=packages/web-ui/src/backend/projects/project-file-index.test.ts
+            LOOP_PROJECT_TREE_BENCHMARK=1 pnpm test "$index_test"
+            pnpm test --exclude "$index_test" --maxWorkers=2
+          else
+            pnpm test
           fi
-          pnpm test "${test_args[@]}"
       - if: runner.os == 'macOS'
         name: Warm up Chrome before the timed recovery tests
         working-directory: packages/desktop

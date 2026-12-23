@@ -16,19 +16,22 @@ node --import tsx packages/coding-agent/src/core/voice/native/prepare-models.ts
 node --conditions=loop-source --import tsx packages/coding-agent/src/core/voice/native/import-local.ts .tools/voice/build/darwin-arm64 .tools/voice/model-assets/models
 ```
 
-The source builder uses the pinned sherpa-onnx 2.0.0 commit and verifies every
-linked dependency archive. ONNX Runtime 1.28.2 source is fetched from the fixed
+The source builder uses the pinned sherpa-onnx 2.0.0 commit and downloads its
+dependencies directly from GitHub's archive service. The [dependency list](source-dependencies.ts)
+pins Eigen 5.0.1 to its matching mirror commit. Each archive must match its SHA-256
+before extraction. ONNX Runtime 1.28.2 source is fetched from the fixed
 upstream commit retained in [Intel's ONNX Runtime repository](https://github.com/intel/onnxruntime/commit/33ca9628233dc8f002435e868d4c2e9f82766ca1).
 The Microsoft repository currently returns HTTP 404. The checked-in source lock
 requires the original byte count, Git blob SHA-1 and SHA-256 for every fetched
 file. These checks authenticate the retained copy against the reviewed source.
 Build data and downloads stay in .tools.
 Only the necessary source directories are fetched; no Git executable is invoked.
-Source downloads retry network failures, HTTP 408, HTTP 429 and server errors up to
+Source file and archive downloads retry network failures, HTTP 408, HTTP 429 and server errors up to
 four attempts with exponential backoff. Retry-After can extend each delay up to
 60 seconds. Permanent HTTP errors and size or digest mismatches fail immediately.
-Failures identify the source path and revision and retain the original error cause.
-A failed download cancels the other workers and waits for them to settle before
+Archive failures identify the filename and host and retain the original download error.
+Failed transfers discard partial files. ONNX Runtime file failures identify the source
+path and revision and cancel the other workers, waiting for them to settle before
 returning. Verified cached files remain available for the next build.
 Optional LOOP_VOICE_CMAKE and LOOP_VOICE_NINJA select existing developer tools.
 

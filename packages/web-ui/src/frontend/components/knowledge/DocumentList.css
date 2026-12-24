@@ -16,20 +16,41 @@
 .knowledge-table th { height: 46px; }
 .knowledge-table :is(th,td):is(:first-child,:last-child) { width: var(--control-width); padding: 0; text-align: center; text-overflow: clip; }
 .knowledge-table :is(th,td):nth-child(3) { white-space: normal; overflow-wrap: anywhere; }
+.knowledge-resizer { display: none; }
 @container (width > 640px) {
-  .knowledge-table { --column-gap: 8px; --menu-width: 30px; }
+  .knowledge-table {
+    --column-gap: 8px;
+    --menu-width: 30px;
+    min-width: calc(var(--control-width) + var(--knowledge-name) + var(--knowledge-status) + var(--knowledge-created) + var(--knowledge-size) + var(--menu-width) + 2 * var(--column-gap));
+  }
   .knowledge-table :is(th,td):not(:first-child) { padding-inline: var(--column-gap) 0; text-align: start; }
-  .knowledge-table th:nth-child(3) { width: calc(112px + var(--column-gap)); }
-  .knowledge-table th:nth-child(4) { width: calc(120px + var(--column-gap)); }
-  .knowledge-table th:nth-child(5) { width: calc(82px + var(--column-gap)); }
-  .knowledge-table th:last-child { width: calc(var(--menu-width) + 2 * var(--column-gap)); }
-  .knowledge-table td:last-child button { width: var(--menu-width); }
-}
-/* The four columns, menu, gaps and outer padding fit at 692px. */
-@container (width >= 692px) {
-  /* Include the checkbox in Name and leave spare space after the row menu. */
-  .knowledge-table th:nth-child(2) { width: calc(300px + var(--column-gap) - var(--control-width)); }
+  .knowledge-table th { position: relative; box-sizing: border-box; }
+  .knowledge-table th:nth-child(2) { width: var(--knowledge-name); }
+  .knowledge-table th:nth-child(3) { width: var(--knowledge-status); white-space: nowrap; }
+  .knowledge-table th:nth-child(4) { width: var(--knowledge-created); }
+  .knowledge-table th:nth-child(5) { width: var(--knowledge-size); }
   .knowledge-table th:last-child { width: auto; }
+  .knowledge-table td:last-child button { width: var(--menu-width); }
+  .knowledge-resizer {
+    display: block;
+    position: absolute;
+    inset-block: 6px;
+    inset-inline-end: 0;
+    width: 10px;
+    cursor: col-resize;
+    touch-action: none;
+    user-select: none;
+  }
+  .knowledge-resizer::after {
+    content: "";
+    position: absolute;
+    inset-block: 5px;
+    inset-inline-end: 4px;
+    width: 2px;
+    border-radius: 2px;
+    background: var(--line);
+  }
+  .knowledge-resizer:is(:hover, :focus-visible, :active)::after { background: var(--accent); }
 }
 .knowledge-table input { accent-color: var(--ink); cursor: pointer; }
 .knowledge-table tbody tr:is(:hover,:focus-within,[data-checked="true"]) { background: var(--surface-hover); }

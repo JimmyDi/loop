@@ -44,7 +44,7 @@ export const KnowledgePage = () => {
               type="button"
               className="library-toolbar-button"
               aria-label={t("library.create")}
-              disabled={!lib.canImport}
+              disabled={!lib.canAdd}
               title={setupHint}
               onClick={() => lib.start("create", [])}
             >
@@ -59,8 +59,8 @@ export const KnowledgePage = () => {
               type="button"
               className="library-toolbar-button"
               aria-label={t("library.upload")}
-              disabled={!lib.canImport}
-              title={lib.canImport ? lib.format : setupHint}
+              disabled={!lib.canAdd}
+              title={lib.canAdd ? lib.format : setupHint}
               onClick={() => input.current?.click()}
             >
               <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -74,7 +74,7 @@ export const KnowledgePage = () => {
             ref={input}
             type="file"
             multiple
-            disabled={!lib.canImport}
+            disabled={!lib.canAdd}
             accept={TEXT_FILE_ACCEPT + ",.docx"}
             onChange={(e) => {
               const files = Array.from(e.currentTarget.files ?? []);
@@ -86,9 +86,9 @@ export const KnowledgePage = () => {
             type="button"
             className="library-toolbar-button"
             aria-label={t("library.add")}
-            title={t("library.attach")}
-            disabled={selectionDisabled}
-            onClick={() => lib.start("attach", lib.selected)}
+            title={setupHint ?? t("library.addToNewTask")}
+            disabled={!lib.canAddToTask(lib.selected)}
+            onClick={() => lib.addToNewTask(lib.selected)}
           >
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M20 10a8.5 8.5 0 1 0-15 7L3 21l5-2q2 1 4 1m6-6v8m-4-4h8" />

@@ -27,6 +27,8 @@ const releaseDraft = (id: string, request: PendingRequest) => {
     useRequests.getState().put(id);
     return;
   }
+  if (request.draftSources?.length)
+    workspace.updateDraftSources(id, "remove", request.draftSources);
   if (workspace.drafts[id] === request.text) workspace.draft(id, "");
   if (JSON.stringify(workspace.images[id] ?? []) === JSON.stringify(request.images ?? []))
     workspace.attach(id, []);
@@ -77,6 +79,7 @@ export const usePrompt = (snapshot: SessionSnapshot, hasProject = true): PromptC
     if (retry ? !existing : existing || (input ? !input.text.trim() : !hasContent))
       return "skipped";
     setError(undefined);
+    const draftSources = useWorkspace.getState().draftSources[id];
     const next = existing ?? {
       requestId: crypto.randomUUID(),
       text: input?.text ?? text,
@@ -84,6 +87,7 @@ export const usePrompt = (snapshot: SessionSnapshot, hasProject = true): PromptC
       ...(input
         ? { preserveDraft: true, steering: input.steering, form: input.form }
         : {
+            ...(draftSources?.length ? { draftSources } : {}),
             ...(images.length ? { images } : {}),
             ...(files.length ? { files } : {}),
             ...(artifacts.length ? { artifacts } : {}),
@@ -111,6 +115,7 @@ export const usePrompt = (snapshot: SessionSnapshot, hasProject = true): PromptC
         text: next.text,
         images: next.images,
         files: next.files,
+        ...(next.draftSources?.length ? { knowledgeSourceIds: next.draftSources } : {}),
         ...(next.artifacts?.length ? { artifacts: next.artifacts } : {}),
         form: next.form,
         skills: next.skills,

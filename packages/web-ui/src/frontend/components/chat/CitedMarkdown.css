@@ -1,0 +1,73 @@
+.markdown-text .knowledge-citation {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  max-width: min(100%, 22em);
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-subtle);
+  color: var(--ink-muted);
+  font: inherit;
+  font-size: 0.82em;
+  line-height: 1.45;
+  cursor: pointer;
+}
+.markdown-text .knowledge-citation span {
+  pointer-events: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.markdown-text .knowledge-citation:hover,
+.markdown-text .knowledge-citation:focus-visible {
+  color: var(--ink);
+  border-color: currentColor;
+}
+.markdown-text .knowledge-citation + .knowledge-citation {
+  margin-inline-start: 4px;
+}
+.citation-preview {
+  position: fixed;
+  z-index: 50;
+  pointer-events: none;
+  box-sizing: border-box;
+  width: min(380px, calc(100vw - 24px));
+  max-height: min(300px, calc(100dvh - 24px));
+  overflow: hidden;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-raised);
+  color: var(--ink-muted);
+  box-shadow: 0 6px 24px var(--shadow);
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.citation-preview header {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.citation-preview strong {
+  min-width: 0;
+  color: var(--ink);
+}
+.citation-preview header span {
+  white-space: nowrap;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.citation-preview div {
+  white-space: pre-wrap;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 9;
+  overflow: hidden;
+}
+.citation-preview mark {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+}

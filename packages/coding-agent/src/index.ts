@@ -90,6 +90,7 @@ export { McpManager } from "./core/mcp/mcp-manager";
 export type { McpPromptServer, McpToolSnapshot } from "./core/mcp/mcp-manager";
 export { KnowledgeResources } from "./core/knowledge/resources";
 export { KnowledgeLibrary } from "./core/knowledge/library";
+export type { KnowledgeCitation } from "./core/knowledge/tools";
 export { KnowledgeManager } from "./core/knowledge/manager";
 export { SkillManager } from "./core/skills/skill-manager";
 export { SkillError } from "./core/skills/types";

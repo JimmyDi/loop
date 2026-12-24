@@ -86,7 +86,7 @@ test("document actions copy links silently and require confirmation before delet
     expect(ui.getByRole("alert").textContent).toBe(i18n.t("library.failed"));
     fireEvent.click(ui.getByRole("button", { name: "More actions" }));
     fireEvent.click(ui.getByRole("menuitem", { name: "Delete document" }));
-    expect(ui.getByRole("dialog").textContent).toContain("Copies already attached");
+    expect(ui.getByRole("dialog").textContent).toContain("All tasks lose search access");
   } finally {
     cleanup();
     client.clear();
@@ -153,6 +153,67 @@ test("requests server ordering and confirms batch deletion in page order", async
     expect(post).toHaveBeenCalledWith(
       expect.objectContaining({ action: "remove", ids: ["one", "two"] }),
     );
+  } finally {
+    cleanup();
+    client.clear();
+    await i18n.changeLanguage(language);
+    await setImmediate();
+    vi.unstubAllGlobals();
+    await window.happyDOM.close();
+  }
+});
+
+test("resizes each knowledge column independently and restores widths without sorting", async () => {
+  const window = new Window({ url: "http://localhost/" });
+  vi.stubGlobal("window", window);
+  vi.stubGlobal("document", window.document);
+  vi.stubGlobal("localStorage", window.localStorage);
+  const { render, cleanup, fireEvent } = await import("@testing-library/react/pure");
+  const client = new QueryClient();
+  const language = i18n.language;
+  try {
+    await i18n.changeLanguage("en");
+    vi.stubGlobal("fetch", async () =>
+      Response.json({
+        documents: [],
+        total: 0,
+        pageSize: 50,
+        models: { installed: true, phase: "idle", components: [] },
+      }),
+    );
+    const page = () =>
+      render(
+        <QueryClientProvider client={client}>
+          <KnowledgePage />
+        </QueryClientProvider>,
+      );
+    const ui = page();
+    await ui.findByText("Create or upload your first document");
+    const table = ui.getByRole("table");
+    const handles = ui.getAllByRole("separator");
+    expect(handles).toHaveLength(4);
+    const keys = ["name", "status", "created", "size"];
+    const widths = handles.map((handle) => Number(handle.getAttribute("aria-valuenow")));
+    for (const [index, handle] of handles.entries()) {
+      handle.setPointerCapture = vi.fn();
+      handle.hasPointerCapture = () => true;
+      fireEvent.pointerDown(handle, { button: 0, isPrimary: true, pointerId: 1, clientX: 100 });
+      fireEvent.pointerMove(handle, { pointerId: 1, clientX: 140 });
+      fireEvent.lostPointerCapture(handle, { pointerId: 1 });
+      fireEvent.pointerMove(handle, { pointerId: 1, clientX: 170 });
+      expect(table.style.getPropertyValue("--knowledge-" + keys[index])).toBe(
+        widths[index] + 40 + "px",
+      );
+    }
+    expect(table.querySelector("th[aria-sort]")?.getAttribute("aria-sort")).toBe("descending");
+    fireEvent.keyDown(handles[0], { key: "ArrowLeft" });
+    fireEvent.keyDown(handles[1], { key: "Home" });
+    expect(handles[1].getAttribute("aria-valuenow")).toBe(handles[1].getAttribute("aria-valuemin"));
+    ui.unmount();
+    const restored = page();
+    const name = restored.getByRole("separator", { name: "Resize Name column" });
+    expect(name.getAttribute("aria-valuenow")).toBe(String(widths[0] + 30));
+    expect(window.localStorage.getItem("loop.web.artifactColumnWidths")).toBeNull();
   } finally {
     cleanup();
     client.clear();

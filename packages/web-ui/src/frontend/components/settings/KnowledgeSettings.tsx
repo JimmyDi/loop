@@ -31,7 +31,6 @@ export const KnowledgeSettings = () => {
   const status = query.data;
   const { phase, progress, installed, components = [] } = status ?? {};
   const installing = phase === "installing";
-  const paused = phase === "paused";
   const verification = progress?.current === "verify";
   const actions = {
     installing: "pause",
@@ -66,6 +65,11 @@ export const KnowledgeSettings = () => {
           complete={ready || verification}
           loading={query.isPending || (installing && !verification && !query.isError)}
           failed={!!issue && !verifyFailed}
+          issue={
+            verifyFailed
+              ? undefined
+              : (message ?? (uninstallFailed ? t("knowledgeSettings.uninstallError") : undefined))
+          }
           actions={
             query.isError ? (
               <ActionButton disabled={query.isFetching} onClick={() => void query.refetch()}>
@@ -135,18 +139,6 @@ export const KnowledgeSettings = () => {
                 );
               })}
             </div>
-          )}
-          {(installing || paused) && !verification && (
-            <p role="status">
-              {paused && t("knowledgeSettings.paused") + " "}
-              {progress
-                ? mb(progress.received) + " / " + mb(progress.total)
-                : installing && t("knowledgeSettings.preparing")}
-            </p>
-          )}
-          {message && !verifyFailed && <p role="alert">{message}</p>}
-          {uninstallFailed && !message && (
-            <p role="alert">{t("knowledgeSettings.uninstallError")}</p>
           )}
         </VoiceSetupStep>
         <VoiceSetupStep

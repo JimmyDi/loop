@@ -85,9 +85,16 @@ export const DocumentRows = ({
                   <button
                     className="knowledge-quick"
                     type="button"
-                    aria-label={t("library.attach")}
-                    data-tip={t("library.attach")}
-                    onClick={() => start("attach", [doc.id], doc.name)}
+                    aria-label={t("library.addToNewTask")}
+                    data-tip={t(
+                      !library.modelsReady
+                        ? "library.modelsRequired"
+                        : doc.ready
+                          ? "library.addToNewTask"
+                          : "library.notReady",
+                    )}
+                    disabled={!library.canAddToTask([doc.id])}
+                    onClick={() => library.addToNewTask([doc.id])}
                   >
                     <svg viewBox="0 0 24 24" aria-hidden="true">
                       <path d="M20 10a8.5 8.5 0 1 0-15 7L3 21l5-2q2 1 4 1m6-6v8m-4-4h8" />

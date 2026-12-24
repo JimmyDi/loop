@@ -7,7 +7,7 @@ import {
   shiftDraftSkills,
 } from "./draft-skills";
 
-import { readActiveSession, readDrafts } from "./workspace-preferences";
+import { readActiveSession, readDrafts, readDraftSources } from "./workspace-preferences";
 import { removeSessionPanels } from "./panel-tabs-store";
 import { readPreference, writePreference } from "../lib/preferences";
 import type { PromptImage } from "../../shared/prompt-images";
@@ -22,6 +22,8 @@ type WorkspaceState = {
   /** The current selection object changes whenever the user opens a chat. */
   readReceiptPausedFor?: SessionSelection;
   drafts: Record<string, string>;
+  draftSources: Record<string, string[]>;
+  updateDraftSources(id: string, action: "add" | "remove", ids: string[]): void;
   images: Record<string, PromptImage[]>;
   files: Record<string, PromptFile[]>;
   artifactAttachments: Record<string, ArtifactRef[]>;
@@ -56,6 +58,19 @@ const closedPages = { automation: false, artifactsOpen: false, knowledgeOpen: fa
 export const useWorkspace = create<WorkspaceState>((set, get) => ({
   active: readActiveSession(),
   drafts: readDrafts(),
+  draftSources: readDraftSources(),
+  updateDraftSources: (id, action, ids) =>
+    set((state) => {
+      const selected = new Set(state.draftSources[id]);
+      for (const source of ids) {
+        if (action === "add") selected.add(source);
+        else selected.delete(source);
+      }
+      const draftSources = { ...state.draftSources };
+      if (selected.size) draftSources[id] = [...selected];
+      else delete draftSources[id];
+      return { draftSources };
+    }),
   images: {},
   skills: readDraftSkills(),
   selectSkill: (id, skill) =>
@@ -96,6 +111,7 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
   moveDraft: (from, to) =>
     set((state) => ({
       drafts: { ...state.drafts, [from]: "", [to.id]: state.drafts[from] ?? "" },
+      draftSources: { ...state.draftSources, [from]: [], [to.id]: state.draftSources[from] ?? [] },
       images: { ...state.images, [from]: [], [to.id]: state.images[from] ?? [] },
       files: { ...state.files, [from]: [], [to.id]: state.files[from] ?? [] },
       artifactAttachments: {
@@ -139,41 +155,20 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
           }
         : {}),
     })),
-  removeProject: (id) =>
-    set((state) => {
-      const removed = Object.keys(state.draftProjects).filter(
-        (key) => state.draftProjects[key] === id,
-      );
-      if (state.active?.workspaceId === id) removed.push(state.active.id);
-      removeSessionPanels(removed);
-
-      return {
-        active: state.active?.workspaceId === id ? undefined : state.active,
-        drafts: Object.fromEntries(
-          Object.entries(state.drafts).filter(([id]) => !removed.includes(id)),
-        ),
-        images: Object.fromEntries(
-          Object.entries(state.images).filter(([key]) => !removed.includes(key)),
-        ),
-        files: Object.fromEntries(
-          Object.entries(state.files).filter(([key]) => !removed.includes(key)),
-        ),
-        artifactAttachments: Object.fromEntries(
-          Object.entries(state.artifactAttachments).filter(([key]) => !removed.includes(key)),
-        ),
-        skills: Object.fromEntries(
-          Object.entries(state.skills).filter(([key]) => !removed.includes(key)),
-        ),
-        draftProjects: Object.fromEntries(
-          Object.entries(state.draftProjects).filter(([id]) => !removed.includes(id)),
-        ),
-      };
-    }),
+  removeProject: (id) => {
+    const { draftProjects, active, removeSessions } = get();
+    const removed = Object.keys(draftProjects).filter((key) => draftProjects[key] === id);
+    if (active?.workspaceId === id) removed.push(active.id);
+    removeSessions(removed);
+  },
   removeSessions: (ids) => {
     removeSessionPanels(ids);
     set((state) => ({
       active: state.active && ids.includes(state.active.id) ? undefined : state.active,
       drafts: Object.fromEntries(Object.entries(state.drafts).filter(([id]) => !ids.includes(id))),
+      draftSources: Object.fromEntries(
+        Object.entries(state.draftSources).filter(([id]) => !ids.includes(id)),
+      ),
       images: Object.fromEntries(Object.entries(state.images).filter(([id]) => !ids.includes(id))),
       files: Object.fromEntries(Object.entries(state.files).filter(([id]) => !ids.includes(id))),
       artifactAttachments: Object.fromEntries(
@@ -189,7 +184,7 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
 }));
 
 useWorkspace.subscribe((state, previous) => {
-  for (const key of ["drafts", "skills", "draftProjects", "expanded"] as const) {
+  for (const key of ["drafts", "draftSources", "skills", "draftProjects", "expanded"] as const) {
     if (state[key] !== previous[key])
       writePreference(key === "skills" ? "draftSkills" : key, state[key]);
   }

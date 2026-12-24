@@ -22,3 +22,13 @@ export const readDrafts = () => {
     ),
   );
 };
+
+export const readDraftSources = () => {
+  const saved = readPreference<Record<string, unknown>>("draftSources", {});
+  return Object.fromEntries(
+    Object.entries(saved ?? {}).filter(
+      (entry): entry is [string, string[]] =>
+        Array.isArray(entry[1]) && entry[1].every((id) => typeof id === "string"),
+    ),
+  );
+};

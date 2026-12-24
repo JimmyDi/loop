@@ -266,6 +266,9 @@ export const en = {
     title: "Files",
   },
   filePreview: {
+    citationLine: "Line {{start}}",
+    citationLines: "Lines {{start}}-{{end}}",
+    citationUnavailable: "This passage is unavailable.",
     launch: "Open",
     openWith: "Open with",
     preferred: "Default",

@@ -89,16 +89,26 @@ test("checks status without downloading, tracks each model and supports repair a
     await click("Download and install", downloading);
     expect((await ui.findByRole("button", { name: "Pause" })).title).toBe("Pause");
     expect(ui.queryByRole("button", remove)).toBeNull();
-    expect(ui.getByText("2 MB / 3 MB")).toBeTruthy();
+    const heading = ui.getByText("Search models").parentElement!;
+    expect(heading.querySelector('[role="status"], [role="alert"]')).toBeNull();
+    expect(ui.queryByText("2 MB / 3 MB")).toBeNull();
     const ring = await ui.findByRole("progressbar", { name: "Reranking" });
     expect(ring.getAttribute("aria-valuenow")).toBe("25");
     expect(ui.getByRole("img", { name: "Embedding · Completed" }).getAttribute("data-state")).toBe(
       "completed",
     );
     await click("Pause", { ...downloading, phase: "paused" });
-    await ui.findByText(/Download paused/);
+    await ui.findByRole("button", { name: "Resume download" });
+    expect(heading.querySelector('[role="status"], [role="alert"]')).toBeNull();
+    expect(ui.queryByText(/Download paused/)).toBeNull();
     await click("Resume download", { ...status, phase: "error", error: "assets_unavailable" });
-    expect((await ui.findByRole("alert")).textContent).toContain("unavailable");
+    const unavailable = await ui.findByRole("alert");
+    expect(unavailable.textContent).toContain("unavailable");
+    expect(heading.lastElementChild).toBe(unavailable);
+    expect(
+      unavailable.previousElementSibling?.contains(ui.getByRole("button", { name: "Retry setup" })),
+    ).toBe(true);
+    expect(unavailable.firstElementChild?.matches('svg[aria-hidden="true"]')).toBe(true);
     for (const [error, message] of [
       ["download_timeout", "timed out"],
       ["invalid_manifest", "failed verification"],

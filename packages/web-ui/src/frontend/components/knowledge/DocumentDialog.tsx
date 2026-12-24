@@ -16,7 +16,6 @@ export const DocumentDialog = ({
   const { action, ids } = editor;
   const [name, setName] = useState(editor.name ?? "");
   const [text, setText] = useState("");
-  const [source, setSource] = useState(false);
   const editing = action === "create" || action === "rename";
   return (
     <Modal
@@ -30,55 +29,15 @@ export const DocumentDialog = ({
       {action === "open" && (
         <>
           <pre>{editor.text}</pre>
+          <KnowledgeSettingsLink status={lib.models} />
           <footer>
             <button
               type="button"
               className="primary"
-              onClick={() => lib.start("attach", ids, name)}
+              disabled={!lib.canAddToTask(ids)}
+              onClick={() => lib.addToNewTask(ids)}
             >
-              {t("library.attach")}
-            </button>
-          </footer>
-        </>
-      )}
-      {action === "attach" && (
-        <>
-          <strong>{name || t("library.selected", { count: ids.length })}</strong>
-          <div className="library-mode">
-            {[false, true].map((choice) => (
-              <label key={String(choice)}>
-                <input
-                  type="radio"
-                  name="mode"
-                  checked={choice === source}
-                  disabled={lib.busy}
-                  onChange={() => setSource(choice)}
-                />
-                {t(choice ? "library.source" : "library.attachment")}
-              </label>
-            ))}
-          </div>
-          <p>
-            {t(source ? "library.sourceNote" : "library.note")}{" "}
-            {source && <KnowledgeSettingsLink status={lib.models} />}
-          </p>
-          <footer>
-            {lib.active && (
-              <button
-                type="button"
-                disabled={lib.busy || (source && !lib.modelsReady)}
-                onClick={() => lib.submit(undefined, undefined, false, source)}
-              >
-                {t("library.current")}
-              </button>
-            )}
-            <button
-              type="button"
-              className="primary"
-              disabled={lib.busy || (source && !lib.modelsReady)}
-              onClick={() => lib.submit(undefined, undefined, true, source)}
-            >
-              {t("library.newTask")}
+              {t("library.addToNewTask")}
             </button>
           </footer>
         </>
@@ -114,9 +73,7 @@ export const DocumentDialog = ({
               type="submit"
               className="primary"
               disabled={
-                lib.busy ||
-                !name.trim() ||
-                (action === "create" && (!lib.canImport || !text.trim()))
+                lib.busy || !name.trim() || (action === "create" && (!lib.canAdd || !text.trim()))
               }
             >
               {t("library.save")}

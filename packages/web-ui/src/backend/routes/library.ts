@@ -23,6 +23,14 @@ const selection = (ids: unknown): string[] => {
   return ids;
 };
 
+export const promptSources = (agentDir: string | undefined, session: string, ids: unknown) => {
+  const selected = new Set(selection(ids));
+  return new KnowledgeLibrary(agentDir)
+    .sources(session)
+    .filter(({ id }) => selected.has(id))
+    .map(({ id, name }) => ({ id, name }));
+};
+
 const readPage = (library: KnowledgeLibrary, params: URLSearchParams) => {
   const order = params.get("order") ?? "desc";
   if (order !== "asc" && order !== "desc") throw new HttpError(400, "invalid_order");
@@ -60,12 +68,22 @@ export const libraryRoutes = (registry: SessionRegistry) => {
       const target = await registry.get(session);
       if (body) {
         const action = requiredString(body, "action");
+        if (action === "open") {
+          const id = requiredString(body, "id");
+          const file =
+            library.sources(session).some((source) => source.id === id) && library.open(id);
+          if (!file) throw new HttpError(404, "document_missing");
+          return reply({ kind: "text", text: file.text });
+        }
         if (action === "add") {
           const ids = selection(body.ids);
           requireModels(resources);
-          await registry.withProject(target.workspaceId, () =>
-            library.addSources(session, ids, request.signal, "background"),
-          );
+          await registry.withProject(target.workspaceId, () => {
+            const statuses = library.indexStatuses(ids);
+            if (statuses.length !== new Set(ids).size || statuses.some((item) => !item.ready))
+              throw new HttpError(409, "knowledge_not_ready");
+            return library.addSources(session, ids, request.signal);
+          });
         } else if (action === "remove") library.removeSources(session, selection(body.ids));
         else if (action === "move") {
           const from = requiredString(body, "from");

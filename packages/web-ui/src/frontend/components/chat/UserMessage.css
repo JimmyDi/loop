@@ -6,6 +6,15 @@
   max-width: min(82%, 800px);
   margin: 16px 0 4px;
 }
+.task-sources.user-message-sources {
+  justify-content: flex-end;
+  max-width: 100%;
+  padding: 0;
+  margin-bottom: 8px;
+}
+.task-sources.user-message-sources span {
+  padding: 5px 10px;
+}
 .user-message-text {
   box-sizing: border-box;
   max-width: 100%;

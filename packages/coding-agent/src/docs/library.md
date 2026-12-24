@@ -1,6 +1,6 @@
 # Knowledge library
 
-The library starts empty. It contains only documents you create or import and is shared across projects using the same Loop data directory. In the [Web library](../../../web-ui/src/frontend/docs/library.md), users can attach text copies or authorize selected documents for retrieval in a specific task. The library filters documents by name. Task retrieval uses [local semantic search](knowledge.md) over authorized documents.
+The library starts empty. It contains only documents you create or import and is shared across projects using the same Loop data directory. In the [Web library](../../../web-ui/src/frontend/docs/library.md), users can start a new task with selected documents authorized for retrieval. The library filters documents by name. Task retrieval uses [local semantic search](knowledge.md) over authorized documents.
 
 ## SDK
 
@@ -13,7 +13,7 @@ Import `KnowledgeLibrary` from `@loop-harness/loop` and construct it with the op
 - `open(id)` returns the name and text without changing document metadata, or undefined for an unknown ID. `rename(id, name)` preserves the ID and returns whether the entry existed.
 - `remove(ids)` deletes the documents, their search entries and task links. A batch accepts 1–500 IDs.
 
-The library stores plain text in `knowledge/library.db` without encryption. Names are limited to 240 characters and cannot contain path separators. Each input and extracted text must fit within 4 MiB. Invalid content and storage failures throw. Deleting a document leaves existing attachment copies intact.
+The library stores plain text in `knowledge/library.db` without encryption. Names are limited to 240 characters and cannot contain path separators. Each input and extracted text must fit within 4 MiB. Invalid content and storage failures throw.
 
 ## Task sources
 

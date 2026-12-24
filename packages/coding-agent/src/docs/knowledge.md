@@ -1,6 +1,6 @@
 # Semantic retrieval
 
-Install both local search models in [Settings → Knowledge](../../../web-ui/src/frontend/docs/library.md#enable-semantic-search). In the library, add a document to a task **As knowledge source**. Wait for **Ready**, then ask about the document. Project and standalone tasks use the same [library](library.md). Each task needs an explicit grant.
+Install both local search models in [Settings → Knowledge](../../../web-ui/src/frontend/docs/library.md#enable-semantic-search). In the library, select documents and wait until each shows **Ready**. Choose **Add** to start a new task and ask about those sources. Project and standalone tasks use the same [library](library.md). Each task needs an explicit grant.
 
 ## Local models
 
@@ -25,7 +25,9 @@ The SDK exports `KnowledgeResources`, `KnowledgeLibrary` and `KnowledgeManager` 
 - `new KnowledgeResources(agentDir)` exposes `status()` with the installation phase, readiness, progress and any error. Each entry in `components` reports the model’s `role` and `name`, its size in `bytes`, the bytes `received` in this installation including reused files, and whether the current file belongs to it (`active`). Use `installed` for readiness. Call `await resources.install()` after consent. Call `pause()` to interrupt the download and `install()` again to resume. An installation failure rejects the promise. Status includes a safe error code such as `download_timeout`, `assets_unavailable`, `disk_space`, `invalid_manifest` or `invalid_resource`. An optional trusted local asset directory allows offline installation, including a native executable.
 - Call `await resources.uninstall()` to remove local Knowledge models. The operation rejects if another installation or removal holds the lock. On success, `status()` reports `phase: "idle"` and `installed: false`.
 - `new KnowledgeManager(sessionId, agentDir)` reads the grants for that session. `sources()` returns readiness and progress. `await search(query, signal?)` takes a nonempty query of up to 512 characters. `read(passageId)` returns the full authorized passage or undefined when it is unavailable. Pass the opaque string ID unchanged.
-- Sessions with default tools or the `read` tool discover `knowledge_search` and `knowledge_read` on the next prompt after linking a source. The tools return the document name in `path`, a stable `documentId`, and 1-based `line` and `last` values in the indicated `unit`. Check citations against the library copy.
+- Sessions with default tools or the `read` tool discover `knowledge_search` and `knowledge_read` on the next prompt after linking a source. The tools return the document name in `path`, a stable `documentId`, and 1-based `line` and `last` values in the indicated `unit`. Each tool result also includes a `citation` object with `documentId`, `unit` (`line` or `paragraph`), inclusive `start` and `end`, and a ready-to-copy `markdown` link.
+
+The tools instruct the model to place `citation.markdown` after each supported claim. The link format is `[source](#cite/knowledge/{documentId}/{unit}/{start}/{end})`. Each link identifies one retrieved passage. The document ID stays stable across renames. The passage ID in `id` is used only for `knowledge_read`. Model compliance and factual support still require verification against the library copy.
 
 ## Indexing and retrieval
 

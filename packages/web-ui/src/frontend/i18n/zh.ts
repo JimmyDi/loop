@@ -265,6 +265,9 @@ export const zh = {
     title: "文件",
   },
   filePreview: {
+    citationLine: "第 {{start}} 行",
+    citationLines: "第 {{start}}-{{end}} 行",
+    citationUnavailable: "无法预览这段原文。",
     launch: "打开",
     openWith: "打开方式",
     preferred: "默认",

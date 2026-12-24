@@ -23,6 +23,8 @@ export type LibraryIndexStatus = {
 
 export type TaskSource = LibraryIndexStatus & { name: string };
 
+export type KnowledgeSource = Pick<TaskSource, "id" | "name">;
+
 export type LibraryDocument = TaskSource & {
   size: number;
   created: number;
@@ -37,5 +39,5 @@ export type LibrarySnapshot = {
   limits: { documentBytes: number; nameCharacters: number; documents: number };
 };
 
-export const embeddingPollInterval = (sources?: readonly TaskSource[]) =>
+export const embeddingPollInterval = (sources?: readonly LibraryIndexStatus[]) =>
   sources?.some(({ embedding }) => embedding && !embedding.failed) ? 1500 : false;

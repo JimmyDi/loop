@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { memo } from "react";
 import type { Ref } from "react";
 
@@ -10,6 +11,9 @@ import { MarkdownText } from "./MarkdownText";
 import { MessageFooter } from "./MessageFooter";
 import { ChatAttachments } from "./ChatAttachments";
 import { UserMessageSkill } from "./UserMessageSkill";
+import { knowledgeIcon } from "../../lib/knowledge-icon";
+import "../../i18n/library";
+import "../knowledge/TaskSources.css";
 import "./UserMessage.css";
 
 const visibleMessageText = (text: string, skills: { name: string }[]) => {
@@ -48,7 +52,14 @@ const UserMessageView = ({
   sessionId?: string;
   ref?: Ref<HTMLElement>;
 }) => {
-  const { text, files, artifacts, images: attachedImages } = queuedContent(message.content);
+  const { t } = useTranslation();
+  const {
+    text,
+    files,
+    artifacts,
+    sources,
+    images: attachedImages,
+  } = queuedContent(message.content);
   const visibleText = visibleMessageText(text, skills);
   const copied = copySkillMessage(text, skills);
   const images = attachedImages.filter((part) => IMAGE_TYPES.includes(part.mimeType));
@@ -56,6 +67,22 @@ const UserMessageView = ({
   return (
     <article className="user-message" ref={ref}>
       <ChatAttachments images={images} files={files} artifacts={artifacts} sessionId={sessionId} />
+      {!!sources?.length && (
+        <div
+          className="task-sources user-message-sources"
+          role="group"
+          aria-label={t("library.sources")}
+        >
+          {sources.map(({ id, name }) => (
+            <span key={id} title={name}>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d={knowledgeIcon} />
+              </svg>
+              <b>{name}</b>
+            </span>
+          ))}
+        </div>
+      )}
       {(visibleText || skills.length > 0) && (
         <div className="user-message-text">
           {skills.map((skill) => (

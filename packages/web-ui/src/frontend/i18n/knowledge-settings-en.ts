@@ -10,8 +10,6 @@ export const knowledgeSettingsEn = {
   automatic: "Loop tests both models automatically after installation.",
   ready: "Both models are ready. Loop indexes your documents in the background.",
   verifying: "Checking both models…",
-  preparing: "Preparing download…",
-  paused: "Download paused",
   readError: "Could not load model status.",
   unavailable: "The search package or runtime is unavailable for this platform. Try again later.",
   noSpace: "Free up disk space and try again.",

@@ -4,6 +4,7 @@ import { KnowledgeLibrary, KnowledgeManager, KnowledgeResources } from "@loop/co
 import { ProviderSettings } from "../providers/provider-settings";
 import { DatabaseSync } from "node:sqlite";
 import { expect, test, vi } from "vitest";
+import { queuedContent } from "../../shared/queued-content";
 import { createLoopBridge } from "../loop";
 import { ProjectStore } from "../projects/project-store";
 import { SessionRegistry } from "../session-registry";
@@ -179,6 +180,19 @@ test("only local clients can link selected library documents to valid tasks and 
     await expect(call("missing", add)).rejects.toMatchObject({ status: 404 });
     await expect(call(from, { action: "add", ids: [] })).rejects.toMatchObject({ status: 400 });
     await expect(call(from, add)).rejects.toMatchObject({ status: 409 });
+    const status = new KnowledgeResources(data).status();
+    const check = vi
+      .spyOn(KnowledgeResources.prototype, "status")
+      .mockReturnValueOnce({ ...status, installed: true, phase: "idle" });
+    try {
+      await expect(call(from, add)).rejects.toMatchObject({
+        status: 409,
+        code: "knowledge_not_ready",
+      });
+      expect(await call(from)).toEqual([]);
+    } finally {
+      check.mockRestore();
+    }
     const restoreGrant = (task: string) => {
       const db = new DatabaseSync(join(data, "knowledge", "library.db"));
       try {
@@ -190,17 +204,43 @@ test("only local clients can link selected library documents to valid tasks and 
     restoreGrant(from);
     const sources = [{ id, name: "guide.md", ready: false }];
     expect(await call(from)).toEqual(sources);
+    const open = { action: "open", id };
+    expect(await call(from, open)).toEqual({ kind: "text", text: "Example policy" });
+    await expect(call(session, open)).rejects.toMatchObject({ status: 404 });
+    await expect(call(from, open, true)).rejects.toMatchObject({ status: 403 });
     expect(await call(session)).toEqual([]);
     expect(await call(session, { action: "move", from })).toEqual(sources);
     expect(await call(from)).toEqual([]);
     expect(await call(session, { action: "remove", ids: [id] })).toEqual([]);
     restoreGrant(session);
-    await target.session.sessionManager.commit([
-      { role: "user", content: "Example", timestamp: 1 },
+    const send = (remote: boolean) =>
+      createBusinessRouter(registry)(
+        new Request("http://localhost/api/sessions/" + session + "/prompt", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            requestId: "example",
+            text: "Example",
+            knowledgeSourceIds: [id, id, "unknown"],
+          }),
+        }),
+        { remote, principal: "test" },
+      );
+    const prompt = vi.spyOn(target.session, "prompt").mockRejectedValueOnce(new Error("offline"));
+    await expect(send(true)).rejects.toMatchObject({ status: 403 });
+    expect((await send(false)).status).toBe(202);
+    await target.waitForCompletion();
+    const content = prompt.mock.calls[0]![0];
+    expect(content).toEqual([
+      { type: "text", text: "Example", knowledgeSources: [{ id, name: "guide.md" }] },
     ]);
+    await target.session.sessionManager.commit([{ role: "user", content, timestamp: 1 }]);
     await registry.close();
     registry = make();
     expect(await call(session)).toEqual(sources);
+    const saved = (await registry.get(session)).session.state.messages[0];
+    if (saved?.role !== "user") throw new Error("Expected saved user message");
+    expect(queuedContent(saved.content).sources).toEqual([{ id, name: "guide.md" }]);
     await expect(new KnowledgeManager(session, data).search("policy")).rejects.toThrow(
       "models unavailable",
     );

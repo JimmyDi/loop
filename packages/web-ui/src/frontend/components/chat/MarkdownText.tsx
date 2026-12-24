@@ -1,6 +1,8 @@
 import { lazy, memo, Suspense, useContext, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import type { KnowledgeSource } from "../../../shared/knowledge";
+import { decorateCitations, openCitation } from "../../lib/knowledge-citations";
 import { cardFormat } from "../../../shared/message-files";
 import { MessageImageContext } from "../../lib/message-image-context";
 import { isRemoteClient } from "../../lib/remote-session";
@@ -15,7 +17,17 @@ const MessageFiles = lazy(() =>
   import("./MessageFiles").then(({ MessageFiles }) => ({ default: MessageFiles })),
 );
 
-const MarkdownTextView = ({ text, streaming = false }: { text: string; streaming?: boolean }) => {
+const MarkdownTextView = ({
+  text,
+  streaming = false,
+  sources,
+  onCitationPreview,
+}: {
+  text: string;
+  streaming?: boolean;
+  sources?: KnowledgeSource[];
+  onCitationPreview?: (anchor?: HTMLButtonElement) => void;
+}) => {
   const sessionId = useContext(MessageImageContext);
   const local = !!sessionId && !isRemoteClient();
   const { t } = useTranslation();
@@ -25,6 +37,11 @@ const MarkdownTextView = ({ text, streaming = false }: { text: string; streaming
   const { markup, images, files } = useMemo(() => {
     const root = document.createElement("div");
     root.innerHTML = html;
+    if (local && sources?.length) {
+      decorateCitations(root, sources, (start, end) =>
+        t(start === end ? "filePreview.citationLine" : "filePreview.citationLines", { start, end }),
+      );
+    }
     const images = [...root.querySelectorAll("img[src]")].map((image) => ({
       src: image.getAttribute("src")!,
       alt: image.getAttribute("alt") ?? "",
@@ -54,8 +71,13 @@ const MarkdownTextView = ({ text, streaming = false }: { text: string; streaming
     for (const element of root.querySelectorAll("p,a"))
       if (!element.textContent?.trim() && !element.children.length) element.remove();
     return { markup: { __html: root.innerHTML }, images, files };
-  }, [html, local]);
+  }, [html, local, sources, t]);
   const ref = useMermaid(markup.__html, streaming);
+
+  const preview = (target: EventTarget) => {
+    const button = (target as Element).closest<HTMLButtonElement>("button.knowledge-citation");
+    if (button) onCitationPreview?.(button);
+  };
 
   return (
     <div className="markdown-container">
@@ -63,8 +85,18 @@ const MarkdownTextView = ({ text, streaming = false }: { text: string; streaming
         ref={ref}
         className="markdown-text"
         dangerouslySetInnerHTML={markup}
+        onMouseOver={onCitationPreview && ((event) => preview(event.target))}
+        onMouseOut={onCitationPreview && (() => onCitationPreview())}
+        onFocus={onCitationPreview && ((event) => preview(event.target))}
+        onBlur={onCitationPreview && (() => onCitationPreview())}
         onClick={(event) => {
           const target = event.target as Element;
+          const citation = target.closest<HTMLButtonElement>("button.knowledge-citation");
+          if (local && sessionId && citation && sources) {
+            onCitationPreview?.();
+            openCitation(sessionId, citation, sources);
+            return;
+          }
           const href = target.closest("a[data-session-file]")?.getAttribute("href");
           if (local && sessionId && href) {
             event.preventDefault();

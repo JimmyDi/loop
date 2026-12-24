@@ -2,15 +2,24 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { LibraryDocument } from "../../../shared/knowledge";
+import { useColumnWidths } from "../../hooks/useColumnWidths";
 import { knowledgeIcon } from "../../lib/knowledge-icon";
 import type { useLibrary } from "./useLibrary";
 import { DocumentRows } from "./DocumentRows";
 import "./DocumentList.css";
 
+const columns = {
+  name: { initial: 272, min: 140, max: 720 },
+  status: { initial: 120, min: 96, max: 320 },
+  created: { initial: 128, min: 96, max: 280 },
+  size: { initial: 90, min: 72, max: 220 },
+};
+
 const actions = ["open", "copy", "rename", "remove"] as const;
 
 export const DocumentList = ({ library: lib }: { library: ReturnType<typeof useLibrary> }) => {
   const { t } = useTranslation();
+  const sizing = useColumnWidths(columns, "knowledgeColumnWidths", "knowledge");
   const [menu, setMenu] = useState<{ doc: LibraryDocument; x: number; y: number }>();
   const viewport = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -52,6 +61,7 @@ export const DocumentList = ({ library: lib }: { library: ReturnType<typeof useL
     <>
       <div className="knowledge-viewport" ref={viewport} data-setup={showSetup || undefined}>
         <table
+          style={sizing.style}
           aria-busy={lib.loading}
           aria-rowcount={rows.length + 1}
           className="knowledge-table"
@@ -70,14 +80,29 @@ export const DocumentList = ({ library: lib }: { library: ReturnType<typeof useL
                   onChange={(e) => setChecked(e.target.checked ? rows.map((d) => d.id) : [])}
                 />
               </th>
-              <th>{t("library.name")}</th>
-              <th>{t("library.status")}</th>
-              <th aria-sort={lib.ascending ? "ascending" : "descending"}>
-                <button type="button" onClick={() => lib.setAscending(!lib.ascending)}>
-                  {t("library.created")} {lib.ascending ? "↑" : "↓"}
-                </button>
-              </th>
-              <th>{t("library.size")}</th>
+              {(Object.keys(columns) as (keyof typeof columns)[]).map((column) => {
+                const label = t("library." + column);
+                const sorted = column === "created";
+                return (
+                  <th
+                    key={column}
+                    aria-sort={sorted ? (lib.ascending ? "ascending" : "descending") : undefined}
+                  >
+                    {sorted ? (
+                      <button type="button" onClick={() => lib.setAscending(!lib.ascending)}>
+                        {label} {lib.ascending ? "↑" : "↓"}
+                      </button>
+                    ) : (
+                      label
+                    )}
+                    <div
+                      className="knowledge-resizer"
+                      {...sizing.handle(column)}
+                      aria-label={t("artifacts.resizeColumn", { column: label })}
+                    />
+                  </th>
+                );
+              })}
               <th aria-label={t("library.more")} />
             </tr>
           </thead>

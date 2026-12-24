@@ -151,8 +151,11 @@ test("project selection transfers only the unsent draft and clears removed selec
     draftProjects: { from: "p", other: "q" },
   });
   const state = useWorkspace.getState();
+  state.updateDraftSources("from", "add", ["doc", "doc"]);
   state.moveDraft("from", { id: "to", workspaceId: "q" });
   expect(useWorkspace.getState().drafts).toEqual({ from: "", to: "Keep", other: "Other" });
+  expect(useWorkspace.getState().draftSources.to).toEqual(["doc"]);
+  expect(useWorkspace.getState().draftSources.from).toEqual([]);
   expect(useWorkspace.getState().files.to).toEqual([{ name: "example.txt", text: "Keep" }]);
   state.selectSkill("to", { id: "a".repeat(24), name: "example" });
   state.selectSkill("to", { id: "a".repeat(24), name: "example" });
@@ -160,4 +163,5 @@ test("project selection transfers only the unsent draft and clears removed selec
   state.removeSessions(["from"]);
   state.removeProject("q");
   expect(useWorkspace.getState().skills.to).toBeUndefined();
+  expect(useWorkspace.getState().draftSources.to).toBeUndefined();
 });

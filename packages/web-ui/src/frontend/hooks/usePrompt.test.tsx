@@ -101,6 +101,7 @@ test("large attachments are submitted intact and API failures preserve drafts fo
   try {
     useWorkspace.setState({
       drafts: { context: "Review" },
+      draftSources: { context: ["one"] },
       files: { context: files },
       images: { context: images },
       skills: { context: [{ id: "a".repeat(24), name: "Review" }] },
@@ -115,6 +116,9 @@ test("large attachments are submitted intact and API failures preserve drafts fo
     }) as typeof fetch;
     const { result } = renderHook(() => usePrompt(snapshot));
     await act(() => result.current.submit());
+    expect(bodies[0]).toHaveProperty("knowledgeSourceIds", ["one"]);
+    expect(bodies[0]).not.toHaveProperty("draftSources");
+    expect(useWorkspace.getState().draftSources.context).toEqual(["one"]);
     expect(bodies[0]?.files).toEqual(files);
     expect(bodies[0]?.skills).toEqual(["a".repeat(24)]);
     expect(useWorkspace.getState().skills.context).toEqual([
@@ -129,6 +133,7 @@ test("large attachments are submitted intact and API failures preserve drafts fo
     expect(useRequests.getState().pending.context).toBeUndefined();
     await act(() => result.current.submit());
     expect(result.current.error).toBeUndefined();
+    expect(useWorkspace.getState().draftSources.context).toBeUndefined();
     expect(bodies[1]?.files).toEqual(files);
     expect(bodies[1]?.requestId).not.toBe(bodies[0]?.requestId);
     expect(result.current.uncertain).toBe(false);

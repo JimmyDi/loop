@@ -12,7 +12,9 @@ export type WorkspaceTabContent =
       kind: "linked-file";
       path: string;
       link?: string;
+      knowledge?: boolean;
       line?: number;
+      endLine?: number;
       jump?: string;
       error?: unknown;
     }

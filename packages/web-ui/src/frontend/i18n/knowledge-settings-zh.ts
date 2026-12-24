@@ -12,8 +12,6 @@ export const knowledgeSettingsZh: typeof knowledgeSettingsEn = {
   automatic: "安装后，Loop 会自动测试两个模型。",
   ready: "两个模型均已就绪，Loop 会在后台为文档建立索引。",
   verifying: "正在验证两个模型…",
-  preparing: "正在准备下载…",
-  paused: "下载已暂停",
   readError: "无法读取模型状态。",
   unavailable: "当前平台的检索资源或运行时暂不可用，请稍后重试。",
   noSpace: "磁盘空间不足，请释放空间后重试。",

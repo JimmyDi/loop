@@ -566,6 +566,11 @@ test.each(["success", "error", "cancelled"] as const)(
     const { render, fireEvent, act, cleanup } = await import("@testing-library/react/pure");
     const client = createComposerClient();
     client.setQueryData(["projects"], [{ id: "project", name: "Example", cwd: "/example" }]);
+    const grants = [
+      { id: "old", name: "Previous.md", ready: true },
+      { id: "new", name: "Guide.md", ready: true },
+    ];
+    client.setQueryData(taskSources("test").queryKey, grants);
     const response = Promise.withResolvers<Response>();
     let submitted = 0;
     globalThis.fetch = (async () => {
@@ -581,6 +586,7 @@ test.each(["success", "error", "cancelled"] as const)(
     try {
       useWorkspace.setState({
         drafts: { test: "Hello" },
+        draftSources: { test: ["new"] },
         images: {},
         files: {},
         skills: { test: [{ id: "exact-review-source", name: "Review" }] },
@@ -602,6 +608,8 @@ test.each(["success", "error", "cancelled"] as const)(
         skills: ["exact-review-source"],
       });
       const expectWaiting = () => {
+        expect(ui.getByText("Guide.md")).toBeTruthy();
+        expect(ui.queryByText("Previous.md")).toBeNull();
         expect(ui.getByText("Review").closest(".composer-skill-token")!).toBeTruthy();
         expect(ui.getByRole("textbox").textContent).toBe("Hello");
         expect(ui.queryByText(/Delivery could not be confirmed/)).toBeNull();
@@ -619,6 +627,8 @@ test.each(["success", "error", "cancelled"] as const)(
       const request = useRequests.getState().pending.test!;
       await act(async () => response.resolve(Response.json({ runId: "run" }, { status: 202 })));
       expect(useRequests.getState().pending.test).toBeUndefined();
+      expect(ui.queryByText("Guide.md")).toBeNull();
+      expect(client.getQueryData(taskSources("test").queryKey)).toEqual(grants);
       const accepted = {
         ...snapshot,
         requestId: request.requestId,
@@ -637,6 +647,10 @@ test.each(["success", "error", "cancelled"] as const)(
       ui.rerender(composer(accepted, "switched-during-generation"));
       expect(ui.queryByText("Review")).toBeNull();
       expect(ui.getByRole("textbox").textContent).toBe("");
+      expect(ui.queryByText("Guide.md")).toBeNull();
+      act(() => useWorkspace.getState().updateDraftSources("test", "add", ["old"]));
+      expect(ui.getByText("Previous.md")).toBeTruthy();
+      expect(ui.queryByText("Guide.md")).toBeNull();
       act(() => useWorkspace.getState().draft("test", "New draft"));
       ui.rerender(
         composer(

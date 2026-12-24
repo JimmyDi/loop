@@ -87,7 +87,7 @@ test("blocks imports until models are ready and refreshes if they disappear duri
     expect(ui.getByRole("button", { name: "Set up" })).toBeTruthy();
     checkDisabled();
     checkImportHint("Click “Set up” in the top right to configure search models.");
-    expect(ui.getByRole("button", { name: "Add" }).title).toBe("Add to task");
+    expect(ui.getByRole("button", { name: "Add" }).title).toBe(create.title);
     expect(ui.getByRole("button", { name: "Delete" }).title).toBe("Delete document");
     await act(async () => {
       await i18n.changeLanguage("zh");
@@ -172,60 +172,84 @@ test("name searches cancel superseded requests and clear the previous selection"
   }
 });
 
-test("add to current draft preserves its text and existing attachments, without sending", async () => {
-  const window = new Window({ url: "http://localhost/" });
-  vi.stubGlobal("window", window);
-  vi.stubGlobal("document", window.document);
-  const { render, fireEvent, cleanup, waitFor } = await import("@testing-library/react/pure");
-  const client = new QueryClient();
-  const language = i18n.language;
-  const workspace = useWorkspace.getState();
-  try {
-    await i18n.changeLanguage("en");
-    workspace.open({ id: "chat", workspaceId: null });
-    workspace.draft("chat", "Compare");
-    workspace.attachFiles("chat", [{ name: "first.txt", text: "a" }]);
-    workspace.showKnowledge(true);
-    const post = vi.fn();
-    vi.stubGlobal("fetch", async (_: string, init: RequestInit) => {
-      if (init.body) {
-        post(JSON.parse(String(init.body)));
-        return Response.json({ name: "guide.docx", text: "Body" });
-      }
-      return Response.json({
-        documents: [{ id: "one", name: "guide.docx", size: 4, created: 1 }],
-        models: { installed: false, phase: "idle", components: [] },
-        limits: { documentBytes: 1048576, nameCharacters: 32, documents: 10 },
-      });
-    });
-    const ui = render(
-      <QueryClientProvider client={client}>
-        <KnowledgePage />
-      </QueryClientProvider>,
+test.each(["row", "preview"])(
+  "%s opens a new task without modifying the current draft",
+  async (entry) => {
+    const window = new Window({ url: "http://localhost/" });
+    vi.stubGlobal("window", window);
+    vi.stubGlobal("document", window.document);
+    const { render, fireEvent, cleanup, waitFor, within } = await import(
+      "@testing-library/react/pure"
     );
-    fireEvent.click(await ui.findByRole("button", { name: "Add to task" }));
-    fireEvent.click(ui.getByRole("button", { name: "Current task" }));
-    await waitFor(() => expect(useWorkspace.getState().knowledgeOpen).toBe(false));
-    expect(useWorkspace.getState().files.chat).toEqual([
-      { name: "first.txt", text: "a" },
-      { name: "guide.docx.txt", text: "Body" },
-    ]);
-    expect(useWorkspace.getState().drafts.chat).toBe("Compare");
-    expect(post.mock.calls).toEqual([[{ action: "open", id: "one" }]]);
-  } finally {
-    cleanup();
-    client.clear();
-    useWorkspace.setState(workspace, true);
-    await i18n.changeLanguage(language);
-    await setImmediate();
-    vi.unstubAllGlobals();
-    await window.happyDOM.close();
-  }
-});
+    const client = new QueryClient();
+    const language = i18n.language;
+    const workspace = useWorkspace.getState();
+    try {
+      await i18n.changeLanguage("en");
+      workspace.open({ id: "chat", workspaceId: "unavailable" });
+      client.setQueryData(["projects"], [{ id: "unavailable", accessible: false }]);
+      let indexed = false;
+      workspace.draft("chat", "Compare");
+      workspace.attachFiles("chat", [{ name: "first.txt", text: "a" }]);
+      workspace.showKnowledge(true);
+      const post = vi.fn();
+      vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+        if (init.body) {
+          post(url, JSON.parse(String(init.body)));
+          if (url === "/api/sessions") return Response.json({ sessionId: "fresh" });
+          if (url === "/api/sessions/fresh/knowledge")
+            return Response.json([{ id: "one", name: "guide.docx" }]);
+          return Response.json({ name: "guide.docx", text: "Body" });
+        }
+        return Response.json({
+          documents: [{ id: "one", name: "guide.docx", ready: indexed, size: 4, created: 1 }],
+          models: { installed: true, phase: "idle", components: [] },
+          limits: { documentBytes: 1048576, nameCharacters: 32, documents: 10 },
+        });
+      });
+      const ui = render(
+        <QueryClientProvider client={client}>
+          <KnowledgePage />
+        </QueryClientProvider>,
+      );
+      if (entry === "preview") {
+        fireEvent.click(await ui.findByRole("button", { name: "guide.docx" }));
+        await ui.findByText("Body");
+      }
+      const container = entry === "preview" ? ui.getByRole("dialog") : ui.container;
+      const add = await within(container).findByRole("button", { name: "Add to new task" });
+      expect(add.hasAttribute("disabled")).toBe(true);
+      indexed = true;
+      await client.invalidateQueries({ queryKey: ["library"] });
+      await waitFor(() => expect(add.hasAttribute("disabled")).toBe(false));
+      fireEvent.click(add);
+      await waitFor(() => expect(useWorkspace.getState().knowledgeOpen).toBe(false));
+      const state = useWorkspace.getState();
+      expect(state.active).toEqual({ id: "fresh", workspaceId: null });
+      expect(state.files.chat).toEqual([{ name: "first.txt", text: "a" }]);
+      expect(state.drafts.chat).toBe("Compare");
+      expect(state.draftSources.fresh).toEqual(["one"]);
+      expect(state.files.fresh).toBeUndefined();
+      expect(post.mock.calls).toEqual([
+        ...(entry === "preview" ? [["/api/knowledge", { action: "open", id: "one" }]] : []),
+        ["/api/sessions", { workspaceId: null }],
+        ["/api/sessions/fresh/knowledge", { action: "add", ids: ["one"] }],
+      ]);
+    } finally {
+      cleanup();
+      client.clear();
+      useWorkspace.setState(workspace, true);
+      await i18n.changeLanguage(language);
+      await setImmediate();
+      vi.unstubAllGlobals();
+      await window.happyDOM.close();
+    }
+  },
+);
 
 test.each([false, true])(
-  "grant five selected sources without reading or attaching text, new task=%s",
-  async (create) => {
+  "open five sources in a new task in the active project, initially ready=%s",
+  async (ready) => {
     const window = new Window({ url: "http://localhost/" });
     vi.stubGlobal("window", window);
     vi.stubGlobal("document", window.document);
@@ -240,7 +264,9 @@ test.each([false, true])(
       workspace.open({ id: "chat", workspaceId: "project" });
       workspace.showKnowledge(true);
       const post = vi.fn();
-      let installed = create;
+      client.setQueryData(["projects"], [{ id: "project" }]);
+      let installed = ready;
+      let pending = ready;
       const ids = ["one", "two", "three", "four", "five"];
       const models = () => ({ installed, phase: "idle", components: [] });
       vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
@@ -254,7 +280,13 @@ test.each([false, true])(
           return Response.json(url === "/api/sessions" ? { sessionId: "new" } : []);
         }
         return Response.json({
-          documents: ids.map((id) => ({ id, name: id, size: 10, created: 1 })),
+          documents: ids.map((id) => ({
+            id,
+            name: id,
+            ready: installed && !(pending && id === "five"),
+            size: 10,
+            created: 1,
+          })),
           models: models(),
           limits: { documentBytes: 1048576, nameCharacters: 32, documents: 10 },
         });
@@ -271,9 +303,9 @@ test.each([false, true])(
       );
       await ui.findByText("one");
       const setup = () => ui.queryByRole("button", { name: "Set up" });
-      expect(!!setup()).toBe(!create);
+      expect(!!setup()).toBe(!ready);
       const header = ui.getByRole("heading", { name: "Knowledge" }).closest("header");
-      if (!create) expect(header?.contains(setup())).toBe(true);
+      if (!ready) expect(header?.contains(setup())).toBe(true);
       expect(ui.queryByRole("button", { name: "Download and install" })).toBeNull();
       const toolbar = ui.getByRole("group", { name: "Knowledge" });
       const tools = within(toolbar);
@@ -298,19 +330,26 @@ test.each([false, true])(
       const all = ui.getByRole("checkbox", { name: "Select all on this page" });
       fireEvent.click(all);
       expect(toolbar.firstElementChild).toBe(tools.getByText("5 selected"));
-      expect(add.hasAttribute("disabled")).toBe(false);
+      expect(add.hasAttribute("disabled")).toBe(true);
+      if (pending) {
+        expect(remove.hasAttribute("disabled")).toBe(false);
+        pending = false;
+        await client.invalidateQueries({ queryKey: ["library"] });
+        await waitFor(() => expect(add.hasAttribute("disabled")).toBe(false));
+      }
       expect(remove.hasAttribute("disabled")).toBe(false);
       fireEvent.click(all);
       expect(tools.getByText("0 selected")).toBeTruthy();
       expect(add.hasAttribute("disabled")).toBe(true);
       expect(remove.hasAttribute("disabled")).toBe(true);
       fireEvent.click(all);
-      fireEvent.click(add);
-      fireEvent.click(ui.getByRole("radio", { name: "As knowledge source" }));
-      if (!create) {
-        const button = ui.getByRole("button", { name: "Current task" });
-        expect(button.hasAttribute("disabled")).toBe(true);
-        expect(ui.queryByRole("button", { name: "Download and install" })).toBeNull();
+      if (!ready) {
+        expect(
+          ui
+            .getAllByRole("button", { name: "Add to new task" })
+            .every((button) => button.hasAttribute("disabled")),
+        ).toBe(true);
+        expect(post).not.toHaveBeenCalled();
         fireEvent.click(setup()!);
         const settings = within(await ui.findByRole("dialog", { name: "Settings" }));
         expect(settings.getByRole("tabpanel", { name: "Knowledge" })).toBeTruthy();
@@ -318,21 +357,20 @@ test.each([false, true])(
         fireEvent.click(await settings.findByRole("button", { name: "Download and install" }));
         await settings.findByText(/Both models are ready/);
         fireEvent.click(settings.getByRole("button", { name: "Close" }));
-        await waitFor(() => expect(button.hasAttribute("disabled")).toBe(false));
+        await waitFor(() => expect(add.hasAttribute("disabled")).toBe(false));
         for (const control of imports) expect(control.hasAttribute("disabled")).toBe(false);
         expect(setup()).toBeNull();
-        expect(
-          (ui.getByRole("radio", { name: "As knowledge source" }) as HTMLInputElement).checked,
-        ).toBe(true);
+        expect(tools.getByText("5 selected")).toBeTruthy();
       }
-      fireEvent.click(ui.getByRole("button", { name: create ? "New task" : "Current task" }));
+      fireEvent.click(add);
+      expect(ui.queryByRole("dialog")).toBeNull();
       await waitFor(() => expect(useWorkspace.getState().knowledgeOpen).toBe(false));
-      const target = create ? "new" : "chat";
-      expect(useWorkspace.getState().active?.id).toBe(target);
-      expect(useWorkspace.getState().files[target]).toBeUndefined();
+      expect(useWorkspace.getState().active).toEqual({ id: "new", workspaceId: "project" });
+      expect(useWorkspace.getState().files.new).toBeUndefined();
+      expect(useWorkspace.getState().draftSources.new).toEqual(ids);
       expect(post.mock.calls).toEqual([
-        ...(create ? [["/api/sessions", { workspaceId: null }]] : []),
-        ["/api/sessions/" + target + "/knowledge", { action: "add", ids }],
+        ["/api/sessions", { workspaceId: "project" }],
+        ["/api/sessions/new/knowledge", { action: "add", ids }],
       ]);
     } finally {
       cleanup();

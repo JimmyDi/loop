@@ -22,6 +22,8 @@ test("a running session discovers a selected source on the next prompt and reads
   });
   const model = createModelRuntime().getModel("anthropic", "claude-opus-4-5")!;
   let step = 0;
+  let documentId = "";
+  let reference = "";
   const { session } = await createAgentSession({
     agentDir: join(root, "data"),
     model,
@@ -42,11 +44,20 @@ test("a running session discovers a selected source on the next prompt and reads
           if (last?.role !== "toolResult" || last.content[0]?.type !== "text")
             throw new Error("Expected result");
           const result = JSON.parse(last.content[0].text);
+          const passage = step === 2 ? result[0] : result;
+          reference = "[source](#cite/knowledge/" + documentId + "/line/1/2)";
+          expect(passage.citation).toEqual({
+            documentId,
+            unit: "line",
+            start: 1,
+            end: 2,
+            markdown: reference,
+          });
           if (step === 2) {
             expect(result[0].path).toBe("guide.md");
             expect(result[0].id).toBeTypeOf("string");
             id = result[0].id;
-          } else expect(result).toMatchObject({ line: 1, body: "Example policy" });
+          } else expect(result).toMatchObject({ line: 1, body: "Example\npolicy" });
         }
         const call = step === 1 || step === 2;
         const stopReason = call ? "toolUse" : "stop";
@@ -60,7 +71,7 @@ test("a running session discovers a selected source on the next prompt and reads
                 arguments: args,
               },
             ]
-          : [{ type: "text" as const, text: "See guide.md#L1" }];
+          : [{ type: "text" as const, text: "See " + reference }];
         step++;
         stream.push({
           type: "done",
@@ -91,8 +102,8 @@ test("a running session discovers a selected source on the next prompt and reads
   try {
     await session.prompt("Start");
     const library = new KnowledgeLibrary(join(root, "data"));
-    const id = library.add("guide.md", "Example policy");
-    await library.addSources(session.sessionId, [id]);
+    documentId = library.add("guide.md", "Example\npolicy");
+    await library.addSources(session.sessionId, [documentId]);
     await session.prompt("Find policy");
     library.removeSources(session.sessionId);
     await session.prompt("Done");

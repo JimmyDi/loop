@@ -63,7 +63,7 @@ export const queueRoute = async (
       }
       session.editQueued(
         id,
-        promptContent(body.text, images, files, original.form, retained),
+        promptContent(body.text, images, files, original.form, retained, original.sources),
         skills as string[] | undefined,
       );
     } else if (body.action === "begin-edit" && session.beginQueuedEdit) session.beginQueuedEdit(id);

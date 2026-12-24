@@ -1,3 +1,4 @@
+import { setImmediate } from "node:timers/promises";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Window } from "happy-dom";
 import { expect, test, vi } from "vitest";
@@ -164,9 +165,17 @@ test("Files loads folders on expansion and preserves the selected preview when t
     expect(get.mock.calls.some(([input]) => input.includes("path=deep"))).toBe(false);
     expect(get.mock.calls.some(([input]) => input.endsWith("q=c"))).toBe(false);
   } finally {
-    cleanup();
-    client.clear();
-    Object.assign(globalThis, previous);
-    await window.happyDOM.close();
+    try {
+      await act(async () => {
+        cleanup();
+        await client.cancelQueries();
+        client.clear();
+      });
+      await window.happyDOM.close();
+      // React's queued passive effects can still read window.event after unmount.
+      await setImmediate();
+    } finally {
+      Object.assign(globalThis, previous);
+    }
   }
 });

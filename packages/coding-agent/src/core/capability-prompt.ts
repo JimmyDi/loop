@@ -35,6 +35,11 @@ export const buildCapabilityPrompt = (options: CapabilityPromptOptions): string 
       "For repository text searches in bash, use rg when available and narrow the search path. If rg is unavailable, limit grep to relevant source directories or exclude dependency and build directories. Set a timeout for recursive searches.",
     );
   }
+  if (declaredNames.has("bash")) {
+    usageRules.push(
+      "For long-running bash work, keep diagnostics visible. Avoid quiet flags and buffering output filters. Run dependent checks separately after success. Preserve pipeline failures with set -o pipefail where needed. On timeout, report the limit and observed output. Only claim denial with explicit evidence. Check partial effects before retrying. For network failures, check connectivity and the effective environment without exposing secrets. Extend the timeout only when safe and justified by progress.",
+    );
+  }
   if (declaredNames.has("codemode")) {
     usageRules.push(
       "Discover and call undeclared MCP tools through codemode. Calls inside codemode execute sequentially, including those submitted with Promise.all.",

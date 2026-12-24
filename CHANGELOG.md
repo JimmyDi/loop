@@ -22,6 +22,7 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ### Fixed
 
+- Coding-agent: Bash timeouts now show the time limit, execution environment and available output. Host commands can opt into login shell exports with `login: true`. The agent receives guidance to check partial results before retrying and require evidence before reporting a permission denial.
 - Web UI and Desktop: opening Settings keeps the workspace visible without a full-screen loading flash. The panel and backdrop transition together and respect reduced motion.
 - Coding-agent: the native Voice build downloads Sherpa dependencies directly, retries transient archive failures and identifies the failed archive and host in build errors.
 - Desktop: suppress macOS verification code AutoFill suggestions in the chat composer.

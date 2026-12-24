@@ -66,6 +66,8 @@ test("task citations open the exact source line and reuse the panel for another 
         </MessageImageContext>
       </QueryClientProvider>,
     );
+    // Let React.lazy load CitedMarkdown before timing the DOM update.
+    await vi.dynamicImportSettled();
     await waitFor(() =>
       expect(ui.container.querySelectorAll(".knowledge-citation")).toHaveLength(8),
     );

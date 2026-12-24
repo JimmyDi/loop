@@ -45,6 +45,7 @@ test("Settings opens from its menu in a dialog and closes without losing workspa
       </QueryClientProvider>,
     );
     const trigger = view.getByRole("button", { name: "Settings" });
+    const home = view.container.querySelector<HTMLElement>(".app-shell-home")!;
 
     expect(view.queryByRole("button", { name: "Model settings" })).toBeNull();
     expect(view.queryByRole("combobox", { name: "Language" })).toBeNull();
@@ -53,10 +54,15 @@ test("Settings opens from its menu in a dialog and closes without losing workspa
     expect(view.getAllByRole("menuitem")).toHaveLength(2);
     fireEvent.click(view.getByRole("menuitem", { name: i18n.t("settings") }));
 
+    const loading = home.nextElementSibling;
+    expect(loading?.getAttribute("role")).toBe("status");
+    expect(loading?.classList.contains("sr-only")).toBe(true);
+
     const panel = await view.findByRole("dialog", { name: "Settings" });
+    expect(loading?.isConnected).toBe(false);
     expect(panel.querySelector(".settings-feedback")).toBeNull();
     expect(view.queryByRole("link", { name: "Feedback" })).toBeNull();
-    const home = view.container.querySelector<HTMLElement>(".app-shell-home")!;
+    expect(view.container.querySelector(".app-shell-home")).toBe(home);
     expect(home.hidden).toBe(false);
     expect(home.hasAttribute("inert")).toBe(false);
 

@@ -32,7 +32,7 @@ if (native.__LOOP_MACOS_TITLEBAR__) {
     if (shell && region.parentElement !== shell) shell.append(region);
     if (shell && toggle.parentElement !== shell) shell.append(toggle);
     const expanded = shell?.getAttribute("data-sidebar-collapsed") !== "true";
-    toggle.hidden = !shell || !!document.querySelector(".settings-panel");
+    toggle.hidden = !shell;
     toggle.setAttribute("aria-expanded", String(expanded));
     const chinese = document.documentElement.lang.startsWith("zh");
     const label = expanded

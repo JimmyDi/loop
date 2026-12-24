@@ -22,6 +22,8 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ### Fixed
 
+- Coding-agent and Web UI: long tool runs can now summarize completed batches and continue without another user message. If the request still exceeds the context limit, the chat shows recovery guidance.
+
 - Web UI and Desktop: opening Settings keeps the workspace visible without a full-screen loading flash. The panel and backdrop transition together and respect reduced motion.
 - Coding-agent: the native Voice build downloads Sherpa dependencies directly, retries transient archive failures and identifies the failed archive and host in build errors.
 - Desktop: suppress macOS verification code AutoFill suggestions in the chat composer.

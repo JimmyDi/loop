@@ -34,6 +34,12 @@ export const SessionStatus = ({
   const error = [
     canResume || (outcome === "error" && commandError === runError) ? undefined : commandError,
     canResume || outcome === "error" ? undefined : runError,
+    !canResume &&
+    !snapshot.state.hasPendingSave &&
+    outcome === "error" &&
+    snapshot.state.contextBudget?.fits === false
+      ? t("compaction.overBudget")
+      : undefined,
     action.error,
   ].find((candidate) => candidate && !isNothingToCompact(candidate));
 

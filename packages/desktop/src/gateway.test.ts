@@ -25,11 +25,12 @@ test("desktop gateway authenticates requests, rewrites origin and protects updat
     state: () => ({ phase: "idle" }),
     development: { nativeAction, updateNow },
   });
+  let phase = "idle";
   const packaged = await createGateway({
     backend: backendUrl,
     token: "synthetic-test-token",
     port: 0,
-    state: () => ({ phase: "idle" }),
+    state: () => ({ phase, version: "2.0.0" }),
     action,
   });
   const url = "http://127.0.0.1:" + (gateway.address() as { port: number }).port;
@@ -100,6 +101,15 @@ test("desktop gateway authenticates requests, rewrites origin and protects updat
     expect((await packagedPost("/__desktop/native?mode=now&revision=1&tasks=2")).status).toBe(404);
     expect((await packagedPost("/__desktop/stop")).status).toBe(202);
     expect(action).toHaveBeenCalledExactlyOnceWith("stop");
+    const update = "/__desktop/update?version=2.0.0";
+    expect((await packagedPost(update)).status).toBe(409);
+    phase = "available";
+    expect((await fetch(packagedUrl + update, { method: "POST" })).status).toBe(401);
+    expect((await fetch(packagedUrl + update, { method: "POST", headers })).status).toBe(403);
+    expect((await packagedPost("/__desktop/update?version=1.0.0")).status).toBe(409);
+    expect(action).toHaveBeenCalledOnce();
+    expect((await packagedPost(update)).status).toBe(202);
+    expect(action).toHaveBeenLastCalledWith("update:2.0.0");
   } finally {
     gateway.closeAllConnections();
     packaged.closeAllConnections();

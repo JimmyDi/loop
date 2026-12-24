@@ -202,9 +202,9 @@ The desktop shares the core platform capabilities. Windows confined shell execut
 
 ## Updates
 
-The Rust updater checks in the background at startup and every four hours. An update icon button appears to the right of Settings for downloads, installation, task stopping and errors. Its tooltip and accessible label report the current state, version and download progress. Clicking a ready update asks to stop running tasks before installation and restart. Clicking an error shows its details. After downloading and signature verification, an idle application saves sessions and restarts into the installed update. Running sessions, tool execution, user questions and approvals postpone installation. The user can stop tasks through the update button. Natural completion also permits updating. New local and remote business requests are excluded while the backend prepares for installation.
+Packaged builds check for a new version at startup and every four hours. When one is available, a round download button appears to the right of Settings. Hover or focus it to see the version. Ignoring it leaves the current version running. Loop only downloads the version you click. If the offer changes before the click reaches the updater, click the new offer to proceed.
 
-Both development and packaged builds display the icon only after an update is detected. Idle, checking, up-to-date and unconfigured states keep it hidden. Connection or check failures alone keep it hidden. Errors for an already detected update remain accessible through the icon.
+The button becomes a progress ring during download. Hover to see the percentage. When the total size is unknown, the ring spins unless reduced motion is enabled. If the download or signature verification fails, the tooltip shows the error and you can click to retry. After verification, Loop saves sessions, installs the update and restarts when idle. Running tasks, tool execution, questions and approvals delay installation. To interrupt tasks, click the button again and confirm. Loop blocks new local and remote requests while preparing to install.
 
 The update service uses a dedicated desktop-stable GitHub Release containing stable.json. Versioned desktop-vX.Y.Z releases contain installers, update bundles and signatures. The stable manifest is uploaded after all platform artifacts are published and verified reachable. A matching npm version is required. Releases can resume a draft from the same source commit. Published versions remain immutable and the stable channel rejects version downgrades.
 
@@ -212,9 +212,9 @@ Unconfigured builds keep the update button hidden. Production configuration requ
 
 ## CI configuration
 
-Manually dispatch Desktop to build unsigned test installers for all three targets. Download the artifacts from the workflow run. These builds use macOS ad-hoc signing and Windows unsigned executables, with automatic updates disabled. Test installers can be distributed through a separately labeled GitHub prerelease.
+Manually dispatch Desktop to build unsigned test installers for all three targets. Download the artifacts from the workflow run. These builds use macOS ad-hoc signing and Windows unsigned executables, with update checks disabled. Test installers can be distributed through a separately labeled GitHub prerelease.
 
-Push a vX.Y.Z tag to run the Release workflow. Its existing main-branch ancestry, version, changelog and verification checks apply to both npm and desktop releases. After npm publication and the application GitHub Release succeed, Release calls the reusable Desktop workflow to build installers for all three targets from the same commit and publish the desktop update. Tag releases currently use macOS ad-hoc signing and unsigned Windows executables. Operating systems may display security prompts. Update artifacts are signed with the Tauri key, and automatic updates are enabled. A failed desktop job can be rerun from that Release run. To recover after a workflow fix has merged, manually dispatch Desktop on main with publish_release enabled. This builds the current package version, requires main ancestry and its existing npm publication, and publishes the desktop update channel. Configure these repository values before the first release.
+Push a vX.Y.Z tag to run the Release workflow. Its existing main-branch ancestry, version, changelog and verification checks apply to both npm and desktop releases. After npm publication and the application GitHub Release succeed, Release calls the reusable Desktop workflow to build installers for all three targets from the same commit and publish the desktop update. Tag releases currently use macOS ad-hoc signing and unsigned Windows executables. Operating systems may display security prompts. Update artifacts are signed with the Tauri key, and update checks are enabled. A failed desktop job can be rerun from that Release run. To recover after a workflow fix has merged, manually dispatch Desktop on main with publish_release enabled. This builds the current package version, requires main ancestry and its existing npm publication, and publishes the desktop update channel. Configure these repository values before the first release.
 
 - Repository variable LOOP_UPDATER_PUBLIC_KEY contains the Tauri update verification key.
 - Secrets TAURI_SIGNING_PRIVATE_KEY and optional TAURI_SIGNING_PRIVATE_KEY_PASSWORD sign update artifacts.
@@ -224,7 +224,7 @@ Optional platform certificate signing is available through pnpm bundle:release b
 - macOS uses APPLE_CERTIFICATE, APPLE_CERTIFICATE_PASSWORD, APPLE_SIGNING_IDENTITY, APPLE_ID, APPLE_PASSWORD and APPLE_TEAM_ID for Developer ID signing and notarization.
 - Windows uses WINDOWS_CERTIFICATE and WINDOWS_CERTIFICATE_PASSWORD for a CI-importable Authenticode certificate.
 
-Keep signing material outside the repository. Preserve the update signing key across releases. Certificate-free tag releases require the Tauri update key and public key. The earlier manually dispatched test installers have automatic updates disabled and require a manual installation to move to an update-enabled release.
+Keep signing material outside the repository. Preserve the update signing key across releases. Certificate-free tag releases require the Tauri update key and public key. The earlier manually dispatched test installers have update checks disabled and require a manual installation to move to an update-enabled release.
 
 ### Optional Gitee mirror
 

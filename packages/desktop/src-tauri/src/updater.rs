@@ -9,7 +9,12 @@ use tokio::{
     time::{interval, Duration, MissedTickBehavior},
 };
 
-type Download = Result<Option<(Update, Vec<u8>)>, String>;
+type Check = Result<Option<Update>, String>;
+type Download = (Update, Result<Vec<u8>, String>);
+
+fn requested_version(action: &str, version: &str) -> bool {
+    action.strip_prefix("update:") == Some(version) && !version.is_empty()
+}
 
 pub async fn report(backend: &Backend, phase: &str, version: Option<&str>, message: Option<&str>) {
     let _ = backend
@@ -26,6 +31,8 @@ pub async fn run(app: tauri::AppHandle, backend: Arc<Backend>, mut events: mpsc:
     let mut retry = interval(Duration::from_secs(3));
     retry.set_missed_tick_behavior(MissedTickBehavior::Skip);
     let (progress, mut progress_receiver) = watch::channel::<Value>(Value::Null);
+    let mut check_job: Option<JoinHandle<Check>> = None;
+    let mut available: Option<Update> = None;
     let mut download_job: Option<JoinHandle<Download>> = None;
     let mut pending: Option<(Update, Vec<u8>)> = None;
     let mut stopped = false;
@@ -48,16 +55,42 @@ pub async fn run(app: tauri::AppHandle, backend: Arc<Backend>, mut events: mpsc:
                 let _ = backend.request("state", json!({"state": state})).await;
                 continue;
             },
+            result = async { check_job.as_mut().unwrap().await }, if check_job.is_some() => {
+                check_job = None;
+                match result.unwrap_or_else(|error| Err(error.to_string())) {
+                    Ok(update) => {
+                        available = update;
+                        if let Some(update) = &available {
+                            report(&backend, "available", Some(&update.version), None).await;
+                        } else {
+                            report(&backend, "latest", None, None).await;
+                        }
+                    }
+                    Err(error) if available.is_none() => {
+                        report(&backend, "error", None, Some(&error)).await;
+                    }
+                    Err(_) => {} // Keep the last offer during a temporary outage.
+                }
+                continue;
+            },
             result = async { download_job.as_mut().unwrap().await }, if download_job.is_some() => {
                 download_job = None;
-                // Completion supersedes any buffered download progress.
                 progress_receiver.borrow_and_update();
                 match result {
-                    Ok(Ok(Some(update))) => { pending = Some(update); stopped = false; requested_stop = false; "retry".to_string() }
-                    Ok(Ok(None)) => { report(&backend, "latest", None, None).await; continue; }
-                    result => {
-                        let error = match result { Ok(Err(error)) => error, Err(error) => error.to_string(), _ => unreachable!() };
-                        report(&backend, "error", None, Some(&error)).await; continue;
+                    Ok((update, Ok(bytes))) => {
+                        pending = Some((update, bytes));
+                        stopped = false;
+                        requested_stop = false;
+                        "retry".to_string()
+                    }
+                    Ok((update, Err(error))) => {
+                        report(&backend, "available", Some(&update.version), Some(&error)).await;
+                        available = Some(update);
+                        continue;
+                    }
+                    Err(error) => {
+                        report(&backend, "error", None, Some(&error.to_string())).await;
+                        continue;
                     }
                 }
             },
@@ -65,6 +98,9 @@ pub async fn run(app: tauri::AppHandle, backend: Arc<Backend>, mut events: mpsc:
         };
         if action == "disconnected" {
             app.state::<crate::terminal::Terminals>().close_all();
+            if let Some(job) = check_job.take() {
+                job.abort();
+            }
             if let Some(job) = download_job.take() {
                 job.abort();
             }
@@ -84,6 +120,9 @@ pub async fn run(app: tauri::AppHandle, backend: Arc<Backend>, mut events: mpsc:
             return;
         }
         if action == "quit" {
+            if let Some(job) = check_job.take() {
+                job.abort();
+            }
             if let Some(job) = download_job.take() {
                 job.abort();
             }
@@ -95,7 +134,7 @@ pub async fn run(app: tauri::AppHandle, backend: Arc<Backend>, mut events: mpsc:
             app.exit(0);
             return;
         }
-        if action == "check" && pending.is_none() && download_job.is_none() {
+        if action == "check" && pending.is_none() && download_job.is_none() && check_job.is_none() {
             if let Ok(path) = app.path().app_data_dir() {
                 let _ = std::fs::remove_file(path.join("update-error.txt"));
             }
@@ -109,8 +148,24 @@ pub async fn run(app: tauri::AppHandle, backend: Arc<Backend>, mut events: mpsc:
                 report(&backend, "disabled", None, None).await;
                 continue;
             }
-            report(&backend, "checking", None, None).await;
-            download_job = Some(tokio::spawn(download(app.clone(), progress.clone())));
+            if available.is_none() {
+                report(&backend, "checking", None, None).await;
+            }
+            check_job = Some(tokio::spawn(check(app.clone())));
+            continue;
+        }
+        if action.starts_with("update:") {
+            let Some(update) = available.take() else {
+                continue;
+            };
+            if !requested_version(&action, &update.version) {
+                available = Some(update);
+                continue;
+            }
+            if let Some(job) = check_job.take() {
+                job.abort();
+            }
+            download_job = Some(tokio::spawn(download(update, progress.clone())));
             continue;
         }
         let Some((update, bytes)) = pending.as_ref() else {
@@ -165,18 +220,17 @@ pub async fn run(app: tauri::AppHandle, backend: Arc<Backend>, mut events: mpsc:
     }
 }
 
-async fn download(app: tauri::AppHandle, progress: watch::Sender<Value>) -> Download {
-    let update = app
-        .updater_builder()
+async fn check(app: tauri::AppHandle) -> Check {
+    app.updater_builder()
         .timeout(Duration::from_secs(300))
         .build()
         .map_err(|e| e.to_string())?
         .check()
         .await
-        .map_err(|e| e.to_string())?;
-    let Some(update) = update else {
-        return Ok(None);
-    };
+        .map_err(|e| e.to_string())
+}
+
+async fn download(update: Update, progress: watch::Sender<Value>) -> Download {
     let update = update.restart_after_install(true);
     let version = update.version.clone();
     let mut downloaded = 0_u64;
@@ -195,6 +249,19 @@ async fn download(app: tauri::AppHandle, progress: watch::Sender<Value>) -> Down
             || {},
         )
         .await
-        .map_err(|e| e.to_string())?;
-    Ok(Some((update, bytes)))
+        .map_err(|e| e.to_string());
+    (update, bytes)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::requested_version;
+
+    #[test]
+    fn only_an_explicit_request_for_the_offered_version_starts_download() {
+        for event in ["check", "retry", "stop", "update:", "update:1.0.0"] {
+            assert!(!requested_version(event, "2.0.0"));
+        }
+        assert!(requested_version("update:2.0.0", "2.0.0"));
+    }
 }

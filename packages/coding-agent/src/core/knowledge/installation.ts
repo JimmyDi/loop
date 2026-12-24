@@ -1,14 +1,16 @@
 import { chmod, copyFile, mkdir, readFile, rename, rm, statfs, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { setTimeout as delay } from "node:timers/promises";
+
+import { closeKnowledgeModel, verifyKnowledgeModel } from "../model-runtime";
 import { runtimeFiles } from "../onnx-runtime/files";
 import { hasOnnxRuntime, installOnnxRuntime } from "../onnx-runtime/store";
-import { acquireDirectoryLock } from "../resources/directory-lock";
+import { downloadResource } from "../resources/download";
+import { ResourceDownloadError } from "../resources/download-error";
+import { downloadManifest, parseManifest } from "../resources/download-manifest";
+import { releaseDownloads } from "../resources/download-policy";
 import { matchesResource } from "../resources/file-integrity";
 import { extractComponent } from "../voice/resources/archive";
-import { downloadResource } from "../voice/resources/download";
 import { voiceReleaseBase } from "../voice/resources/release-version";
-import { createKnowledgeModel, closeKnowledgeModel } from "../model-runtime";
 import {
   executable,
   installedDirectory,
@@ -18,70 +20,33 @@ import {
   version,
   type Asset,
 } from "./catalog";
+import { installed } from "./inference";
+import { lockModelStorage } from "./model-storage";
+
+const descriptorPolicy = {
+  ...releaseDownloads,
+  maxBytes: 64 * 1024,
+  timeoutMs: 30_000,
+};
+
+const maxAssetBytes = 512 * 1024 * 1024;
 
 const runtimeRelease = voiceReleaseBase();
+
 const runtimeName = "onnxruntime-" + platform + ".tar.gz";
+
 type Descriptor = {
   platform: string;
   schemaVersion: number;
   archive: Asset & { url: string; expandedBytes: number };
   files: Asset[];
 };
+
 export type InstallProgress = {
   received: number;
   total: number;
   current: string;
   files: Readonly<Record<string, number>>;
-};
-
-class TemporaryResponseError extends Error {}
-
-const retryDownload = async <T>(signal: AbortSignal, download: () => Promise<T>): Promise<T> => {
-  for (let attempt = 0; ; attempt++) {
-    signal.throwIfAborted();
-    try {
-      return await download();
-    } catch (error) {
-      signal.throwIfAborted();
-      const transient =
-        error instanceof TemporaryResponseError ||
-        error instanceof TypeError ||
-        (error instanceof Error &&
-          (error.name === "TimeoutError" ||
-            error.cause instanceof TypeError ||
-            error.message === "voice_download_incomplete"));
-      if (!transient || attempt >= 2) throw error;
-      await delay(500 * 2 ** attempt, undefined, { signal });
-    }
-  }
-};
-
-const fetchDescriptor = async (url: string, signal: AbortSignal) => {
-  const response = await fetch(url, {
-    signal: AbortSignal.any([signal, AbortSignal.timeout(30_000)]),
-  });
-  if (!response.ok || !response.body) {
-    await response.body?.cancel();
-    if (response.status === 408 || response.status === 429 || response.status >= 500)
-      throw new TemporaryResponseError("assets_unavailable");
-    throw new Error("assets_unavailable");
-  }
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  const reader = response.body.getReader();
-  try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      size += value.length;
-      if (size > 64 * 1024) throw new Error("invalid_manifest");
-      chunks.push(value);
-    }
-  } finally {
-    await reader.cancel().catch(() => {});
-  }
-
-  return Buffer.concat(chunks).toString("utf8");
 };
 
 const descriptor = async <T>(
@@ -90,16 +55,17 @@ const descriptor = async <T>(
   signal: AbortSignal,
   local?: string,
 ): Promise<T> => {
-  const text = local
-    ? await readFile(join(local, name), "utf8")
-    : await retryDownload(signal, () => fetchDescriptor(base + name, signal));
-  return JSON.parse(text);
+  const value = local
+    ? parseManifest(await readFile(join(local, name), "utf8"))
+    : await downloadManifest(base + name, descriptorPolicy, signal);
+  if (!value || typeof value !== "object") throw new ResourceDownloadError("invalid_manifest");
+  return value as T;
 };
 
 const valid = (asset: Asset) =>
   Number.isSafeInteger(asset?.bytes) &&
   asset.bytes > 0 &&
-  asset.bytes <= 512 * 1024 * 1024 &&
+  asset.bytes <= maxAssetBytes &&
   typeof asset.sha256 === "string" &&
   /^[a-f0-9]{64}$/.test(asset.sha256);
 
@@ -111,11 +77,28 @@ export const installModels = async (
 ) => {
   const root = installedDirectory(agentDir);
   const stage = root + ".partial";
-  const releaseLock = acquireDirectoryLock(root + ".install");
+  const { release: releaseLock } = lockModelStorage(agentDir);
   try {
     signal.throwIfAborted();
+    // Explicit imports must still use the supplied engine and runtime descriptors.
+    const current = local ? undefined : installed(root);
+    if (current) {
+      const files = Object.fromEntries(modelFiles.map((file) => [file.path, file.bytes]));
+      const total = modelFiles.reduce((sum, file) => sum + file.bytes, 0);
+      progress({ current: "verify", received: total, total, files });
+      try {
+        await verifyKnowledgeModel(root, current, signal);
+        return;
+      } catch (error) {
+        signal.throwIfAborted();
+        if (!(error instanceof Error && error.message === "knowledge_integrity_failed"))
+          throw error;
+        progress({ current: "prepare", received: 0, total, files: {} });
+      }
+    }
     const engine = await descriptor<Asset>(executable + ".json", release, signal, local);
-    if (!valid(engine) || engine.path !== executable) throw new Error("invalid_manifest");
+    if (!valid(engine) || engine.path !== executable)
+      throw new ResourceDownloadError("invalid_manifest");
     const runtime = await descriptor<Descriptor>(
       "reviewed-onnxruntime-" + platform + ".json",
       runtimeRelease,
@@ -135,9 +118,9 @@ export const installModels = async (
       runtimeFiles(files, platform).length !== files.length ||
       new Set(files.map((f) => f.path)).size !== files.length ||
       files.reduce((sum, f) => sum + f.bytes, 0) !== archive.expandedBytes ||
-      archive.expandedBytes > 512 * 1024 * 1024
+      archive.expandedBytes > maxAssetBytes
     )
-      throw new Error("invalid_manifest");
+      throw new ResourceDownloadError("invalid_manifest");
     await mkdir(stage, { recursive: true, mode: 0o700 });
     const cached = await hasOnnxRuntime(agentDir, files, true);
     const assets = [engine, ...modelFiles];
@@ -160,7 +143,7 @@ export const installModels = async (
     }
     const disk = await statfs(stage);
     if (disk.bavail * disk.bsize < total - completed + (cached ? 0 : archive.expandedBytes))
-      throw new Error("disk_space");
+      throw new ResourceDownloadError("disk_space");
     const obtain = async (asset: Asset, base = release) => {
       const target = join(stage, asset.path);
       const report = (bytes: number) => {
@@ -175,12 +158,13 @@ export const installModels = async (
       signal.throwIfAborted();
       report(0);
       await rm(target, { force: true });
-      if (local) await copyFile(join(local, asset.path), target);
-      else
-        await retryDownload(signal, () =>
-          downloadResource({ ...asset, url: base + asset.path }, target, signal, report),
-        );
-      if (!(await matchesResource(target, asset))) throw new Error("invalid_resource");
+      if (local) {
+        await copyFile(join(local, asset.path), target);
+        if (!(await matchesResource(target, asset)))
+          throw new ResourceDownloadError("invalid_resource");
+      } else {
+        await downloadResource({ ...asset, url: base + asset.path }, target, signal, report);
+      }
       report(asset.bytes);
       completed += asset.bytes;
     };
@@ -195,14 +179,7 @@ export const installModels = async (
     });
     const activation = { version, engine, runtime: files };
     progress({ current: "verify", received: total, total, files: received });
-    const model = createKnowledgeModel(stage, activation);
-    try {
-      await model.query("test", signal);
-      await model.rank("test", ["test"], signal);
-    } finally {
-      closeKnowledgeModel(stage);
-    }
-    signal.throwIfAborted();
+    await verifyKnowledgeModel(stage, activation, signal);
     await writeFile(join(stage, "active.json"), JSON.stringify(activation), { mode: 0o600 });
     closeKnowledgeModel(root);
     const previous = root + ".previous";

@@ -6,6 +6,7 @@ import { permissionsZh } from "./permissions-zh";
 import { remoteZh } from "./remote-zh";
 import { pwaZh } from "./pwa-zh";
 import { voiceZh } from "./voice-zh";
+import { knowledgeSettingsZh } from "./knowledge-settings-zh";
 
 export const zh = {
   openUi: {
@@ -248,6 +249,7 @@ export const zh = {
     failed: "书签保存失败，请在本轮消息保存后重试。",
   },
   voice: voiceZh,
+  knowledgeSettings: knowledgeSettingsZh,
   terminal: {
     title: "终端",
     starting: "正在启动终端…",

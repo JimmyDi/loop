@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { KnowledgeLibrary, KnowledgeManager, KnowledgeResources } from "@loop/coding-agent";
 import { ProviderSettings } from "../providers/provider-settings";
@@ -78,6 +78,30 @@ test("library needs no project and rejects remote access to metadata and content
     await expect(call(undefined, true)).rejects.toMatchObject({ status: 403 });
     await expect(call({ action: "open", id }, true)).rejects.toMatchObject({ status: 403 });
     await expect(call({ action: "installModels" }, true)).rejects.toMatchObject({ status: 403 });
+    const uninstall = { action: "uninstallModels" };
+    const directory = join(root, "knowledge", "models");
+    await mkdir(directory);
+    await writeFile(join(directory, "old"), "test");
+    await expect(call(uninstall, true)).rejects.toMatchObject({ status: 403 });
+    const removal = vi.spyOn(KnowledgeResources.prototype, "uninstall");
+    try {
+      removal.mockRejectedValueOnce(new Error("resource_lock_busy"));
+      await expect(call(uninstall)).rejects.toMatchObject({
+        status: 409,
+        code: "knowledge_install_busy",
+      });
+      removal.mockRejectedValueOnce(new Error("denied"));
+      await expect(call(uninstall)).rejects.toMatchObject({
+        status: 500,
+        code: "knowledge_uninstall_failed",
+      });
+    } finally {
+      removal.mockRestore();
+    }
+    expect((await stat(directory)).isDirectory()).toBe(true);
+    expect(await (await call(uninstall)).json()).toEqual(snapshot.models);
+    await expect(stat(directory)).rejects.toMatchObject({ code: "ENOENT" });
+    await expect(call(create)).rejects.toMatchObject(required);
     const status = { action: "indexStatus", ids: [id] };
     await expect(call(status, true)).rejects.toMatchObject({ status: 403 });
     await expect(call({ ...status, ids: [] })).rejects.toMatchObject({ status: 400 });

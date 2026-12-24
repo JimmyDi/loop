@@ -23,7 +23,7 @@ import { builtinModels } from "@earendil-works/pi-ai/providers/all";
 import type { AgentTool, ModelInputMetadata, StreamFn } from "@loop/agent";
 import {
   localKnowledgeModel,
-  createKnowledgeModel,
+  verifyKnowledgeModel,
   closeKnowledgeModel,
 } from "./knowledge/inference";
 import { DEFAULT_MODEL, DEFAULT_PROVIDER } from "../config";
@@ -336,4 +336,4 @@ export function createModelRuntime(options: ModelRuntimeOptions = {}): ModelRunt
 
 export const knowledgeModel = (agentDir: string) => localKnowledgeModel(agentDir);
 
-export { createKnowledgeModel, closeKnowledgeModel };
+export { verifyKnowledgeModel, closeKnowledgeModel };

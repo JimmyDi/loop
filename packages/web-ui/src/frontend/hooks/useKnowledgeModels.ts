@@ -22,13 +22,17 @@ export const useKnowledgeModels = () => {
     }
   }, [client, ready]);
   const mutation = useMutation({
-    mutationFn: (action: "installModels" | "pauseModels") =>
+    mutationFn: (action: "installModels" | "pauseModels" | "uninstallModels") =>
       command<ModelStatus>("/knowledge", { action }),
     onSuccess: async (status) => {
       await client.cancelQueries({ queryKey });
       client.setQueryData(queryKey, status);
     },
-    onSettled: () => {
+    onSettled: (_status, error, action) => {
+      if (action === "uninstallModels") {
+        if (error) void client.invalidateQueries({ queryKey });
+        void client.invalidateQueries({ queryKey: ["task-sources"] });
+      }
       void client.invalidateQueries({ queryKey: ["library"] });
     },
   });

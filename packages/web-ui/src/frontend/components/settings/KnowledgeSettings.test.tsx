@@ -6,7 +6,7 @@ import type { ModelStatus } from "../../../shared/knowledge";
 import { i18n } from "../../i18n/setup";
 import { KnowledgeSettings } from "./KnowledgeSettings";
 
-test("checks status without downloading, tracks each model and supports recovery and repair", async () => {
+test("checks status without downloading, tracks each model and supports repair and local model removal", async () => {
   const window = new Window({ url: "http://localhost/" });
   vi.stubGlobal("window", window);
   vi.stubGlobal("document", window.document);
@@ -34,10 +34,13 @@ test("checks status without downloading, tracks each model and supports recovery
   const actions: string[] = [];
   let response: ModelStatus = status;
   let offline = true;
+  let deletion: Promise<Response> | undefined;
   vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
     if (init.body) {
       expect(url).toBe("/api/knowledge");
-      actions.push(JSON.parse(String(init.body)).action);
+      const { action } = JSON.parse(String(init.body));
+      actions.push(action);
+      if (action === "uninstallModels" && deletion) return deletion;
     } else {
       expect(url).toBe("/api/knowledge/models");
       if (offline) return new Response(null, { status: 503 });
@@ -78,11 +81,14 @@ test("checks status without downloading, tracks each model and supports recovery
     );
     expect(actions).toEqual([]);
     const download = ui.getByRole("button", { name: "Download and install" });
+    const remove = { name: "Delete local models" };
+    expect(ui.queryByRole("button", remove)).toBeNull();
     expect(download.textContent).toBe("");
     expect(download.title).toBe("Download and install");
     expect(download.querySelector('svg[aria-hidden="true"]')).toBeTruthy();
     await click("Download and install", downloading);
     expect((await ui.findByRole("button", { name: "Pause" })).title).toBe("Pause");
+    expect(ui.queryByRole("button", remove)).toBeNull();
     expect(ui.getByText("2 MB / 3 MB")).toBeTruthy();
     const ring = await ui.findByRole("progressbar", { name: "Reranking" });
     expect(ring.getAttribute("aria-valuenow")).toBe("25");
@@ -93,6 +99,17 @@ test("checks status without downloading, tracks each model and supports recovery
     await ui.findByText(/Download paused/);
     await click("Resume download", { ...status, phase: "error", error: "assets_unavailable" });
     expect((await ui.findByRole("alert")).textContent).toContain("unavailable");
+    for (const [error, message] of [
+      ["download_timeout", "timed out"],
+      ["invalid_manifest", "failed verification"],
+      ["invalid_resource", "failed verification"],
+    ] as const) {
+      response = { ...status, phase: "error", error };
+      await act(async () => {
+        await client.invalidateQueries();
+      });
+      await ui.findByText(new RegExp(message));
+    }
     const verifying = {
       ...downloading,
       progress: { current: "verify", received: progress.total, total: progress.total },
@@ -100,6 +117,7 @@ test("checks status without downloading, tracks each model and supports recovery
     };
     await click("Retry setup", verifying);
     await ui.findByText("Checking both models…");
+    expect(ui.queryByRole("button", remove)).toBeNull();
     expect(ui.queryByRole("button", { name: "Pause" })).toBeNull();
     expect(ui.queryByText(/Both models are ready/)).toBeNull();
     response = { ...verifying, phase: "error", error: "install_failed" };
@@ -112,6 +130,29 @@ test("checks status without downloading, tracks each model and supports recovery
     await ui.findByText(/Both models are ready/);
     await click("Repair installation", { ...status, phase: "error", error: "disk_space" });
     expect((await ui.findByRole("alert")).textContent).toContain("disk space");
+    const ready = { ...status, installed: true };
+    await click("Retry setup", ready);
+    const trash = await ui.findByRole("button", remove);
+    expect(trash.title).toBe(remove.name);
+    expect(trash.querySelector('svg[aria-hidden="true"]')).toBeTruthy();
+    const pending = Promise.withResolvers<Response>();
+    deletion = pending.promise;
+    await click(remove.name, ready);
+    await vi.waitFor(() => expect(trash.hasAttribute("disabled")).toBe(true));
+    expect(ui.getByRole("button", { name: "Repair installation" }).hasAttribute("disabled")).toBe(
+      true,
+    );
+    pending.resolve(new Response(null, { status: 500 }));
+    expect((await ui.findByRole("alert")).textContent).toContain("Could not delete");
+    deletion = undefined;
+    client.setQueryData(["task-sources", "task"], []);
+    await click(remove.name, status);
+    await ui.findByRole("button", { name: "Download and install" });
+    expect(ui.queryByRole("button", remove)).toBeNull();
+    expect(ui.queryByRole("button", { name: "Repair installation" })).toBeNull();
+    expect(ui.queryByText(/Both models are ready/)).toBeNull();
+    expect(ui.queryByRole("alert")).toBeNull();
+    expect(client.getQueryState(["task-sources", "task"])?.isInvalidated).toBe(true);
     expect(actions).toEqual([
       "installModels",
       "pauseModels",
@@ -119,6 +160,9 @@ test("checks status without downloading, tracks each model and supports recovery
       "installModels",
       "installModels",
       "installModels",
+      "installModels",
+      "uninstallModels",
+      "uninstallModels",
     ]);
   } finally {
     cleanup();

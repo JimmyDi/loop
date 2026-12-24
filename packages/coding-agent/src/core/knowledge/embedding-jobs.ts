@@ -13,10 +13,18 @@ const running = new Map<
 >();
 const key = (file: string, id: string) => file + "\0" + id;
 
-export const pauseEmbedding = (file: string, id: string) => {
-  const task = key(file, id);
+const pauseTask = (task: string) => {
   running.get(task)?.stop.abort();
   running.delete(task);
+};
+
+export const pauseEmbedding = (file: string, id: string) => pauseTask(key(file, id));
+
+export const pauseLibraryEmbeddings = (file: string) => {
+  const prefix = key(file, "");
+  for (const task of running.keys()) {
+    if (task.startsWith(prefix)) pauseTask(task);
+  }
 };
 
 export const prepareIndex = (db: DatabaseSync, id: string, model: string, retry: boolean) => {

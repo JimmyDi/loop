@@ -4,6 +4,7 @@ import { beforeEach, afterEach, expect, test, vi } from "vitest";
 import { knowledgeModel } from "../model-runtime";
 import { KnowledgeLibrary } from "./library";
 import { KnowledgeManager } from "./manager";
+import { KnowledgeResources } from "./resources";
 
 vi.mock("../model-runtime", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../model-runtime")>()),
@@ -80,4 +81,31 @@ test("cancelling a grant leaves shared work available to another task", async ()
   await library.addSources("other", [id]);
   expect(manager.sources()).toEqual([]);
   expect(embed).toHaveBeenCalledTimes(1);
+});
+
+test("uninstall pauses indexing and retains the task grant and completed batches for reinstall", async () => {
+  const id = library.add("source", "first ".repeat(1000));
+  const started = Promise.withResolvers<AbortSignal>();
+  const result = Promise.withResolvers<Float32Array[]>();
+  embed
+    .mockImplementationOnce(async (texts) => texts.map(vector))
+    .mockImplementationOnce((_, signal) => {
+      started.resolve(signal);
+      return result.promise;
+    });
+  await library.addSources("task", [id], undefined, "background");
+  const signal = await started.promise;
+  const progress = manager.sources()[0]!.embedding!;
+  expect(progress.done).toBeGreaterThan(0);
+  await new KnowledgeResources(dir).uninstall();
+  expect(signal.aborted).toBe(true);
+  vi.mocked(knowledgeModel).mockReturnValue(undefined);
+  result.resolve([vector()]);
+  expect(manager.sources()).toEqual([{ id, name: "source", ready: false }]);
+  vi.mocked(knowledgeModel).mockReturnValue(model);
+  expect(manager.sources()[0]?.embedding).toEqual(progress);
+  await vi.waitFor(() => expect(manager.sources()[0]?.ready).toBe(true));
+  expect(embed.mock.calls.slice(2).flatMap(([texts]) => texts)).toHaveLength(
+    progress.total - progress.done,
+  );
 });

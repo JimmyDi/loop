@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 
 import { ActionButton } from "../ui/ActionButton";
+import { resourceActionIcons } from "./resource-action-icons";
 import type { VoiceResourceActionsProps } from "./voice-resource-actions-types";
 import "./VoiceResourceActions.css";
 
@@ -18,22 +19,31 @@ export const VoiceResourceActions = ({
   const unavailable = status?.engineAvailable === false;
   const paused = status?.phase === "paused";
   const installed = !paused && status?.installed === true && status.ttsInstalled === true;
+  const blocked = disabled || pending || active || !loaded;
   const actions = [
+    ...(installed && !active
+      ? [
+          {
+            action: "install" as const,
+            label: "repair",
+            disabled: blocked || unavailable,
+            path: resourceActionIcons.repair,
+          },
+        ]
+      : []),
     {
       action: installed ? "uninstall" : "install",
       label: installed ? "uninstall" : "install",
-      disabled: disabled || active || paused || !loaded || (!installed && unavailable),
-      path: installed
-        ? "M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"
-        : "M12 3v12m-5-5 5 5 5-5M5 17v4h14v-4",
+      disabled: blocked || paused || (!installed && unavailable),
+      path: installed ? resourceActionIcons.uninstall : resourceActionIcons.download,
     },
     ...(paused
       ? [
           {
             action: "install" as const,
             label: "resumeInstall",
-            disabled: disabled || active || !loaded || unavailable,
-            path: "m9 5 10 7-10 7V5Z",
+            disabled: blocked || unavailable,
+            path: resourceActionIcons.resume,
           },
         ]
       : []),
@@ -43,20 +53,20 @@ export const VoiceResourceActions = ({
             action: "cancel" as const,
             label: "cancel",
             disabled: disabled || pending,
-            path: "M6 6h12v12H6Z",
+            path: resourceActionIcons.cancel,
           },
         ]
       : []),
   ] as const;
   return (
     <div className="voice-settings-actions">
-      {actions.map(({ action, label, disabled: blocked, path }) => (
+      {actions.map(({ action, label, disabled: inactive, path }) => (
         <span className="voice-settings-action" title={t("voice." + label)} key={label}>
           <ActionButton
             className="icon ghost"
             aria-label={t("voice." + label)}
             title={t("voice." + label)}
-            disabled={blocked}
+            disabled={inactive}
             onClick={() =>
               void execute({ action, profile: action === "install" ? "conversation" : profile })
             }

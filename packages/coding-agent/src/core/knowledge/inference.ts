@@ -14,6 +14,7 @@ import {
   type Installation,
 } from "./catalog";
 import { knowledgeLimits } from "./limits";
+import { removingModels } from "./model-storage";
 
 export type KnowledgeModel = {
   id: string;
@@ -23,6 +24,7 @@ export type KnowledgeModel = {
 };
 
 export const installed = (directory: string): Installation | undefined => {
+  if (removingModels(directory)) return;
   try {
     const data: Installation = JSON.parse(readFileSync(join(directory, "active.json"), "utf8"));
     if (
@@ -44,6 +46,7 @@ export const installed = (directory: string): Installation | undefined => {
 
 class Inference {
   private child?: ChildProcessWithoutNullStreams;
+  private disposed = false;
   private timer?: NodeJS.Timeout;
   private tail = Promise.resolve();
   private indexing = Promise.resolve();
@@ -65,7 +68,8 @@ class Inference {
     private readonly assets: Installation,
   ) {}
 
-  close() {
+  close(dispose = false) {
+    if (dispose) this.disposed = true;
     clearTimeout(this.timer);
     const child = this.child;
     this.child = undefined;
@@ -75,12 +79,14 @@ class Inference {
   }
 
   private async start(signal: AbortSignal) {
+    if (this.disposed) throw new Error("knowledge_models_required");
     if (this.child) return this.child;
     for (const asset of [this.assets.engine, ...this.assets.runtime, ...modelFiles]) {
       signal.throwIfAborted();
       if (!(await matchesResource(join(this.directory, asset.path), asset)))
         throw new Error("knowledge_integrity_failed");
     }
+    if (this.disposed) throw new Error("knowledge_models_required");
     const library = this.assets.runtime.find((file) => !file.path.startsWith("licenses/"));
     if (!library) throw new Error("knowledge_runtime_missing");
     const child = spawn(
@@ -156,14 +162,11 @@ class Inference {
 
 const engines = new Map<string, Inference>();
 export const closeKnowledgeModel = (directory: string) => {
-  engines.get(resolve(directory))?.close();
+  engines.get(resolve(directory))?.close(true);
   engines.delete(resolve(directory));
 };
 
-export const createKnowledgeModel = (directory: string, assets: Installation): KnowledgeModel => {
-  const root = resolve(directory);
-  const engine = engines.get(root) ?? new Inference(root, assets);
-  engines.set(root, engine);
+const modelFor = (engine: Inference): KnowledgeModel => {
   return {
     id: embedding.id,
     embed: async (texts, signal) =>
@@ -193,5 +196,26 @@ export const createKnowledgeModel = (directory: string, assets: Installation): K
 export const localKnowledgeModel = (agentDir: string) => {
   const directory = installedDirectory(agentDir);
   const assets = installed(directory);
-  return assets && createKnowledgeModel(directory, assets);
+  if (!assets) return;
+  const root = resolve(directory);
+  const engine = engines.get(root) ?? new Inference(root, assets);
+  engines.set(root, engine);
+  return modelFor(engine);
+};
+
+// A warm engine skips file checks. Probe a fresh one without interrupting live queries.
+export const verifyKnowledgeModel = async (
+  directory: string,
+  assets: Installation,
+  signal: AbortSignal,
+) => {
+  const engine = new Inference(resolve(directory), assets);
+  try {
+    const model = modelFor(engine);
+    await model.query("test", signal);
+    await model.rank("test", ["test"], signal);
+    signal.throwIfAborted();
+  } finally {
+    engine.close(true);
+  }
 };

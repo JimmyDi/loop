@@ -6,6 +6,7 @@ import { skillsEn } from "./skills-en";
 import { remoteEn } from "./remote-en";
 import { pwaEn } from "./pwa-en";
 import { voiceEn } from "./voice-en";
+import { knowledgeSettingsEn } from "./knowledge-settings-en";
 
 export const en = {
   openUi: {
@@ -249,6 +250,7 @@ export const en = {
     failed: "Bookmark could not be saved. Try again after this turn is saved.",
   },
   voice: voiceEn,
+  knowledgeSettings: knowledgeSettingsEn,
   terminal: {
     title: "Terminal",
     starting: "Starting terminal…",

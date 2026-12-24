@@ -3,11 +3,12 @@ import { useTranslation } from "react-i18next";
 import { knowledgeModelsReady, type ModelStatus } from "../../../shared/knowledge";
 import { useKnowledgeModels } from "../../hooks/useKnowledgeModels";
 import { ActionButton } from "../ui/ActionButton";
+import { resourceActionIcons } from "./resource-action-icons";
 import { ResourceInfo } from "./ResourceInfo";
 import { VoicePackageProgress } from "./VoicePackageProgress";
 import { VoiceSetupStep } from "./VoiceSetupStep";
-import "../../i18n/knowledge-settings";
 import "./VoiceSettings.css";
+import "./VoiceResourceActions.css";
 import "./VoiceResourcePackages.css";
 import "./KnowledgeSettings.css";
 
@@ -15,18 +16,13 @@ const mb = (bytes: number) => Math.round(bytes / 1_000_000) + " MB";
 
 const installationIssue = (status?: ModelStatus) => {
   if (status?.phase !== "error") return;
+  if (status.error === "download_timeout") return "timeout";
+  if (status.error === "disk_space") return "noSpace";
   if (status.progress?.current === "verify") return "verifyError";
   if (status.error === "assets_unavailable") return "unavailable";
-  if (status.error === "disk_space") return "noSpace";
+  if (status.error === "invalid_manifest" || status.error === "invalid_resource")
+    return "invalidFiles";
   return "installError";
-};
-
-const icons = {
-  download: "M12 3v12m-5-5 5 5 5-5M5 17v4h14v-4",
-  pause: "M8 5v14m8-14v14",
-  resume: "m9 5 10 7-10 7V5Z",
-  retry: "M3 11a9 9 0 1 1 2 7M3 5v6h6",
-  repair: "M3 11a9 9 0 1 1 2 7M3 5v6h6m0 1 2 2 4-4",
 };
 
 export const KnowledgeSettings = () => {
@@ -44,10 +40,16 @@ export const KnowledgeSettings = () => {
     idle: installed ? "repair" : "download",
   } as const;
   const action = actions[phase ?? "idle"];
-  const actionLabel = t("knowledgeSettings." + action);
+  const controls = [
+    { icon: action, command: installing ? "pauseModels" : "installModels" },
+    ...(knowledgeModelsReady(status)
+      ? [{ icon: "uninstall", command: "uninstallModels" } as const]
+      : []),
+  ] as const;
+  const uninstallFailed = mutation.isError && mutation.variables === "uninstallModels";
   const issue = query.isError
     ? "readError"
-    : mutation.isError
+    : mutation.isError && !uninstallFailed
       ? "installError"
       : installationIssue(status);
   const ready = knowledgeModelsReady(status) && !issue;
@@ -70,25 +72,34 @@ export const KnowledgeSettings = () => {
                 {t("knowledgeSettings.refresh")}
               </ActionButton>
             ) : status && !(verification && installing) ? (
-              <ActionButton
-                className="icon ghost"
-                aria-label={actionLabel}
-                title={actionLabel}
-                disabled={mutation.isPending}
-                onClick={() => mutation.mutate(installing ? "pauseModels" : "installModels")}
-              >
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d={icons[action]} />
-                </svg>
-              </ActionButton>
+              <div className="voice-settings-actions">
+                {controls.map(({ icon, command }) => {
+                  const label = t("knowledgeSettings." + icon);
+                  return (
+                    <span className="voice-settings-action" title={label} key={icon}>
+                      <ActionButton
+                        className="icon ghost"
+                        aria-label={label}
+                        title={label}
+                        disabled={mutation.isPending}
+                        onClick={() => mutation.mutate(command)}
+                      >
+                        <svg
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.5"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          aria-hidden="true"
+                        >
+                          <path d={resourceActionIcons[icon]} />
+                        </svg>
+                      </ActionButton>
+                    </span>
+                  );
+                })}
+              </div>
             ) : null
           }
         >
@@ -134,6 +145,9 @@ export const KnowledgeSettings = () => {
             </p>
           )}
           {message && !verifyFailed && <p role="alert">{message}</p>}
+          {uninstallFailed && !message && (
+            <p role="alert">{t("knowledgeSettings.uninstallError")}</p>
+          )}
         </VoiceSetupStep>
         <VoiceSetupStep
           number={2}

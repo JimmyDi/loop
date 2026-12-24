@@ -90,6 +90,19 @@ export const libraryRoutes = (registry: SessionRegistry) => {
     if (request.method !== "POST") throw new HttpError(405, "method_not_allowed");
     const body = await readBody(request, 2 * KnowledgeLibrary.limits.documentBytes);
     const action = requiredString(body, "action");
+    if (action === "uninstallModels") {
+      try {
+        await resources.uninstall();
+      } catch (error) {
+        if (
+          error instanceof Error &&
+          ["knowledge_install_busy", "resource_lock_busy"].includes(error.message)
+        )
+          throw new HttpError(409, "knowledge_install_busy");
+        throw new HttpError(500, "knowledge_uninstall_failed");
+      }
+      return reply(resources.status());
+    }
     if (action === "installModels" || action === "pauseModels") {
       if (action === "pauseModels") resources.pause();
       else

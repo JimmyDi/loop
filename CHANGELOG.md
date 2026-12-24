@@ -24,6 +24,7 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ### Fixed
 
+- Web UI and Desktop: archive or restore idle chats while other chats in the same project are running or awaiting approval.
 - Web UI and Desktop: keep a 4px gap between sidebar shortcuts so hover and selection highlights stay separate.
 - Coding-agent and Web UI: long tool runs can now summarize completed batches and continue without another user message. If the request still exceeds the context limit, the chat shows recovery guidance.
 - Coding-agent: Bash timeouts now show the time limit, execution environment and available output. Host commands can opt into login shell exports with `login: true`. The agent receives guidance to check partial results before retrying and require evidence before reporting a permission denial.

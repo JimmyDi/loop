@@ -125,7 +125,7 @@ export class SessionRegistry {
 
   remove(workspaceId: string | null): Promise<void> {
     if (workspaceId === null) throw new HttpError(400, "invalid_workspaceId");
-    return this.changeProject(workspaceId, () => this.projects.remove(workspaceId), true);
+    return this.changeProject(workspaceId, () => this.projects.remove(workspaceId), "remove");
   }
 
   archive(
@@ -134,26 +134,28 @@ export class SessionRegistry {
     archived: boolean | "delete" | "delete-session",
   ): Promise<void> {
     const { loop, instances, owners } = this;
-    return this.changeProject(workspaceId, async () =>
-      updateArchive(await this.project(workspaceId), ids, archived, {
-        loop,
-        instances,
-        owners,
-      }),
+    const state = { loop, instances, owners };
+    return this.changeProject(
+      workspaceId,
+      async () => updateArchive(await this.project(workspaceId), ids, archived, state),
+      typeof archived === "boolean" ? new Set(ids) : "delete",
     );
   }
 
   private async changeProject(
     workspaceId: string | null,
     action: () => Promise<void>,
-    remove = false,
+    scope: "remove" | "delete" | ReadonlySet<string>,
   ): Promise<void> {
     this.assertAvailable(workspaceId);
+    const remove = scope === "remove";
     this.removing.add(workspaceId);
 
     try {
       const sessions = [...this.instances.values()].filter(
-        (item) => item.workspaceId === workspaceId,
+        (item) =>
+          item.workspaceId === workspaceId &&
+          (typeof scope === "string" || scope.has(item.session.sessionId)),
       );
 
       lifecycle.assertProjectIdle(this.pending.get(workspaceId), sessions);

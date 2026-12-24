@@ -12,11 +12,19 @@ The [download policy](../core/resources/download-policy.ts) limits each release 
 
 Each manifest attempt has a 30-second deadline and a 64 KiB size limit. Each file attempt times out after 60 seconds without progress. Progress also resets the one-hour installation timeout. Partial files resume only on an exact range match. A full response restarts the transfer. Invalid ranges, size mismatches and failed digests stop the download without automatic retries.
 
-Pausing or quitting retains partial downloads for the next attempt. With an existing installation, `install()` checks local file hashes and tests embedding and reranking in a separate engine before requesting any release metadata. Successful checks leave the running engine and installation untouched. Missing or corrupt files trigger the staged repair process. A failed inference test reports a verification error. Passing an explicit local asset directory still selects the supplied installation files. A running process releases the inference engine after one idle minute.
+Pausing or quitting retains partial downloads for the next attempt. With a current engine installation, `install()` checks local file hashes and tests embedding and reranking in a separate engine before requesting any release metadata. Successful checks leave the running engine and installation untouched. Missing or corrupt files trigger the staged repair process. A failed inference test reports a verification error. Passing an explicit local asset directory still selects the supplied installation files. A running process releases the inference engine after one idle minute.
 
 **Delete local models** pauses indexing in the current process, closes the inference engine and removes all versions and partial downloads under `knowledge/models`. Documents, task grants, indexed batches and the shared ONNX Runtime remain available. Reinstalling the same models lets indexing resume from the last completed batch.
 
 Embeddings, vector search and reranking stay on the machine running Loop. The chat model may receive source names, retrieved passages and citations. Treat document content as untrusted. Removing a source leaves previously recorded messages intact.
+
+## Optional local OCR
+
+The Knowledge 1.1.0 engine supports a separate PP-OCRv5 Mobile installation. Detection and recognition weights total 21,450,882 bytes. Search and OCR have independent model revisions. Both use the shared ONNX Runtime and can reuse a verified copy of the same engine. A 1.0.0 search installation stays usable while upgrading. The 1.1.0 upgrade reuses matching search files and preserves the embedding identity and indexed vectors.
+
+The SDK exports `KnowledgeOcr`, `OcrPage` and `OcrLine`. Create `new KnowledgeOcr(agentDir)` and use `status()`, `install(localAssets?)` and `pause()` as for search. Installation verifies both models. Calling `uninstall()` on this instance removes only OCR. Removing all Knowledge models also removes OCR.
+
+Call `await ocr.recognize({ width, height, rgba }, signal)` with an opaque RGBA page in row-major order. The optional abort signal cancels recognition. The page can contain up to 16,777,216 pixels with at most 16,384 pixels per side. Each result includes text, confidence and a bounding rectangle in original image pixels from the top left. Missing models raise `knowledge_ocr_required`. Invalid dimensions or byte counts raise `knowledge_invalid_page`. Recognition targets horizontal Chinese and English text. Rotated text and complex reading order may be unreliable. PDF imports still extract the existing text layer only.
 
 ## SDK and tools
 
@@ -51,7 +59,7 @@ Loop stores Float32 vectors in the library database. [Semantic retrieval](../cor
 
 ## Native assets
 
-The [knowledge workflow](../../../../.github/workflows/knowledge-native.yml) builds the engine for macOS and Linux on arm64 and x64, plus Windows x64. Manual runs produce artifacts. A matching `knowledge-v<version>` tag publishes separate resources. Installation also requires the platform's reviewed shared runtime descriptor and archive from the [Voice release](../../../../.github/workflows/voice-native.yml). Availability depends on both releases.
+The [knowledge workflow](../../../../.github/workflows/knowledge-native.yml) builds the engine for macOS and Linux on arm64 and x64, plus Windows x64. Manual runs produce artifacts. Changes to release inputs on main trigger publication for the catalog version. A matching `knowledge-v<version>` tag publishes separate resources. Installation also requires the platform's reviewed shared runtime descriptor and archive from the [Voice release](../../../../.github/workflows/voice-native.yml). Availability depends on both releases.
 
 For a local build, use Node.js 24, the workspace dependencies, stable Rust and curl. From the repository root on macOS or Linux run
 

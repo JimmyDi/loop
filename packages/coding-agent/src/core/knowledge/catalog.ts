@@ -2,15 +2,33 @@ import { createHash } from "node:crypto";
 import { join } from "node:path";
 
 export type Asset = { path: string; bytes: number; sha256: string };
-export type Installation = { engine: Asset; runtime: Asset[]; version: string };
+export type Installation = {
+  engine: Asset;
+  runtime: Asset[];
+  version: string;
+  modelVersion?: string;
+};
 export const platform = process.platform + "-" + process.arch;
-export const version = "1.0.0";
+export const version = "1.1.0";
+export type ModelGroup = "search" | "ocr";
+// Keep the original search layout so existing weights and partial downloads survive engine upgrades.
+export const modelVersions = { search: "1.0.0", ocr: "1.0.0" } as const;
+export const supportsEngine = (group: ModelGroup, engineVersion: string) =>
+  engineVersion === version || (group === "search" && engineVersion === "1.0.0");
+
 export const executable =
   "loop-knowledge-" + platform + (process.platform === "win32" ? ".exe" : "");
 export const release =
   "https://github.com/JimmyDi/loop/releases/download/knowledge-v" + version + "/";
-export const installedDirectory = (agentDir: string) =>
-  join(agentDir, "knowledge", "models", version, platform);
+export const installedDirectory = (agentDir: string, group: ModelGroup = "search") =>
+  join(
+    agentDir,
+    "knowledge",
+    "models",
+    group === "search" ? "" : group,
+    modelVersions[group],
+    platform,
+  );
 
 const embeddingFiles: Asset[] = [
   {
@@ -51,3 +69,30 @@ export const embedding = {
     .update(JSON.stringify([embeddingFiles, "e5-mean-v1"]))
     .digest("hex"),
 } as const;
+
+export const ocrComponents = [
+  {
+    role: "detection",
+    name: "PP-OCRv5 Mobile Det",
+    files: [
+      {
+        path: "ocr-det.onnx",
+        bytes: 4819576,
+        sha256: "4d97c44a20d30a81aad087d6a396b08f786c4635742afc391f6621f5c6ae78ae",
+      },
+    ],
+  },
+  {
+    role: "recognition",
+    name: "PP-OCRv5 Mobile Rec",
+    files: [
+      {
+        path: "ocr-rec.onnx",
+        bytes: 16631306,
+        sha256: "5825fc7ebf84ae7a412be049820b4d86d77620f204a041697b0494669b1742c5",
+      },
+    ],
+  },
+] as const;
+export const ocrFiles: Asset[] = ocrComponents.flatMap<Asset>((component) => component.files);
+export const filesFor = (group: ModelGroup) => (group === "search" ? modelFiles : ocrFiles);

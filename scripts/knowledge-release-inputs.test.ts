@@ -11,6 +11,7 @@ const catalog = core + "knowledge/catalog.ts";
 
 test.each([
   [native + "src/main.rs", true],
+  [native + "src/ocr.rs", true],
   [native + "Cargo.lock", true],
   [native + "prepare.ts", true],
   [native + "prepare.test.ts", false],
@@ -81,12 +82,13 @@ test("checks a complete main push including renames, deletions and catalog input
     git("config", "user.email", "test@example.invalid");
     git("config", "commit.gpgsign", "false");
     const source =
-      'export const components = [{ name: "Model A", files: ["model.onnx"] }] as const;';
+      'export const components = [{ name: "Model A", files: ["model.onnx"] }] as const;' +
+      'export const ocrComponents = [{name:"OCR A",files:["det.onnx"]}] as const;';
     write(catalog, source);
     write(native + "src/main.rs", "initial");
     const initial = commit();
     expect(check("0".repeat(40), initial)).toBe("should_publish=true");
-    write(catalog, source.replace("Model A", "Model B"));
+    write(catalog, source.replace("Model A", "Model B").replace("OCR A", "OCR B"));
     write(".github/workflows/knowledge-native.yml", "workflow");
     const renamed = commit();
     expect(check(initial, renamed)).toBe("should_publish=false");

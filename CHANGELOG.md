@@ -13,6 +13,7 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ### Changed
 
+- Desktop: packaged builds check for updates in the background and show a download button beside Settings. Click it to download the offered version, track progress on the ring and install when idle.
 - Agent and Coding-agent: update `pi-ai` and `pi-codemode` to 1.10.0, refreshing the model catalog and rejecting Codemode option headers after the first line.
 - Coding-agent and Web UI: Voice reuses a verified, platform-specific ONNX Runtime across installations. The engine download size excludes cached runtime files. After installation, Settings → Voice offers **Verify and repair** beside **Uninstall** to check all components and reuse valid files. Uninstalling Voice leaves the shared runtime available. Voice and Knowledge restrict redirects to destinations approved for each download source. They retry temporary failures up to twice, resume partial files and allow downloads to continue past one hour while making progress. Settings distinguishes timeouts, missing assets, insufficient space and verification failures.
 - Desktop development: native builds keep the current window open. Confirm a restart to apply the update now, or cancel and apply it on the next launch. Restart is also available in Settings → General, and backend updates still apply automatically when idle.

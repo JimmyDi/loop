@@ -14,7 +14,7 @@ export const createGateway = async (options: {
   port: number;
   assets?: string;
   state: () => UpdateState;
-  action?: (action: "stop") => void;
+  action?: (action: "stop" | `update:${string}`) => void;
   development?: {
     nativeAction: (mode: "now" | "idle" | "dismiss", revision: number, tasks: number) => boolean;
     updateNow: (revision: number, tasks: number) => boolean;
@@ -97,6 +97,22 @@ export const createGateway = async (options: {
               ? options.development.updateNow(revision, tasks)
               : options.development.nativeAction(mode, revision, tasks);
           response.writeHead(accepted ? 202 : 409).end();
+        } else if (
+          options.action &&
+          url.pathname === "/__desktop/update" &&
+          incoming.method === "POST"
+        ) {
+          const state = options.state();
+          if (
+            state.phase !== "available" ||
+            !state.version ||
+            state.version !== url.searchParams.get("version")
+          ) {
+            response.writeHead(409).end();
+            return;
+          }
+          options.action(`update:${state.version}`);
+          response.writeHead(202).end();
         } else if (
           options.action &&
           url.pathname === "/__desktop/stop" &&

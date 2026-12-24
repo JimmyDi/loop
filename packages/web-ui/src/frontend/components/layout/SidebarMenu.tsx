@@ -64,6 +64,10 @@ export const SidebarMenu = ({
               type="button"
               role="menuitem"
               tabIndex={-1}
+              onFocus={() => {
+                // The menu focuses its first item on open. Retry on selection if preloading fails.
+                void import("../settings/SettingsPanel").catch(() => {});
+              }}
               onClick={() => {
                 menu.close();
                 onOpenSettings();

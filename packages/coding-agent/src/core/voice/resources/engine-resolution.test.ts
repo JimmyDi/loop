@@ -57,3 +57,23 @@ test("concurrent discovery waits for the same manifest instead of reporting unpu
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+test("pausing an install stops waiting for shared discovery without cancelling status", async () => {
+  const pending = Promise.withResolvers<void>();
+  const waiting = vi.spyOn(pending.promise, "then");
+  const state: VoiceResourceOperationState = {
+    phase: "installing",
+    releaseLoading: pending.promise,
+  };
+  const stop = new AbortController();
+  try {
+    const work = resolveVoiceEngine("missing-synthetic-voice-directory", state, stop.signal);
+    await vi.waitFor(() => expect(waiting).toHaveBeenCalled());
+    stop.abort();
+    await expect(work).rejects.toMatchObject({ name: "AbortError" });
+    expect(state.releaseLoading).toBe(pending.promise);
+  } finally {
+    waiting.mockRestore();
+    pending.resolve();
+  }
+});

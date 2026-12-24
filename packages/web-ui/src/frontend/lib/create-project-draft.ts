@@ -1,4 +1,5 @@
-import type { SessionSnapshot } from "../../shared/protocol";
+import type { Project, SessionSnapshot } from "../../shared/protocol";
+import { useWorkspace } from "../state/workspace-store";
 import { command } from "./api";
 
 export const createProjectDraft = async (workspaceId: string | null, previous: SessionSnapshot) => {
@@ -31,4 +32,13 @@ export const createProjectDraft = async (workspaceId: string | null, previous: S
     );
   }
   return next;
+};
+
+export const openNewTask = async (projects: Project[], prepare?: (id: string) => Promise<void>) => {
+  const current = useWorkspace.getState().active?.workspaceId;
+  const project = projects.find((item) => item.id === current && item.accessible !== false);
+  const workspaceId = project?.id ?? null;
+  const { sessionId } = await command<SessionSnapshot>("/sessions", { workspaceId });
+  if (prepare) await prepare(sessionId);
+  useWorkspace.getState().open({ id: sessionId, workspaceId });
 };

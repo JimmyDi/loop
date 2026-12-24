@@ -248,6 +248,7 @@ export const zh = {
     failed: "书签保存失败，请在本轮消息保存后重试。",
   },
   voice: voiceZh,
+  knowledgeSources: "知识来源",
   terminal: {
     title: "终端",
     starting: "正在启动终端…",
@@ -263,6 +264,9 @@ export const zh = {
     title: "文件",
   },
   filePreview: {
+    citationLine: "第 {{start}} 行",
+    citationLines: "第 {{start}}-{{end}} 行",
+    citationUnavailable: "无法预览这段原文。",
     launch: "打开",
     openWith: "打开方式",
     preferred: "默认",

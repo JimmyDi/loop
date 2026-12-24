@@ -1,5 +1,6 @@
 import { runtimeDownloadBytes, seedVoiceRuntime } from "./runtime-install";
 import { componentPresent } from "./component-integrity";
+import { voiceResourceError } from "./download";
 import { installComponent } from "./install";
 import type { VoiceComponent, VoiceResourceOperationState } from "./resource-types";
 
@@ -9,6 +10,7 @@ export const installVoicePackage = async (
   published: VoiceComponent | undefined,
   state: VoiceResourceOperationState,
   signal: AbortSignal,
+  refresh?: () => void,
 ): Promise<void> => {
   const selected = published ?? component;
   const total = selected.archive
@@ -21,6 +23,7 @@ export const installVoicePackage = async (
     total,
   };
   const progress = (received: number, actual = operation.total) => {
+    refresh?.();
     operation.total = actual;
     operation.received = received;
     const packages = Object.values(state.packages!);
@@ -51,14 +54,12 @@ export const installVoicePackage = async (
     progress(operation.total);
     state.packages![component.id] = { ...operation, phase: "completed" };
   } catch (error) {
+    const code = voiceResourceError(signal.reason ?? error);
+    const cancelled = signal.aborted && code !== "voice_download_timeout";
     state.packages![component.id] = {
       ...operation,
-      phase: signal.aborted ? "cancelled" : "error",
-      error: signal.aborted
-        ? undefined
-        : error instanceof Error && /^voice_[a-z_]+$/.test(error.message)
-          ? error.message
-          : "voice_resource_operation_failed",
+      phase: cancelled ? "cancelled" : "error",
+      error: cancelled ? undefined : code,
     };
     throw error;
   }

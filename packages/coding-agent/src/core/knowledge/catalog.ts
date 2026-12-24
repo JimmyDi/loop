@@ -37,8 +37,8 @@ const rankingFiles: Asset[] = [
   },
 ];
 export const components = [
-  { role: "embedding", name: "multilingual-e5-small · INT8", files: embeddingFiles },
-  { role: "reranking", name: "mmarco-mMiniLMv2-L12-H384-v1 · INT8", files: rankingFiles },
+  { role: "embedding", name: "multilingual-e5-small", files: embeddingFiles },
+  { role: "reranking", name: "mmarco-mMiniLMv2-L12-H384-v1", files: rankingFiles },
 ] as const;
 export const modelFiles = components.flatMap((component) => component.files);
 

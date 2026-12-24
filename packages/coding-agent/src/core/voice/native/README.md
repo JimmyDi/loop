@@ -68,8 +68,9 @@ retained licenses are included. Ordinary frontend and Agent changes do not trigg
 Each matching main push rebuilds all engine and model bundles using the semantic
 version in resources/release-version.ts, targeting that exact source commit.
 Preparation compares the complete push range for resource changes, including
-renames, deletions and retained licenses. Workflow-only updates build and validate
-artifacts and skip publication and the already-published-version check. Resource
+renames, deletions and retained licenses. Changes limited to the workflow or the
+[download code](../../resources/download.ts) build and validate the pinned artifacts
+and skip publication and the already-published-version check. Resource
 changes and voice tag pushes enable publication and its version checks. A missing
 comparison commit fails preparation so publication requires a verified decision.
 Bump major for incompatible contracts, minor for compatible features/models and

@@ -1,5 +1,7 @@
 # Projects and Session Navigation
 
+Use [Knowledge](library.md) below **Artifacts** to manage documents for any project or standalone task. Grant access to selected documents from **Add to task**.
+
 The sidebar groups historical sessions by project. A project represents a local directory accessible to the backend. The main area displays one selected session.
 
 The **New task** (**新建任务**) button stays above Pinned and Projects, outside the scrolling history. Local clients show **Automation** immediately below **New task**. The New task icon aligns with the left edge of the Pinned heading, including when classic scrollbars reserve space. Clicking it opens a new empty session with the selected session's workspace already selected. Without an accessible selected workspace, it opens an independent chat with no project. Creation failures keep the current session and its draft intact and show an inline error for retry.

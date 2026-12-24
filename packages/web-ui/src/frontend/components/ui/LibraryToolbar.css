@@ -1,0 +1,70 @@
+.library-content {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  padding: 0 clamp(14px, 3vw, 36px) 24px;
+  container-type: inline-size;
+}
+
+.library-toolbar {
+  --library-control-height: 36px;
+  --library-button-width: 152px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding-block: 16px 20px;
+  font-size: 13px;
+}
+
+.library-toolbar-button,
+.library-toolbar-search input {
+  box-sizing: border-box;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface-raised);
+  color: inherit;
+  font: inherit;
+}
+
+.library-toolbar-button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: var(--library-button-width);
+  min-height: var(--library-control-height);
+  padding: 0 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.library-toolbar .library-toolbar-button svg { flex: none; width: 16px; height: 16px; }
+.library-toolbar-button svg:first-child { stroke-width: 1.8; }
+
+.library-toolbar-search {
+  position: relative;
+  flex: 1 1 190px;
+  min-width: 0;
+  max-width: 270px;
+}
+
+.library-toolbar-search input {
+  width: 100%;
+  height: var(--library-control-height);
+  padding-block: 5px;
+  padding-inline: 34px 10px;
+}
+
+.library-toolbar-search input::placeholder { color: var(--ink-muted); }
+.library-toolbar-search::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 12px;
+  top: 50%;
+  width: 15px;
+  height: 15px;
+  transform: translateY(-50%);
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='10.5' cy='10.5' r='7.5'/%3E%3Cpath d='m16 16 5 5'/%3E%3C/svg%3E") center / contain no-repeat;
+  pointer-events: none;
+}

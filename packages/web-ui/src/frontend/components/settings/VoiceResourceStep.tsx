@@ -25,10 +25,10 @@ export const VoiceResourceStep = ({ settings, profile }: VoiceResourceStepProps)
       ? t("voice.unsupported")
       : status?.localManagement === false
         ? t("voice.remoteManagement")
-        : status?.engineAvailable === false
-          ? t("voice.engineUnavailable")
-          : failure
-            ? t(errorKey === "voice.failed" ? "voice.installFailed" : errorKey)
+        : failure
+          ? t(errorKey === "voice.failed" ? "voice.installFailed" : errorKey)
+          : status?.engineAvailable === false
+            ? t("voice.engineUnavailable")
             : undefined;
   const installed = voiceProfileInstalled(status, profile);
   return (

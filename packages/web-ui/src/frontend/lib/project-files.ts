@@ -22,6 +22,17 @@ export const projectFilesUrl = (
     ...(offset ? [["offset", String(offset)]] : []),
   ]);
 
+export const projectFilePreview = (
+  sessionId: string,
+  path: string,
+  offset: number,
+  link?: string,
+) => ({
+  queryKey: ["project-file-preview", sessionId, link ? { link } : path, offset],
+  queryFn: ({ signal }: { signal: AbortSignal }) =>
+    api<ProjectFilePreview>(projectFilesUrl(sessionId, "/preview", path, offset, link), { signal }),
+});
+
 export const readProjectFileText = async (sessionId: string, path: string, link: string) => {
   const parts: string[] = [];
   let offset = 0;

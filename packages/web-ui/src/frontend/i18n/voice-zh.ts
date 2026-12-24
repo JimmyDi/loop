@@ -92,6 +92,8 @@ export const voiceZh = {
   engineUnavailable: "此平台的语音引擎安装包尚未发布，提供经过校验的安装包后才能下载。",
   notPublished: "待发布",
   integrityFailed: "语音组件校验失败，请重新下载后再使用。",
+  downloadTimeout: "下载超时，请检查网络后重试。",
+  noSpace: "磁盘空间不足，请释放空间后重试。",
   downloadFailed: "语音组件下载失败，请检查连接后重试。",
   resourcesMissing: "所需语音组件尚未安装，请在设置 → 语音中下载。",
   resourcesBusy: "语音组件正在使用中，请先结束通话再更新或卸载。",

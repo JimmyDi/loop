@@ -3,10 +3,11 @@ import type { ReactElement } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { api, ApiError } from "../../lib/api";
+import { ApiError } from "../../lib/api";
 import type { highlightProjectFile } from "../../lib/project-file-highlight";
 import { trackLinkedLine } from "../../lib/linked-file-line";
-import { projectFilesUrl } from "../../lib/project-files";
+import { taskSourcePreview } from "../../lib/task-sources";
+import { projectFilePreview, projectFilesUrl } from "../../lib/project-files";
 import { ActionButton } from "../ui/ActionButton";
 import { ErrorNotice } from "../ui/ErrorNotice";
 import type { ProjectFilePreview } from "../../../shared/project-files";
@@ -29,7 +30,7 @@ export const ProjectFileView = ({
   visible: boolean;
   link?: string;
   unavailable?: ReactElement;
-  navigation?: { line?: number };
+  navigation?: { line?: number; endLine?: number; knowledge?: boolean };
   markdownPreview?: boolean;
   textAction?: (text: string, paged: boolean) => ReactElement | null;
 }) => {
@@ -43,11 +44,12 @@ export const ProjectFileView = ({
   const preview = useRef<HTMLPreElement>(null);
   const documentView = useRef<HTMLDivElement>(null);
   const offset = pages.at(-1) ?? 0;
-  const url = (mode: "/preview" | "/image" | "/media") =>
-    projectFilesUrl(sessionId, mode, path, offset, link);
-  const query = useQuery({
-    queryKey: ["project-file-preview", sessionId, link ? { link } : path, offset],
-    queryFn: ({ signal }) => api<ProjectFilePreview>(url("/preview"), { signal }),
+  const url = (mode: "/image" | "/media") => projectFilesUrl(sessionId, mode, path, offset, link);
+  const source = navigation?.knowledge && link;
+  const query = useQuery<ProjectFilePreview>({
+    ...(source
+      ? taskSourcePreview(sessionId, source)
+      : projectFilePreview(sessionId, path, offset, link)),
     enabled: visible,
     placeholderData: keepPreviousData,
     gcTime: 30_000,
@@ -87,8 +89,8 @@ export const ProjectFileView = ({
   useEffect(() => {
     const pre = preview.current;
     if (!visible || !line || !pre || query.isPlaceholderData) return;
-    return trackLinkedLine(pre, line);
-  }, [line, visible, query.isPlaceholderData, text, highlighted]);
+    return trackLinkedLine(pre, line, navigation?.endLine);
+  }, [line, navigation?.endLine, visible, query.isPlaceholderData, text, highlighted]);
 
   if (query.isPending) return <p role="status">{t("loading")}</p>;
   if (

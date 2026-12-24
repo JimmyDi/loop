@@ -50,7 +50,7 @@
 .desktop-macos-titlebar .app-shell-content {
   overflow: hidden;
 }
-.desktop-macos-titlebar .session-header:where(:not(.artifacts-header)) {
+.desktop-macos-titlebar .session-header:where(:not(.library-header)) {
   position: absolute;
   top: 0;
   left: 0;
@@ -99,7 +99,7 @@
   -webkit-mask-image: linear-gradient(to bottom, #000 var(--desktop-titlebar-height), #0009 58px, #0003 64px, transparent 100%);
   mask-image: linear-gradient(to bottom, #000 var(--desktop-titlebar-height), #0009 58px, #0003 64px, transparent 100%);
 }
-.desktop-macos-titlebar .session-header:where(:not(.artifacts-header)) .session-header-panel-tabs { background: transparent; }
+.desktop-macos-titlebar .session-header:where(:not(.library-header)) .session-header-panel-tabs { background: transparent; }
 .desktop-macos-titlebar .chat-panel-workspace:where(:not(.artifacts-page)) .workspace-panel-slot { padding-top: var(--desktop-titlebar-height); }
 .desktop-macos-titlebar .timeline-history-loading { top: 60px; }
 @media (prefers-reduced-transparency: reduce) {
@@ -158,7 +158,6 @@
 .desktop-macos-titlebar .app-shell[data-sidebar-collapsed="true"] .navigation-bar { opacity: 0; transform: translateX(-16px); pointer-events: none; }
 .desktop-macos-titlebar .app-shell[data-sidebar-collapsed="true"]::before { width: 0; opacity: 0; }
 .desktop-macos-titlebar .app-shell[data-sidebar-collapsed="true"] .session-header { --session-header-start: 144px; }
-.desktop-macos-titlebar .app-shell[data-sidebar-collapsed="true"] .artifacts-header,
 .desktop-macos-titlebar .app-shell[data-sidebar-collapsed="true"] .automation-toolbar { padding-left: 144px; }
 .desktop-macos-titlebar:has(.app-shell[data-sidebar-collapsed="true"]) .desktop-titlebar-drag { display: none; }
 .desktop-macos-titlebar .app-shell:has(.sidebar-resizer:active)::before,

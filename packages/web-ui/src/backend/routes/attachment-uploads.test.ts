@@ -29,6 +29,7 @@ test("uploads a ZIP through HTTP, copies it into the receiving chat and restores
   const source = SessionManager.draft(cwd, join(root, "source"));
   const target = SessionManager.draft(cwd, join(root, "target"));
   const controllers = new Map<string, SessionController>();
+  const sources = [{ id: "guide", name: "guide.md" }];
   const editQueued = vi.fn();
   const controller = (manager: SessionManager) =>
     ({
@@ -36,7 +37,11 @@ test("uploads a ZIP through HTTP, copies it into the receiving chat and restores
         sessionId: manager.getSessionId(),
         sessionManager: manager,
         editQueued,
-        state: { queue: [{ id: "queued", content: "original" }] },
+        state: {
+          queue: [
+            { id: "queued", content: promptContent("original", [], [], undefined, [], sources) },
+          ],
+        },
       },
       workspaceId: null,
       snapshot: { state: { messages: manager.messages } },
@@ -115,6 +120,7 @@ test("uploads a ZIP through HTTP, copies it into the receiving chat and restores
       json({ id: "queued", action: "edit", text: "edited", artifacts: [attached] }),
     );
     expect(edited.status).toBe(200);
+    expect(queuedContent(editQueued.mock.calls[0]?.[1]).sources).toEqual(sources);
     expect(queuedContent(editQueued.mock.calls[0]?.[1]).artifacts).toEqual(attachments);
 
     await target.commit([

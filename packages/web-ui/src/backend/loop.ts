@@ -4,6 +4,7 @@ import {
   createAgentSession,
   getSessionDir,
   getTraceDir,
+  KnowledgeLibrary,
   SessionArchive,
   SessionManager,
   SettingsManager,
@@ -63,12 +64,15 @@ export const createLoopBridge = (
     }));
 
   return {
+    agentDir,
     standaloneProject: async () => ({ id: "global", name: "Chats", cwd: standaloneRoot }),
     models: () => providers.models(),
     deleteSessions: async (project, ids, archivedOnly) => {
       await archiveFor(project).delete(project.id === "global" ? undefined : project.cwd, ids, {
         archivedOnly,
       });
+      const library = new KnowledgeLibrary(agentDir);
+      for (const id of ids) library.removeSources(id);
       if (browserHost) await Promise.all(ids.map((id) => browserHost.closeSession(id, true)));
     },
     archive: async (project, ids, archived) => {

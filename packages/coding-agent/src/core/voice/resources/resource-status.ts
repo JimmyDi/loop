@@ -81,6 +81,6 @@ export const voiceResourceStatus = async (
     components,
     download: state.download,
     packages: state.packages,
-    error: state.error,
+    error: installed && state.phase === "idle" ? undefined : state.error,
   };
 };

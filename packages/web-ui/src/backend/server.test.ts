@@ -124,11 +124,11 @@ test("authorized chat startup excludes optional renderers and settings from its 
     for (const [, path] of imports) await visit(path!.slice(2));
   };
   for (const root of roots) await visit(root);
-  // Decoded startup JavaScript is about 666 kB with history retained across reconnects.
+  // Keep optional chat renderers and settings outside the decoded startup budget.
   expect(bytes).toBeLessThan(668_000);
   expect(
     [...seen].some((name) =>
-      /MessageFiles|SettingsDialog|markdown-math|markdown-highlight|UserInputCard|UserInputHistory|SessionApprovals|ChatWorkspacePanel|ChatBrowserControls|ProjectChangesPanel|ProjectTerminalPanel|SandboxDesktopPanel|AddProjectDialog/.test(
+      /MessageFiles|MessageImageGallery|TaskSources|CitedMarkdown|SettingsDialog|markdown-math|markdown-highlight|UserInputCard|UserInputHistory|SessionApprovals|ChatWorkspacePanel|ChatBrowserControls|ProjectChangesPanel|ProjectTerminalPanel|SandboxDesktopPanel|AddProjectDialog|KnowledgePage/.test(
         name,
       ),
     ),

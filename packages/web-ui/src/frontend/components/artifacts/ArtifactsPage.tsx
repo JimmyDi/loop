@@ -15,6 +15,7 @@ import { ArtifactColumns } from "./ArtifactColumns";
 import { ArtifactTypeFilter } from "./ArtifactTypeFilter";
 import { ArtifactsWorkspace } from "./ArtifactsWorkspace";
 import { ArtifactDeleteDialog } from "./ArtifactDeleteDialog";
+import "../ui/LibraryToolbar.css";
 import "./ArtifactsPage.css";
 
 export const ArtifactsPage = () => {
@@ -55,8 +56,8 @@ export const ArtifactsPage = () => {
   }, [data, query, kind, favorites]);
   return (
     <ArtifactsWorkspace panel={panel} selecting={selected.length > 0}>
-      <div className="artifact-library" style={columns.style}>
-        <div className="artifacts-filters">
+      <div className="library-content artifact-library" style={columns.style}>
+        <div className="library-toolbar artifacts-filters">
           <ArtifactTypeFilter
             value={kind}
             onChange={(next) => {
@@ -64,7 +65,7 @@ export const ArtifactsPage = () => {
               setSelected([]);
             }}
           />
-          <div className="artifact-search-filter">
+          <div className="library-toolbar-search">
             <input
               aria-label={t("artifacts.search")}
               placeholder={t("artifacts.search")}

@@ -1,19 +1,4 @@
 .artifact-type-filter { position: relative; flex: 0 0 auto; }
-.artifacts-page .artifact-type-filter .artifact-type-trigger {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  width: 152px;
-  box-sizing: border-box;
-  min-height: 36px;
-  padding: 0 11px;
-  border-radius: 9px;
-  font: inherit;
-  font-weight: 600;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.artifact-type-trigger svg { flex: 0 0 16px; width: 16px; height: 16px; }
 .artifact-type-trigger span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .artifact-type-trigger svg:last-child { margin-inline-start: auto; }
 .artifact-type-options {

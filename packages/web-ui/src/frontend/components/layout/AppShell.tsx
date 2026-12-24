@@ -15,6 +15,10 @@ import { useSettings } from "../../state/settings-store";
 import { PwaStatus } from "../pwa/PwaStatus";
 import "./AppShell.css";
 
+const KnowledgePage = lazy(() =>
+  import("../knowledge/KnowledgePage").then((module) => ({ default: module.KnowledgePage })),
+);
+
 const AutomationPage = lazy(() =>
   import("../automation/AutomationPage").then((module) => ({ default: module.AutomationPage })),
 );
@@ -29,7 +33,8 @@ const SettingsPanel = lazy(() =>
 
 export const AppShell = () => {
   const { t } = useTranslation();
-  const { active, automation, artifactsOpen, sidebar, toggleSidebar } = useWorkspace();
+  const { active, automation, knowledgeOpen, artifactsOpen, sidebar, toggleSidebar } =
+    useWorkspace();
   const resize = useSidebarWidth();
   const settings = useSettings();
   // Keep the mounted boundary visible while the first dialog render suspends.
@@ -116,7 +121,11 @@ export const AppShell = () => {
           />
           <div className="app-shell-content" ref={content}>
             <PwaStatus />
-            {artifactsOpen ? (
+            {knowledgeOpen ? (
+              <Suspense fallback={<p role="status">{t("loading")}</p>}>
+                <KnowledgePage />
+              </Suspense>
+            ) : artifactsOpen ? (
               <Suspense fallback={<p role="status">{t("loading")}</p>}>
                 <ArtifactsPage />
               </Suspense>

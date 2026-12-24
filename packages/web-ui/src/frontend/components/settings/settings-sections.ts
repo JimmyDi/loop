@@ -1,5 +1,6 @@
 import { hasDesktopBrowser } from "../../lib/desktop-browser";
 import { environment } from "../../lib/environment";
+import { isRemoteClient } from "../../lib/remote-session";
 
 export const settingsGroups = [
   {
@@ -9,6 +10,7 @@ export const settingsGroups = [
       "models",
       "appearance",
       "voice",
+      ...(isRemoteClient() ? [] : (["knowledge"] as const)),
       ...(hasDesktopBrowser() ? (["browser"] as const) : []),
       ...(environment === "local-dev" ? (["debug"] as const) : []),
     ],

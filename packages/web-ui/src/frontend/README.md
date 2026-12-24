@@ -16,6 +16,7 @@ Configure a service in **Settings → Models**, then add a project and create a 
 
 | Feature | Documentation |
 | --- | --- |
+| Manage local documents and attach them to tasks | [Knowledge library](docs/library.md) |
 | Create projects, select source folders, and navigate sessions | [Projects and sessions](docs/projects.md) |
 | Compose, send, cancel, and retry after failure | [Chat input](docs/chat.md) |
 | Browse, preview and reuse chat deliverables | [Artifacts](docs/artifacts.md) |

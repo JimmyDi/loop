@@ -1,4 +1,5 @@
 import type { PromptContent } from "@loop/coding-agent";
+import type { KnowledgeSource } from "./knowledge";
 import { fileContent } from "./prompt-files";
 import type { PromptFile } from "./prompt-files";
 
@@ -42,13 +43,18 @@ export const promptContent = (
   files: PromptFile[] = [],
   form?: PromptForm,
   artifacts: ArtifactAttachment[] = [],
-): PromptContent =>
-  images.length || files.length || form || artifacts.length
-    ? [
-        ...(text ? [{ type: "text" as const, text }] : []),
-        ...(form ? [{ type: "text" as const, text: formContent(form) }] : []),
-        ...images.map(({ name: _name, ...image }) => image),
-        ...files.map((file) => ({ type: "text" as const, text: fileContent(file) })),
-        ...artifacts.map((file) => ({ type: "text" as const, text: artifactContent(file) })),
-      ]
-    : text;
+  sources: KnowledgeSource[] = [],
+): PromptContent => {
+  if (!images.length && !files.length && !form && !artifacts.length && !sources.length) return text;
+  const parts: Exclude<PromptContent, string> = [
+    ...(text ? [{ type: "text" as const, text }] : []),
+    ...(form ? [{ type: "text" as const, text: formContent(form) }] : []),
+    ...images.map(({ type, data, mimeType }) => ({ type, data, mimeType })),
+    ...files.map((file) => ({ type: "text" as const, text: fileContent(file) })),
+    ...artifacts.map((file) => ({ type: "text" as const, text: artifactContent(file) })),
+  ];
+  // Keep display metadata with the first block, even for image-only messages.
+  if (sources.length && parts[0])
+    Object.assign(parts[0], { knowledgeSources: structuredClone(sources) });
+  return parts;
+};

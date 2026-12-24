@@ -33,10 +33,14 @@ test("browser initialization does not persist until the user selects a language"
         setItem: (key, value) => stored.set(key, value),
       };
       const { i18n } = await import("./setup.ts");
+      expect(i18n.exists("knowledgeSettings.models")).toBe(false);
+      await import("./knowledge-settings.ts");
       expect(i18n.language).toBe("zh");
+      expect(i18n.t("knowledgeSettings.models")).toBe("检索模型");
       expect(document.documentElement.lang).toBe("zh");
       expect(stored.size).toBe(0);
       await i18n.changeLanguage("en");
+      expect(i18n.t("knowledgeSettings.models")).toBe("Search models");
       expect(stored.get("loop.web.language")).toBe(JSON.stringify("en"));
       expect(document.documentElement.lang).toBe("en");
       globalThis.localStorage.setItem = () => { throw new Error("Storage unavailable"); };

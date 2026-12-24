@@ -1,5 +1,6 @@
 import type { PromptContent } from "@loop/coding-agent";
 
+import type { KnowledgeSource } from "./knowledge";
 import { readFileContent } from "./prompt-files";
 import type { PromptFile } from "./prompt-files";
 import { readFormContent } from "./prompt-form";
@@ -15,6 +16,13 @@ export const queuedContent = (content: PromptContent) => {
   let form: PromptForm | undefined;
   if (typeof content === "string") return { text: content, images, files, form, artifacts };
 
+  const first = content[0];
+  const refs = first && "knowledgeSources" in first ? first.knowledgeSources : undefined;
+  const sources: KnowledgeSource[] =
+    Array.isArray(refs) &&
+    refs.every((ref) => typeof ref?.id === "string" && typeof ref.name === "string")
+      ? refs
+      : [];
   const text: string[] = [];
   for (const part of content) {
     if (part.type === "image") {
@@ -35,5 +43,5 @@ export const queuedContent = (content: PromptContent) => {
     if (submitted) form ??= submitted;
     else text.push(part.text);
   }
-  return { text: text.join("\n"), images, files, form, artifacts };
+  return { text: text.join("\n"), images, files, form, artifacts, sources };
 };

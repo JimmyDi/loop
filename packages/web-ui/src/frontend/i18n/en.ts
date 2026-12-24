@@ -249,6 +249,7 @@ export const en = {
     failed: "Bookmark could not be saved. Try again after this turn is saved.",
   },
   voice: voiceEn,
+  knowledgeSources: "Knowledge sources",
   terminal: {
     title: "Terminal",
     starting: "Starting terminal…",
@@ -264,6 +265,9 @@ export const en = {
     title: "Files",
   },
   filePreview: {
+    citationLine: "Line {{start}}",
+    citationLines: "Lines {{start}}-{{end}}",
+    citationUnavailable: "This passage is unavailable.",
     launch: "Open",
     openWith: "Open with",
     preferred: "Default",

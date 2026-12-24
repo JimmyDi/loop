@@ -1,13 +1,20 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useContext } from "react";
 import { ErrorBoundary } from "react-error-boundary";
 import { useTranslation } from "react-i18next";
 
 import type { Message, ToolView } from "../../../shared/protocol";
 import { ErrorNotice } from "../ui/ErrorNotice";
+import { hasCitation } from "../../lib/knowledge-citations";
+import { MessageImageContext } from "../../lib/message-image-context";
+import { isRemoteClient } from "../../lib/remote-session";
 import { MarkdownText } from "./MarkdownText";
 import { groupAssistantContent } from "./assistant-content";
 import { ToolGroup } from "./ToolGroup";
 import { splitOpenUiBlocks } from "./openui-blocks";
+
+const CitedMarkdown = lazy(() =>
+  import("./CitedMarkdown").then(({ CitedMarkdown }) => ({ default: CitedMarkdown })),
+);
 
 const OpenUiCard = lazy(() => import("./OpenUiCard"));
 
@@ -25,6 +32,7 @@ export const AssistantContent = ({
   generating?: boolean;
 }) => {
   const { t } = useTranslation();
+  const session = useContext(MessageImageContext);
   return (
     <>
       {groupAssistantContent(message.content).map((part, index, blocks) => {
@@ -38,6 +46,15 @@ export const AssistantContent = ({
           ).map((block) => {
             const key = part.key + ":" + block.offset;
             if (block.type === "markdown") {
+              if (session && hasCitation(block.raw) && !isRemoteClient())
+                return (
+                  <Suspense
+                    key={key}
+                    fallback={<MarkdownText text={block.raw} streaming={streaming} />}
+                  >
+                    <CitedMarkdown session={session} text={block.raw} streaming={streaming} />
+                  </Suspense>
+                );
               return <MarkdownText key={key} text={block.raw} streaming={streaming} />;
             }
             const fallback = <MarkdownText text={block.raw} streaming={streaming} />;

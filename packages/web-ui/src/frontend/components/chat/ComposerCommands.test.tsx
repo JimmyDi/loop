@@ -6,6 +6,7 @@ import { expect, test, vi } from "vitest";
 import type { SessionSnapshot } from "../../../shared/protocol";
 import type { VoiceStatus } from "../../../shared/voice";
 import { i18n } from "../../i18n/setup";
+import { taskSources } from "../../lib/task-sources";
 import { useRequests } from "../../state/request-store";
 import { useSessions } from "../../state/session-store";
 import { useWorkspace } from "../../state/workspace-store";
@@ -109,6 +110,7 @@ test("short-context command is unavailable before clicking and explains why on h
   client.setQueryData(["projects"], [{ id: "project", name: "Example", cwd: "/example" }]);
   client.setQueryData(["models"], [snapshot.model]);
   client.setQueryData(["voice-status"], voiceStatus);
+  client.setQueryData(taskSources(snapshot.sessionId).queryKey, []);
   globalThis.fetch = vi.fn();
   try {
     useWorkspace.setState({ drafts: { test: "/" }, images: {}, files: {}, skills: {} });
@@ -225,6 +227,7 @@ test.each(["click", "enter", "submit", "prefix", "trailing"])(
     client.setQueryData(["projects"], [{ id: "project", name: "Example", cwd: "/workspace" }]);
     client.setQueryData(["models"], [snapshot.model]);
     client.setQueryData(["voice-status"], voiceStatus);
+    client.setQueryData(taskSources(snapshot.sessionId).queryKey, []);
     let pending = Promise.withResolvers<Response>();
     globalThis.fetch = vi.fn(() => pending.promise);
     try {

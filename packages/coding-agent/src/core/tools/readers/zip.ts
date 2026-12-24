@@ -53,13 +53,13 @@ export const withZip = async <T>(
   }
 };
 
-export const readZipEntry = async (
+export async function* zipChunks(
   zip: ZipFile,
   entries: Entry[],
   name: string,
   limit: number,
   signal: AbortSignal,
-) => {
+) {
   const matches = entries.filter((entry) => entry.fileName === name);
   if (matches.length > 1) throw new Error("ZIP has duplicate entries with that name");
   const entry = matches[0];
@@ -68,15 +68,19 @@ export const readZipEntry = async (
   if (entry.uncompressedSize > limit) throw new Error("ZIP entry exceeds the read size limit");
   signal.throwIfAborted();
   const stream = addAbortSignal(signal, await zip.openReadStreamPromise(entry));
-  const chunks: Buffer[] = [];
   let size = 0;
   let checksum = 0;
   for await (const chunk of stream) {
     size += chunk.length;
     if (size > limit) throw new Error("ZIP entry exceeds the read size limit");
     checksum = crc32(chunk, checksum);
-    chunks.push(chunk);
+    yield chunk as Buffer;
   }
   if (checksum !== entry.crc32) throw new Error("ZIP entry checksum mismatch");
-  return Buffer.concat(chunks, size);
+}
+
+export const readZipEntry = async (...args: Parameters<typeof zipChunks>) => {
+  const chunks: Buffer[] = [];
+  for await (const chunk of zipChunks(...args)) chunks.push(chunk);
+  return Buffer.concat(chunks);
 };

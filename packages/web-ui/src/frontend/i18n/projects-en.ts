@@ -1,4 +1,5 @@
 export const projectsEn = {
+  libraryTitle: "Knowledge",
   chats: "Chats",
   noProject: "No project",
   toggleChats: "Expand or collapse chats",

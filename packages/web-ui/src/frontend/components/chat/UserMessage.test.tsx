@@ -188,3 +188,27 @@ test("form submissions display only the message text", () => {
   expect(html).not.toContain("每周");
   expect(html).not.toContain("Submitted form data");
 });
+
+test("sent knowledge chips stay above their own message without composer controls", () => {
+  const sources = [
+    { id: "a", name: "guide.md" },
+    { id: "b", name: "<notes>.txt" },
+  ];
+  const content = promptContent("Question", [], [], undefined, [], sources);
+  const client = new QueryClient();
+  const root = browser.document.createElement("div");
+  root.innerHTML = renderToStaticMarkup(
+    <QueryClientProvider client={client}>
+      <UserMessage message={{ role: "user", timestamp: 1, content }} />
+      <UserMessage message={{ role: "user", timestamp: 2, content: "Question" }} />
+    </QueryClientProvider>,
+  );
+  const chips = root.querySelectorAll(".user-message-sources");
+  expect(chips).toHaveLength(1);
+  expect(chips[0]?.nextElementSibling?.textContent?.trim()).toBe("Question");
+  expect(chips[0]?.textContent).toBe("guide.md<notes>.txt");
+  expect(chips[0]?.querySelectorAll("svg + b")).toHaveLength(2);
+  expect(chips[0]?.querySelector("button")).toBeNull();
+  expect(root.lastElementChild?.querySelector(".user-message-sources")).toBeNull();
+  client.clear();
+});

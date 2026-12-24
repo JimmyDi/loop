@@ -1,0 +1,104 @@
+import { setImmediate } from "node:timers/promises";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { Window } from "happy-dom";
+import { expect, test, vi } from "vitest";
+
+import { i18n } from "../../i18n/setup";
+import { KnowledgePage } from "./KnowledgePage";
+
+test("renders a window of rows, selects a page and returns after deleting the last page", async () => {
+  const window = new Window({ url: "http://localhost/" });
+  vi.stubGlobal("window", window);
+  vi.stubGlobal("document", window.document);
+  const { render, fireEvent, cleanup, within, waitFor } = await import(
+    "@testing-library/react/pure"
+  );
+  const client = new QueryClient();
+  const language = i18n.language;
+  const rows = Array.from({ length: 51 }, (_, i) => ({
+    id: String(i),
+    name: "Note " + i,
+    size: 1,
+    created: 100 - i,
+    ready: true,
+  }));
+  const requests: string[] = [];
+  try {
+    await i18n.changeLanguage("en");
+    vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+      if (init.body) {
+        expect(JSON.parse(String(init.body))).toMatchObject({ action: "remove", ids: ["50"] });
+        rows.pop();
+        return Response.json({});
+      }
+      requests.push(url);
+      const cursor = new URL(url, window.location.href).searchParams.get("cursor");
+      return Response.json({
+        documents: cursor ? rows.slice(50) : rows.slice(0, 50),
+        limits: {
+          uploadBytes: 1024 ** 3,
+          documentBytes: 1048576,
+          nameCharacters: 32,
+          documents: 500,
+        },
+        total: rows.length,
+        pageSize: 50,
+        nextCursor: !cursor && rows.length > 50 ? "51:2" : undefined,
+      });
+    });
+    const ui = render(
+      <QueryClientProvider client={client}>
+        <KnowledgePage />
+      </QueryClientProvider>,
+    );
+    await ui.findByText("Note 0");
+    const nav = within(ui.getByRole("navigation", { name: "Document pages" }));
+    const next = nav.getByRole("button", { name: "Next page" });
+    const previous = nav.getByRole("button", { name: "Previous page" });
+    expect(previous.hasAttribute("disabled")).toBe(true);
+    expect(nav.getByText("Page 1 of 2")).toBeTruthy();
+    const table = ui.getByRole("table");
+    const viewport = table.parentElement!;
+    Object.defineProperty(viewport, "clientHeight", { value: 300 });
+    const body = table.querySelector("tbody")!;
+    body.getBoundingClientRect = () => new window.DOMRect(0, -viewport.scrollTop, 800, 3000);
+    expect(body.querySelectorAll("[data-row-key]").length).toBeLessThan(20);
+    expect(ui.queryByText("Note 49")).toBeNull();
+    fireEvent.click(ui.getByRole("checkbox", { name: "Select all on this page" }));
+    expect(ui.getByText("50 selected")).toBeTruthy();
+    viewport.scrollTop = 2700;
+    fireEvent.scroll(viewport);
+    expect(ui.queryByText("Note 0")).toBeNull();
+    expect((ui.getByRole("checkbox", { name: "Note 49" }) as HTMLInputElement).checked).toBe(true);
+    fireEvent.click(next);
+    expect(table.getAttribute("aria-busy")).toBe("true");
+    expect(table.querySelector("tbody[inert] [data-row-key]")).toBeTruthy();
+    expect(next.hasAttribute("disabled")).toBe(true);
+    await ui.findByText("Note 50");
+    expect(table.querySelector("tbody[inert]")).toBeNull();
+    expect(requests.at(-1)).toBe("/api/knowledge?cursor=51%3A2");
+    expect(viewport.scrollTop).toBe(0);
+    expect(ui.getByText("0 selected")).toBeTruthy();
+    expect(ui.getByRole("button", { name: "Add" }).hasAttribute("disabled")).toBe(true);
+    expect(ui.getByRole("button", { name: "Delete" }).hasAttribute("disabled")).toBe(true);
+    expect(next.hasAttribute("disabled")).toBe(true);
+    fireEvent.click(previous);
+    await ui.findByText("Note 0");
+    expect(requests.at(-1)).toBe("/api/knowledge");
+    fireEvent.click(next);
+    fireEvent.click(await ui.findByRole("checkbox", { name: "Note 50" }));
+    fireEvent.click(ui.getByRole("button", { name: "Delete" }));
+    fireEvent.click(
+      within(ui.getByRole("dialog")).getByRole("button", { name: "Delete document" }),
+    );
+    await waitFor(() => expect(ui.getByText("Page 1 of 1")).toBeTruthy());
+    expect(ui.getByText("Note 0")).toBeTruthy();
+  } finally {
+    cleanup();
+    client.clear();
+    await i18n.changeLanguage(language);
+    await setImmediate();
+    vi.unstubAllGlobals();
+    await window.happyDOM.close();
+  }
+});

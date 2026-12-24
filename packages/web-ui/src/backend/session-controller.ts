@@ -11,6 +11,7 @@ import { sessionModel, settledSnapshot } from "./session-model";
 import { type PromptImage, promptContent } from "../shared/prompt-images";
 import type { PromptFile } from "../shared/prompt-files";
 import type { PromptForm } from "../shared/prompt-form";
+import type { KnowledgeSource } from "../shared/knowledge";
 import type { ArtifactAttachment } from "../shared/artifacts";
 
 export class SessionController {
@@ -44,11 +45,8 @@ export class SessionController {
   }
 
   get busy(): boolean {
-    return (
-      this.snapshot.operation !== "idle" ||
-      this.session.state.hasPendingSave ||
-      !!this.session.state.pendingApprovals?.length
-    );
+    const { hasPendingSave, pendingApprovals } = this.session.state;
+    return this.snapshot.operation !== "idle" || hasPendingSave || !!pendingApprovals?.length;
   }
   prompt(
     requestId: string,
@@ -59,8 +57,9 @@ export class SessionController {
     steering = false,
     form?: PromptForm,
     artifacts?: ArtifactAttachment[],
+    sources?: KnowledgeSource[],
   ): string {
-    const content = structuredClone(promptContent(text, images, files, form, artifacts));
+    const content = promptContent(text, images, files, form, artifacts, sources);
     const signature = createHash("sha256")
       .update(JSON.stringify({ content, skills, steering }))
       .digest("hex");

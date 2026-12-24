@@ -40,3 +40,14 @@ export const removeSessionPanels = (scopes: string[]) => {
     return { panels: remaining };
   });
 };
+
+export const showLinkedTab = (sessionId: string, tab: PanelTab) => {
+  const { id } = tab;
+  updatePanelTabs(sessionId, (state) => ({
+    open: true,
+    active: id,
+    tabs: state.tabs.some((item) => item.id === id)
+      ? state.tabs.map((item) => (item.id === id ? tab : item))
+      : [...state.tabs, tab],
+  }));
+};

@@ -235,3 +235,17 @@ test("paused installation does not display a cancellation failure", () => {
   expect(html).not.toContain('role="alert"');
   expect(html).toContain('aria-label="Resume installation"');
 });
+
+test("explains a discovery timeout instead of claiming that the engine is unpublished", () => {
+  const settings = settingsFor({
+    supported: true,
+    installed: false,
+    localManagement: true,
+    engineAvailable: false,
+    phase: "idle",
+    error: "voice_download_timeout",
+  });
+  const html = renderToStaticMarkup(<VoiceResourceStep settings={settings} profile="input" />);
+  expect(html).toContain(i18n.t("voice.downloadTimeout"));
+  expect(html).not.toContain(i18n.t("voice.engineUnavailable"));
+});

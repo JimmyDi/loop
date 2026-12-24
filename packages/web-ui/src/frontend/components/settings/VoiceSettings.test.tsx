@@ -243,28 +243,33 @@ test("installed resources unlock composer controls independently of optional mic
   }
 });
 
-test("installed components show uninstall instead of download", () => {
-  const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
-  client.setQueryData(["voice-status"], {
-    supported: true,
-    installed: true,
-    ttsInstalled: true,
-    localManagement: true,
-    engineAvailable: true,
-    updateAvailable: false,
-    phase: "idle",
-  });
-  const html = renderToStaticMarkup(
-    <QueryClientProvider client={client}>
-      <VoiceSettings />
-    </QueryClientProvider>,
-  );
-  const repair = html.match(/<button[^>]*aria-label="Uninstall"[^>]*>/)?.[0];
-  expect(repair).toBeDefined();
-  expect(repair).not.toContain("disabled");
-  expect(html).not.toContain('aria-label="Download"');
-  client.clear();
-});
+test.each([true, false])(
+  "installed components offer repair and uninstall with local management %s",
+  (localManagement) => {
+    const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
+    client.setQueryData(["voice-status"], {
+      supported: true,
+      installed: true,
+      ttsInstalled: true,
+      localManagement,
+      engineAvailable: true,
+      updateAvailable: false,
+      phase: "idle",
+    });
+    const html = renderToStaticMarkup(
+      <QueryClientProvider client={client}>
+        <VoiceSettings />
+      </QueryClientProvider>,
+    );
+    const repair = html.match(/<button[^>]*aria-label="Verify and repair"[^>]*>/)?.[0];
+    const uninstall = html.match(/<button[^>]*aria-label="Uninstall"[^>]*>/)?.[0];
+    expect(repair?.includes("disabled")).toBe(!localManagement);
+    expect(uninstall?.includes("disabled")).toBe(!localManagement);
+    expect(html.indexOf(repair!)).toBeLessThan(html.indexOf(uninstall!));
+    expect(html).not.toContain('aria-label="Download"');
+    client.clear();
+  },
+);
 
 test("unpublished engines show a specific reason and disable download without microphone errors", () => {
   const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });

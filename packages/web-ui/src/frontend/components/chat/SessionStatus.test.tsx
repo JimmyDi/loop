@@ -193,3 +193,37 @@ test("legacy no-work state does not duplicate the local notice or hide real erro
     ),
   ).toContain("Disk full");
 });
+
+test("an over-budget run without an assistant reply shows recovery guidance after settlement", () => {
+  const contextBudget = {
+    provider: "fixture",
+    model: "fixture",
+    contextWindow: 1000,
+    systemTokens: 100,
+    messageTokens: 900,
+    toolTokens: 0,
+    estimatedInputTokens: 1000,
+    reservedOutputTokens: 100,
+    safetyTokens: 50,
+    inputLimit: 850,
+    remainingInputTokens: -150,
+    fits: false,
+  };
+  const current: SessionSnapshot = {
+    ...snapshot,
+    operation: "idle",
+    state: {
+      ...snapshot.state,
+      outcome: "error",
+      isRunning: false,
+      error: "Internal detail",
+      contextBudget,
+    },
+  };
+  const render = (value: SessionSnapshot) =>
+    renderToStaticMarkup(<SessionStatus snapshot={value} connected />);
+  expect(render(current)).toContain("larger context window");
+  expect(render(current)).not.toContain("Internal detail");
+  expect(render({ ...snapshot, state: { ...snapshot.state, contextBudget } })).toBe("");
+  expect(render({ ...current, state: { ...current.state, canResume: true } })).toBe("");
+});

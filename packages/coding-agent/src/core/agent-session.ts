@@ -395,6 +395,7 @@ export class AgentSession {
             compaction: {
               id: checkpoint.id,
               firstKeptMessageIndex: checkpoint.firstKeptMessageIndex,
+              toolBatchEndIndex: checkpoint.toolBatchEndIndex,
               historyMessageCount: checkpoint.historyMessageCount,
               timestamp: checkpoint.timestamp,
             },

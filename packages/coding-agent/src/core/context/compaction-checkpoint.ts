@@ -3,6 +3,8 @@ import type { Message, Usage } from "@earendil-works/pi-ai";
 export type CompactionCheckpoint = {
   id: string;
   firstKeptMessageIndex: number;
+  /** Exclusive end of summarized tool batches following the retained user message. */
+  toolBatchEndIndex?: number;
   historyMessageCount: number;
   summary: string;
   timestamp: number;
@@ -11,10 +13,18 @@ export type CompactionCheckpoint = {
   usage: Usage;
 };
 
-export const validateCompactions = (value: unknown, messages: readonly Message[]): void => {
+export const retainsMessage = (index: number, checkpoint: CompactionCheckpoint): boolean =>
+  index === checkpoint.firstKeptMessageIndex ||
+  index >= (checkpoint.toolBatchEndIndex ?? checkpoint.firstKeptMessageIndex);
+
+export const validateCompactions = (
+  value: unknown,
+  messages: readonly Pick<Message, "role">[],
+): void => {
   if (value === undefined) return;
   if (!Array.isArray(value)) throw new Error("Invalid compaction checkpoints");
   let previous = 0;
+  let anchor = 0;
   const ids = new Set<string>();
   for (const entry of value) {
     if (
@@ -23,11 +33,22 @@ export const validateCompactions = (value: unknown, messages: readonly Message[]
       !/^[a-f0-9-]{36}$/.test(entry.id) ||
       ids.has(entry.id) ||
       !Number.isSafeInteger(entry.firstKeptMessageIndex) ||
-      entry.firstKeptMessageIndex <= previous ||
+      entry.firstKeptMessageIndex < anchor ||
+      (entry.firstKeptMessageIndex === anchor &&
+        (entry.toolBatchEndIndex ?? entry.firstKeptMessageIndex) <= previous) ||
       !Number.isSafeInteger(entry.historyMessageCount) ||
       entry.historyMessageCount > messages.length ||
       entry.firstKeptMessageIndex >= entry.historyMessageCount ||
       messages[entry.firstKeptMessageIndex]?.role !== "user" ||
+      (entry.toolBatchEndIndex !== undefined &&
+        (!Number.isSafeInteger(entry.toolBatchEndIndex) ||
+          entry.toolBatchEndIndex <= entry.firstKeptMessageIndex ||
+          entry.toolBatchEndIndex > entry.historyMessageCount ||
+          messages[entry.toolBatchEndIndex - 1]?.role !== "toolResult" ||
+          messages[entry.toolBatchEndIndex]?.role === "toolResult" ||
+          messages
+            .slice(entry.firstKeptMessageIndex + 1, entry.toolBatchEndIndex)
+            .some((message) => message.role === "user"))) ||
       typeof entry.summary !== "string" ||
       !entry.summary.trim() ||
       !Number.isSafeInteger(entry.timestamp) ||
@@ -42,6 +63,7 @@ export const validateCompactions = (value: unknown, messages: readonly Message[]
     )
       throw new Error("Invalid compaction checkpoints");
     ids.add(entry.id);
-    previous = entry.firstKeptMessageIndex;
+    anchor = entry.firstKeptMessageIndex;
+    previous = entry.toolBatchEndIndex ?? anchor;
   }
 };

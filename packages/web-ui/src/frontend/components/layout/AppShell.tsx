@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useDeferredValue, useEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -37,6 +37,8 @@ export const AppShell = () => {
     useWorkspace();
   const resize = useSidebarWidth();
   const settings = useSettings();
+  // Keep the mounted boundary visible while the first dialog render suspends.
+  const readySection = useDeferredValue(settings.section);
 
   const drawer = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
@@ -136,17 +138,16 @@ export const AppShell = () => {
             )}
           </div>
         </div>
-        {settings.section && (
-          <Suspense
-            fallback={
-              <div className="settings-loading" role="status">
-                {t("loading")}
-              </div>
-            }
-          >
-            <SettingsPanel initialSection={settings.section} onClose={settings.close} />
-          </Suspense>
+        {settings.section && !readySection && (
+          <div className="sr-only" role="status">
+            {t("loading")}
+          </div>
         )}
+        <Suspense fallback={null}>
+          {settings.section && readySection && (
+            <SettingsPanel initialSection={readySection} onClose={settings.close} />
+          )}
+        </Suspense>
       </div>
     </div>
   );

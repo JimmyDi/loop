@@ -88,7 +88,8 @@ export type {
 } from "@loop/telemetry";
 export { McpManager } from "./core/mcp/mcp-manager";
 export type { McpPromptServer, McpToolSnapshot } from "./core/mcp/mcp-manager";
-export { KnowledgeResources } from "./core/knowledge/resources";
+export type { OcrPage, OcrLine } from "./core/knowledge/ocr";
+export { KnowledgeResources, KnowledgeOcr } from "./core/knowledge/resources";
 export { KnowledgeLibrary } from "./core/knowledge/library";
 export type { KnowledgeCitation } from "./core/knowledge/tools";
 export { KnowledgeManager } from "./core/knowledge/manager";

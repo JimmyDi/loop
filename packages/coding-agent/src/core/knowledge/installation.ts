@@ -1,7 +1,7 @@
-import { chmod, copyFile, mkdir, readFile, rename, rm, statfs, writeFile } from "node:fs/promises";
+import { chmod, copyFile, mkdir, readFile, rm, statfs, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import { closeKnowledgeModel, verifyKnowledgeModel } from "../model-runtime";
+import { closeKnowledgeModel, verifyKnowledgeModel, verifyOcr } from "../model-runtime";
 import { runtimeFiles } from "../onnx-runtime/files";
 import { hasOnnxRuntime, installOnnxRuntime } from "../onnx-runtime/store";
 import { downloadResource } from "../resources/download";
@@ -14,14 +14,16 @@ import { voiceReleaseBase } from "../voice/resources/release-version";
 import {
   executable,
   installedDirectory,
-  modelFiles,
+  filesFor,
+  modelVersions,
+  type ModelGroup,
   platform,
   release,
   version,
   type Asset,
 } from "./catalog";
 import { installed } from "./inference";
-import { lockModelStorage } from "./model-storage";
+import { lockModelStorage, reuseAsset, activateModels } from "./model-storage";
 
 const descriptorPolicy = {
   ...releaseDownloads,
@@ -74,20 +76,23 @@ export const installModels = async (
   signal: AbortSignal,
   progress: (data: InstallProgress) => void,
   local?: string,
+  group: ModelGroup = "search",
 ) => {
-  const root = installedDirectory(agentDir);
+  const root = installedDirectory(agentDir, group);
+  const modelFiles = filesFor(group);
+  const verify = group === "ocr" ? verifyOcr : verifyKnowledgeModel;
   const stage = root + ".partial";
   const { release: releaseLock } = lockModelStorage(agentDir);
   try {
     signal.throwIfAborted();
     // Explicit imports must still use the supplied engine and runtime descriptors.
-    const current = local ? undefined : installed(root);
-    if (current) {
+    const current = local ? undefined : installed(root, group);
+    if (current?.version === version) {
       const files = Object.fromEntries(modelFiles.map((file) => [file.path, file.bytes]));
       const total = modelFiles.reduce((sum, file) => sum + file.bytes, 0);
       progress({ current: "verify", received: total, total, files });
       try {
-        await verifyKnowledgeModel(root, current, signal);
+        await verify(root, current, signal);
         return;
       } catch (error) {
         signal.throwIfAborted();
@@ -129,14 +134,12 @@ export const installModels = async (
     let completed = 0;
     const missing = [];
     for (const asset of assets) {
-      const target = join(stage, asset.path);
-      if (!(await matchesResource(target, asset))) {
-        if (!(await matchesResource(join(root, asset.path), asset))) {
-          missing.push(asset);
-          continue;
-        }
-        await rm(target, { force: true });
-        await copyFile(join(root, asset.path), target);
+      const roots = [root];
+      if (asset === engine && !local)
+        roots.push(installedDirectory(agentDir, group === "search" ? "ocr" : "search"));
+      if (!(await reuseAsset(stage, asset, roots))) {
+        missing.push(asset);
+        continue;
       }
       received[asset.path] = asset.bytes;
       completed += asset.bytes;
@@ -177,23 +180,12 @@ export const installModels = async (
       await extractComponent(bundle, target, { files }, signal);
       await rm(bundle);
     });
-    const activation = { version, engine, runtime: files };
+    const activation = { version, modelVersion: modelVersions[group], engine, runtime: files };
     progress({ current: "verify", received: total, total, files: received });
-    await verifyKnowledgeModel(stage, activation, signal);
+    await verify(stage, activation, signal);
     await writeFile(join(stage, "active.json"), JSON.stringify(activation), { mode: 0o600 });
     closeKnowledgeModel(root);
-    const previous = root + ".previous";
-    await rm(previous, { recursive: true, force: true });
-    await rename(root, previous).catch((error) => {
-      if (error.code !== "ENOENT") throw error;
-    });
-    try {
-      await rename(stage, root);
-    } catch (error) {
-      await rename(previous, root).catch(() => {});
-      throw error;
-    }
-    await rm(previous, { recursive: true, force: true });
+    await activateModels(root, stage);
   } finally {
     releaseLock();
   }

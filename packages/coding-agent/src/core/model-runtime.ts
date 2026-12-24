@@ -21,11 +21,7 @@ import { getApiProvider, getApiProviders } from "@earendil-works/pi-ai/compat";
 import { builtinModels } from "@earendil-works/pi-ai/providers/all";
 
 import type { AgentTool, ModelInputMetadata, StreamFn } from "@loop/agent";
-import {
-  localKnowledgeModel,
-  verifyKnowledgeModel,
-  closeKnowledgeModel,
-} from "./knowledge/inference";
+import { localKnowledgeModel, verifyKnowledgeModel } from "./knowledge/inference";
 import { DEFAULT_MODEL, DEFAULT_PROVIDER } from "../config";
 import type { ProviderCatalogEntry, ProviderRuntimeConfig } from "./models/provider-config";
 import { withModelRetry } from "./models/model-retry";
@@ -336,4 +332,6 @@ export function createModelRuntime(options: ModelRuntimeOptions = {}): ModelRunt
 
 export const knowledgeModel = (agentDir: string) => localKnowledgeModel(agentDir);
 
-export { verifyKnowledgeModel, closeKnowledgeModel };
+export { verifyKnowledgeModel };
+export { closeKnowledgeModel } from "./knowledge/engine";
+export { recognizePage, verifyOcr } from "./knowledge/ocr";

@@ -15,7 +15,7 @@ import { expect, test, vi } from "vitest";
 import * as runtime from "../model-runtime";
 import { voiceReleaseBase } from "../voice/resources/release-version";
 import { executable, installedDirectory, modelFiles, platform, version } from "./catalog";
-import { KnowledgeResources } from "./resources";
+import { KnowledgeOcr, KnowledgeResources } from "./resources";
 
 const runtimePath =
   process.platform === "win32"
@@ -264,6 +264,26 @@ test("uninstall refuses a redirected model directory", async () => {
     );
     expect((await stat(target)).isDirectory()).toBe(true);
   } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("an existing search installation stays usable before and after an interrupted engine upgrade", async () => {
+  const dir = await mkdtemp(join(import.meta.dirname, ".library-"));
+  try {
+    const { root } = await createInstallation(dir);
+    const file = join(root, "active.json");
+    const manifest = JSON.parse(await readFile(file, "utf8"));
+    await writeFile(file, JSON.stringify({ ...manifest, version: "1.0.0" }));
+    const resources = new KnowledgeResources(dir);
+    expect(resources.status().installed).toBe(true);
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 404 })));
+    await expect(resources.install()).rejects.toThrow("assets_unavailable");
+    expect(resources.status().installed).toBe(true);
+    await new KnowledgeOcr(dir).uninstall();
+    expect(resources.status().installed).toBe(true);
+  } finally {
+    vi.unstubAllGlobals();
     await rm(dir, { recursive: true, force: true });
   }
 });

@@ -40,7 +40,7 @@ export type SessionEvent =
       type: "compaction_end";
       checkpoint?: Pick<
         CompactionCheckpoint,
-        "id" | "firstKeptMessageIndex" | "historyMessageCount" | "timestamp"
+        "id" | "firstKeptMessageIndex" | "toolBatchEndIndex" | "historyMessageCount" | "timestamp"
       >;
       error?: string;
     }
@@ -73,7 +73,7 @@ export type SessionState = {
   activeCompaction?: { startedAt: number; historyMessageCount: number };
   compaction?: Pick<
     CompactionCheckpoint,
-    "id" | "firstKeptMessageIndex" | "historyMessageCount" | "timestamp"
+    "id" | "firstKeptMessageIndex" | "toolBatchEndIndex" | "historyMessageCount" | "timestamp"
   >;
   permissionPreset?: PermissionPreset;
   pendingApprovals?: ApprovalRequest[];

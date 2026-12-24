@@ -3,6 +3,7 @@ import type { Message } from "@earendil-works/pi-ai";
 import type { ModelInputMetadata, ModelMessageSource } from "@loop/agent";
 import type { RuntimeContextSnapshot } from "./runtime-context";
 import { validateRuntimeContexts } from "./runtime-context";
+import { retainsMessage } from "./context/compaction-checkpoint";
 import type { CompactionCheckpoint } from "./context/compaction-checkpoint";
 
 export type ModelInputSource =
@@ -12,6 +13,7 @@ export type ModelInputSource =
       checkpointId: string;
       messageIndex: number;
       summarizedBefore: number;
+      toolBatchEndIndex?: number;
     }
   | {
       type: "runtime-context";
@@ -95,7 +97,9 @@ export const projectModelInput = (
   if (checkpoint) {
     const boundary = checkpoint.firstKeptMessageIndex;
     const kept = projected.flatMap((message, index) =>
-      sources[index]!.messageIndex >= boundary ? [{ message, source: sources[index]! }] : [],
+      retainsMessage(sources[index]!.messageIndex, checkpoint)
+        ? [{ message, source: sources[index]! }]
+        : [],
     );
     projected.splice(
       0,
@@ -103,7 +107,10 @@ export const projectModelInput = (
       {
         role: "user",
         content:
-          "The conversation history before this point was compacted into the following summary:\n\n<summary>\n" +
+          (checkpoint.toolBatchEndIndex === undefined
+            ? "The conversation history before this point was compacted into the following summary:"
+            : "This summary includes progress on the following request. Use the completed tool results without repeating completed actions.") +
+          "\n\n<summary>\n" +
           checkpoint.summary +
           "\n</summary>",
         timestamp: checkpoint.timestamp,
@@ -118,6 +125,9 @@ export const projectModelInput = (
         checkpointId: checkpoint.id,
         messageIndex: boundary,
         summarizedBefore: boundary,
+        ...(checkpoint.toolBatchEndIndex === undefined
+          ? {}
+          : { toolBatchEndIndex: checkpoint.toolBatchEndIndex }),
       },
       ...kept.map((row) => row.source),
     );

@@ -912,13 +912,14 @@ test("oversized prompts reject before dispatch and preserve full input without a
   }
 });
 
-test("tool continuations check the complete request and recover with a larger model without replay", async () => {
+test("tool continuations recover with a larger model without replay after summary failure", async () => {
   const dir = await mkdtemp(join(tmpdir(), "loop-budget-"));
   const manager = await SessionManager.create(dir, join(dir, "sessions"));
   const resultText = "large tool output ".repeat(2000);
   const budgets: ContextBudget[] = [];
   const contexts: Context[] = [];
   let executions = 0;
+  let summaries = 0;
   const toolResponse = answer(
     [
       { type: "text", text: "Read the file." },
@@ -938,6 +939,10 @@ test("tool continuations check the complete request and recover with a larger mo
   const session = new AgentSession({
     model,
     modelRuntime: runtime((_model, context, options) => {
+      if (context.systemPrompt?.startsWith("Summarize the conversation")) {
+        summaries++;
+        throw new Error("Summary unavailable");
+      }
       contexts.push(structuredClone(context));
       expect(options?.maxTokens).toBe(model.maxTokens);
       return stream(contexts.length === 1 ? toolResponse : answer());
@@ -961,6 +966,7 @@ test("tool continuations check the complete request and recover with a larger mo
   });
   try {
     await expect(session.prompt("Read it")).rejects.toBeInstanceOf(ContextBudgetExceededError);
+    expect(summaries).toBe(1);
     expect(contexts).toHaveLength(1);
     expect(executions).toBe(1);
     expect(budgets.map((budget) => budget.fits)).toEqual([true, false]);

@@ -19,7 +19,7 @@ SDK callers use `createAgentSession({ tools: ["read"] })` or `tools: []`. Duplic
 | --- | --- | --- |
 | `read` | Required `path`. Optional `entry` for an exact ZIP member or DOCX image name, and positive integer `offset` and `limit` for text. | UTF-8 text, Word body text and tables, a ZIP listing, or image content. Text offsets are 1-based. |
 | `search` | Required `query`; optional `path`, `glob`, `regex`, and `limit`. | Status and matching lines with workspace-relative paths and 1-based line numbers. |
-| `bash` | Required `command`; optional `timeout` in seconds, at least 0.01; optional `sandbox_permissions`: use_default or require_escalated, with nonempty `justification` required for escalation. | Combined stdout/stderr, or an error containing failure output. |
+| `bash` | Required `command`. Optional `timeout` in seconds, at least 0.01. Optional `login` boolean for host commands, default false. Optional `sandbox_permissions` accepts use_default or require_escalated, with nonempty `justification` required for escalation. | Combined stdout/stderr, or an error containing failure output. |
 | `edit` | Required `path` and non-empty `edits: [{ oldText, newText }]`; optional `justification` (1–240 characters) for the approval explanation. | Applies unique, non-overlapping exact replacements. |
 | `write` | Required `path` and `content`; optional `justification` (1–240 characters) for the approval explanation. | Creates or replaces a file, creating parent directories. |
 
@@ -46,6 +46,16 @@ Text returned to the model is limited to 2,000 lines and about 50 KiB before ann
 Bash has no per-call description parameter. The Web UI displays the actual command as **Bash · pnpm exec vitest run**, updating as command arguments stream in. Batch headings are composed separately by the frontend from tool names and require no model output; they remain visible below any model-authored phase update. The static tool description still documents its capability for the model.
 
 Bash runs in the session cwd with no interactive stdin. Restricted execution uses a filtered environment and blocks networking; full access inherits the host environment. A nonzero exit or timeout becomes a tool error, which Agent passes back to the model. Without a timeout, no command duration limit is added. Sandbox preparation has its own bounded probe. On macOS, repeated read-only calls can reuse a recent successful probe for the same profile.
+
+## Bash environment and timeouts
+
+By default, Bash skips login profiles and interactive startup files. Host commands inherit the environment of the running Loop process. A desktop launch can have different exports from a terminal launch.
+
+When a command depends on login exports such as proxy settings or a toolchain path, pass `login: true` with full access or an approved one-call escalation. This runs startup code with host permissions. Restricted execution rejects the option. Loop starts a non-interactive login shell using the absolute `SHELL` path, falling back to the account shell and then Bash when unset. The shell must support POSIX-style `-lc` and argument forwarding. Loop restores the workspace directory and executes the command in Bash. Only exported variables carry over. Interactive-only configuration may still be absent.
+
+The time limit covers startup and the entire command, including pipelines and dependent steps. Timeout errors report the limit, effective access and any captured output. A command may already have changed files or external state. Inspect those effects before retrying. Longer limits can help when progress is visible. A timeout alone cannot establish why the work stalled or whether an operation was denied.
+
+Keep progress and errors visible. Loop already retains the output tail. Quiet flags can suppress warnings and pipeline filters may buffer output until the producer exits. Loop cannot recover bytes that never reached its output streams. Run dependent checks after a successful result so their exit status cannot mask an earlier failure.
 
 ## Cancellation and access
 

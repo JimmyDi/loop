@@ -2,18 +2,48 @@ import { spawn } from "node:child_process";
 import { open } from "node:fs/promises";
 import { once } from "node:events";
 import which from "which";
-import { join } from "node:path";
-import { tmpdir } from "node:os";
+import { isAbsolute, join } from "node:path";
+import { tmpdir, userInfo } from "node:os";
 import { mkdir, mkdtemp, realpath, rm, stat } from "node:fs/promises";
 import { closeSync, openSync } from "node:fs";
 
 import type { PermissionTool } from "../approvals/tool-approvals";
+import { PermissionError } from "../permissions/permission-error";
 import { PermissionPolicy } from "../permissions/policy";
 import { approveShell } from "../permissions/shell-approval";
-import type { ToolPermissionOptions } from "../permissions/types";
+import type { PermissionPreset, ToolPermissionOptions } from "../permissions/types";
 import { sandboxEnvironment } from "../sandbox/environment";
 import { createSandboxLauncher, SandboxUnavailableError } from "../sandbox/launcher";
 import { MAX_BYTES, truncate } from "./truncate";
+
+const bashArguments = (bash: string, command: string, cwd: string, login: boolean): string[] => {
+  const argv = [bash, "--noprofile", "--norc", "-c", command];
+  if (!login) return argv;
+
+  const shell = process.env.SHELL || userInfo().shell || bash;
+  if (!isAbsolute(shell)) throw new Error("Login shell requires an absolute executable path");
+  // Keep the command out of the startup script and restore cwd if a profile changed it.
+  return [shell, "-lc", 'cd -- "$1" && shift && exec "$@"', "loop", cwd, ...argv];
+};
+
+const timeoutMessage = (
+  seconds: number,
+  preset: PermissionPreset,
+  login: boolean,
+  output: string,
+): string => {
+  const scope =
+    preset === "danger-full-access"
+      ? "host access, " +
+        (login ? "login shell requested" : "inherited environment, no login profile")
+      : preset + " sandbox, network disabled";
+  return [
+    "Command timed out after " + seconds + "s (" + scope + ").",
+    "The time limit alone does not identify the cause. Check for partial effects before retrying.",
+    output ||
+      "No output captured. Quiet modes and buffering pipelines can hide progress. Use separate steps with visible diagnostics.",
+  ].join("\n");
+};
 
 export const createBashTool = (
   cwd: string,
@@ -25,12 +55,22 @@ export const createBashTool = (
   return {
     name: "bash",
     description:
-      "Run a bash command in the working directory. Optional timeout is in seconds. Request require_escalated with a justification before execution when host filesystem, network or environment access is needed; approval applies only to this call.",
+      "Run Bash in the working directory. The tool keeps the output tail automatically. Restricted commands have no network. When host access is needed under a restricted preset, request require_escalated with a justification before execution. Approval applies only to this call.",
     parameters: {
       type: "object",
       properties: {
         command: { type: "string" },
-        timeout: { type: "number", minimum: 0.01 },
+        timeout: {
+          type: "number",
+          minimum: 0.01,
+          description:
+            "Optional time limit in seconds for the entire command. Allow time for downloads, retries and builds.",
+        },
+        login: {
+          type: "boolean",
+          description:
+            "Run a non-interactive login shell before Bash only when profile exports such as proxy settings are needed. Requires host access. Defaults to false.",
+        },
         sandbox_permissions: { type: "string", enum: ["use_default", "require_escalated"] },
         justification: {
           type: "string",
@@ -50,6 +90,10 @@ export const createBashTool = (
       ) {
         throw new Error("Invalid command timeout");
       }
+      if (args.login !== undefined && typeof args.login !== "boolean") {
+        throw new Error("Invalid login option");
+      }
+      const login = args.login === true;
       const escalated = await approveShell(permissions, args, signal, approval);
       signal.throwIfAborted();
 
@@ -65,12 +109,13 @@ export const createBashTool = (
           ? { ...resolved, preset: "danger-full-access" as const }
           : resolved;
         const confined = policy.preset !== "danger-full-access";
+        if (login && confined) throw new PermissionError("Login startup requires host access");
         const bash = confined
           ? await which("bash", { path: "/bin:/usr/bin", nothrow: true })
           : await which("bash", { nothrow: true });
         if (!bash) throw new SandboxUnavailableError("Bash is unavailable");
         const launch = await sandboxLaunch(
-          [bash, "--noprofile", "--norc", "-c", String(args.command)],
+          bashArguments(bash, String(args.command), policy.workspaceRoot, login),
           policy,
           signal,
         );
@@ -153,7 +198,9 @@ export const createBashTool = (
 
         const result = output + (keep ? "\n[Output truncated. Full output: " + path + "]" : "");
 
-        if (timedOut) throw new Error("Command timed out\n" + result);
+        if (timedOut) {
+          throw new Error(timeoutMessage(Number(args.timeout), policy.preset, login, result));
+        }
 
         if (code !== 0)
           throw new Error(

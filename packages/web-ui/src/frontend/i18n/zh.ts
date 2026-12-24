@@ -308,6 +308,8 @@ export const zh = {
   queueSteering: "等待下一步插入",
   queueDelete: "删除",
   compaction: {
+    overBudget:
+      "对话内容超出模型的上下文上限，任务已停止。历史记录已保留。请切换到上下文更大的模型，或新建对话并缩短输入。",
     running: "正在压缩上下文",
     completed: "上下文已压缩",
     waitHint: "可能需要几分钟",

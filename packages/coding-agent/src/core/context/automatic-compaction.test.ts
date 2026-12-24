@@ -507,43 +507,137 @@ test("unhelpful summaries do not create checkpoints or cause immediate repeated 
   }
 });
 
-test("oversized newest turns remain intact and fail without rerunning completed tools", async () => {
+test.each([false, true])(
+  "oversized tool batches continue in the same prompt and survive restart (prior=%s)",
+  async (prior) => {
+    const root = await mkdtemp(join(tmpdir(), "loop-compact-batches-"));
+    const manager = await SessionManager.create(root, join(root, "sessions"));
+    if (prior) await manager.commit([user(5000), answer()]);
+    const events: string[] = [];
+    const summaries: string[] = [];
+    const main: Context[] = [];
+    let executions = 0;
+    const output = "start-data" + "r".repeat(120000) + "end-data";
+    const session = new AgentSession({
+      model,
+      sessionManager: manager,
+      systemPrompt: "Rules",
+      tools: [
+        {
+          name: "inspect",
+          description: "Inspect",
+          parameters: { type: "object" },
+          execute: () => [{ type: "text", text: ++executions === 1 ? output : "second result" }],
+        },
+      ],
+      modelRuntime: runtime((_model, context) => {
+        if (isSummary(context)) {
+          summaries.push(String(context.messages[0]?.content));
+          return stream(answer("Progress " + summaries.length));
+        }
+        main.push(structuredClone(context));
+        if (main.length > 1) return stream(answer("Finished"));
+        return stream(
+          answer("", [
+            { type: "toolCall", id: "one", name: "inspect", arguments: {} },
+            { type: "toolCall", id: "two", name: "inspect", arguments: {} },
+          ]),
+        );
+      }),
+    });
+    session.subscribe((event) => {
+      if (event.type.startsWith("compaction_") || event.type === "agent_settled")
+        events.push(event.type);
+    });
+    try {
+      await session.prompt("Inspect both");
+      expect(events).toEqual(["compaction_start", "compaction_end", "agent_settled"]);
+      expect(main).toHaveLength(2);
+      expect(executions).toBe(2);
+      expect(summaries).toHaveLength(2);
+      expect(summaries[0]).toContain("start-data");
+      expect(summaries[1]).toContain("Progress 1");
+      expect(summaries[1]).toContain("end-data");
+      expect(summaries[1]).toContain("second result");
+      expect(main[1]?.messages.map((message) => message.role)).toEqual(["user", "user"]);
+      expect(main[1]?.messages[0]?.content).toContain("Progress 2");
+      expect(main[1]?.messages[1]?.content).toBe("Inspect both");
+      expect(session.state.contextBudget?.fits).toBe(true);
+      expect(session.state.outcome).toBe("success");
+      const anchor = prior ? 2 : 0;
+      expect(manager.getCompactions()).toMatchObject([
+        {
+          firstKeptMessageIndex: anchor,
+          toolBatchEndIndex: anchor + 4,
+          usage: { totalTokens: 220 },
+        },
+      ]);
+      expect(session.modelInputProjection?.sources[0]).toMatchObject({
+        toolBatchEndIndex: anchor + 4,
+      });
+      const reopened = await SessionManager.open(manager.sessionFile!);
+      expect(reopened.messages[anchor + 2]?.content).toEqual([{ type: "text", text: output }]);
+      const restored = new AgentSession({
+        model,
+        sessionManager: reopened,
+        systemPrompt: "Rules",
+        tools: [],
+        modelRuntime: runtime((_model, context) => {
+          expect(JSON.stringify(context.messages)).not.toContain("start-data");
+          expect(context.messages.map((message) => message.role)).toEqual([
+            "user",
+            "user",
+            "assistant",
+            "user",
+          ]);
+          return stream();
+        }),
+      });
+      try {
+        await restored.prompt("Next");
+      } finally {
+        restored.dispose();
+      }
+    } finally {
+      session.dispose();
+      await rm(root, { recursive: true, force: true });
+    }
+  },
+);
+
+test("a failed fragment never publishes a partial checkpoint or repeats tools", async () => {
   const manager = SessionManager.inMemory();
-  await manager.commit([user(5000), answer()]);
   let summaries = 0;
-  let main = 0;
-  let tools = 0;
+  let executions = 0;
   const session = new AgentSession({
     model,
     sessionManager: manager,
     systemPrompt: "Rules",
     tools: [
       {
-        name: "read",
-        description: "Read",
+        name: "inspect",
+        description: "Inspect",
         parameters: { type: "object" },
         execute: () => {
-          tools++;
-          return [{ type: "text", text: "r".repeat(120000) }];
+          executions++;
+          return [{ type: "text", text: "x".repeat(120000) }];
         },
       },
     ],
     modelRuntime: runtime((_model, context) => {
-      if (isSummary(context)) {
-        summaries++;
-        return stream(answer("Old task"));
-      }
-      main++;
-      return stream(
-        answer("", [{ type: "toolCall", id: "read-once", name: "read", arguments: {} }]),
-      );
+      if (!isSummary(context))
+        return stream(
+          answer("", [{ type: "toolCall", name: "inspect", id: "one", arguments: {} }]),
+        );
+      if (++summaries === 2) throw new Error("Summary unavailable");
+      return stream(answer("Partial"));
     }),
   });
   try {
-    await expect(session.prompt("Read")).rejects.toBeInstanceOf(ContextBudgetExceededError);
-    expect([main, summaries, tools]).toEqual([1, 1, 1]);
+    await expect(session.prompt("Inspect")).rejects.toBeInstanceOf(ContextBudgetExceededError);
+    expect([summaries, executions]).toEqual([2, 1]);
+    expect(manager.getCompactions()).toEqual([]);
     expect(manager.messages.at(-1)?.role).toBe("toolResult");
-    expect(manager.getCompactions()).toHaveLength(1);
     expect(session.state.contextBudget?.fits).toBe(false);
   } finally {
     session.dispose();
@@ -597,6 +691,98 @@ test("queued work compacts inside the same running loop before its model request
   } finally {
     release.resolve();
     await session.abort();
+    session.dispose();
+  }
+});
+
+test("repeated pressure retains recent batches and merges only new progress", async () => {
+  const manager = SessionManager.inMemory();
+  const main: Context[] = [];
+  const summaries: string[] = [];
+  const outputs = ["a".repeat(98000), "b".repeat(10000), "c".repeat(100000), "d".repeat(120000)];
+  let executions = 0;
+  const session = new AgentSession({
+    model,
+    sessionManager: manager,
+    systemPrompt: "Rules",
+    tools: [
+      {
+        name: "inspect",
+        description: "Inspect",
+        parameters: { type: "object" },
+        execute: () => [{ type: "text", text: outputs[executions++]! }],
+      },
+    ],
+    modelRuntime: runtime((_model, context) => {
+      if (isSummary(context)) {
+        summaries.push(String(context.messages[0]?.content));
+        return stream(answer("Progress " + summaries.length));
+      }
+      main.push(structuredClone(context));
+      if (main.length > outputs.length) return stream(answer("Finished"));
+      return stream(
+        answer("", [
+          { type: "toolCall", name: "inspect", id: "step-" + main.length, arguments: {} },
+        ]),
+      );
+    }),
+  });
+  try {
+    await session.prompt("Review");
+    expect(executions).toBe(4);
+    expect(manager.getCompactions().map((checkpoint) => checkpoint.toolBatchEndIndex)).toEqual([
+      3, 7, 9,
+    ]);
+    expect(main[2]?.messages.map((message) => message.role)).toEqual([
+      "user",
+      "user",
+      "assistant",
+      "toolResult",
+    ]);
+    expect(main[2]?.messages.at(-1)?.content).toEqual([{ type: "text", text: outputs[1] }]);
+    expect(summaries[1]).toContain("Progress 1");
+    expect(summaries[1]).not.toContain(outputs[0]);
+    expect(summaries[1]).toContain(outputs[1]);
+    expect(summaries[2]).toContain("Progress 2");
+    expect(summaries[2]).not.toContain(outputs[2]);
+    expect(session.state.compaction?.toolBatchEndIndex).toBe(9);
+    expect(session.state.outcome).toBe("success");
+  } finally {
+    session.dispose();
+  }
+});
+
+test("a nonreducing prefix can give way to a completed batch on hard overflow", async () => {
+  const manager = SessionManager.inMemory();
+  await manager.commit([user(4000), answer()]);
+  let summaries = 0;
+  let calls = 0;
+  const session = new AgentSession({
+    model,
+    sessionManager: manager,
+    systemPrompt: "Rules",
+    tools: [
+      {
+        name: "inspect",
+        description: "Inspect",
+        parameters: { type: "object" },
+        execute: () => [{ type: "text", text: "x".repeat(112000) }],
+      },
+    ],
+    modelRuntime: runtime((_model, context) => {
+      if (isSummary(context))
+        return stream(answer(++summaries === 1 ? "s".repeat(5000) : "Completed"));
+      return ++calls === 1
+        ? stream(answer("", [{ type: "toolCall", name: "inspect", id: "one", arguments: {} }]))
+        : stream();
+    }),
+  });
+  try {
+    await session.prompt("Inspect");
+    expect(calls).toBe(2);
+    expect(summaries).toBe(2);
+    expect(manager.getCompactions()).toMatchObject([{ toolBatchEndIndex: 5 }]);
+  } finally {
     session.dispose();
   }
 });

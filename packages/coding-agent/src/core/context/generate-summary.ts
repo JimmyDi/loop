@@ -1,10 +1,14 @@
-import type { Api, Message, Model, SimpleStreamOptions } from "@earendil-works/pi-ai";
+import type { Api, Message, Model, SimpleStreamOptions, Usage } from "@earendil-works/pi-ai";
 
 import { runAgentLoop } from "@loop/agent";
 import type { ModelRuntime } from "../model-runtime";
 import { resolveModelOutputTokens } from "../model-runtime";
 import { withOutputBudget } from "../models/output-budget";
-import { ContextBudgetExceededError, measureContextBudget } from "../context-budget";
+import {
+  ContextBudgetExceededError,
+  measureContextBudget,
+  textWithinBudget,
+} from "../context-budget";
 import { messageText } from "../messages";
 
 const SUMMARY_SYSTEM = [
@@ -16,6 +20,28 @@ const SUMMARY_SYSTEM = [
   "Use the language of the conversation. Merge any prior summary, updating obsolete progress.",
 ].join("\n");
 
+const combineUsage = (total: Usage, next: Usage): Usage => {
+  for (const key of [
+    "input",
+    "output",
+    "cacheRead",
+    "cacheWrite",
+    "totalTokens",
+    "cacheWrite1h",
+    "reasoning",
+    "imageOutput",
+  ] as const) {
+    if (next[key] !== undefined) total[key] = (total[key] ?? 0) + next[key];
+  }
+  for (const key of ["input", "output", "cacheRead", "cacheWrite", "total"] as const) {
+    total.cost[key] += next.cost[key];
+  }
+  total.cost.totalFromProvider = Boolean(
+    total.cost.totalFromProvider && next.cost.totalFromProvider,
+  );
+  return total;
+};
+
 /** A separate tool-free request. Cancellation or incomplete output produces no checkpoint. */
 export const generateSummary = async (
   runtime: ModelRuntime,
@@ -23,6 +49,7 @@ export const generateSummary = async (
   messages: readonly Message[],
   signal: AbortSignal,
   previousSummary?: string,
+  allowFragments = false,
 ) => {
   const data = messages
     .filter(
@@ -50,43 +77,70 @@ export const generateSummary = async (
     maxTokens: Math.min(4096, model.maxTokens),
     cacheRetention: "none",
   };
-  const budget = measureContextBudget(
-    model,
-    {
-      systemPrompt: SUMMARY_SYSTEM,
-      messages: [{ role: "user", content: prompt, timestamp: 0 }],
-      tools: [],
-    },
-    resolveModelOutputTokens(model, streamOptions),
-  );
-  if (!budget.fits) throw new ContextBudgetExceededError(budget);
-  signal.throwIfAborted();
-  const response = await runAgentLoop(
-    prompt,
-    [],
-    {
+  const measure = (prompt: string) =>
+    measureContextBudget(
       model,
-      systemPrompt: SUMMARY_SYSTEM,
-      tools: [],
-      maxTurns: 1,
-      streamFn: async (selected, context, options) => {
-        await runtime.checkModel(selected, signal);
-        signal.throwIfAborted();
-        return (runtime.forPurpose?.("compaction") ?? runtime).streamSimple(
-          selected,
-          context,
-          withOutputBudget(options, budget),
-        );
+      {
+        systemPrompt: SUMMARY_SYSTEM,
+        messages: [{ role: "user", content: prompt, timestamp: 0 }],
+        tools: [],
       },
-      streamOptions,
-    },
-    undefined,
-    signal,
-  );
-  signal.throwIfAborted();
-  if (response.stopReason !== "stop" || response.content.some((part) => part.type === "toolCall"))
-    throw new Error("Summary must be complete and must not call tools");
-  const summary = messageText(response).trim();
-  if (!summary) throw new Error("Summary model returned no text");
-  return { summary, usage: structuredClone(response.usage) };
+      resolveModelOutputTokens(model, streamOptions),
+    );
+  const summarize = async (prompt: string, budget: ReturnType<typeof measure>) => {
+    if (!budget.fits) throw new ContextBudgetExceededError(budget);
+    signal.throwIfAborted();
+    const response = await runAgentLoop(
+      prompt,
+      [],
+      {
+        model,
+        systemPrompt: SUMMARY_SYSTEM,
+        tools: [],
+        maxTurns: 1,
+        streamFn: async (selected, context, options) => {
+          await runtime.checkModel(selected, signal);
+          signal.throwIfAborted();
+          return (runtime.forPurpose?.("compaction") ?? runtime).streamSimple(
+            selected,
+            context,
+            withOutputBudget(options, budget),
+          );
+        },
+        streamOptions,
+      },
+      undefined,
+      signal,
+    );
+    signal.throwIfAborted();
+    if (response.stopReason !== "stop" || response.content.some((part) => part.type === "toolCall"))
+      throw new Error("Summary must be complete and must not call tools");
+    const summary = messageText(response).trim();
+    if (!summary) throw new Error("Summary model returned no text");
+    return { summary, usage: structuredClone(response.usage) };
+  };
+
+  const budget = measure(prompt);
+  if (budget.fits || !allowFragments) return summarize(prompt, budget);
+
+  // A single tool result can exceed even the tool-free context. Fold the sanitized
+  // transcript in order under one deadline and publish only the final checkpoint.
+  let remaining = JSON.stringify(data);
+  let summary = previousSummary;
+  let usage: Usage | undefined;
+  while (remaining.length) {
+    signal.throwIfAborted();
+    const prefix =
+      JSON.stringify({ previousSummary: summary }) +
+      " Next fragment of the conversation JSON (may start or end inside a message) ";
+    const available = measure(prefix).remainingInputTokens;
+    const fragment = textWithinBudget(remaining, available);
+    if (!fragment) throw new ContextBudgetExceededError(budget);
+    const part = prefix + fragment;
+    const next = await summarize(part, measure(part));
+    summary = next.summary;
+    usage = usage ? combineUsage(usage, next.usage) : next.usage;
+    remaining = remaining.slice(fragment.length);
+  }
+  return { summary: summary!, usage: usage! };
 };

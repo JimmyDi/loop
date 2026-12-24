@@ -309,6 +309,8 @@ export const en = {
   queueSteering: "Waiting for next step",
   queueDelete: "Delete",
   compaction: {
+    overBudget:
+      "The task stopped because the conversation exceeded the model’s context limit. History is preserved. Choose a model with a larger context window or start a new chat with a shorter input.",
     running: "Compacting context",
     completed: "Context compacted",
     waitHint: "This can take a few minutes",

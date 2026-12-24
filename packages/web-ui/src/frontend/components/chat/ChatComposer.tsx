@@ -1,10 +1,10 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { ComposerPlanControls } from "./ComposerPlanControls";
 import { useComposerMode } from "../../hooks/useComposerMode";
+import { useWorkspace } from "../../state/workspace-store";
 import { isRemoteClient } from "../../lib/remote-session";
-import { TaskSources } from "../knowledge/TaskSources";
 import type { ChatComposerProps } from "./chat-composer-types";
 import { useAsyncAction } from "../../hooks/useAsyncAction";
 import { usePrompt } from "../../hooks/usePrompt";
@@ -25,7 +25,7 @@ import { useModels } from "../../hooks/useModels";
 import { useContextCompaction } from "../../hooks/useContextCompaction";
 import { ComposerCommands } from "./ComposerCommands";
 import { ComposerSendButton } from "./ComposerSendButton";
-import { artifactImageNotice, composerError, composerBlocked } from "../../lib/composer-error";
+import { artifactImageNotice, composerError } from "../../lib/composer-error";
 import { useQueuedComposer } from "../../hooks/useQueuedComposer";
 import { VoiceControls } from "./VoiceControls";
 import { ComposerSubmitActions } from "./ComposerSubmitActions";
@@ -33,8 +33,14 @@ import { useVoiceComposer } from "../../hooks/useVoiceComposer";
 import { useComposerHeight } from "../../hooks/useComposerHeight";
 import "./ChatComposer.css";
 
+const TaskSources = lazy(() =>
+  import("../knowledge/TaskSources").then(({ TaskSources }) => ({ default: TaskSources })),
+);
+
 export const ChatComposer = ({ snapshot, connected }: ChatComposerProps) => {
   const { t } = useTranslation();
+  const { sessionId } = snapshot;
+  const hasSources = useWorkspace((state) => !!state.draftSources[sessionId]?.length);
   const region = useComposerHeight();
   const [focusRequest, setFocusRequest] = useState(0);
   const newSession =
@@ -46,7 +52,7 @@ export const ChatComposer = ({ snapshot, connected }: ChatComposerProps) => {
   const stopping = useAsyncAction();
   const model = useModelSelection(snapshot);
   const { permission, planning } = useComposerMode(snapshot);
-  const attachments = useComposerAttachments(snapshot.sessionId),
+  const attachments = useComposerAttachments(sessionId),
     models = useModels();
   const compact = useContextCompaction(snapshot, connected);
   const inputValue = compact.running && /^\s*\/[a-z]*\s*$/i.test(prompt.text) ? "" : prompt.text;
@@ -56,8 +62,8 @@ export const ChatComposer = ({ snapshot, connected }: ChatComposerProps) => {
     ) ?? snapshot.model;
   const unsupportedImages = prompt.images.length > 0 && current.input?.includes("image") === false;
   const running = snapshot.operation === "prompt" || compact.running;
-  const hasContent = prompt.hasContent;
-  const queueing = snapshot.operation === "prompt" && !!snapshot.state.queue?.length && hasContent;
+  const queueing =
+    snapshot.operation === "prompt" && !!snapshot.state.queue?.length && prompt.hasContent;
   const disabled =
     !connected ||
     project.pending ||
@@ -67,16 +73,10 @@ export const ChatComposer = ({ snapshot, connected }: ChatComposerProps) => {
     compact.running ||
     prompt.uncertain ||
     queue.pending;
-  const blocked = composerBlocked(
-    disabled,
-    planning.pending,
-    model.pending,
-    permission.pending,
-    attachments.pending,
-    stopping.pending,
-  );
+  const actions = [stopping, model, permission, planning, attachments];
+  const blocked = disabled || actions.some((action) => action.pending);
   const control = (action: "abort" | "resume") =>
-    void stopping.run(() => command("/sessions/" + snapshot.sessionId + "/" + action));
+    void stopping.run(() => command("/sessions/" + sessionId + "/" + action));
   const submit = () => {
     if (blocked || voice.dictation?.active || unsupportedImages || !project.hasProject) return;
     if (queue.editing) {
@@ -88,14 +88,12 @@ export const ChatComposer = ({ snapshot, connected }: ChatComposerProps) => {
       if ("compact".startsWith(slash[1]!.toLowerCase())) void compact.start();
       return;
     }
-    if (!hasContent) return;
+    if (!prompt.hasContent) return;
     setFocusRequest((request) => request + 1);
     void prompt.submit();
   };
   const error = composerError([
-    ...[prompt, queue, compact, stopping, model, permission, planning, attachments, project].map(
-      (item) => item.error,
-    ),
+    ...[prompt, queue, compact, ...actions, project].map((item) => item.error),
     unsupportedImages ? new ApiError("model_images_unsupported", "", 400) : undefined,
   ]);
   return (
@@ -124,8 +122,10 @@ export const ChatComposer = ({ snapshot, connected }: ChatComposerProps) => {
           submit();
         }}
       >
-        {!isRemoteClient() && (
-          <TaskSources key={snapshot.sessionId} session={snapshot.sessionId} disabled={blocked} />
+        {hasSources && !isRemoteClient() && (
+          <Suspense key={sessionId} fallback={null}>
+            <TaskSources session={sessionId} disabled={blocked} />
+          </Suspense>
         )}
         <ChatAttachments
           images={prompt.images}
@@ -135,7 +135,7 @@ export const ChatComposer = ({ snapshot, connected }: ChatComposerProps) => {
           disabled={blocked}
         />
         <ComposerInput
-          sessionId={snapshot.sessionId}
+          sessionId={sessionId}
           focusRequest={focusRequest}
           value={inputValue}
           onChange={prompt.setText}
@@ -147,7 +147,7 @@ export const ChatComposer = ({ snapshot, connected }: ChatComposerProps) => {
           placeholder={t("placeholder")}
         />
         <ComposerSkills
-          sessionId={snapshot.sessionId}
+          sessionId={sessionId}
           workspaceId={snapshot.workspaceId ?? undefined}
           text={prompt.text}
           disabled={blocked}
@@ -182,7 +182,7 @@ export const ChatComposer = ({ snapshot, connected }: ChatComposerProps) => {
             <ComposerSendButton
               running={running && !queue.editing && !queueing}
               stopping={stopping.pending}
-              disabled={blocked || !project.hasProject || unsupportedImages || !hasContent}
+              disabled={blocked || !project.hasProject || unsupportedImages || !prompt.hasContent}
               resume={
                 snapshot.state.canResume && !queue.editing ? { disabled: blocked } : undefined
               }

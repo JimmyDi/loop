@@ -7,6 +7,7 @@ import { resourceActionIcons } from "./resource-action-icons";
 import { ResourceInfo } from "./ResourceInfo";
 import { VoicePackageProgress } from "./VoicePackageProgress";
 import { VoiceSetupStep } from "./VoiceSetupStep";
+import "../../i18n/knowledge-settings";
 import "./VoiceSettings.css";
 import "./VoiceResourceActions.css";
 import "./VoiceResourcePackages.css";

@@ -33,6 +33,8 @@ test("browser initialization does not persist until the user selects a language"
         setItem: (key, value) => stored.set(key, value),
       };
       const { i18n } = await import("./setup.ts");
+      expect(i18n.exists("knowledgeSettings.models")).toBe(false);
+      await import("./knowledge-settings.ts");
       expect(i18n.language).toBe("zh");
       expect(i18n.t("knowledgeSettings.models")).toBe("检索模型");
       expect(document.documentElement.lang).toBe("zh");

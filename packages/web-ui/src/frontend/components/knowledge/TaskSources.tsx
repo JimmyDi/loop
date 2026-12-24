@@ -34,7 +34,7 @@ export const TaskSources = ({ session, disabled }: { session: string; disabled: 
   const sources = query.data?.filter(({ id }) => selected.has(id));
   if (!sources?.length) return null;
   return (
-    <div className="task-sources" role="group" aria-label={t("library.sources")}>
+    <div className="task-sources" role="group" aria-label={t("knowledgeSources")}>
       {sources.map(({ id, name, ready, embedding }) => (
         <span key={id} title={name}>
           <svg viewBox="0 0 24 24" aria-hidden="true">

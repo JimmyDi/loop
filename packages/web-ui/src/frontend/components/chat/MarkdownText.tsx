@@ -9,9 +9,14 @@ import { isRemoteClient } from "../../lib/remote-session";
 import { useCopy } from "../../hooks/useCopy";
 import { useMermaid } from "../../hooks/useMermaid";
 import { useMarkdown } from "../../hooks/useMarkdown";
-import { MessageImageGallery } from "./MessageImageGallery";
 import "./MarkdownText.css";
 import "./MarkdownHighlight.css";
+
+const MessageImageGallery = lazy(() =>
+  import("./MessageImageGallery").then(({ MessageImageGallery }) => ({
+    default: MessageImageGallery,
+  })),
+);
 
 const MessageFiles = lazy(() =>
   import("./MessageFiles").then(({ MessageFiles }) => ({ default: MessageFiles })),
@@ -113,7 +118,11 @@ const MarkdownTextView = ({
         }}
       />
       {fileOpenFailed && <p role="alert">{t("filePreview.actionError")}</p>}
-      {images.length > 0 && <MessageImageGallery images={images} />}
+      {images.length > 0 && (
+        <Suspense fallback={null}>
+          <MessageImageGallery images={images} />
+        </Suspense>
+      )}
       {files.length > 0 && (
         <Suspense fallback={null}>
           <MessageFiles files={files} sessionId={local ? sessionId : undefined} />

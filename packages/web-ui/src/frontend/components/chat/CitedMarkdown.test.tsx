@@ -66,7 +66,9 @@ test("task citations open the exact source line and reuse the panel for another 
         </MessageImageContext>
       </QueryClientProvider>,
     );
-    expect(ui.container.querySelectorAll(".knowledge-citation")).toHaveLength(8);
+    await waitFor(() =>
+      expect(ui.container.querySelectorAll(".knowledge-citation")).toHaveLength(8),
+    );
     expect(ui.container.textContent).toContain("第 4–5 段");
     expect(ui.container.querySelector("a[href^='#cite/']")).toBeNull();
     expect(ui.container.querySelector("a[data-session-file]")).toBeNull();

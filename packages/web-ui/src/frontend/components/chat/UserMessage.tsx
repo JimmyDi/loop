@@ -12,7 +12,6 @@ import { MessageFooter } from "./MessageFooter";
 import { ChatAttachments } from "./ChatAttachments";
 import { UserMessageSkill } from "./UserMessageSkill";
 import { knowledgeIcon } from "../../lib/knowledge-icon";
-import "../../i18n/library";
 import "../knowledge/TaskSources.css";
 import "./UserMessage.css";
 
@@ -71,7 +70,7 @@ const UserMessageView = ({
         <div
           className="task-sources user-message-sources"
           role="group"
-          aria-label={t("library.sources")}
+          aria-label={t("knowledgeSources")}
         >
           {sources.map(({ id, name }) => (
             <span key={id} title={name}>

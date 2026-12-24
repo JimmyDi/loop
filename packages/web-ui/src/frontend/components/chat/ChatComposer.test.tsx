@@ -607,6 +607,7 @@ test.each(["success", "error", "cancelled"] as const)(
         text: "Hello",
         skills: ["exact-review-source"],
       });
+      await ui.findByText("Guide.md");
       const expectWaiting = () => {
         expect(ui.getByText("Guide.md")).toBeTruthy();
         expect(ui.queryByText("Previous.md")).toBeNull();

@@ -7,11 +7,14 @@ import { ErrorNotice } from "../ui/ErrorNotice";
 import { hasCitation } from "../../lib/knowledge-citations";
 import { MessageImageContext } from "../../lib/message-image-context";
 import { isRemoteClient } from "../../lib/remote-session";
-import { CitedMarkdown } from "./CitedMarkdown";
 import { MarkdownText } from "./MarkdownText";
 import { groupAssistantContent } from "./assistant-content";
 import { ToolGroup } from "./ToolGroup";
 import { splitOpenUiBlocks } from "./openui-blocks";
+
+const CitedMarkdown = lazy(() =>
+  import("./CitedMarkdown").then(({ CitedMarkdown }) => ({ default: CitedMarkdown })),
+);
 
 const OpenUiCard = lazy(() => import("./OpenUiCard"));
 
@@ -45,12 +48,12 @@ export const AssistantContent = ({
             if (block.type === "markdown") {
               if (session && hasCitation(block.raw) && !isRemoteClient())
                 return (
-                  <CitedMarkdown
+                  <Suspense
                     key={key}
-                    session={session}
-                    text={block.raw}
-                    streaming={streaming}
-                  />
+                    fallback={<MarkdownText text={block.raw} streaming={streaming} />}
+                  >
+                    <CitedMarkdown session={session} text={block.raw} streaming={streaming} />
+                  </Suspense>
                 );
               return <MarkdownText key={key} text={block.raw} streaming={streaming} />;
             }

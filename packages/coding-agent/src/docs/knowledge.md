@@ -47,7 +47,7 @@ New documents are split into overlapping passages of up to 400 UTF-16 code units
 
 Search returns an empty array for a task with no sources. When a linked source is pending or failed, wait or retry indexing before searching. Missing models, cancelled calls and inference failures are reported to the caller.
 
-Loop stores Float32 vectors in the library database. For each query, a [TypeScript function](../core/knowledge/similarity.ts) computes cosine similarity for authorized passages using Node's built-in SQLite API. The scan takes time proportional to the number of authorized vectors and requires no SQLite extension. SQLite selects up to 30 candidates. The local reranker scores them and Loop returns up to five previews. Loop checks task access again after inference and on each read.
+Loop stores Float32 vectors in the library database. [Semantic retrieval](../core/knowledge/retrieval.ts) loads the bundled platform extension from the `sqlite-vec` package only on search connections and immediately disables further extension loading. Its `vec_distance_cosine` function scans authorized vectors in ascending distance order. Existing vectors are reused directly. Search requires the matching platform package for macOS or Linux on arm64 or x64, or Windows on x64. SQLite selects up to 30 candidates. The local reranker scores them and Loop returns up to five previews. Loop checks task access again after inference and on each read.
 
 ## Native assets
 

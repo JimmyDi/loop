@@ -57,6 +57,7 @@
     "cron-parser": "^5.10.6",
     "pdfjs-dist": "6.5.438",
     "rrule-temporal": "2.3.0",
+    "sqlite-vec": "0.1.9",
     "tar-stream": "^3.2.2",
     "which": "^6.0.0",
     "ws": "^8.22.0",

@@ -1,6 +1,5 @@
 import type { SQLOutputValue } from "node:sqlite";
 import { knowledgeLimits } from "./limits";
-import { createCosineScorer } from "./similarity";
 import { withLibrary } from "./store";
 import type { KnowledgeModel } from "./inference";
 
@@ -35,29 +34,29 @@ export const retrieve = async (
 ) => {
   const vector = await model.query(query, signal);
   signal.throwIfAborted();
-  const rows = withLibrary(file, (db) => {
-    db.function(
-      "cosine_similarity",
-      { deterministic: true, directOnly: true },
-      createCosineScorer(vector),
-    );
-    // SQLite sorts NULL scores last, so invalid vectors cannot displace valid candidates.
-    return db
-      .prepare(
-        "SELECT p.id,p.body,cosine_similarity(p.vector) AS similarity" +
-          authorized +
-          (documentId === undefined ? "" : "AND s.document=? ") +
-          "AND length(p.vector)=? ORDER BY similarity DESC,p.id LIMIT ?",
-      )
-      .all(
-        session,
-        model.id,
-        ...(documentId === undefined ? [] : [documentId]),
-        vector.byteLength,
-        knowledgeLimits.candidates,
-      )
-      .filter((row) => row.similarity !== null);
-  });
+  if (!vector.every(Number.isFinite) || !vector.some((value) => value !== 0))
+    throw new Error("Invalid query embedding");
+  const rows = withLibrary(
+    file,
+    (db) =>
+      db
+        .prepare(
+          "SELECT p.id,p.body,vec_distance_cosine(p.vector,?) AS distance" +
+            authorized +
+            (documentId === undefined ? "" : "AND s.document=? ") +
+            "AND typeof(p.vector)='blob' AND length(p.vector)=? ORDER BY distance ASC NULLS LAST,p.id LIMIT ?",
+        )
+        .all(
+          vector,
+          session,
+          model.id,
+          ...(documentId === undefined ? [] : [documentId]),
+          vector.byteLength,
+          knowledgeLimits.candidates,
+        )
+        .filter((row) => Number.isFinite(row.distance)),
+    { vectorSearch: true },
+  );
   if (!rows.length) return [];
   const scores = await model.rank(
     query,

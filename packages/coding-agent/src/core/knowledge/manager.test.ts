@@ -154,3 +154,25 @@ test("paginates long outlines and reads long lines without splitting a Unicode c
   expect(first.body + second.body).toBe(long);
   expect(query).not.toHaveBeenCalled();
 });
+
+test("sqlite-vec searches stored Float32 blobs without re-embedding or ranking invalid rows", async () => {
+  const id = library.add("vectors", "vector data ".repeat(270));
+  await library.addSources("task", [id]);
+  withLibrary(libraryFile(dir), (db) => {
+    const rows = db.prepare("SELECT id FROM passages WHERE document=?").all(id);
+    const update = db.prepare("UPDATE passages SET vector=?,body=? WHERE id=?");
+    const values = [[-3, -4], [4, -3], [1, 0], [6, 8], [0, 0], [1, NaN], [Infinity, 0], [1]];
+    rows.forEach((row, i) => update.run(new Float32Array(values[i] ?? [0, 0]), String(i), row.id!));
+  });
+  embed.mockClear();
+  const reopened = new KnowledgeManager("task", dir);
+  query.mockResolvedValueOnce(new Float32Array([0, 3, 4, 0]).subarray(1, 3));
+  await reopened.search("direction");
+  expect(rank.mock.calls[0]?.[1]).toEqual(["3", "2", "1", "0"]);
+  expect(embed).not.toHaveBeenCalled();
+  for (const values of [[], [0, 0], [NaN, 1], [1, Infinity]]) {
+    query.mockResolvedValueOnce(new Float32Array(values));
+    await expect(reopened.search("invalid")).rejects.toThrow("Invalid query embedding");
+  }
+  expect(rank).toHaveBeenCalledTimes(1);
+});

@@ -1,6 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { load as loadVectorExtension } from "sqlite-vec";
 
 export const libraryFile = (agentDir: string) => join(agentDir, "knowledge", "library.db");
 
@@ -37,10 +38,18 @@ const initialize = (db: DatabaseSync) => {
   });
 };
 
-export const withLibrary = <T>(file: string, work: (db: DatabaseSync) => T) => {
+export const withLibrary = <T>(
+  file: string,
+  work: (db: DatabaseSync) => T,
+  { vectorSearch = false } = {},
+) => {
   mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
-  const db = new DatabaseSync(file);
+  const db = new DatabaseSync(file, { allowExtension: vectorSearch });
   try {
+    if (vectorSearch) {
+      loadVectorExtension(db);
+      db.enableLoadExtension(false);
+    }
     initialize(db);
     return work(db);
   } finally {

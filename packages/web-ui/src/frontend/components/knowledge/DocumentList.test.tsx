@@ -55,7 +55,12 @@ test("document actions copy links silently and require confirmation before delet
     vi.stubGlobal("fetch", async () =>
       Response.json({
         documents: [{ id: "one", name: "guide.md", size: 4, created: 1 }],
-        limits: { documentBytes: 1048576, nameCharacters: 32, documents: 10 },
+        limits: {
+          uploadBytes: 1024 ** 3,
+          documentBytes: 1048576,
+          nameCharacters: 32,
+          documents: 10,
+        },
       }),
     );
     const ui = render(
@@ -125,7 +130,12 @@ test("requests server ordering and confirms batch deletion in page order", async
         total: post.mock.calls.length ? 0 : documents.length,
         pageSize: 50,
         models: { installed: true, phase: "idle", components: [] },
-        limits: { documentBytes: 1048576, nameCharacters: 32, documents: 10 },
+        limits: {
+          uploadBytes: 1024 ** 3,
+          documentBytes: 1048576,
+          nameCharacters: 32,
+          documents: 10,
+        },
       });
     });
     const ui = render(

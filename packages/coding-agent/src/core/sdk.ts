@@ -106,6 +106,8 @@ export async function createAgentSession(
     ...BUILTIN_TOOL_NAMES,
     "request_user_input",
     "load_skill",
+    "knowledge_list",
+    "knowledge_outline",
     "knowledge_search",
     "knowledge_read",
     "codemode",

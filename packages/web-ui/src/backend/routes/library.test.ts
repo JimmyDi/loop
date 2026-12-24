@@ -34,6 +34,20 @@ test("library needs no project and rejects remote access to metadata and content
       );
     const create = { action: "create", name: "Test", text: "content" };
     const required = { status: 409, code: "knowledge_models_required" };
+    const upload = (name: string, size?: number, remote = false) =>
+      route(
+        new Request("http://localhost/api/knowledge/upload?name=" + name, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/octet-stream",
+            ...(size ? { "Content-Length": String(size) } : {}),
+          },
+          body: "Example text",
+        }),
+        { remote, principal: "test" },
+      );
+    await expect(upload("guide.pdf")).rejects.toMatchObject(required);
+    await expect(upload("guide.pdf", undefined, true)).rejects.toMatchObject({ status: 403 });
     await expect(call(create)).rejects.toMatchObject(required);
     await expect(call({ action: "word", name: "Test.docx", data: "YQ==" })).rejects.toMatchObject(
       required,
@@ -47,6 +61,15 @@ test("library needs no project and rejects remote access to metadata and content
         statusCheck.mockReturnValueOnce({ ...ready, phase });
         await expect(call(create)).rejects.toMatchObject(required);
       }
+      statusCheck.mockReturnValueOnce(ready);
+      await expect(upload("guide.pdf", 1024 ** 3 + 1)).rejects.toMatchObject({ status: 413 });
+      statusCheck.mockReturnValueOnce(ready);
+      await expect(upload("bad.xls")).rejects.toMatchObject({ status: 400 });
+      statusCheck.mockReturnValueOnce(ready);
+      const imported = await (await upload("guide.md")).json();
+      const library = new KnowledgeLibrary(root);
+      expect(library.open(imported.id)?.text).toBe("Example text");
+      library.remove([imported.id]);
       statusCheck.mockReturnValueOnce(ready);
       id = (await (await call(create)).json()).id;
     } finally {

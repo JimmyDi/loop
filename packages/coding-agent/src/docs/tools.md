@@ -2,7 +2,7 @@
 
 Coding sessions enable read, search, bash, edit, and write by default. These local tools use the [Agent tool contract](../../../agent/src/docs/tools.md); Agent owns validation, sequential execution, and results returned to the model.
 
-With [knowledge sources linked to the task](knowledge.md), sessions using the default tools or including `read` also expose `knowledge_search` and `knowledge_read` at the next prompt.
+With [knowledge sources linked to the task](knowledge.md), sessions using the default tools or including `read` also expose `knowledge_list`, `knowledge_outline`, `knowledge_search` and `knowledge_read` at the next prompt.
 
 ## Select tools
 

@@ -24,10 +24,22 @@ The SDK exports `KnowledgeResources`, `KnowledgeLibrary` and `KnowledgeManager` 
 
 - `new KnowledgeResources(agentDir)` exposes `status()` with the installation phase, readiness, progress and any error. Each entry in `components` reports the model’s `role` and `name`, its size in `bytes`, the bytes `received` in this installation including reused files, and whether the current file belongs to it (`active`). Use `installed` for readiness. Call `await resources.install()` after consent. Call `pause()` to interrupt the download and `install()` again to resume. An installation failure rejects the promise. Status includes a safe error code such as `download_timeout`, `assets_unavailable`, `disk_space`, `invalid_manifest` or `invalid_resource`. An optional trusted local asset directory allows offline installation, including a native executable.
 - Call `await resources.uninstall()` to remove local Knowledge models. The operation rejects if another installation or removal holds the lock. On success, `status()` reports `phase: "idle"` and `installed: false`.
-- `new KnowledgeManager(sessionId, agentDir)` reads the grants for that session. `sources()` returns readiness and progress. `await search(query, signal?)` takes a nonempty query of up to 512 characters. `read(passageId)` returns the full authorized passage or undefined when it is unavailable. Pass the opaque string ID unchanged.
-- Sessions with default tools or the `read` tool discover `knowledge_search` and `knowledge_read` on the next prompt after linking a source. The tools return the document name in `path`, a stable `documentId`, and 1-based `line` and `last` values in the indicated `unit`. Each tool result also includes a `citation` object with `documentId`, `unit` (`line` or `paragraph`), inclusive `start` and `end`, and a ready-to-copy `markdown` link.
+- `new KnowledgeManager(sessionId, agentDir)` scopes every call to the current task. `sources()` returns readiness and progress. Sessions with default tools or the `read` tool discover these tools on the next prompt after linking a source.
 
-The tools instruct the model to place `citation.markdown` after each supported claim. The link format is `[source](#cite/knowledge/{documentId}/{unit}/{start}/{end})`. Each link identifies one retrieved passage. The document ID stays stable across renames. The passage ID in `id` is used only for `knowledge_read`. Model compliance and factual support still require verification against the library copy.
+| Tool | Parameters and behavior | Manager method |
+| --- | --- | --- |
+| `knowledge_list` | Optional `offset`. Returns linked document IDs, names, UTF-8 byte sizes, creation times in milliseconds, units, available line counts and search readiness. | `list(offset?)` |
+| `knowledge_outline` | `documentId` and optional `offset`. Returns document length, page count when known, and structural entries with levels and available locations. | `outline(documentId, offset?)` |
+| `knowledge_search` | `query` of up to 512 characters. Optional `documentId` restricts vector candidates before reranking. | `await search(query, signal?, documentId?)` |
+| `knowledge_read` | Use the passage `id` alone, or supply `documentId` with `startLine` and optional `endLine` or `startPage` and optional `endPage`. Pages refer to physical PDF pages or slides. Both ranges are 1-based and inclusive. Omitting the end reads one unit. | `read(passageId)` or `readRange(range)` |
+
+Lists and outlines return up to 25 entries per call. Range reads return up to 12,000 UTF-16 code units. Repeat the same call with `nextOffset` as `offset` until the field disappears. Listing, outlining and range reads require task access and skip semantic inference.
+
+For a table of contents, list sources and request the chosen document’s outline. New PDF imports retain native bookmarks and page boundaries. A page list indicates that the agent should read the opening pages for a printed table of contents. Older imports rely on saved page markers and require reimport to recover native bookmarks. Word and Markdown expose hash-prefixed headings, Excel exposes sheet names, and slide labels use the first extracted text. Plain text without headings reports the line count with an empty outline.
+
+Search hits, reads and located outline entries include a `citation` with `documentId`, `unit` (`line` or `paragraph`), inclusive `start` and `end`, and a ready-to-copy `markdown` link. Page reads cite the corresponding lines in the stored preview.
+
+The tools instruct the model to place `citation.markdown` after each supported claim. The link format is `[source](#cite/knowledge/{documentId}/{unit}/{start}/{end})`. Each link identifies a range in the stored text. The document ID stays stable across renames. The passage ID in `id` is used only for `knowledge_read`. Model compliance and factual support still require verification against the library copy.
 
 ## Indexing and retrieval
 

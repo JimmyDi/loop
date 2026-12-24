@@ -31,6 +31,7 @@ export const retrieve = async (
   query: string,
   model: KnowledgeModel,
   signal: AbortSignal,
+  documentId?: string,
 ) => {
   const vector = await model.query(query, signal);
   signal.throwIfAborted();
@@ -45,9 +46,16 @@ export const retrieve = async (
       .prepare(
         "SELECT p.id,p.body,cosine_similarity(p.vector) AS similarity" +
           authorized +
+          (documentId === undefined ? "" : "AND s.document=? ") +
           "AND length(p.vector)=? ORDER BY similarity DESC,p.id LIMIT ?",
       )
-      .all(session, model.id, vector.byteLength, knowledgeLimits.candidates)
+      .all(
+        session,
+        model.id,
+        ...(documentId === undefined ? [] : [documentId]),
+        vector.byteLength,
+        knowledgeLimits.candidates,
+      )
       .filter((row) => row.similarity !== null);
   });
   if (!rows.length) return [];

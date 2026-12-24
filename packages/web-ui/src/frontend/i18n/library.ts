@@ -43,7 +43,10 @@ const en = {
   title: "Document name",
   failed: "Could not complete this action. Check the file or try again.",
   selectionLimit: "Select up to {{maxDocuments}} documents at once.",
-  format: "Upload UTF-8 text, code or DOCX up to {{maxMiB}} MiB each.",
+  format:
+    "Upload UTF-8 text, code, PDF, DOCX, XLSX or PPTX. Up to {{maxGiB}} GiB per file and {{maxMiB}} MiB of text.",
+  noText: "No readable text found. Scanned pages need OCR before import.",
+  textLimit: "Extracted text exceeds {{maxMiB}} MiB. Split the document and try again.",
   selected: "{{count}} selected",
   invalid: "Enter a name and valid text. The limit is {{maxMiB}} MiB.",
 };
@@ -90,7 +93,10 @@ const zh: Record<keyof typeof en, string> = {
   title: "文档名称",
   failed: "操作失败，请检查文档或稍后重试。",
   selectionLimit: "一次最多选择 {{maxDocuments}} 份文档。",
-  format: "支持 UTF-8 文本、代码和 DOCX，每份不超过 {{maxMiB}} MiB。",
+  format:
+    "支持 UTF-8 文本、代码、PDF、DOCX、XLSX 和 PPTX。每份文件最大 {{maxGiB}} GiB，正文最大 {{maxMiB}} MiB。",
+  noText: "未找到可读取的文字。扫描件请先进行文字识别。",
+  textLimit: "正文超过 {{maxMiB}} MiB，请拆分文档后重试。",
   selected: "已选 {{count}} 份",
   invalid: "请输入文档名称和有效正文，正文不能超过 {{maxMiB}} MiB。",
 };

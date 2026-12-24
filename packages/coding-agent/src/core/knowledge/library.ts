@@ -1,12 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { getAgentDir } from "../../config";
-import { readDocx } from "../tools/readers/docx";
+import { extractUpload } from "./import-file";
 import { knowledgeModel } from "../model-runtime";
-import { libraryFile, withLibrary } from "./store";
+import { countLines, inferStructure, type Structure } from "./structure";
+import { libraryFile, transaction, withLibrary } from "./store";
 import { indexSelection, indexStatus } from "./library-sources";
 import { libraryQueries, type LibraryPageOptions } from "./library-page";
 import { pauseEmbedding } from "./embedding-jobs";
@@ -26,6 +25,7 @@ const cleanName = (name: string) => {
 export class KnowledgeLibrary {
   static readonly limits = Object.freeze({
     documentBytes: knowledgeLimits.documentBytes,
+    uploadBytes: knowledgeLimits.uploadBytes,
     nameCharacters: knowledgeLimits.nameCharacters,
     documents: knowledgeLimits.documents,
   });
@@ -66,7 +66,7 @@ export class KnowledgeLibrary {
     return this.insert(name, text, "line");
   }
 
-  private insert(name: string, text: string, unit: string) {
+  private insert(name: string, text: string, unit: string, structure?: Structure) {
     const size = Buffer.byteLength(text);
     if (
       !text.trim() ||
@@ -76,30 +76,40 @@ export class KnowledgeLibrary {
       throw new Error("Invalid document content");
     const id = randomUUID();
     const title = cleanName(name);
+    const metadata = JSON.stringify(structure ?? inferStructure(title, text, unit));
     this.use((db) =>
-      db
-        .prepare("INSERT INTO library(id,name,body,size,created,unit) VALUES (?,?,?,?,?,?)")
-        .run(id, title, text, size, Date.now(), unit),
+      transaction(db, () => {
+        db.prepare("INSERT INTO library(id,name,body,size,created,unit) VALUES (?,?,?,?,?,?)").run(
+          id,
+          title,
+          text,
+          size,
+          Date.now(),
+          unit,
+        );
+        db.prepare("INSERT INTO document_structure(document,lines,structure) VALUES (?,?,?)").run(
+          id,
+          countLines(text),
+          metadata,
+        );
+      }),
     );
     const provider = knowledgeModel(this.agentDir);
     if (provider) this.use((db) => indexStatus(db, this.file, id, provider));
     return id;
   }
 
+  async importFile(name: string, bytes: AsyncIterable<Uint8Array>, signal: AbortSignal) {
+    const title = cleanName(name);
+    const { text, unit, structure } = await extractUpload(this.file, title, bytes, signal);
+    signal.throwIfAborted();
+    return this.insert(title, text, unit, structure);
+  }
+
   async importWord(name: string, bytes: Uint8Array, signal: AbortSignal) {
-    if (bytes.length > knowledgeLimits.documentBytes) throw new Error("Document too large");
-    const directory = dirname(this.file);
-    await mkdir(directory, { recursive: true, mode: 0o700 });
-    const temp = await mkdtemp(join(directory, "import-"));
-    try {
-      const path = join(temp, "source.docx");
-      await writeFile(path, bytes, { signal });
-      const text = await readDocx(path, signal);
-      signal.throwIfAborted();
-      return this.insert(name, text, "paragraph");
-    } finally {
-      await rm(temp, { recursive: true, force: true });
-    }
+    const { text } = await extractUpload(this.file, "source.docx", [bytes], signal);
+    signal.throwIfAborted();
+    return this.insert(name, text, "paragraph");
   }
 
   open(id: string) {

@@ -35,7 +35,12 @@ test("renders a window of rows, selects a page and returns after deleting the la
       const cursor = new URL(url, window.location.href).searchParams.get("cursor");
       return Response.json({
         documents: cursor ? rows.slice(50) : rows.slice(0, 50),
-        limits: { documentBytes: 1048576, nameCharacters: 32, documents: 500 },
+        limits: {
+          uploadBytes: 1024 ** 3,
+          documentBytes: 1048576,
+          nameCharacters: 32,
+          documents: 500,
+        },
         total: rows.length,
         pageSize: 50,
         nextCursor: !cursor && rows.length > 50 ? "51:2" : undefined,

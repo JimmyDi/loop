@@ -1,3 +1,10 @@
+import { isTextFileName, TEXT_FILE_ACCEPT } from "./prompt-files";
+
+const formats = [".docx", ".pdf", ".xlsx", ".pptx"];
+export const knowledgeAccept = [TEXT_FILE_ACCEPT, ...formats].join(",");
+export const isKnowledgeFile = (name: string) =>
+  isTextFileName(name) || formats.some((extension) => name.toLowerCase().endsWith(extension));
+
 export type ModelStatus = {
   installed: boolean;
   phase: "idle" | "installing" | "error" | "paused";
@@ -36,7 +43,7 @@ export type LibrarySnapshot = {
   pageSize: number;
   nextCursor?: string;
   models: ModelStatus;
-  limits: { documentBytes: number; nameCharacters: number; documents: number };
+  limits: { uploadBytes: number; documentBytes: number; nameCharacters: number; documents: number };
 };
 
 export const embeddingPollInterval = (sources?: readonly LibraryIndexStatus[]) =>

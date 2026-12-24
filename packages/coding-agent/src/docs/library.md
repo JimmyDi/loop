@@ -4,8 +4,9 @@ The library starts empty. It contains only documents you create or import and is
 
 ## SDK
 
-Import `KnowledgeLibrary` from `@loop-harness/loop` and construct it with the optional Loop data directory. Read `KnowledgeLibrary.limits` for the maximum document size in bytes (`documentBytes`), name length (`nameCharacters`) and document count per selection (`documents`).
+Import `KnowledgeLibrary` from `@loop-harness/loop` and construct it with the optional Loop data directory. Read `KnowledgeLibrary.limits` for the maximum source file size (`uploadBytes`), maximum UTF-8 text size (`documentBytes`), name length (`nameCharacters`) and document count per selection (`documents`).
 
+- `await importFile(name, bytes, signal)` takes an async iterable of byte chunks. It reads UTF-8 text, PDF text layers, DOCX paragraphs, XLSX cells and PPTX slides. The filename selects the reader. Binary input streams to a temporary file that Loop removes after parsing or cancellation.
 - `add(name, text)` stores nonempty text and returns a stable ID. `await importWord(name, bytes, signal)` extracts DOCX text with the existing [Word reader](tools.md). The temporary archive is removed after extraction. Each import creates a new entry, even for matching names.
 - `list(search?)` returns all matching documents, newest first. Metadata includes the UTF-8 text size and creation time in milliseconds. Searches match a name substring.
 - `page({ search, ascending, limit, cursor })` returns `documents`, `total`, `pageSize` and an optional `nextCursor`. Calling `page()` without arguments returns up to 50 documents, newest first. Set `ascending` to `true` for oldest first. Documents created in the same millisecond are ordered by insertion. Pass `nextCursor` as `cursor` to continue, and start over when changing the search or sort order. Totals reflect the current matches on each request. An invalid cursor or a limit outside the integer range 1–500 throws.
@@ -13,7 +14,7 @@ Import `KnowledgeLibrary` from `@loop-harness/loop` and construct it with the op
 - `open(id)` returns the name and text without changing document metadata, or undefined for an unknown ID. `rename(id, name)` preserves the ID and returns whether the entry existed.
 - `remove(ids)` deletes the documents, their search entries and task links. A batch accepts 1–500 IDs.
 
-The library stores plain text in `knowledge/library.db` without encryption. Names are limited to 240 characters and cannot contain path separators. Each input and extracted text must fit within 4 MiB. Invalid content and storage failures throw.
+The library stores plain text in `knowledge/library.db` without encryption. Names are limited to 240 characters and cannot contain path separators. Each source file can contain up to 1 GiB. Created or extracted text must fit within 20 MiB, including page, sheet and slide labels. The Office readers allow up to 10,000 ZIP entries. DOCX body XML is limited to 40 MiB for Knowledge. XLSX and PPTX readers process up to 1 GiB of decompressed XML in total. Invalid content and storage failures throw.
 
 ## Task sources
 

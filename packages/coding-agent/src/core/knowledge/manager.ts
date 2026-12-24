@@ -3,6 +3,7 @@ import { knowledgeModel } from "../model-runtime";
 import { KnowledgeLibrary } from "./library";
 import { knowledgeLimits } from "./limits";
 import { libraryFile } from "./store";
+import { listDocuments, documentOutline, readRange, type DocumentRange } from "./task-documents";
 import { readPassage, retrieve } from "./retrieval";
 
 export class KnowledgeManager {
@@ -18,11 +19,30 @@ export class KnowledgeManager {
     return this.library.sources(this.session);
   }
 
-  async search(query: string, signal = new AbortController().signal) {
+  list(offset = 0) {
+    return listDocuments(
+      libraryFile(this.agentDir),
+      this.session,
+      offset,
+      knowledgeModel(this.agentDir)?.id,
+    );
+  }
+
+  outline(documentId: string, offset = 0) {
+    return documentOutline(libraryFile(this.agentDir), this.session, documentId, offset);
+  }
+
+  readRange(range: DocumentRange) {
+    return readRange(libraryFile(this.agentDir), this.session, range);
+  }
+
+  async search(query: string, signal = new AbortController().signal, documentId?: string) {
     signal.throwIfAborted();
     if (!query.trim() || query.length > knowledgeLimits.queryCharacters)
       throw new Error("Invalid knowledge query");
-    const sources = this.sources();
+    const sources = this.sources().filter(
+      (source) => documentId === undefined || source.id === documentId,
+    );
     if (!sources.length) return [];
     const model = knowledgeModel(this.agentDir);
     if (!model) throw new Error("Knowledge models unavailable. Install them from Knowledge.");
@@ -30,7 +50,7 @@ export class KnowledgeManager {
       throw new Error("Knowledge indexing failed. Retry the source.");
     if (sources.some((source) => !source.ready))
       throw new Error("Knowledge indexing in progress. Retry when ready.");
-    return retrieve(libraryFile(this.agentDir), this.session, query, model, signal);
+    return retrieve(libraryFile(this.agentDir), this.session, query, model, signal, documentId);
   }
 
   read(id: string) {

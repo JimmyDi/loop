@@ -1,7 +1,7 @@
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 
-import { TEXT_FILE_ACCEPT } from "../../../shared/prompt-files";
+import { knowledgeAccept } from "../../../shared/knowledge";
 import { useWorkspace } from "../../state/workspace-store";
 import { LibraryHeader } from "../layout/LibraryHeader";
 import { useLibrary } from "./useLibrary";
@@ -75,7 +75,7 @@ export const KnowledgePage = () => {
             type="file"
             multiple
             disabled={!lib.canAdd}
-            accept={TEXT_FILE_ACCEPT + ",.docx"}
+            accept={knowledgeAccept}
             onChange={(e) => {
               const files = Array.from(e.currentTarget.files ?? []);
               e.currentTarget.value = "";

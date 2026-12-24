@@ -47,6 +47,7 @@ export const useLibrary = () => {
   const canAddToTask = (ids: string[]) =>
     canAdd && !page.loading && ids.length > 0 && ids.every((id) => statuses.get(id));
   const maxMiB = limits && limits.documentBytes / (1024 * 1024);
+  const maxGiB = limits && limits.uploadBytes / 1024 ** 3;
   const reload = () => client.invalidateQueries({ queryKey: ["library"] });
   const run = (operation: () => Promise<void>) =>
     void work.run(async () => {
@@ -131,9 +132,14 @@ export const useLibrary = () => {
     void work.run(async () => {
       setQuery("");
       try {
-        for (const file of files) await upload(file, limits.documentBytes);
+        for (const file of files) await upload(file, limits.uploadBytes);
       } catch (error) {
-        if (modelsRequired(error)) throw error;
+        if (modelsRequired(error) || (error instanceof ApiError && error.status >= 500))
+          throw error;
+        if (error instanceof ApiError && error.code === "knowledge_no_text")
+          throw new Error("noText");
+        if (error instanceof ApiError && error.code === "knowledge_text_too_large")
+          throw new Error("textLimit");
         throw new Error("format");
       } finally {
         await reload();
@@ -147,9 +153,10 @@ export const useLibrary = () => {
       return t("library.notReady");
     if (error instanceof Error) {
       if (/Model unavailable/i.test(error.message)) return t("library.model");
-      if (["format", "invalid", "selectionLimit"].includes(error.message)) {
+      if (["format", "invalid", "selectionLimit", "noText", "textLimit"].includes(error.message)) {
         return t("library." + error.message, {
           maxMiB,
+          maxGiB,
           maxDocuments: limits?.documents,
         });
       }
@@ -162,7 +169,7 @@ export const useLibrary = () => {
     canAdd,
     canAddToTask,
     retryIndex,
-    format: limits ? t("library.format", { maxMiB }) : "",
+    format: limits ? t("library.format", { maxMiB, maxGiB }) : "",
     start,
     submit,
     close,

@@ -25,7 +25,12 @@ test("keeps the draft if models disappear before saving and resumes after setup"
       return Response.json({
         documents: [],
         models: { installed, phase: "idle", components: [] },
-        limits: { documentBytes: 1048576, nameCharacters: 32, documents: 10 },
+        limits: {
+          uploadBytes: 1024 ** 3,
+          documentBytes: 1048576,
+          nameCharacters: 32,
+          documents: 10,
+        },
       });
     });
     const ui = render(
@@ -33,7 +38,7 @@ test("keeps the draft if models disappear before saving and resumes after setup"
         <KnowledgePage />
       </QueryClientProvider>,
     );
-    await ui.findByText(/up to 1 MiB each/);
+    await ui.findByText(/1 GiB per file and 1 MiB of text/);
     fireEvent.click(ui.getByRole("button", { name: "New" }));
     expect(ui.getByLabelText("Document name").getAttribute("maxlength")).toBe("32");
     const save = ui.getByRole("button", { name: "Save" });

@@ -18,11 +18,14 @@ export const transaction = <T>(db: DatabaseSync, work: () => T) => {
 
 const initialize = (db: DatabaseSync) => {
   db.exec("PRAGMA busy_timeout=3000; PRAGMA foreign_keys=ON");
-  if (db.prepare("SELECT 1 FROM sqlite_schema WHERE type='index' AND name='library_created'").get())
+  if (
+    db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='document_structure'").get()
+  )
     return;
   transaction(db, () => {
     db.exec(
       "CREATE TABLE IF NOT EXISTS library (id TEXT PRIMARY KEY, name TEXT, body TEXT, size INTEGER, created INTEGER, unit TEXT NOT NULL);" +
+        "CREATE TABLE IF NOT EXISTS document_structure(document TEXT PRIMARY KEY REFERENCES library(id) ON DELETE CASCADE,lines INTEGER NOT NULL,structure TEXT NOT NULL);" +
         "CREATE INDEX IF NOT EXISTS library_created ON library(created);" +
         "CREATE TABLE IF NOT EXISTS library_sources(session TEXT NOT NULL, document TEXT REFERENCES library(id) ON DELETE CASCADE, PRIMARY KEY(session,document));" +
         "CREATE INDEX IF NOT EXISTS source_document ON library_sources(document);" +

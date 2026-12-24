@@ -3,6 +3,7 @@ import { setImmediate } from "node:timers/promises";
 
 import { knowledgeModelsReady, type LibrarySnapshot } from "../../shared/knowledge";
 import type { BusinessContext } from "../http/business-context";
+import { importKnowledge } from "./knowledge-upload";
 import { HttpError } from "../http/errors";
 import { readBody, requiredString } from "../http/input";
 import type { SessionRegistry } from "../session-registry";
@@ -52,8 +53,9 @@ export const libraryRoutes = (registry: SessionRegistry) => {
   let resources: KnowledgeResources | undefined;
   return async (request: Request, url: URL, context: BusinessContext) => {
     const session = /^\/api\/sessions\/([^/]+)\/knowledge$/.exec(url.pathname)?.[1];
+    const upload = url.pathname === "/api/knowledge/upload";
     const models = url.pathname === "/api/knowledge/models";
-    if (!session && !models && url.pathname !== "/api/knowledge") return;
+    if (!session && !upload && !models && url.pathname !== "/api/knowledge") return;
     if (context.remote) throw new HttpError(403, "forbidden");
     resources ??= new KnowledgeResources(registry.loop.agentDir);
     const reply = (data: unknown) =>
@@ -63,6 +65,11 @@ export const libraryRoutes = (registry: SessionRegistry) => {
       return reply(resources.status());
     }
     const library = new KnowledgeLibrary(registry.loop.agentDir);
+    if (upload) {
+      if (request.method !== "POST") throw new HttpError(405, "method_not_allowed");
+      requireModels(resources);
+      return reply(await importKnowledge(library, request, url));
+    }
     if (session) {
       const body = request.method === "POST" ? await readBody(request) : undefined;
       const target = await registry.get(session);

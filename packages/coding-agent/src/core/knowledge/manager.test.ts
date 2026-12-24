@@ -2,6 +2,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { beforeEach, afterEach, expect, test, vi } from "vitest";
 import { knowledgeModel } from "../model-runtime";
+import { libraryFile, withLibrary } from "./store";
 import { KnowledgeLibrary } from "./library";
 import { KnowledgeManager } from "./manager";
 
@@ -104,4 +105,52 @@ test("rechecks grants after both stages of asynchronous inference", async () => 
     return [1];
   });
   expect(await manager.search("match")).toEqual([]);
+});
+
+test("reads a previous PDF import by page, preserving the original text line numbers", async () => {
+  const documentId = library.add(
+    "book.pdf",
+    "Page 1\nCover\nPage 2\nContents\nPage 3\nDetails\nPage 4\nEnd",
+  );
+  await library.addSources("task", [documentId]);
+  withLibrary(libraryFile(dir), (db) => db.exec("DROP TABLE document_structure"));
+  expect(manager.outline(documentId)).toMatchObject({ kind: "page", pages: 4, lines: 8 });
+  expect(manager.readRange({ documentId, startPage: 2, endPage: 3 })).toMatchObject({
+    body: "Page 2\nContents\nPage 3\nDetails",
+    line: 3,
+    last: 6,
+  });
+  for (const invalid of [
+    { startPage: 0 },
+    { startPage: 2, endPage: 1 },
+    { startPage: 1, startLine: 2 },
+    { startPage: 5 },
+    { startLine: 9 },
+    { startLine: 1.5 },
+  ]) {
+    expect(() => manager.readRange({ documentId, ...invalid })).toThrow();
+  }
+});
+
+test("paginates long outlines and reads long lines without splitting a Unicode character", async () => {
+  const headings = Array.from({ length: 26 }, (_, i) => "## Section " + i).join("\n");
+  const long = "x".repeat(11999) + "📖" + "end";
+  const documentId = library.add(
+    "notes.md",
+    "# Title\n~~~\n# Code\n~~~\n" + headings + "\n" + long,
+  );
+  await library.addSources("task", [documentId]);
+  const outline = manager.outline(documentId);
+  expect(outline.total).toBe(27);
+  expect(outline.entries[0]).toMatchObject({ title: "Title", line: 1, last: 31 });
+  expect(manager.outline(documentId, outline.nextOffset).entries.map((e) => e.title)).toEqual([
+    "Section 24",
+    "Section 25",
+  ]);
+  const first = manager.readRange({ documentId, startLine: 31 });
+  expect(first.nextOffset).toBe(11999);
+  const second = manager.readRange({ documentId, startLine: 31, offset: first.nextOffset });
+  expect(second.nextOffset).toBeUndefined();
+  expect(first.body + second.body).toBe(long);
+  expect(query).not.toHaveBeenCalled();
 });

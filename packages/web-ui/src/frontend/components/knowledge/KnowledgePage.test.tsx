@@ -23,14 +23,19 @@ test("blocks imports until models are ready and refreshes if they disappear duri
     await i18n.changeLanguage("en");
     vi.stubGlobal("fetch", async (_: string, init: RequestInit) => {
       if (init.body) {
-        post(JSON.parse(String(init.body)));
+        post(_, init.body);
         models = { ...ready, installed: false };
         return Response.json({ code: "knowledge_models_required" }, { status: 409 });
       }
       return Response.json({
         documents: [],
         models,
-        limits: { documentBytes: 1048576, nameCharacters: 32, documents: 10 },
+        limits: {
+          uploadBytes: 1024 ** 3,
+          documentBytes: 1048576,
+          nameCharacters: 32,
+          documents: 10,
+        },
       });
     });
     const ui = render(
@@ -83,7 +88,8 @@ test("blocks imports until models are ready and refreshes if they disappear duri
     await waitFor(() =>
       expect(ui.getByRole("alert").textContent).toBe(i18n.t("library.modelsRequired")),
     );
-    expect(post.mock.calls).toEqual([[{ action: "create", name: "sample.txt", text: "Example" }]]);
+    expect(post).toHaveBeenCalledWith("/api/knowledge/upload?name=sample.txt", file);
+    expect(input.accept).toContain(".pdf,.xlsx,.pptx");
     expect(ui.getByRole("button", { name: "Set up" })).toBeTruthy();
     checkDisabled();
     checkImportHint("Click “Set up” in the top right to configure search models.");
@@ -100,7 +106,7 @@ test("blocks imports until models are ready and refreshes if they disappear duri
     await ui.findByText("Create or upload your first document");
     checkImportHint(null);
     expect(create.hasAttribute("title")).toBe(false);
-    expect(upload.title).toBe(i18n.t("library.format", { maxMiB: 1 }));
+    expect(upload.title).toBe(i18n.t("library.format", { maxMiB: 1, maxGiB: 1 }));
     expect(ui.queryByRole("alert")).toBeNull();
   } finally {
     cleanup();
@@ -139,7 +145,12 @@ test("name searches cancel superseded requests and clear the previous selection"
       const name = query ?? "Start";
       return Response.json({
         documents: [{ id: name, name, size: 1, created: 1 }],
-        limits: { documentBytes: 1048576, nameCharacters: 32, documents: 10 },
+        limits: {
+          uploadBytes: 1024 ** 3,
+          documentBytes: 1048576,
+          nameCharacters: 32,
+          documents: 10,
+        },
       });
     });
     const ui = render(
@@ -204,7 +215,12 @@ test.each(["row", "preview"])(
         return Response.json({
           documents: [{ id: "one", name: "guide.docx", ready: indexed, size: 4, created: 1 }],
           models: { installed: true, phase: "idle", components: [] },
-          limits: { documentBytes: 1048576, nameCharacters: 32, documents: 10 },
+          limits: {
+            uploadBytes: 1024 ** 3,
+            documentBytes: 1048576,
+            nameCharacters: 32,
+            documents: 10,
+          },
         });
       });
       const ui = render(
@@ -288,7 +304,12 @@ test.each([false, true])(
             created: 1,
           })),
           models: models(),
-          limits: { documentBytes: 1048576, nameCharacters: 32, documents: 10 },
+          limits: {
+            uploadBytes: 1024 ** 3,
+            documentBytes: 1048576,
+            nameCharacters: 32,
+            documents: 10,
+          },
         });
       });
       const Settings = () => {

@@ -16,7 +16,7 @@
   <a href="https://www.npmjs.com/package/@loop-harness/loop"><img src="https://img.shields.io/npm/v/@loop-harness/loop?style=flat&amp;logo=npm&amp;logoColor=white" alt="npm: @loop-harness/loop version"></a>
   <a href="https://nodejs.org/"><img src="https://img.shields.io/badge/runtime-Node.js%2024%2B-5FA04E?style=flat&amp;logo=nodedotjs&amp;logoColor=white" alt="Runtime: Node.js 24 or newer"></a>
   <a href="https://www.typescriptlang.org/"><img src="https://img.shields.io/badge/language-TypeScript-3178C6?style=flat&amp;logo=typescript&amp;logoColor=white" alt="Language: TypeScript"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-D4A72C?style=flat" alt="Software license: MIT"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-D4A72C?style=flat" alt="Software license: Apache 2.0"></a>
 </p>
 
 # Loop
@@ -168,4 +168,4 @@ Read the [contribution guide](CONTRIBUTING.md) for validation and pull request c
 
 ## License scope
 
-The [MIT License](LICENSE) covers the software and documentation, except for the Loop icon artwork identified in the [brand asset policy](packages/web-ui/src/docs/assets/loop-brand/BRAND-ASSETS.md). That artwork is reserved under the separate policy, including copies in documentation and Loop-Icon-Delivery.zip. This exception does not restrict the software code or grant trademark rights. Bundled fonts remain under their own [SIL Open Font License](packages/web-ui/src/docs/assets/loop-brand/fonts/OFL.txt). Previously granted valid licenses are not revoked by this notice.
+The [Apache License 2.0](LICENSE) covers the software and documentation, except for the Loop icon artwork identified in the [brand asset policy](packages/web-ui/src/docs/assets/loop-brand/BRAND-ASSETS.md). That artwork is reserved under the separate policy, including copies in documentation and Loop-Icon-Delivery.zip. This exception does not restrict the software code or grant trademark rights. Bundled fonts remain under their own [SIL Open Font License](packages/web-ui/src/docs/assets/loop-brand/fonts/OFL.txt). The original MIT notice is retained in [LICENSE](LICENSE) for previously distributed portions. Earlier MIT releases keep their original terms.

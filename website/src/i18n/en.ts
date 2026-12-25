@@ -75,7 +75,7 @@ export const en = {
   copySuccess: "Copied",
   copied: "Copied. Paste it into your terminal to get started.",
   copyFallback: "Press Ctrl+C or ⌘C to copy the selected command.",
-  footerCopyright: "Open source · MIT · © 2026 Loop contributors",
+  footerCopyright: "Open source · Apache 2.0 · © 2026 Loop contributors",
   privacyPolicy: "Privacy Policy",
   termsOfUse: "Terms of Use",
   closeLegal: "Close",
@@ -88,7 +88,7 @@ export const en = {
   termsWebsite:
     "This website introduces Loop. Interface examples use fictional scenarios and do not represent an actual execution result. Consult the project documentation for features and runtime requirements.",
   termsLicense:
-    "Loop software and documentation are covered by the project's MIT license. Loop icons follow a separate brand asset policy, and bundled fonts retain their own licenses. The MIT license does not grant trademark rights.",
+    "Loop software and documentation are licensed under the Apache License 2.0. Earlier MIT releases retain their original terms. Loop icons follow a separate brand asset policy, and bundled fonts retain their own licenses. Loop reserves its trademark rights.",
   termsServices:
     "When using the Loop application or external model services, follow their documentation and service terms. The source repository contains the full license and brand asset policy.",
 } as const;

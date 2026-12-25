@@ -4,6 +4,8 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-25
+
 ### Added
 
 - Coding-agent SDK and local Web UI: Knowledge 1.1.0 adds optional local Chinese and English OCR through `KnowledgeOcr`. Install optional OCR in Step 2 of Settings → Knowledge to recognize scanned PDF pages during import, scroll through per-file results five rows at a time in the Processing dialog and see OCR page progress or errors beside each filename. The results summarize successful and failed imports. Cancelling an active import removes all documents added by that batch. Engine upgrades reuse verified search models and preserve existing vectors. New PDF imports retain a local original, group text by layout and index each page separately. Reimport older PDFs to preview original pages locally in the citation panel. Knowledge tools use extracted text and local OCR results for PDF questions.

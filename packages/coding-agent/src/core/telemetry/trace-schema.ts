@@ -17,6 +17,7 @@ import type { ApprovalOutcome } from "../approvals/types";
 import type { NestedToolEvent } from "../approvals/tool-approvals";
 import type { QueuedMessage } from "../message-queue";
 import type { ModelEffort } from "../models/model-effort";
+import type { KnowledgeSearchMetrics } from "../knowledge/tools";
 import type { ModelInputProjection } from "../model-input-projection";
 import type { SessionTitle } from "../titles/types";
 import type { CompactionCheckpoint } from "../context/compaction-checkpoint";
@@ -102,6 +103,9 @@ export const SESSION_TRACE_SCHEMA = defineTraceSchema({
       result: ModelTraceResult;
     }>("Logical model request settled"),
     "model.stream.received": defineTraceEvent<StreamDelta>("Native stream event consumed"),
+    "knowledge.search.completed": defineTraceEvent<KnowledgeSearchMetrics>(
+      "Knowledge search stage timings and result size",
+    ),
     "tool.started": defineTraceEvent<
       Business<"tool_execution_start"> | { toolName: string; toolCallId: string }
     >("Tool execution started"),

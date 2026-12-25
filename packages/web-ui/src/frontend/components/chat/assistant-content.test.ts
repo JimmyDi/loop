@@ -62,3 +62,13 @@ test("text blocks stay literal without prefix filtering", () => {
     ]);
   }
 });
+
+test("one answer link carries disjoint evidence without rewriting model history", () => {
+  const raw =
+    "Claim [source](#cite/knowledge/doc/line/1/3) [source](#cite/knowledge/doc/line/20/22)";
+  const content: Content = [{ type: "text", text: raw }];
+  expect(groupAssistantContent(content)).toMatchObject([
+    { text: "Claim [source](#cite/knowledge/doc/line/1/3/20/22)" },
+  ]);
+  expect(content[0]).toMatchObject({ text: raw });
+});

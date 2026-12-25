@@ -1,3 +1,4 @@
+import { compactSources } from "../../../shared/citation-ranges";
 import type { Message } from "../../../shared/protocol";
 
 type Content = Extract<Message, { role: "assistant" }>["content"];
@@ -23,7 +24,7 @@ export const groupAssistantContent = (content: Content): AssistantBlock[] => {
         blocks.push({ type: "tools", key: `tools:${part.id}`, calls: [part] });
       }
     } else if (part.type === "text") {
-      const { text } = part;
+      const text = compactSources(part.text);
       blocks.push({ type: "text", key: `text:${index}`, text });
     }
   }

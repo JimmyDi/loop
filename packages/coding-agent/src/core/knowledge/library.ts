@@ -1,11 +1,13 @@
 import { randomUUID } from "node:crypto";
-import { existsSync } from "node:fs";
+import { dirname } from "node:path";
+import { existsSync, mkdirSync, renameSync, rmSync } from "node:fs";
 import type { DatabaseSync } from "node:sqlite";
 import { getAgentDir } from "../../config";
+import type { PdfProgress } from "./pdf-ocr";
 import { extractUpload } from "./import-file";
 import { knowledgeModel } from "../model-runtime";
 import { countLines, inferStructure, type Structure } from "./structure";
-import { libraryFile, transaction, withLibrary } from "./store";
+import { originalPdf, libraryFile, transaction, withLibrary } from "./store";
 import { indexSelection, indexStatus } from "./library-sources";
 import { libraryQueries, type LibraryPageOptions } from "./library-page";
 import { pauseEmbedding } from "./embedding-jobs";
@@ -66,7 +68,13 @@ export class KnowledgeLibrary {
     return this.insert(name, text, "line");
   }
 
-  private insert(name: string, text: string, unit: string, structure?: Structure) {
+  private insert(
+    name: string,
+    text: string,
+    unit: string,
+    structure?: Structure,
+    id = randomUUID(),
+  ) {
     const size = Buffer.byteLength(text);
     if (
       !text.trim() ||
@@ -74,7 +82,6 @@ export class KnowledgeLibrary {
       /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\ud800-\udfff]/u.test(text)
     )
       throw new Error("Invalid document content");
-    const id = randomUUID();
     const title = cleanName(name);
     const metadata = JSON.stringify(structure ?? inferStructure(title, text, unit));
     this.use((db) =>
@@ -99,15 +106,44 @@ export class KnowledgeLibrary {
     return id;
   }
 
-  async importFile(name: string, bytes: AsyncIterable<Uint8Array>, signal: AbortSignal) {
+  async importFile(
+    name: string,
+    bytes: AsyncIterable<Uint8Array>,
+    signal: AbortSignal,
+    onProgress?: PdfProgress,
+  ) {
     const title = cleanName(name);
-    const { text, unit, structure } = await extractUpload(this.file, title, bytes, signal);
-    signal.throwIfAborted();
-    return this.insert(title, text, unit, structure);
+    const id = randomUUID();
+    const original = originalPdf(this.agentDir, id);
+    let retained = false;
+    try {
+      const { text, unit, structure } = await extractUpload(
+        this.file,
+        title,
+        bytes,
+        signal,
+        { agentDir: this.agentDir, onProgress },
+        (path) => {
+          mkdirSync(dirname(original), { recursive: true, mode: 0o700 });
+          renameSync(path, original);
+          retained = true;
+        },
+      );
+      signal.throwIfAborted();
+      return this.insert(title, text, unit, structure, id);
+    } catch (error) {
+      if (retained) {
+        rmSync(original, { force: true });
+        this.remove([id]);
+      }
+      throw error;
+    }
   }
 
   async importWord(name: string, bytes: Uint8Array, signal: AbortSignal) {
-    const { text } = await extractUpload(this.file, "source.docx", [bytes], signal);
+    const { text } = await extractUpload(this.file, "source.docx", [bytes], signal, {
+      agentDir: this.agentDir,
+    });
     signal.throwIfAborted();
     return this.insert(name, text, "paragraph");
   }
@@ -123,21 +159,39 @@ export class KnowledgeLibrary {
     );
   }
 
-  sources(session: string) {
+  sources(session: string, { includePages = false } = {}) {
     if (!session || !existsSync(this.file)) return [];
     return this.use((db) => {
       const rows = db
         .prepare(
-          "SELECT l.id,l.name FROM library_sources s JOIN library l ON l.id=s.document WHERE s.session=? ORDER BY l.name,l.id",
+          "SELECT l.id,l.name" +
+            (includePages ? ",d.structure,d.lines" : "") +
+            " FROM library_sources s JOIN library l ON l.id=s.document " +
+            (includePages ? "LEFT JOIN document_structure d ON d.document=l.id " : "") +
+            "WHERE s.session=? ORDER BY l.name,l.id",
         )
         .all(session);
       if (!rows.length) return [];
       const provider = knowledgeModel(this.agentDir);
-      return rows.map((row) => ({
-        id: String(row.id),
-        name: String(row.name),
-        ...indexStatus(db, this.file, String(row.id), provider),
-      }));
+      return rows.map((row) => {
+        const structure: Structure | undefined = row.structure
+          ? JSON.parse(String(row.structure))
+          : undefined;
+        const pages =
+          structure?.kind === "page"
+            ? {
+                pageStarts: structure.sections.map((section) => section.line!),
+                lines: Number(row.lines),
+              }
+            : undefined;
+        return {
+          ...pages,
+          ...(existsSync(originalPdf(this.agentDir, String(row.id))) ? { originalPdf: true } : {}),
+          id: String(row.id),
+          name: String(row.name),
+          ...indexStatus(db, this.file, String(row.id), provider),
+        };
+      });
     });
   }
 
@@ -182,11 +236,14 @@ export class KnowledgeLibrary {
   remove(ids: string[]) {
     if (arguments.length !== 1 || !ids.length || ids.length > knowledgeLimits.documents)
       throw new Error("Invalid selection");
-    this.use((db) =>
-      db
-        .prepare("DELETE FROM library WHERE id IN (" + ids.map(() => "?").join(",") + ")")
-        .run(...ids),
-    );
+    this.use((db) => {
+      const remove = db.prepare("DELETE FROM library WHERE id=? RETURNING id");
+      transaction(db, () => {
+        for (const id of new Set(ids)) {
+          if (remove.get(id)) rmSync(originalPdf(this.agentDir, id), { force: true });
+        }
+      });
+    });
     for (const id of ids) pauseEmbedding(this.file, id);
   }
 }

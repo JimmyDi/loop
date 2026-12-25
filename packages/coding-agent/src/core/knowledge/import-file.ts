@@ -6,6 +6,7 @@ import { readDocx } from "../tools/readers/docx";
 import { knowledgeLimits } from "./limits";
 import { readOffice } from "./office";
 import type { Structure } from "./structure";
+import type { PdfOptions } from "./pdf-ocr";
 import { readPdf } from "./pdf";
 
 type Bytes = AsyncIterable<Uint8Array> | Iterable<Uint8Array>;
@@ -30,6 +31,8 @@ export const extractUpload = async (
   name: string,
   bytes: Bytes,
   signal: AbortSignal,
+  options: PdfOptions,
+  retainPdf?: (path: string) => void,
 ): Promise<{ text: string; unit: string; structure?: Structure }> => {
   signal.throwIfAborted();
   const extension = extname(name).toLowerCase();
@@ -60,9 +63,14 @@ export const extractUpload = async (
     }
     const { text, structure } =
       extension === ".pdf"
-        ? await readPdf(path, signal)
+        ? await readPdf(path, signal, options)
         : await readOffice(path, extension, signal);
     if (!text.trim()) throw new Error("knowledge_no_text");
+    signal.throwIfAborted();
+    if (extension === ".pdf" && retainPdf) {
+      retainPdf(path);
+      structure.originalPdf = true;
+    }
     return { text, unit: "line", structure };
   } finally {
     await rm(temp, { recursive: true, force: true });

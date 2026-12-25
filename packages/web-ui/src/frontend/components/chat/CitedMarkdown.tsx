@@ -3,14 +3,14 @@ import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useSta
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 
-import type { KnowledgeCitation } from "@loop/coding-agent";
-import { parseCitation } from "../../lib/knowledge-citations";
+import { decorateCitations, openCitation } from "../../lib/knowledge-citations";
+import { parseCitation } from "../../../shared/citation-ranges";
 import { taskSourcePreview, taskSources } from "../../lib/task-sources";
 import { MarkdownText } from "./MarkdownText";
 import "./CitedMarkdown.css";
 
 // Walk only as far as the passage and bound the preview even for single-line files.
-const excerpt = (text: string, { start, end }: KnowledgeCitation) => {
+const excerpt = (text: string, { start, end }: { start: number; end: number }) => {
   let previous = 0;
   let offset = 0;
   for (let line = 1; line < start; line++) {
@@ -55,6 +55,23 @@ export const CitedMarkdown = ({
       }, 180);
   }, []);
   useEffect(() => () => clearTimeout(timer.current), []);
+  const citations = useMemo(() => {
+    if (!data?.length) return;
+    return {
+      decorate: (root: HTMLElement) =>
+        decorateCitations(root, data, (start, end) =>
+          t(start === end ? "filePreview.citationLine" : "filePreview.citationLines", {
+            start,
+            end,
+          }),
+        ),
+      open: (button: HTMLButtonElement) => {
+        show();
+        openCitation(session, button, data);
+      },
+      preview: show,
+    };
+  }, [data, session, show, t]);
   const citation = useMemo(() => parseCitation(anchor?.dataset.citation ?? ""), [anchor]);
   const source = data?.find((item) => item.id === citation?.documentId);
   const query = useQuery({
@@ -65,7 +82,10 @@ export const CitedMarkdown = ({
     retry: false,
   });
   const passage = useMemo(
-    () => citation && query.data && excerpt(query.data.text, citation),
+    () =>
+      citation &&
+      query.data &&
+      citation.ranges.slice(0, 3).map((range) => excerpt(query.data!.text, range)),
     [citation, query.data],
   );
   useLayoutEffect(() => {
@@ -101,7 +121,7 @@ export const CitedMarkdown = ({
   }, [anchor, show]);
   return (
     <>
-      <MarkdownText text={text} streaming={streaming} sources={data} onCitationPreview={show} />
+      <MarkdownText text={text} streaming={streaming} citations={citations} />
       {anchor &&
         source &&
         createPortal(
@@ -109,15 +129,18 @@ export const CitedMarkdown = ({
             <header>
               <strong>{source.name}</strong> <span>{anchor.dataset.range}</span>
             </header>
-            {passage ? (
-              <div>
-                {passage.before}
-                <mark>{passage.quote}</mark>
-                {passage.after}
-              </div>
-            ) : (
-              t(query.isPending ? "loading" : "filePreview.citationUnavailable")
-            )}
+            {passage?.some(Boolean)
+              ? passage.map(
+                  (item, index) =>
+                    item && (
+                      <div key={citation!.ranges[index]!.start}>
+                        {passage.length === 1 && item.before}
+                        <mark>{item.quote}</mark>
+                        {passage.length === 1 && item.after}
+                      </div>
+                    ),
+                )
+              : t(query.isPending ? "loading" : "filePreview.citationUnavailable")}
           </div>,
           document.body,
         )}

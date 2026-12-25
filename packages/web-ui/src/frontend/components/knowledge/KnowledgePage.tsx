@@ -2,6 +2,7 @@ import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 
 import { knowledgeAccept } from "../../../shared/knowledge";
+import { UploadDialog } from "./UploadDialog";
 import { useWorkspace } from "../../state/workspace-store";
 import { LibraryHeader } from "../layout/LibraryHeader";
 import { useLibrary } from "./useLibrary";
@@ -119,8 +120,13 @@ export const KnowledgePage = () => {
             />
           </label>
         </div>
-        {lib.message && !lib.editor && <p role="alert">{lib.message}</p>}
-        {(lib.busy || (lib.loading && !lib.rows.length)) && <p role="status">{t("loading")}</p>}
+        {lib.batch && (
+          <UploadDialog batch={lib.batch} describe={lib.describe} close={lib.dismissBatch} />
+        )}
+        {!lib.batch && lib.message && !lib.editor && <p role="alert">{lib.message}</p>}
+        {!lib.batch && (lib.busy || (lib.loading && !lib.rows.length)) && (
+          <p role="status">{t("loading")}</p>
+        )}
         <DocumentList library={lib} />
         {(lib.total > 0 || lib.pageNumber > 1) && (
           <nav className="knowledge-pagination" aria-label={t("library.pagination")}>

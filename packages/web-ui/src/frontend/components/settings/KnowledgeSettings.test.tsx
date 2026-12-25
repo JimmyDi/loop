@@ -32,13 +32,30 @@ test("checks status without downloading, tracks each model and supports repair a
     ],
   };
   const actions: string[] = [];
+  const ocrActions: string[] = [];
   let response: ModelStatus = status;
   let offline = true;
   let deletion: Promise<Response> | undefined;
   vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+    if (url === "/api/knowledge/models?group=ocr")
+      return Response.json({
+        ...status,
+        components: [
+          { role: "detection", name: "Detector", bytes: 4819576, received: 0, active: false },
+          { role: "recognition", name: "Reader", bytes: 16631306, received: 0, active: false },
+        ],
+      });
     if (init.body) {
       expect(url).toBe("/api/knowledge");
-      const { action } = JSON.parse(String(init.body));
+      const { action, group } = JSON.parse(String(init.body));
+      if (group === "ocr") {
+        ocrActions.push(action);
+        return Response.json({
+          ...status,
+          installed: action !== "uninstallModels",
+          components: [],
+        });
+      }
       actions.push(action);
       if (action === "uninstallModels" && deletion) return deletion;
     } else {
@@ -80,15 +97,33 @@ test("checks status without downloading, tracks each model and supports repair a
       "Loop tests both models automatically after installation.",
     );
     expect(actions).toEqual([]);
+    const steps = [...ui.container.querySelectorAll(".voice-setup-step")];
+    expect(steps.map((step) => step.querySelector("h4")?.textContent)).toEqual([
+      "Search models",
+      "OCR (optional)",
+      "Verify models",
+    ]);
+    expect(
+      steps.map((step) => step.querySelector(".voice-setup-step-number")?.textContent),
+    ).toEqual(["Step 1", "Step 2", "Step 3"]);
+    expect(steps[1]?.querySelector(".voice-setup-step-detail p")).toBeNull();
+    expect(ui.getByRole("button", { name: "OCR · Download and install" })).toBeTruthy();
     const download = ui.getByRole("button", { name: "Download and install" });
     const remove = { name: "Delete local models" };
     expect(ui.queryByRole("button", remove)).toBeNull();
+    fireEvent.click(ui.getByRole("button", { name: "OCR · Download and install" }));
+    fireEvent.click(await ui.findByRole("button", { name: "OCR · Delete local models" }));
+    await ui.findByRole("button", { name: "OCR · Download and install" });
+    expect(ocrActions).toEqual(["installModels", "uninstallModels"]);
     expect(download.textContent).toBe("");
     expect(download.title).toBe("Download and install");
     expect(download.querySelector('svg[aria-hidden="true"]')).toBeTruthy();
     await click("Download and install", downloading);
     expect((await ui.findByRole("button", { name: "Pause" })).title).toBe("Pause");
     expect(ui.queryByRole("button", remove)).toBeNull();
+    expect(
+      ui.getByRole("button", { name: "OCR · Download and install" }).hasAttribute("disabled"),
+    ).toBe(true);
     const heading = ui.getByText("Search models").parentElement!;
     expect(heading.querySelector('[role="status"], [role="alert"]')).toBeNull();
     expect(ui.queryByText("2 MB / 3 MB")).toBeNull();

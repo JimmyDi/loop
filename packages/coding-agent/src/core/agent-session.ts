@@ -100,6 +100,10 @@ export class AgentSession {
     this.options = {
       ...options,
       userInputService: this.userInput,
+      onKnowledgeSearch: (metrics) => {
+        this.trace.record("knowledge.search.completed", metrics, undefined, this.trace.runId);
+        options.onKnowledgeSearch?.(metrics);
+      },
       planner: this.planner,
       modelRuntime: traceModelRuntime(options.modelRuntime, this.trace),
     };

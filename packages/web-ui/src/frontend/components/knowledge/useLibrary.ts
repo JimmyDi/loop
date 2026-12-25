@@ -11,7 +11,7 @@ import type { PromptFile } from "../../../shared/prompt-files";
 import { openNewTask } from "../../lib/create-project-draft";
 import { ApiError, command } from "../../lib/api";
 import { updateSources } from "../../lib/task-sources";
-import { upload } from "./upload";
+import { uploadFiles, type UploadBatch } from "./upload";
 import { useLibraryPage } from "./useLibraryPage";
 import { useAsyncAction } from "../../hooks/useAsyncAction";
 
@@ -30,7 +30,8 @@ export const useLibrary = () => {
   const page = useLibraryPage();
   const { limits, setQuery, setChecked } = page;
   const modelsReady = !page.error && knowledgeModelsReady(page.models);
-  const canAdd = modelsReady && !!limits && !work.pending;
+  const [batch, setBatch] = useState<UploadBatch>();
+  const canAdd = modelsReady && !!limits && !work.pending && !batch;
   const [editor, setEditor] = useState<Editor>();
   const previewId = editor?.action === "open" ? editor.ids[0] : undefined;
   const statuses = new Map(page.rows.map((row) => [row.id, row.ready]));
@@ -132,15 +133,7 @@ export const useLibrary = () => {
     void work.run(async () => {
       setQuery("");
       try {
-        for (const file of files) await upload(file, limits.uploadBytes);
-      } catch (error) {
-        if (modelsRequired(error) || (error instanceof ApiError && error.status >= 500))
-          throw error;
-        if (error instanceof ApiError && error.code === "knowledge_no_text")
-          throw new Error("noText");
-        if (error instanceof ApiError && error.code === "knowledge_text_too_large")
-          throw new Error("textLimit");
-        throw new Error("format");
+        await uploadFiles(files, limits.uploadBytes, setBatch);
       } finally {
         await reload();
       }
@@ -148,7 +141,11 @@ export const useLibrary = () => {
   };
   const errorMessage = (error: unknown) => {
     if (!error) return "";
-    if (modelsRequired(error)) return modelsReady ? "" : t("library.modelsRequired");
+    if (error instanceof ApiError && error.code === "knowledge_ocr_required")
+      return t("library.ocrRequired");
+    if (error instanceof ApiError && error.code === "knowledge_ocr_failed")
+      return t("library.ocrFailed");
+    if (modelsRequired(error)) return t("library.modelsRequired");
     if (error instanceof ApiError && error.code === "knowledge_not_ready")
       return t("library.notReady");
     if (error instanceof Error) {
@@ -177,6 +174,9 @@ export const useLibrary = () => {
     editor,
     message: errorMessage(work.error || page.error),
     addToNewTask,
+    batch,
+    describe: errorMessage,
+    dismissBatch: () => setBatch(undefined),
     busy: work.pending,
   };
 };

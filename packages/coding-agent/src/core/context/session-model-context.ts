@@ -30,7 +30,7 @@ export const buildSessionModelContext = (
   const ordinaryTools = [
     createUserInputTool(options.userInputService),
     ...(planning.mode === "plan" ? (options.planner?.tools() ?? []) : options.tools),
-    ...(options.knowledge ? knowledgeTools(options.knowledge) : []),
+    ...(options.knowledge ? knowledgeTools(options.knowledge, options.onKnowledgeSearch) : []),
     ...(options.skillManager ? [createSkillTool(options.skillManager, cwd)] : []),
   ].map((tool) =>
     !isBuiltinReadTool(tool) || model.input.includes("image")

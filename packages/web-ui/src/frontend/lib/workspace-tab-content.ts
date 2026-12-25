@@ -13,6 +13,8 @@ export type WorkspaceTabContent =
       path: string;
       link?: string;
       knowledge?: boolean;
+      pdfRange?: { first: number; last: number };
+      evidence?: { line: number; endLine: number; pdfRange?: { first: number; last: number } }[];
       line?: number;
       endLine?: number;
       jump?: string;

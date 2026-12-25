@@ -2,10 +2,10 @@
 .knowledge-page-inner { flex: 1; display: flex; flex-direction: column; padding-bottom: env(safe-area-inset-bottom); }
 .library-header .knowledge-settings-link { text-align: end; text-wrap: balance; }
 .knowledge-page p { color: var(--ink-muted); margin: 8px 0 22px; line-height: 1.55; }
-.knowledge-page [role="alert"] { color: light-dark(#ba2833,#ffa1a1); }
+.knowledge-page [role="alert"] { overflow-wrap: anywhere; color: light-dark(#ba2833,#ffa1a1); }
 :where(.knowledge-page-inner) button { background: transparent; font: inherit; border: 0; color: inherit; cursor: pointer; padding: 0; }
 .knowledge-page button:disabled { cursor: not-allowed; opacity: .48; }
-.knowledge-page-inner svg { display:block; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; }
+.knowledge-page-inner svg:where(:not(.setup-step-marker svg)) { display:block; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; }
 .knowledge-tools { --library-button-width: 104px; flex: none; }
 .knowledge-tools button { justify-content: center; }
 .knowledge-import { display: inline-flex; width: var(--library-button-width); }

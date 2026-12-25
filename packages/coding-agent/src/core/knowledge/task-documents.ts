@@ -55,6 +55,23 @@ const load = (file: string, session: string, documentId: string, includeBody: bo
     return { documentId, path, unit, body, structure, lines, pages };
   });
 
+export const pageLocation = (file: string, session: string, documentId: string, page: number) => {
+  const { structure, lines, unit, path } = load(file, session, documentId, false);
+  const section = structure.sections[page - 1];
+  if (!structure.originalPdf || structure.kind !== "page")
+    throw new Error("Original PDF unavailable. Reimport the PDF to read page images.");
+  if (!Number.isSafeInteger(page) || !section?.line || section.page !== page)
+    throw new Error("Invalid PDF page");
+  return {
+    documentId,
+    path,
+    page,
+    unit,
+    line: section.line,
+    last: (structure.sections[page]?.line ?? lines + 1) - 1,
+  };
+};
+
 export const documentOutline = (
   file: string,
   session: string,

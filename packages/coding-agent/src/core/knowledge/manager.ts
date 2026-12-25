@@ -2,9 +2,16 @@ import { getAgentDir } from "../../config";
 import { knowledgeModel } from "../model-runtime";
 import { KnowledgeLibrary } from "./library";
 import { knowledgeLimits } from "./limits";
-import { libraryFile } from "./store";
-import { listDocuments, documentOutline, readRange, type DocumentRange } from "./task-documents";
-import { readPassage, retrieve } from "./retrieval";
+import { renderPdfPage } from "./pdf";
+import { libraryFile, originalPdf } from "./store";
+import {
+  pageLocation,
+  listDocuments,
+  documentOutline,
+  readRange,
+  type DocumentRange,
+} from "./task-documents";
+import { readPassage, retrieve, type RetrievalMetrics } from "./retrieval";
 
 export class KnowledgeManager {
   private readonly library: KnowledgeLibrary;
@@ -36,7 +43,12 @@ export class KnowledgeManager {
     return readRange(libraryFile(this.agentDir), this.session, range);
   }
 
-  async search(query: string, signal = new AbortController().signal, documentId?: string) {
+  async search(
+    query: string,
+    signal = new AbortController().signal,
+    documentId?: string,
+    measure?: (metrics: RetrievalMetrics) => void,
+  ) {
     signal.throwIfAborted();
     if (!query.trim() || query.length > knowledgeLimits.queryCharacters)
       throw new Error("Invalid knowledge query");
@@ -50,7 +62,24 @@ export class KnowledgeManager {
       throw new Error("Knowledge indexing failed. Retry the source.");
     if (sources.some((source) => !source.ready))
       throw new Error("Knowledge indexing in progress. Retry when ready.");
-    return retrieve(libraryFile(this.agentDir), this.session, query, model, signal, documentId);
+    return retrieve(
+      libraryFile(this.agentDir),
+      this.session,
+      query,
+      model,
+      signal,
+      documentId,
+      measure,
+    );
+  }
+
+  async readPage(documentId: string, page: number, signal = new AbortController().signal) {
+    const location = () => pageLocation(libraryFile(this.agentDir), this.session, documentId, page);
+    signal.throwIfAborted();
+    location();
+    const image = await renderPdfPage(originalPdf(this.agentDir, documentId), page, signal);
+    signal.throwIfAborted();
+    return { ...location(), image };
   }
 
   read(id: string) {

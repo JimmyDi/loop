@@ -1,16 +1,19 @@
 .markdown-text .knowledge-citation {
   display: inline-flex;
   align-items: center;
-  vertical-align: middle;
-  max-width: min(100%, 22em);
-  padding: 2px 8px;
+  vertical-align: 0.04em;
+  box-sizing: border-box;
+  margin-inline: 0.4em 0.25em;
+  max-width: min(calc(100% - 0.65em), 22em);
+  padding: 0.1em 0.6em;
   border: 1px solid var(--line);
   border-radius: 999px;
   background: var(--surface-subtle);
   color: var(--ink-muted);
   font: inherit;
   font-size: 0.82em;
-  line-height: 1.45;
+  font-weight: 500;
+  line-height: 1.3;
   cursor: pointer;
 }
 .markdown-text .knowledge-citation span {
@@ -19,13 +22,19 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.markdown-text .knowledge-citation .citation-page {
+  flex: 0 1 auto;
+  max-width: 70%;
+  white-space: pre;
+  font-variant-numeric: tabular-nums;
+}
 .markdown-text .knowledge-citation:hover,
 .markdown-text .knowledge-citation:focus-visible {
   color: var(--ink);
   border-color: currentColor;
 }
 .markdown-text .knowledge-citation + .knowledge-citation {
-  margin-inline-start: 4px;
+  margin-inline-start: 0.15em;
 }
 .citation-preview {
   position: fixed;
@@ -56,7 +65,8 @@
   color: var(--ink);
 }
 .citation-preview header span {
-  white-space: nowrap;
+  max-width:70%;
+  overflow-wrap:anywhere;
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
@@ -70,4 +80,14 @@
 .citation-preview mark {
   color: var(--ink);
   background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+.citation-preview div:has(~ div),
+.citation-preview div + div {
+  -webkit-line-clamp: 3;
+}
+.citation-preview div + div {
+  margin-top: 6px;
+  border-top: 1px solid var(--line);
+  padding-top: 6px;
 }

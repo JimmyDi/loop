@@ -5,6 +5,11 @@ import { load as loadVectorExtension } from "sqlite-vec";
 
 export const libraryFile = (agentDir: string) => join(agentDir, "knowledge", "library.db");
 
+export const originalPdf = (agentDir: string, id: string) => {
+  if (!/^[a-f0-9-]+$/i.test(id)) throw new Error("Invalid document ID");
+  return join(agentDir, "knowledge", "documents", id + ".pdf");
+};
+
 export const transaction = <T>(db: DatabaseSync, work: () => T) => {
   db.exec("BEGIN IMMEDIATE");
   try {

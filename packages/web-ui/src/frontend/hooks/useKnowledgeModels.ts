@@ -4,18 +4,20 @@ import { useEffect } from "react";
 import { knowledgeModelsReady, type ModelStatus } from "../../shared/knowledge";
 import { api, command } from "../lib/api";
 
-const queryKey = ["knowledge-models"];
+const modelKey = ["knowledge-models"];
 
-export const useKnowledgeModels = () => {
+export const useKnowledgeModels = (ocr = false) => {
+  const queryKey = ocr ? [...modelKey, "ocr"] : modelKey;
   const client = useQueryClient();
   const query = useQuery({
     queryKey,
-    queryFn: ({ signal }) => api<ModelStatus>("/knowledge/models", { signal }),
+    queryFn: ({ signal }) =>
+      api<ModelStatus>(ocr ? "/knowledge/models?group=ocr" : "/knowledge/models", { signal }),
     refetchInterval: ({ state }) => (state.data?.phase === "installing" ? 900 : false),
     retry: false,
     staleTime: 0,
   });
-  const ready = knowledgeModelsReady(query.data);
+  const ready = !ocr && knowledgeModelsReady(query.data);
   useEffect(() => {
     if (ready) {
       void client.invalidateQueries({ queryKey: ["task-sources"] });
@@ -23,15 +25,16 @@ export const useKnowledgeModels = () => {
   }, [client, ready]);
   const mutation = useMutation({
     mutationFn: (action: "installModels" | "pauseModels" | "uninstallModels") =>
-      command<ModelStatus>("/knowledge", { action }),
+      command<ModelStatus>("/knowledge", ocr ? { action, group: "ocr" } : { action }),
     onSuccess: async (status) => {
-      await client.cancelQueries({ queryKey });
+      await client.cancelQueries({ queryKey, exact: true });
       client.setQueryData(queryKey, status);
     },
     onSettled: (_status, error, action) => {
       if (action === "uninstallModels") {
+        if (!ocr) void client.invalidateQueries({ queryKey: [...modelKey, "ocr"] });
         if (error) void client.invalidateQueries({ queryKey });
-        void client.invalidateQueries({ queryKey: ["task-sources"] });
+        if (!ocr) void client.invalidateQueries({ queryKey: ["task-sources"] });
       }
       void client.invalidateQueries({ queryKey: ["library"] });
     },

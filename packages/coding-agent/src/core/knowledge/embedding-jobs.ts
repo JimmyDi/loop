@@ -34,9 +34,16 @@ export const prepareIndex = (db: DatabaseSync, id: string, model: string, retry:
       db.prepare("UPDATE indexes SET failed=0,generation=? WHERE document=?").run(randomUUID(), id);
     return;
   }
-  const row = db.prepare("SELECT body FROM library WHERE id=?").get(id);
+  const row = db
+    .prepare(
+      "SELECT l.body,d.structure FROM library l LEFT JOIN document_structure d ON d.document=l.id WHERE l.id=?",
+    )
+    .get(id);
   if (!row) throw new Error("Unknown library document");
-  const chunks = splitDocument(String(row.body));
+  const chunks = splitDocument(
+    String(row.body),
+    row.structure ? JSON.parse(String(row.structure)) : undefined,
+  );
   if (!chunks.length) throw new Error("Invalid passage count");
   db.prepare("DELETE FROM passages WHERE document=?").run(id);
   const insert = db.prepare("INSERT INTO passages(id,document,line,last,body) VALUES(?,?,?,?,?)");

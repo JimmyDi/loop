@@ -15,9 +15,18 @@ test("renders a window of rows, selects a page and returns after deleting the la
   );
   const client = new QueryClient();
   const language = i18n.language;
+  const names = [
+    "Note 0",
+    "test.PDF",
+    "guide.md",
+    "file.DOCX",
+    "data.xlsx",
+    "deck.pptx",
+    "note.txt",
+  ];
   const rows = Array.from({ length: 51 }, (_, i) => ({
     id: String(i),
-    name: "Note " + i,
+    name: names[i] ?? "Note " + i,
     size: 1,
     created: 100 - i,
     ready: true,
@@ -52,6 +61,11 @@ test("renders a window of rows, selects a page and returns after deleting the la
       </QueryClientProvider>,
     );
     await ui.findByText("Note 0");
+    expect(
+      Array.from(ui.container.querySelectorAll(".knowledge-name .file-type-icon"), (icon) =>
+        icon.getAttribute("data-type"),
+      ).slice(0, names.length),
+    ).toEqual(["file", "pdf", "markdown", "word", "spreadsheet", "presentation", "document"]);
     const nav = within(ui.getByRole("navigation", { name: "Document pages" }));
     const next = nav.getByRole("button", { name: "Next page" });
     const previous = nav.getByRole("button", { name: "Previous page" });

@@ -1,9 +1,11 @@
-import { KnowledgeLibrary, KnowledgeResources } from "@loop/coding-agent";
+import { KnowledgeLibrary, KnowledgeResources, KnowledgeOcr } from "@loop/coding-agent";
 import { setImmediate } from "node:timers/promises";
 
 import { knowledgeModelsReady, type LibrarySnapshot } from "../../shared/knowledge";
 import type { BusinessContext } from "../http/business-context";
-import { importKnowledge } from "./knowledge-upload";
+import { knowledgePreview } from "./knowledge-preview";
+import { knowledgeBatches } from "./knowledge-batch";
+import { importKnowledge, knowledgeUploads } from "./knowledge-upload";
 import { HttpError } from "../http/errors";
 import { readBody, requiredString } from "../http/input";
 import type { SessionRegistry } from "../session-registry";
@@ -50,7 +52,10 @@ const readPage = (library: KnowledgeLibrary, params: URLSearchParams) => {
 };
 
 export const libraryRoutes = (registry: SessionRegistry) => {
+  const batches = knowledgeBatches();
+  const uploads = knowledgeUploads();
   let resources: KnowledgeResources | undefined;
+  let ocr: KnowledgeOcr | undefined;
   return async (request: Request, url: URL, context: BusinessContext) => {
     const session = /^\/api\/sessions\/([^/]+)\/knowledge$/.exec(url.pathname)?.[1];
     const upload = url.pathname === "/api/knowledge/upload";
@@ -58,30 +63,40 @@ export const libraryRoutes = (registry: SessionRegistry) => {
     if (!session && !upload && !models && url.pathname !== "/api/knowledge") return;
     if (context.remote) throw new HttpError(403, "forbidden");
     resources ??= new KnowledgeResources(registry.loop.agentDir);
+    ocr ??= new KnowledgeOcr(registry.loop.agentDir);
     const reply = (data: unknown) =>
       Response.json(data, { headers: { "Cache-Control": "no-store" } });
     if (models) {
       if (request.method !== "GET") throw new HttpError(405, "method_not_allowed");
-      return reply(resources.status());
+      return reply(url.searchParams.get("group") === "ocr" ? ocr.status() : resources.status());
     }
     const library = new KnowledgeLibrary(registry.loop.agentDir);
     if (upload) {
-      if (request.method !== "POST") throw new HttpError(405, "method_not_allowed");
-      requireModels(resources);
-      return reply(await importKnowledge(library, request, url));
+      if (request.method === "POST") requireModels(resources);
+      const batch = url.searchParams.get("batch");
+      if (batch !== null) {
+        const result = await batches(library, batch, request.method, (signal, report) =>
+          importKnowledge(library, request, url, AbortSignal.any([request.signal, signal]), report),
+        );
+        return reply(result ?? {});
+      }
+      return reply((await uploads(library, request, url)) ?? {});
     }
     if (session) {
       const body = request.method === "POST" ? await readBody(request) : undefined;
       const target = await registry.get(session);
       if (body) {
         const action = requiredString(body, "action");
-        if (action === "open") {
-          const id = requiredString(body, "id");
-          const file =
-            library.sources(session).some((source) => source.id === id) && library.open(id);
-          if (!file) throw new HttpError(404, "document_missing");
-          return reply({ kind: "text", text: file.text });
-        }
+        if (action === "page" || action === "open")
+          return reply(
+            await knowledgePreview(
+              registry.loop.agentDir,
+              session,
+              requiredString(body, "id"),
+              action === "page" ? (body.page ?? null) : undefined,
+              request.signal,
+            ),
+          );
         if (action === "add") {
           const ids = selection(body.ids);
           requireModels(resources);
@@ -103,7 +118,7 @@ export const libraryRoutes = (registry: SessionRegistry) => {
           library.moveSources(from, session);
         } else throw new HttpError(400, "invalid_action");
       } else if (request.method !== "GET") throw new HttpError(405, "method_not_allowed");
-      return reply(library.sources(session));
+      return reply(library.sources(session, { includePages: true }));
     }
     if (request.method === "GET") {
       return reply({
@@ -115,9 +130,12 @@ export const libraryRoutes = (registry: SessionRegistry) => {
     if (request.method !== "POST") throw new HttpError(405, "method_not_allowed");
     const body = await readBody(request, 2 * KnowledgeLibrary.limits.documentBytes);
     const action = requiredString(body, "action");
+    if (body.group !== undefined && body.group !== "ocr" && body.group !== "search")
+      throw new HttpError(400, "invalid_group");
+    const target = body.group === "ocr" ? ocr : resources;
     if (action === "uninstallModels") {
       try {
-        await resources.uninstall();
+        await target.uninstall();
       } catch (error) {
         if (
           error instanceof Error &&
@@ -126,14 +144,20 @@ export const libraryRoutes = (registry: SessionRegistry) => {
           throw new HttpError(409, "knowledge_install_busy");
         throw new HttpError(500, "knowledge_uninstall_failed");
       }
-      return reply(resources.status());
+      return reply(target.status());
     }
     if (action === "installModels" || action === "pauseModels") {
-      if (action === "pauseModels") resources.pause();
+      if (
+        action === "installModels" &&
+        (body.group === "ocr" ? resources : ocr).status().phase === "installing"
+      )
+        throw new HttpError(409, "knowledge_install_busy");
+      if (action === "pauseModels") target.pause();
       else
-        void resources
+        void target
           .install()
           .then(async () => {
+            if (body.group === "ocr") return;
             // Start indexing previously imported files without loading the entire library at once.
             let cursor: string | undefined;
             do {
@@ -142,7 +166,7 @@ export const libraryRoutes = (registry: SessionRegistry) => {
             } while (cursor);
           })
           .catch(() => {});
-      return reply(resources.status());
+      return reply(target.status());
     }
     if (action === "indexStatus") return reply(library.indexStatuses(selection(body.ids)));
     if (action === "retryIndex") {

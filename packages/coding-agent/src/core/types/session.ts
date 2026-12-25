@@ -17,6 +17,7 @@ import type { ApprovalEvent, ApprovalRequest } from "../approvals/types";
 import type { PromptTiming } from "../prompt-timing";
 import type { ContextBudget } from "../context-budget";
 import type { McpManager } from "../mcp/mcp-manager";
+import type { KnowledgeSearchMetrics } from "../knowledge/tools";
 import type { KnowledgeManager } from "../knowledge/manager";
 import type { SkillManager } from "../skills/skill-manager";
 import type { LoadedSkill } from "../skills/types";
@@ -93,6 +94,7 @@ export type SessionOptions = {
   codemodeTools?: readonly AgentTool[];
   mcpManager?: McpManager;
   knowledge?: KnowledgeManager;
+  onKnowledgeSearch?: (metrics: KnowledgeSearchMetrics) => void;
   skillManager?: SkillManager;
   ownsSkillManager?: boolean;
   maxTurns?: number;

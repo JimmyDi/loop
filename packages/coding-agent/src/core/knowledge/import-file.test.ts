@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { crc32, deflateRawSync } from "node:zlib";
 import { expect, test, vi } from "vitest";
 import { KnowledgeLibrary } from "./library";
+import { knowledgeTools } from "./tools";
 import { KnowledgeManager } from "./manager";
 
 vi.mock("../model-runtime", () => ({
@@ -10,7 +11,7 @@ vi.mock("../model-runtime", () => ({
     id: "fixture",
     embed: async (texts: string[]) => texts.map(() => new Float32Array([1])),
     query: async () => new Float32Array([1]),
-    rank: async () => [1],
+    rank: async (_query: string, texts: string[]) => texts.map(() => 1),
   }),
 }));
 
@@ -47,8 +48,8 @@ const zipFixture = (files: Record<string, Buffer>): Buffer => {
   return Buffer.concat([...content, central, end]);
 };
 
-const pdf = (text: string, withOutline = false) => {
-  const stream = "BT /F1 12 Tf 50 700 Td (" + text + ") Tj ET";
+const pdf = (text: string, withOutline = false, extra = "") => {
+  const stream = "BT /F1 12 Tf 50 700 Td (" + text + ") Tj ET" + extra;
   const objects = [
     withOutline
       ? "<< /Type /Catalog /Pages 2 0 R /Outlines 6 0 R >>"
@@ -194,6 +195,22 @@ test("native PDF bookmark levels and page targets survive renaming and reopening
     await library.addSources("task", [id]);
     library.rename(id, "Reference");
     const manager = new KnowledgeManager("task", dir);
+    expect(knowledgeTools(manager).map((tool) => tool.name)).toEqual([
+      "knowledge_list",
+      "knowledge_outline",
+      "knowledge_search",
+      "knowledge_read",
+    ]);
+    expect(await manager.search("Example")).toMatchObject([{ documentId: id, page: 1 }]);
+    const { image } = await manager.readPage(id, 1);
+    expect(image).toMatchObject({
+      type: "image",
+      mimeType: "image/jpeg",
+      data: expect.stringMatching(/^\/9j/),
+    });
+    await expect(manager.readPage(id, 2)).rejects.toThrow("Invalid PDF page");
+    await expect(manager.readPage(id, 1, AbortSignal.abort())).rejects.toThrow();
+    await expect(new KnowledgeManager("other", dir).readPage(id, 1)).rejects.toThrow("unavailable");
     expect(manager.outline(id)).toMatchObject({
       kind: "bookmark",
       pages: 1,
@@ -203,6 +220,30 @@ test("native PDF bookmark levels and page targets survive renaming and reopening
       ],
     });
     expect(manager.readRange({ documentId: id, startPage: 1 }).body).toBe("Page 1\nExample");
+    const pending = manager.readPage(id, 1);
+    library.removeSources("task");
+    await expect(pending).rejects.toThrow("unavailable");
+    library.remove([id]);
+    expect(await readdir(join(dir, "knowledge", "documents"))).toEqual([]);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("native text follows column geometry even when the stream alternates columns", async () => {
+  const dir = await mkdtemp(join(import.meta.dirname, ".library-"));
+  try {
+    const library = new KnowledgeLibrary(dir);
+    const extra =
+      " BT /F1 12 Tf 350 700 Td (Right) Tj ET BT /F1 12 Tf 50 685 Td (Continuation) Tj ET BT /F1 12 Tf 350 685 Td (End) Tj ET";
+    const id = await library.importFile("report.pdf", chunks(pdf("Left", false, extra)), signal);
+    expect(library.open(id)?.text.split(String.fromCharCode(10))).toEqual([
+      "Page 1",
+      "Left",
+      "Continuation",
+      "Right",
+      "End",
+    ]);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

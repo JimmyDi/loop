@@ -2,6 +2,7 @@ import { useId, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 
+import { KnowledgePageImage } from "./KnowledgePageImage";
 import { readProjectFileText } from "../../lib/project-files";
 import type { WorkspaceTabContent } from "../../lib/workspace-tab-content";
 import { ActionButton } from "../ui/ActionButton";
@@ -25,8 +26,16 @@ export const LinkedFilePanel = ({
   const [wrap, setWrap] = useState(true);
   const [header, setHeader] = useState<HTMLElement | null>(null);
   const previewId = useId();
-  const { path, line, link, error } = content;
+  const [selection, setSelection] = useState<{ jump?: string; index: number }>();
+  const index = selection && selection.jump === content.jump ? selection.index : 0;
+  const current = content.evidence?.[index];
+  const navigation = current ? { ...content, ...current } : content;
+  const { path, line, link, error } = navigation;
   const [mode, setMode] = useState<{ jump?: string; enabled: boolean }>();
+  const [selected, setSelected] = useState<{ jump?: string; page: number }>();
+  const range = content.knowledge && link ? navigation.pdfRange : undefined;
+  const page = range && selected?.jump === content.jump ? selected?.page : undefined;
+  const showPage = (page: number) => setSelected({ jump: content.jump, page });
   const markdown = /[.](?:md|markdown|mdown|mkd|mkdn)$/i.test(path);
   const preview = mode && mode.jump === content.jump ? mode.enabled : !line;
   const renderingMarkdown = markdown && preview;
@@ -53,7 +62,35 @@ export const LinkedFilePanel = ({
     <section className="linked-file-panel">
       <header ref={setHeader}>
         {visible && <LinkedFilePath key={path} path={path} line={line} />}
-        {link && markdown && (
+        {content.evidence && (
+          <select
+            aria-label={t("projectFiles.citedPassage")}
+            value={index}
+            onChange={(event) => {
+              setSelection({ jump: content.jump, index: Number(event.target.value) });
+              setSelected(undefined);
+            }}
+          >
+            {content.evidence.map(({ line, endLine }, i) => (
+              <option key={line} value={i}>
+                {t(line === endLine ? "filePreview.citationLine" : "filePreview.citationLines", {
+                  start: line,
+                  end: endLine,
+                })}
+              </option>
+            ))}
+          </select>
+        )}
+        {range && (
+          <ActionButton
+            className="ghost pdf-source-toggle"
+            aria-controls={previewId}
+            onClick={() => (page ? setSelected(undefined) : showPage(range.first))}
+          >
+            {page ? t("projectFiles.extractedText") : t("projectFiles.originalPage")}
+          </ActionButton>
+        )}
+        {link && markdown && !page && (
           <ActionButton
             className="linked-file-markdown-toggle icon ghost"
             title={t("projectFiles.markdownPreview")}
@@ -76,7 +113,7 @@ export const LinkedFilePanel = ({
             </svg>
           </ActionButton>
         )}
-        {link && (
+        {link && !page && (
           <FileWrapToggle
             previewId={previewId}
             disabled={renderingMarkdown}
@@ -86,14 +123,31 @@ export const LinkedFilePanel = ({
         )}
       </header>
       <div id={previewId} className="project-files-preview" data-wrap={wrapSource}>
-        {link ? (
+        {page && range ? (
+          <>
+            <nav className="project-file-pagination" aria-label={t("projectFiles.preview")}>
+              {range.first !== range.last && (
+                <ActionButton disabled={page <= range.first} onClick={() => showPage(page - 1)}>
+                  {t("projectFiles.previousPage")}
+                </ActionButton>
+              )}
+              <span role="status">{t("projectFiles.page", { number: page })}</span>
+              {range.first !== range.last && (
+                <ActionButton disabled={page >= range.last} onClick={() => showPage(page + 1)}>
+                  {t("projectFiles.nextPage")}
+                </ActionButton>
+              )}
+            </nav>
+            <KnowledgePageImage sessionId={sessionId} link={link!} page={page} visible={visible} />
+          </>
+        ) : link ? (
           <ProjectFileView
             key={content.jump ?? link}
             sessionId={sessionId}
             visible={visible}
             path={path}
             link={link}
-            navigation={content}
+            navigation={navigation}
             textAction={(text, paged) =>
               header &&
               createPortal(

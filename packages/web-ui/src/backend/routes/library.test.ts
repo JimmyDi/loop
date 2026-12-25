@@ -69,6 +69,16 @@ test("library needs no project and rejects remote access to metadata and content
       const imported = await (await upload("guide.md")).json();
       const library = new KnowledgeLibrary(root);
       expect(library.open(imported.id)?.text).toBe("Example text");
+      const batchUrl = "http://localhost/api/knowledge/upload?batch=";
+      statusCheck.mockReturnValueOnce(ready);
+      const start = await route(new Request(batchUrl + "start", { method: "POST" }));
+      const { batch } = await start.json();
+      statusCheck.mockReturnValueOnce(ready);
+      const duplicate = await (await upload("guide.md&batch=" + batch)).json();
+      expect(library.open(duplicate.id)?.text).toBe("Example text");
+      await route(new Request(batchUrl + batch, { method: "DELETE" }));
+      expect(library.open(duplicate.id)).toBeUndefined();
+      expect(library.open(imported.id)?.text).toBe("Example text");
       library.remove([imported.id]);
       statusCheck.mockReturnValueOnce(ready);
       id = (await (await call(create)).json()).id;
@@ -82,6 +92,19 @@ test("library needs no project and rejects remote access to metadata and content
         principal: "test",
       });
     expect(await (await models(false)).json()).toEqual(snapshot.models);
+    const ocrStatus = await (
+      await route(new Request("http://localhost/api/knowledge/models?group=ocr"))
+    ).json();
+    expect(ocrStatus).toMatchObject({
+      installed: false,
+      components: [{ role: "detection" }, { role: "recognition" }],
+    });
+    await expect(call({ action: "installModels", group: "ocr" }, true)).rejects.toMatchObject({
+      status: 403,
+    });
+    await expect(call({ action: "uninstallModels", group: "unknown" })).rejects.toMatchObject({
+      status: 400,
+    });
     await expect(models(true)).rejects.toMatchObject({ status: 403 });
     await expect(models(false, "POST")).rejects.toMatchObject({ status: 405 });
     expect(snapshot).toEqual({
@@ -106,6 +129,10 @@ test("library needs no project and rejects remote access to metadata and content
     const directory = join(root, "knowledge", "models");
     await mkdir(directory);
     await writeFile(join(directory, "old"), "test");
+    await mkdir(join(directory, "ocr"));
+    expect(await (await call({ ...uninstall, group: "ocr" })).json()).toEqual(ocrStatus);
+    await expect(stat(join(directory, "ocr"))).rejects.toMatchObject({ code: "ENOENT" });
+    expect((await stat(join(directory, "old"))).isFile()).toBe(true);
     await expect(call(uninstall, true)).rejects.toMatchObject({ status: 403 });
     const removal = vi.spyOn(KnowledgeResources.prototype, "uninstall");
     try {
@@ -227,6 +254,15 @@ test("only local clients can link selected library documents to valid tasks and 
     restoreGrant(from);
     const sources = [{ id, name: "guide.md", ready: false }];
     expect(await call(from)).toEqual(sources);
+    await expect(call(from, { action: "page", id, page: 0 })).rejects.toMatchObject({
+      status: 400,
+    });
+    await expect(call(from, { action: "page", id, page: 1 })).rejects.toMatchObject({
+      status: 404,
+    });
+    await expect(call(session, { action: "page", id, page: 1 })).rejects.toMatchObject({
+      status: 404,
+    });
     const open = { action: "open", id };
     expect(await call(from, open)).toEqual({ kind: "text", text: "Example policy" });
     await expect(call(session, open)).rejects.toMatchObject({ status: 404 });

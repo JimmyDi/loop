@@ -1,8 +1,10 @@
 import { Fragment, useLayoutEffect, useMemo, useRef, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 
+import { artifactType } from "../../../shared/artifacts";
 import type { LibraryDocument } from "../../../shared/knowledge";
 import { useVirtualRows } from "../../hooks/useVirtualRows";
+import { FileTypeIcon } from "../ui/FileTypeIcon";
 import type { useLibrary } from "./useLibrary";
 import "./DocumentRows.css";
 
@@ -75,10 +77,9 @@ export const DocumentRows = ({
               </td>
               <td>
                 <div className="knowledge-name">
-                  <svg aria-hidden="true" viewBox="0 0 24 24">
-                    <path d="M5 2h9l5 5v15H5z" fill="currentColor" stroke="currentColor" />
-                    <path d="M14 2v6h5M9 12h6M9 16h5" stroke="white" />
-                  </svg>
+                  <FileTypeIcon
+                    type={/\.docx?$/i.test(doc.name) ? "word" : artifactType(doc.name)}
+                  />
                   <button type="button" title={doc.name} onClick={() => start("open", [doc.id])}>
                     {doc.name}
                   </button>

@@ -22,11 +22,19 @@ test("blocks imports until models are ready and refreshes if they disappear duri
   try {
     await i18n.changeLanguage("en");
     vi.stubGlobal("fetch", async (_: string, init: RequestInit) => {
+      if (_.endsWith("batch=start")) return Response.json({ batch: "test" });
+      if (init.method === "PUT") return Response.json({});
       if (init.body) {
         post(_, init.body);
+        if (_.includes("blank.pdf"))
+          return Response.json({ code: "knowledge_no_text" }, { status: 422 });
+        if (_.includes("good.txt")) return Response.json({ id: "good" });
+        if (_.includes("scan.pdf"))
+          return Response.json({ code: "knowledge_ocr_required" }, { status: 422 });
         models = { ...ready, installed: false };
         return Response.json({ code: "knowledge_models_required" }, { status: 409 });
       }
+
       return Response.json({
         documents: [],
         models,
@@ -86,9 +94,12 @@ test("blocks imports until models are ready and refreshes if they disappear duri
     expect(input.disabled).toBe(false);
     choose();
     await waitFor(() =>
-      expect(ui.getByRole("alert").textContent).toBe(i18n.t("library.modelsRequired")),
+      expect(ui.getByText("sample.txt").closest("li")?.textContent).toContain(
+        i18n.t("library.modelsRequired"),
+      ),
     );
-    expect(post).toHaveBeenCalledWith("/api/knowledge/upload?name=sample.txt", file);
+    fireEvent.click(ui.getByRole("button", { name: "Confirm" }));
+    expect(post).toHaveBeenCalledWith("/api/knowledge/upload?batch=test&name=sample.txt", file);
     expect(input.accept).toContain(".pdf,.xlsx,.pptx");
     expect(ui.getByRole("button", { name: "Set up" })).toBeTruthy();
     checkDisabled();
@@ -108,6 +119,21 @@ test("blocks imports until models are ready and refreshes if they disappear duri
     expect(create.hasAttribute("title")).toBe(false);
     expect(upload.title).toBe(i18n.t("library.format", { maxMiB: 1, maxGiB: 1 }));
     expect(ui.queryByRole("alert")).toBeNull();
+    fireEvent.change(input, {
+      target: { files: [new File(["ok"], "good.txt"), new File(["blank"], "blank.pdf")] },
+    });
+    const failure = await ui.findByText("No readable text found.");
+    expect(ui.getByText("1 imported")).toBeTruthy();
+    expect(ui.getByText("1 failed")).toBeTruthy();
+    expect(failure.previousElementSibling?.textContent).toBe("blank.pdf");
+    expect(ui.queryByRole("tooltip")).toBeNull();
+    expect(ui.getByText("good.txt").closest("li")?.dataset.state).toBe("success");
+    fireEvent.click(ui.getByRole("button", { name: "Confirm" }));
+    await waitFor(() => expect(input.disabled).toBe(false));
+    fireEvent.change(input, { target: { files: [new File(["scan"], "scan.pdf")] } });
+    fireEvent.click(await ui.findByRole("button", { name: "Set up OCR" }));
+    expect(useSettings.getState().section).toBe("knowledge");
+    useSettings.getState().close();
   } finally {
     cleanup();
     client.clear();

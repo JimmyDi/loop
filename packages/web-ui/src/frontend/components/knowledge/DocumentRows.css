@@ -1,5 +1,11 @@
 .knowledge-name { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--ink); }
-.knowledge-name > svg { width: 20px; height: 20px; flex: none; color: #38adf2; }
+.knowledge-name > .file-type-icon { width: 20px; height: 20px; }
+.knowledge-name [data-type="word"] { color: #3984df; }
+.knowledge-name [data-type="pdf"] { color: #e55353; }
+.knowledge-name [data-type="spreadsheet"] { color: #20a066; }
+.knowledge-name [data-type="presentation"] { color: #e57834; }
+.knowledge-name [data-type="markdown"] { color: #9771de; }
+.knowledge-name [data-type="code"] { color: var(--accent); }
 .knowledge-name button:first-of-type { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: start; }
 .knowledge-name button:first-of-type:hover { text-decoration: underline; }
 .knowledge-name .knowledge-quick { padding: 6px; color: var(--ink-muted); border-radius: 6px; }

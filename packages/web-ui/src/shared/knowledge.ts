@@ -11,7 +11,7 @@ export type ModelStatus = {
   progress?: { current: string; received: number; total: number };
   error?: string;
   components: {
-    role: "embedding" | "reranking";
+    role: "embedding" | "reranking" | "detection" | "recognition";
     name: string;
     bytes: number;
     received: number;
@@ -28,9 +28,15 @@ export type LibraryIndexStatus = {
   embedding?: { done: number; total: number; failed: boolean };
 };
 
-export type TaskSource = LibraryIndexStatus & { name: string };
+export type TaskSource = LibraryIndexStatus & KnowledgeSource;
 
-export type KnowledgeSource = Pick<TaskSource, "id" | "name">;
+export type KnowledgeSource = {
+  id: string;
+  name: string;
+  originalPdf?: boolean;
+  pageStarts?: number[];
+  lines?: number;
+};
 
 export type LibraryDocument = TaskSource & {
   size: number;
@@ -48,3 +54,6 @@ export type LibrarySnapshot = {
 
 export const embeddingPollInterval = (sources?: readonly LibraryIndexStatus[]) =>
   sources?.some(({ embedding }) => embedding && !embedding.failed) ? 1500 : false;
+
+export type KnowledgePageProgress = { page: number; total: number };
+export type KnowledgeUpload = { id: string } | ({ job: string } & KnowledgePageProgress);

@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { beforeEach, afterEach, expect, test, vi } from "vitest";
 import { knowledgeModel } from "../model-runtime";
 import { libraryFile, withLibrary } from "./store";
+import { knowledgeLimits } from "./limits";
 import { KnowledgeLibrary } from "./library";
 import { KnowledgeManager } from "./manager";
 
@@ -54,6 +55,15 @@ test("reranks only authorized vector candidates and cites the original document"
   });
 });
 
+test("returns the entire reranked passage including evidence near its end", async () => {
+  const body = "context ".repeat(40) + String.fromCharCode(10) + "Reference 7812";
+  const id = library.add("report.txt", body);
+  await library.addSources("task", [id]);
+  const [hit] = await manager.search("Reference 7812");
+  expect(hit).toMatchObject({ preview: body, line: 1, last: 2 });
+  expect(manager.read(hit!.id)?.body).toBe(hit!.preview);
+});
+
 test("skips zero vectors before reranking and keeps negative similarities", async () => {
   embed.mockImplementation(async (texts) =>
     texts.map((text) => new Float32Array([text === "zero" ? 0 : -1, 0])),
@@ -67,10 +77,31 @@ test("skips zero vectors before reranking and keeps negative similarities", asyn
 });
 
 test("limits reranking and returns at most five results", async () => {
+  embed.mockImplementation(async (texts) =>
+    texts.map((text) => (text === "short" ? vector() : new Float32Array([0, 1]))),
+  );
   const id = library.add("many", "example ".repeat(1700));
-  await library.addSources("task", [id]);
+  const others = Array.from({ length: 5 }, (_, i) => library.add(String(i), "short"));
+  await library.addSources("task", [id, ...others]);
   expect(await manager.search("hello")).toHaveLength(5);
   expect(rank.mock.calls[0]?.[1]).toHaveLength(30);
+});
+
+test("keeps separate evidence across an unselected chunk on the same line", async () => {
+  const { passageCharacters, overlapCharacters } = knowledgeLimits;
+  const stride = passageCharacters - overlapCharacters;
+  const body = Array.from({ length: 6 }, (_, i) => String(i).repeat(stride)).join("");
+  const id = library.add("long.txt", body);
+  await library.addSources("task", [id]);
+  rank.mockImplementationOnce(async (_, texts) =>
+    texts.map((text) => (Number(text[0]) === 2 ? -1 : Number(text[0]))),
+  );
+  const hits = await manager.search("query");
+  expect(hits.map((hit) => hit.preview)).toEqual([
+    body.slice(3 * stride),
+    body.slice(0, stride + passageCharacters),
+  ]);
+  expect(manager.read(hits[0]!.id)?.body).toBe(body.slice(5 * stride));
 });
 
 test("empty grants, cancellation and failures never substitute text matches", async () => {
@@ -113,6 +144,14 @@ test("reads a previous PDF import by page, preserving the original text line num
     "Page 1\nCover\nPage 2\nContents\nPage 3\nDetails\nPage 4\nEnd",
   );
   await library.addSources("task", [documentId]);
+  expect(library.sources("task", { includePages: true })).toMatchObject([
+    { id: documentId, pageStarts: [1, 3, 5, 7], lines: 8 },
+  ]);
+  expect(manager.sources()[0]).not.toHaveProperty("pageStarts");
+  await expect(manager.readPage(documentId, 1)).rejects.toThrow("Reimport");
+  const hits = await manager.search("query");
+  expect(hits.map((hit) => hit.line).sort()).toEqual([1, 3, 5, 7]);
+  expect(hits.every((hit) => hit.last === hit.line + 1)).toBe(true);
   withLibrary(libraryFile(dir), (db) => db.exec("DROP TABLE document_structure"));
   expect(manager.outline(documentId)).toMatchObject({ kind: "page", pages: 4, lines: 8 });
   expect(manager.readRange({ documentId, startPage: 2, endPage: 3 })).toMatchObject({

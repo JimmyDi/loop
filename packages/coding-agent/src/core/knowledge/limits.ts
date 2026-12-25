@@ -13,5 +13,4 @@ export const knowledgeLimits = {
   toolItems: 25,
   readCharacters: 12000,
   queryCharacters: 512,
-  previewCharacters: 200,
 } as const;

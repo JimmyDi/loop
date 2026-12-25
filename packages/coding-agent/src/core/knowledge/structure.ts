@@ -9,6 +9,15 @@ export type Structure = {
   kind: "page" | "slide" | "sheet" | "heading";
   sections: Section[];
   bookmarks?: Section[];
+  originalPdf?: boolean;
+  blocks?: {
+    line: number;
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    confidence?: number;
+  }[];
 };
 
 export const countLines = (body: string) => {

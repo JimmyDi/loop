@@ -1,10 +1,10 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createAssistantMessageEventStream } from "@earendil-works/pi-ai";
 import { expect, test, vi } from "vitest";
 import { createAgentSession } from "../sdk";
 import { createModelRuntime, knowledgeModel } from "../model-runtime";
-import { SessionManager } from "../session-manager";
+import { getTraceDir } from "../../config";
 import { SettingsManager } from "../settings-manager";
 import { KnowledgeManager } from "./manager";
 import { knowledgeTools } from "./tools";
@@ -29,7 +29,9 @@ test("a running session discovers a selected source on the next prompt and reads
   const { session } = await createAgentSession({
     agentDir: join(root, "data"),
     model,
-    sessionManager: SessionManager.inMemory(root),
+    cwd: root,
+    telemetry: { mode: "metadata" },
+    title: { mode: "first-prompt" },
     settingsManager: SettingsManager.inMemory(),
     noContextFiles: true,
     modelRuntime: {
@@ -116,6 +118,23 @@ test("a running session discovers a selected source on the next prompt and reads
     library.removeSources(session.sessionId);
     await session.prompt("Done");
     expect(step).toBe(5);
+    await session.flushTrace();
+    const directory = join(getTraceDir(root, join(root, "data")), session.sessionId);
+    const events = [];
+    for (const file of await readdir(directory)) {
+      if (!file.endsWith(".jsonl")) continue;
+      for (const row of (await readFile(join(directory, file), "utf8")).trim().split("\n")) {
+        if (row) events.push(JSON.parse(row));
+      }
+    }
+    const searches = events.filter((event) => event.type === "knowledge.search.completed");
+    expect(searches).toHaveLength(1);
+    expect(searches[0].data).toMatchObject({
+      candidates: 1,
+      hits: 1,
+      resultBytes: expect.any(Number),
+    });
+    expect(Object.values(searches[0].data).every(Number.isFinite)).toBe(true);
   } finally {
     session.dispose();
     await session.flushTrace();
@@ -126,7 +145,7 @@ test("a running session discovers a selected source on the next prompt and reads
 
 test("task tools scope documents, read ranges and recheck access for every call", async () => {
   const dir = await mkdtemp(join(import.meta.dirname, ".library-"));
-  const rank = vi.fn(async () => [1]);
+  const rank = vi.fn(async (_query: string, texts: string[]) => texts.map(() => 1));
   vi.mocked(knowledgeModel).mockReturnValue({
     id: "fixture",
     embed: async (texts) => texts.map(() => new Float32Array([1])),
@@ -140,7 +159,8 @@ test("task tools scope documents, read ranges and recheck access for every call"
     const hidden = library.add("private.txt", "Hidden");
     await library.addSources("task", [documentId, other]);
     await library.addSources("other", [hidden]);
-    const tools = knowledgeTools(new KnowledgeManager("task", dir));
+    const observe = vi.fn();
+    const tools = knowledgeTools(new KnowledgeManager("task", dir), observe);
     const call = async (name: string, args: Record<string, unknown>) => {
       const [block] = await tools
         .find((t) => t.name === name)!
@@ -162,12 +182,44 @@ test("task tools scope documents, read ranges and recheck access for every call"
       citation: { documentId, start: 2, end: 3 },
     });
     expect(rank).not.toHaveBeenCalled();
-    expect(await call("knowledge_search", { query: "text", documentId: other })).toMatchObject([
-      { documentId: other },
-    ]);
+    const hits = await call("knowledge_search", { query: "text", documentId: other });
+    expect(hits).toMatchObject([{ documentId: other }]);
+    expect(observe).toHaveBeenCalledWith({
+      embeddingMs: expect.any(Number),
+      vectorSearchMs: expect.any(Number),
+      rerankMs: expect.any(Number),
+      durationMs: expect.any(Number),
+      candidates: 1,
+      hits: 1,
+      resultBytes: Buffer.byteLength(JSON.stringify(hits)),
+    });
     expect(rank.mock.calls[0]).toEqual(["text", ["Other text"], expect.any(AbortSignal)]);
     await expect(call("knowledge_read", { id: "x", documentId, startLine: 1 })).rejects.toThrow();
     await expect(call("knowledge_read", { documentId, startPage: 1 })).rejects.toThrow();
+    const body = Array.from({ length: 60 }, (_, i) => "Section " + i + " sample text").join(
+      String.fromCharCode(10),
+    );
+    const report = library.add("guide.md", body);
+    await library.addSources("task", [report]);
+    rank.mockImplementationOnce(async (_query: string, texts: string[]) =>
+      texts.map((text) => (text.includes("Section 29 ") ? 1 : 0)),
+    );
+    const merged = await call("knowledge_search", { query: "sample", documentId: report });
+    expect(merged).toMatchObject([
+      {
+        preview: body,
+        citation: {
+          documentId: report,
+          start: 1,
+          end: 60,
+          markdown: "[source](#cite/knowledge/" + report + "/line/1/60)",
+        },
+      },
+    ]);
+    expect((await call("knowledge_read", { id: merged[0].id })).body).toContain("Section 29 ");
+    expect(observe).toHaveBeenLastCalledWith(
+      expect.objectContaining({ hits: 1, resultBytes: Buffer.byteLength(JSON.stringify(merged)) }),
+    );
     library.removeSources("task", [documentId]);
     for (const id of [hidden, documentId]) {
       await expect(call("knowledge_outline", { documentId: id })).rejects.toThrow("unavailable");

@@ -88,7 +88,7 @@ export const zh = {
   termsWebsite:
     "本官网用于介绍 Loop。界面示例使用虚构场景，不代表一次实际执行结果；功能与运行要求请以项目文档为准。",
   termsLicense:
-    "Loop 软件和文档采用 Apache 2.0 许可证。此前按 MIT 发布的版本继续适用原条款。Loop 图标遵循单独的品牌素材政策，附带字体遵循各自的许可证。Loop 保留商标权。",
+    "Loop 软件和文档采用 Apache 2.0 许可证。Loop 图标遵循单独的品牌素材政策，附带字体遵循各自的许可证。Loop 保留商标权。",
   termsServices:
     "使用 Loop 应用或外部模型服务时，请遵循各自文档与服务条款。查看源码可阅读完整许可证及品牌素材政策。",
 } as const satisfies Record<keyof typeof en, string>;

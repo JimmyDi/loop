@@ -42,6 +42,7 @@ it("opens each notice locally, translates it and restores focus on dismissal", (
   fireEvent.click(screen.getByRole("button", { name: "EN" }));
   const terms = screen.getByRole("dialog", { name: "Terms of Use" });
   expect(terms.textContent).not.toMatch(/[一-鿿]/u);
+  expect(terms.textContent).not.toContain("MIT");
   expect(terms.textContent).toContain("Apache License 2.0");
   expect(terms.textContent).toContain("brand asset policy");
   fireEvent(terms, new Event("cancel", { bubbles: true, cancelable: true }));

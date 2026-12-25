@@ -13,7 +13,7 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ### Changed
 
-- Loop software and documentation now use the [Apache License 2.0](LICENSE). Earlier MIT releases retain their original terms.
+- Loop software and documentation now use the [Apache License 2.0](LICENSE).
 
 - Desktop: packaged builds check for updates in the background and show a download button beside Settings. Click it to download the offered version, track progress on the ring and install when idle.
 - Agent and Coding-agent: update `pi-ai` and `pi-codemode` to 1.10.0, refreshing the model catalog and rejecting Codemode option headers after the first line.

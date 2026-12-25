@@ -2,7 +2,7 @@
 
 ## Scope
 
-The approved Loop icon artwork is excluded from the repository's MIT license. To the extent protectable rights exist, all rights in that artwork are reserved by the applicable rights holder, except for the limited permissions below and uses allowed by law.
+The approved Loop icon artwork is excluded from the repository's software license. To the extent protectable rights exist, all rights in that artwork are reserved by the applicable rights holder, except for the limited permissions below and uses allowed by law.
 
 This policy covers:
 
@@ -11,7 +11,7 @@ This policy covers:
 - The application's copies in `packages/web-ui/src/frontend/assets/` and their bundled output.
 - Reproductions of that artwork in the presentation board, PDF guide, other documentation, and the delivery ZIP, including artwork extracted from those files.
 
-This policy applies to the icon artwork, not to the underlying software, documentation text, code examples or manifest template, which remain under the repository's MIT license. Fonts and their glyph outlines retain their applicable SIL OFL 1.1 terms; see [font attribution](fonts/README.md) and [OFL.txt](fonts/OFL.txt). The fonts are not exclusive to Loop.
+This policy applies to the icon artwork, not to the underlying software, documentation text, code examples or manifest template, which are covered by the repository's software license. Fonts and their glyph outlines retain their applicable SIL OFL 1.1 terms; see [font attribution](fonts/README.md) and [OFL.txt](fonts/OFL.txt). The fonts are not exclusive to Loop.
 
 ## Limited permissions
 

@@ -83,6 +83,7 @@ test("builds llms.txt from the latest published release and English blog posts",
   const latest = releases[0];
   const llms = buildLlmsTxt("https://codewithloop.com", "/", releases, samplePosts);
   expect(llms).toContain("# Loop");
+  expect(llms).toContain("Apache 2.0");
   expect(llms).toContain(`## Documentation (v${latest.version})`);
   expect(llms).toContain(
     "[How the browser tool works](https://codewithloop.com/en/blog/browser-use/): How Loop turns page interaction into approvable actions.",

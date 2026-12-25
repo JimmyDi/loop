@@ -3,7 +3,7 @@ name = "loop-knowledge"
 version = "1.1.0"
 edition = "2021"
 publish = false
-license = "MIT"
+license = "Apache-2.0"
 
 [dependencies]
 ort = { version = "=2.0.0-rc.10", default-features = false, features = ["std", "load-dynamic"] }

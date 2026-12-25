@@ -139,7 +139,9 @@ test("recover queued intent without a run file, reconcile running work without r
     await writeFile(index, "partial JSON line");
     await next.start();
     await next.tick();
-    await vi.waitFor(async () => expect((await next.history(a.id))[0]?.status).toBe("completed"));
+    // The run file becomes visible before the scheduler updates its in-memory history index.
+    await vi.waitFor(() => expect(next.busy).toBe(false));
+    expect((await next.history(a.id))[0]?.status).toBe("completed");
     expect((await next.history(b.id))[0]?.status).toBe("interrupted");
     const allRuns = await next.history();
     expect(allRuns).toHaveLength(2);

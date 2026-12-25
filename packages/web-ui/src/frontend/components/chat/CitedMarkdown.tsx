@@ -3,6 +3,7 @@ import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useSta
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 
+import { decorateCitations, openCitation } from "../../lib/knowledge-citations";
 import { parseCitation } from "../../../shared/citation-ranges";
 import { taskSourcePreview, taskSources } from "../../lib/task-sources";
 import { MarkdownText } from "./MarkdownText";
@@ -54,6 +55,23 @@ export const CitedMarkdown = ({
       }, 180);
   }, []);
   useEffect(() => () => clearTimeout(timer.current), []);
+  const citations = useMemo(() => {
+    if (!data?.length) return;
+    return {
+      decorate: (root: HTMLElement) =>
+        decorateCitations(root, data, (start, end) =>
+          t(start === end ? "filePreview.citationLine" : "filePreview.citationLines", {
+            start,
+            end,
+          }),
+        ),
+      open: (button: HTMLButtonElement) => {
+        show();
+        openCitation(session, button, data);
+      },
+      preview: show,
+    };
+  }, [data, session, show, t]);
   const citation = useMemo(() => parseCitation(anchor?.dataset.citation ?? ""), [anchor]);
   const source = data?.find((item) => item.id === citation?.documentId);
   const query = useQuery({
@@ -103,7 +121,7 @@ export const CitedMarkdown = ({
   }, [anchor, show]);
   return (
     <>
-      <MarkdownText text={text} streaming={streaming} sources={data} onCitationPreview={show} />
+      <MarkdownText text={text} streaming={streaming} citations={citations} />
       {anchor &&
         source &&
         createPortal(

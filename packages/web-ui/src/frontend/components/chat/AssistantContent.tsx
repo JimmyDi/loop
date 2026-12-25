@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 
 import type { Message, ToolView } from "../../../shared/protocol";
 import { ErrorNotice } from "../ui/ErrorNotice";
-import { hasCitation } from "../../lib/knowledge-citations";
+import { prefix as citationPrefix } from "../../../shared/citation-ranges";
 import { MessageImageContext } from "../../lib/message-image-context";
 import { isRemoteClient } from "../../lib/remote-session";
 import { MarkdownText } from "./MarkdownText";
@@ -46,7 +46,7 @@ export const AssistantContent = ({
           ).map((block) => {
             const key = part.key + ":" + block.offset;
             if (block.type === "markdown") {
-              if (session && hasCitation(block.raw) && !isRemoteClient())
+              if (session && block.raw.includes(citationPrefix) && !isRemoteClient())
                 return (
                   <Suspense
                     key={key}

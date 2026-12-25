@@ -1,8 +1,6 @@
-import { prefix, parseCitation, mergeRanges, citationHref } from "../../shared/citation-ranges";
+import { parseCitation, mergeRanges, citationHref } from "../../shared/citation-ranges";
 import type { KnowledgeSource } from "../../shared/knowledge";
 import { showLinkedTab } from "../state/panel-tabs-store";
-
-export const hasCitation = (text: string) => text.includes(prefix);
 
 const pageNumber = (starts: number[], line: number) => {
   let low = 0,

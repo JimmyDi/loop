@@ -4,6 +4,10 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ## [Unreleased]
 
+### Fixed
+
+- Web UI hides network error details during model retries and after interruptions. Each attempt gets its own Wi-Fi row, with a left-to-right highlight on the active retry.
+
 ## [0.14.0] - 2026-12-25
 
 ### Added

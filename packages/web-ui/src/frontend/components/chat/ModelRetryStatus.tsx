@@ -16,6 +16,7 @@ export const ModelRetryStatus = ({
   return (
     <div
       className="model-retry-status"
+      data-active={active}
       role={active ? "status" : undefined}
       aria-live={active ? "polite" : undefined}
       aria-atomic={active || undefined}

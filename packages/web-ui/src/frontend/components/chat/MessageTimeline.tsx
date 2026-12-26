@@ -21,7 +21,6 @@ import { MessageNavigation } from "./MessageNavigation";
 import { useTimelineWindow } from "../../hooks/useTimelineWindow";
 import { useWorkspaceMessageJump } from "../../hooks/useWorkspaceMessageJump";
 import { TimelineMessages } from "./TimelineMessages";
-import { pendingRetryRows } from "./timeline-retries";
 import "./MessageTimeline.css";
 
 export const MessageTimeline = ({
@@ -162,10 +161,7 @@ export const MessageTimeline = ({
                 {looping &&
                   !window.detached &&
                   (modelRetry ? (
-                    !retryInTimeline &&
-                    pendingRetryRows(modelRetry).map((row) => (
-                      <ModelRetryStatus key={row.attempt} {...row} />
-                    ))
+                    !retryInTimeline && <ModelRetryStatus {...modelRetry} />
                   ) : (
                     <LoopingIndicator />
                   ))}

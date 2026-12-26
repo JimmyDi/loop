@@ -6,33 +6,31 @@ export const ModelRetryStatus = ({
   attempt,
   maxRetries,
   active = true,
+  previous = 0,
 }: {
   attempt: number;
   maxRetries: number;
   active?: boolean;
+  previous?: number;
 }) => {
   const { t } = useTranslation();
 
-  return (
-    <div
-      className="model-retry-status"
-      data-active={active}
-      role={active ? "status" : undefined}
-      aria-live={active ? "polite" : undefined}
-      aria-atomic={active || undefined}
-    >
-      <svg
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-        aria-hidden="true"
+  // A single saved counter can represent several retries with no intervening text.
+  return Array.from({ length: attempt - previous }, (_, index) => {
+    const current = previous + index + 1;
+    const live = active && current === attempt;
+    return (
+      <div
+        key={current}
+        className="model-retry-status"
+        data-active={live}
+        role={live ? "status" : undefined}
+        aria-live={live ? "polite" : undefined}
+        aria-atomic={live || undefined}
       >
-        <path d="M3 9a15 15 0 0 1 18 0M6 12.5a10 10 0 0 1 12 0M9 16a5 5 0 0 1 6 0" />
-        <circle cx="12" cy="19" r=".8" fill="currentColor" stroke="none" />
-      </svg>
-      <span>{t("modelReconnecting", { attempt, maxRetries })}</span>
-    </div>
-  );
+        <span className="model-retry-icon" aria-hidden="true" />
+        <span>{t("modelReconnecting", { attempt: current, maxRetries })}</span>
+      </div>
+    );
+  });
 };

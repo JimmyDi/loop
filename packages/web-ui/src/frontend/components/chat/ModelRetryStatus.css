@@ -7,7 +7,10 @@
   font-size: 14px;
   line-height: 1.6;
 }
-.model-retry-status svg {
+.model-retry-icon {
+  background: currentColor;
+  mask: url("../../assets/reconnect.svg") center / contain no-repeat;
+  forced-color-adjust: none;
   flex: 0 0 16px;
   width: 16px;
   height: 16px;

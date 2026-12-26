@@ -58,7 +58,12 @@ test("the current model retry replaces the normal progress indicator", () => {
     state: { ...snapshot.state, modelRetry: { attempt: 3, maxRetries: 5 } },
   };
   const html = renderToStaticMarkup(<MessageTimeline snapshot={retrying} connected />);
-  expect(html).toContain("Reconnecting 3/5");
+  expect(html.match(/Reconnecting \d\/5/g)).toEqual([
+    "Reconnecting 1/5",
+    "Reconnecting 2/5",
+    "Reconnecting 3/5",
+  ]);
+  expect(html.match(/model-retry-status" data-active="true"/g)).toHaveLength(1);
   expect(html).not.toContain("Looping...");
   const done = renderToStaticMarkup(
     <MessageTimeline snapshot={{ ...snapshot, operation: "idle" }} connected />,
@@ -77,7 +82,14 @@ test("saved retries stay at their model steps and replace final errors in restor
       timestamp: 2,
       stopReason: "error",
       errorMessage: "503: raw provider response",
-      content: [{ type: "text", text: "Partial reply" }],
+      content: [
+        {
+          type: "text",
+          text: `Partial reply
+Error: Request Failed: 503
+raw response body`,
+        },
+      ],
       usage: {
         input: 0,
         output: 0,
@@ -112,13 +124,14 @@ test("saved retries stay at their model steps and replace final errors in restor
                     attempt: 2,
                     maxRetries: 5,
                     messageIndex: 1,
-                    partialText: "First interrupted text",
+                    partialText:
+                      'First interrupted text\n\nError: Request Failed: 408 {"message":"Timed out"}',
                   },
                   {
                     attempt: 5,
                     maxRetries: 5,
                     messageIndex: 1,
-                    partialText: "Second interrupted text",
+                    partialText: "Second interrupted text\n\nError: invalid argument",
                   },
                 ],
               },
@@ -130,11 +143,45 @@ test("saved retries stay at their model steps and replace final errors in restor
   const live = render("prompt", messages.slice(0, 1));
   const history = render("idle", messages);
   for (const html of [live, history]) {
+    expect(html).not.toContain("Request Failed");
+    expect(html).not.toContain("invalid argument");
+    expect(html).not.toContain("raw response body");
+    expect(html.match(/Reconnecting \d\/5/g)).toEqual([
+      "Reconnecting 1/5",
+      "Reconnecting 2/5",
+      "Reconnecting 3/5",
+      "Reconnecting 4/5",
+      "Reconnecting 5/5",
+    ]);
+    expect(html).toContain("First interrupted text");
     expect(html.match(/Reconnecting 5\/5/g)).toHaveLength(1);
     expect(html.indexOf("First interrupted text")).toBeLessThan(html.indexOf("Reconnecting 2/5"));
     expect(html.indexOf("Reconnecting 2/5")).toBeLessThan(html.indexOf("Second interrupted text"));
     expect(html.indexOf("Second interrupted text")).toBeLessThan(html.indexOf("Reconnecting 5/5"));
   }
+  expect(live.match(/model-retry-status" data-active="true"/g)).toHaveLength(1);
+  expect(history).not.toContain('model-retry-status" data-active="true"');
+  expect(history).toContain("Partial reply");
+  const failed = messages[1]!;
+  if (failed.role !== "assistant") throw new Error("Expected an assistant message");
+  const stopped = render("idle", [messages[0]!, { ...failed, stopReason: "aborted" }]);
+  expect(stopped).not.toContain("raw response body");
+  const draft = renderToStaticMarkup(
+    <MessageTimeline
+      connected
+      snapshot={{
+        ...snapshot,
+        state: {
+          ...snapshot.state,
+          draft: { ...failed, stopReason: "stop" },
+          messages: messages.slice(0, 1),
+        },
+      }}
+    />,
+  );
+  expect(draft).toContain("Partial reply");
+  expect(draft).not.toContain("Request Failed");
+  expect(draft).not.toContain("raw response body");
   expect(live.indexOf("Working for")).toBeLessThan(live.indexOf("First interrupted text"));
   expect(history.indexOf("Worked for")).toBeLessThan(history.indexOf("First interrupted text"));
   expect(history.indexOf("Reconnecting 5/5")).toBeLessThan(history.indexOf("Partial reply"));

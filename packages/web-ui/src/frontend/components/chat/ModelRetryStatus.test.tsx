@@ -9,6 +9,12 @@ test("the live status displays the attempt count in English and Chinese", async 
   try {
     await i18n.changeLanguage("en");
     const english = renderToStaticMarkup(<ModelRetryStatus attempt={3} maxRetries={5} />);
+    expect(english).toContain('data-active="true"');
+    const history = renderToStaticMarkup(
+      <ModelRetryStatus attempt={3} maxRetries={5} active={false} />,
+    );
+    expect(history).toContain('data-active="false"');
+    expect(history).not.toContain('role="status"');
     expect(english).toContain('role="status"');
     expect(english).toContain('aria-hidden="true"');
     expect(english).toContain("Reconnecting 3/5");

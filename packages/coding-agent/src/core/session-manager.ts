@@ -8,6 +8,7 @@ import type { Message } from "@earendil-works/pi-ai";
 import { getAgentDir, getSessionDir } from "../config";
 import {
   readSessionFiles,
+  SessionVersionConflictError,
   writeSessionFiles,
   migrateSessionFiles,
   readHistoryPage,
@@ -60,6 +61,7 @@ class UnsupportedSessionFormatError extends Error {
 
 export class SessionManager {
   private pending?: SessionData;
+  private conflict = false;
   private writing = false;
   private writes: Promise<void> = Promise.resolve();
   private writeListeners = new Set<(event: SessionWriteEvent) => void>();
@@ -86,7 +88,7 @@ export class SessionManager {
     readonly sessionFile?: string,
     private draft = false,
     readonly restored = false,
-    private storageVersion?: string,
+    private readonly storage: { version?: string } = {},
   ) {}
 
   static inMemory(cwd = process.cwd()): SessionManager {
@@ -197,13 +199,9 @@ export class SessionManager {
 
     if (!split && migrate)
       return SessionManager.open(await migrateSessionFiles(path, { header, messages }));
-    return new SessionManager(
-      { header, messages },
-      resolve(path),
-      false,
-      true,
-      data?.storageVersion,
-    );
+    return new SessionManager({ header, messages }, resolve(path), false, true, {
+      version: data?.storageVersion,
+    });
   }
 
   static async list(
@@ -295,6 +293,26 @@ export class SessionManager {
 
   get hasPendingSave(): boolean {
     return this.pending !== undefined;
+  }
+
+  get hasSaveConflict(): boolean {
+    return this.conflict;
+  }
+
+  saveConflictCopy(): Promise<string> {
+    return this.serialize(async () => {
+      const directory = this.getSessionDir();
+      if (!this.pending || !this.conflict || !directory)
+        throw new Error("No pending save conflict");
+      const id = crypto.randomUUID();
+      const path = join(directory, id, "meta.json");
+      // Registered artifact files belong to the original session directory.
+      const header = { ...this.pending.header, id, artifacts: undefined };
+      await writeSessionFiles(path, { header, messages: this.pending.messages });
+      this.pending = undefined;
+      this.conflict = false;
+      return path;
+    });
   }
 
   get unread(): boolean {
@@ -572,6 +590,7 @@ export class SessionManager {
     if (this.writing) throw new Error("Session save is already running");
 
     if (!this.pending) return;
+    if (this.conflict) throw new SessionVersionConflictError();
 
     this.writing = true;
 
@@ -582,6 +601,9 @@ export class SessionManager {
         this.data = this.pending!;
         this.pending = undefined;
       });
+    } catch (error) {
+      if (error instanceof SessionVersionConflictError) this.conflict = true;
+      throw error;
     } finally {
       this.writing = false;
     }
@@ -702,10 +724,10 @@ export class SessionManager {
     this.notifyWrite({ type: "session.save.started", ...event });
     try {
       if (this.sessionFile)
-        this.storageVersion = await writeSessionFiles(
+        await writeSessionFiles(
           this.sessionFile,
           data,
-          this.storageVersion,
+          this.storage,
           data.messages === this.data.messages,
         );
       this.draft = false;

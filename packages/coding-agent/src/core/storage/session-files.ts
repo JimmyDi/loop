@@ -90,22 +90,28 @@ export const readSessionFiles = async (
   return { header: meta.header, messages, storageVersion: storageVersion(meta) };
 };
 
+export class SessionVersionConflictError extends Error {
+  constructor() {
+    super("Session version conflict");
+  }
+}
+
 export const writeSessionFiles = async (
   path: string,
   data: SessionData,
-  expectedVersion?: string,
+  expected: { version?: string } = {},
   metadataOnly = false,
-): Promise<string> => {
+): Promise<void> => {
   const directory = dirname(path);
   const created = await mkdir(directory, { recursive: true, mode: 0o700 });
+  // Remember reconstruction across failed publication attempts. Any subsequent
+  // writer that publishes metadata must still win the comparison under lock.
+  if (created) expected.version = undefined;
   return withSessionWriteLock(directory, async () => {
     const previous = await currentMetadata(path);
-    // Preserve recovery when a failed save needs to recreate the whole directory.
     const actual = previous && storageVersion(previous);
-    if (actual !== expectedVersion && !(created && !previous)) {
-      throw new Error("Session version conflict");
-    }
-    return publish(path, data, previous, metadataOnly);
+    if (actual !== expected.version) throw new SessionVersionConflictError();
+    expected.version = await publish(path, data, previous, metadataOnly);
   });
 };
 

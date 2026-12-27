@@ -11,9 +11,18 @@ import { expect, test } from "vitest";
 
 import { SessionManager } from "../core/session-manager";
 
-test("print retains a failed save and flushes it without another model call", async () => {
+const checkRecovery = async (failure: "transient" | "conflict") => {
   const dir = await mkdtemp(join(tmpdir(), "loop-recovery-"));
   const store = join(dir, "sessions");
+  const original = { role: "user" as const, content: "Original", timestamp: 0 };
+  const winning = [original, { role: "user" as const, content: "Winning history", timestamp: 1 }];
+  const args = ["--session-dir", store];
+  if (failure === "conflict") {
+    const existing = await SessionManager.create(dir, store);
+    await existing.commit([original]);
+    await existing.setTitle({ text: "Fixture", source: "user", messageIndices: [] });
+    args.push("--session", existing.sessionFile!);
+  }
   let messagesPath = "";
   let requests = 0;
   const server = await serveTest({
@@ -24,9 +33,15 @@ test("print retains a failed save and flushes it without another model call", as
       requests++;
       const [sessionId] = await readdir(store);
       messagesPath = join(store, sessionId!, "messages.jsonl");
-      // Block history writes without racing the independent title metadata write.
-      await rename(messagesPath, messagesPath + "-old");
-      await mkdir(messagesPath);
+      if (failure === "conflict") {
+        const winner = await SessionManager.open(join(store, sessionId!, "meta.json"));
+        await winner.commit(winning);
+        await winner.setPinned(true);
+      } else {
+        // Block history writes without racing the independent title metadata write.
+        await rename(messagesPath, messagesPath + "-old");
+        await mkdir(messagesPath);
+      }
 
       const chunk = (delta: object, finish_reason: string | null) =>
         "data: " +
@@ -56,8 +71,7 @@ test("print retains a failed save and flushes it without another model call", as
       "--no-context-files",
       "--tools",
       "",
-      "--session-dir",
-      store,
+      ...args,
       "hello",
     ],
     {
@@ -78,6 +92,31 @@ test("print retains a failed save and flushes it without another model call", as
   );
 
   try {
+    if (failure === "conflict") {
+      child.stdin.end();
+      const timeout = AbortSignal.timeout(7000);
+      const exited = await Promise.race([
+        child.exited,
+        once(timeout, "abort").then(() => "hung after EOF"),
+      ]);
+      expect(exited).toBe(1);
+      expect(requests).toBe(1);
+      const errors = await new Response(child.stderr).text();
+      expect(errors).toContain("Session version conflict");
+      expect(errors).not.toContain("enter /flush");
+      const sessions = await SessionManager.list(dir, store);
+      expect(sessions).toHaveLength(2);
+      const winner = sessions.find((item) => item.pinnedAt)!;
+      expect((await SessionManager.open(winner.path)).messages).toEqual(winning);
+      const copy = sessions.find((item) => !item.pinnedAt)!;
+      expect(errors).toContain(copy.path);
+      expect((await SessionManager.open(copy.path)).messages).toMatchObject([
+        original,
+        { role: "user" },
+        { role: "assistant", content: [{ type: "text", text: "saved answer" }] },
+      ]);
+      return;
+    }
     const reader = child.stderr.getReader();
     let errors = "";
 
@@ -107,7 +146,16 @@ test("print retains a failed save and flushes it without another model call", as
     await server.stop(true);
     await rm(dir, { recursive: true, force: true });
   }
-});
+};
+
+test("print retains a failed save and flushes it without another model call", () =>
+  checkRecovery("transient"));
+
+test(
+  "print preserves a conflicting result separately and exits on EOF",
+  () => checkRecovery("conflict"),
+  15000,
+);
 
 const serveTest = async (options: {
   hostname: string;
@@ -154,6 +202,10 @@ const spawnProcess = (
     kill: (signal?: NodeJS.Signals) => child.kill(signal),
     stdout: Readable.toWeb(child.stdout!) as ReadableStream<Uint8Array>,
     stderr: Readable.toWeb(child.stderr!) as ReadableStream<Uint8Array>,
-    stdin: { write: (text: string) => child.stdin!.write(text), flush: async () => {} },
+    stdin: {
+      end: () => child.stdin!.end(),
+      write: (text: string) => child.stdin!.write(text),
+      flush: async () => {},
+    },
   };
 };

@@ -2,8 +2,9 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { appendFile, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 
+import * as writes from "../../utils/atomic-write";
 import { SessionManager } from "../session-manager";
 
 test("split storage pages UTF-8 rounds, appends without rewriting and rebuilds its index", async () => {
@@ -209,3 +210,68 @@ test("a live writer blocks publication until timeout and a killed writer permits
     await rm(root, { recursive: true, force: true });
   }
 }, 20000);
+
+test.each([false, true])(
+  "flush after interrupted directory reconstruction, concurrent winner %s",
+  async (concurrent) => {
+    const root = await mkdtemp(join(import.meta.dirname, ".rebuild-test-"));
+    try {
+      const original = await SessionManager.create(root, root);
+      await original.commit([initial]);
+      const path = original.sessionFile!;
+      const loaded = await SessionManager.open(path);
+      const next = [initial, { ...initial, content: "Pending" }];
+      await rm(dirname(path), { recursive: true });
+      const publish = vi
+        .spyOn(writes, "atomicWrite")
+        .mockRejectedValueOnce(new Error("Publication failed"));
+      try {
+        await expect(loaded.commit(next)).rejects.toThrow("Publication failed");
+        expect(publish).toHaveBeenCalledWith(path, expect.any(String));
+      } finally {
+        publish.mockRestore();
+      }
+      expect(await readdir(dirname(path))).toEqual(["messages.jsonl"]);
+      if (concurrent) {
+        await rm(dirname(path), { recursive: true });
+        const winner = [initial, { ...initial, content: "Winner" }];
+        await original.commit(winner);
+        await expect(loaded.flush()).rejects.toThrow("Session version conflict");
+        expect((await SessionManager.open(path)).messages).toEqual(winner);
+        expect(loaded.messages).toEqual(next);
+      } else {
+        await loaded.flush();
+        expect((await SessionManager.open(path)).messages).toEqual(next);
+      }
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  },
+);
+
+test("a failed conflict copy retains pending history until a separate session is published", async () => {
+  const root = await mkdtemp(join(import.meta.dirname, ".copy-test-"));
+  try {
+    const manager = await SessionManager.create(root, root);
+    const path = manager.sessionFile!;
+    const stale = await SessionManager.open(path);
+    await manager.setPinned(true);
+    await expect(stale.commit([initial])).rejects.toThrow("Session version conflict");
+    expect(stale.hasSaveConflict).toBe(true);
+    const publish = vi.spyOn(writes, "atomicWrite").mockRejectedValueOnce(new Error("Copy failed"));
+    try {
+      await expect(stale.saveConflictCopy()).rejects.toThrow("Copy failed");
+    } finally {
+      publish.mockRestore();
+    }
+    expect(stale.hasPendingSave).toBe(true);
+    expect(stale.messages).toEqual([initial]);
+    const copy = await stale.saveConflictCopy();
+    expect((await SessionManager.open(copy)).messages).toEqual([initial]);
+    expect(stale.hasPendingSave).toBe(false);
+    expect(stale.hasSaveConflict).toBe(false);
+    expect((await SessionManager.open(path)).getHeader().pinnedAt).toBeDefined();
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});

@@ -69,7 +69,7 @@ export async function runInteractiveMode(
     }
 
     if (text === "/quit") {
-      if (runtime.session.state.hasPendingSave)
+      if (runtime.session.state.hasPendingSave && !runtime.session.sessionManager.hasSaveConflict)
         throw new Error("Pending save: repair storage and use /flush before quitting");
 
       input.close();
@@ -142,6 +142,9 @@ export async function runInteractiveMode(
 
   const report = (error: unknown) => {
     console.error(error instanceof Error ? error.message : String(error));
+    if (runtime.session.sessionManager.hasSaveConflict) {
+      console.error("Use /quit to save pending history as a separate session and exit.");
+    }
     input.prompt();
   };
 
@@ -155,7 +158,10 @@ export async function runInteractiveMode(
   input.on("line", submit);
   input.on("SIGINT", () => {
     if (runtime.session.isRunning) void runtime.session.abort();
-    else if (runtime.session.state.hasPendingSave)
+    else if (
+      runtime.session.state.hasPendingSave &&
+      !runtime.session.sessionManager.hasSaveConflict
+    )
       report(new Error("Pending save: repair storage and use /flush before quitting"));
     else input.close();
   });

@@ -51,9 +51,9 @@ bash packages/coding-agent/src/cli.sample.sh
 | `/resume` | List saved session paths for the current workspace. |
 | `/resume path` | Open that session and recreate its workspace services. |
 | `/flush` | Retry a pending history save. |
-| `/quit` | Exit; pending unsaved history blocks ordinary exit. |
+| `/quit` | Exit after saving any conflicting history separately. Temporary save failures require `/flush` first. |
 
-Ctrl+C cancels when busy and exits when idle, unless a save is pending. There is no input queue: another ordinary prompt while busy rejects.
+Ctrl+C cancels when busy and exits when idle, unless a temporary save failure is pending. There is no input queue: another ordinary prompt while busy rejects.
 
 Startup shows the active model and permission preset. Accepted prompts show waiting feedback; model updates can show thinking or tool preparation, followed by tool status and streamed text. Complete text without deltas is rendered when the assistant ends. Thinking content itself is not printed.
 
@@ -71,7 +71,7 @@ Print mode and non-terminal input do not register an approval handler. Operation
 
 Print mode waits for completion and outputs only the final assistant text; it is not a text-delta stream. Model and storage failures produce a nonzero exit. Normal success is 0, ordinary failure is 1, Print cancellation by SIGINT is 130, and termination by SIGTERM is 143.
 
-A pending storage failure enters save recovery, including in Print mode: the process stays alive for `/flush` rather than discarding its only in-memory snapshot. See [sessions](sessions.md#save-failure).
+On a session version conflict, Print mode saves the pending history as a separate session, prints its path to stderr and exits with an error even after EOF. Use `--session PATH` to reopen the copy. Temporary storage failures, including a failed copy, keep the process alive for `/flush`. See [sessions](sessions.md#save-failure).
 
 ## Source
 

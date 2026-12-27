@@ -46,6 +46,16 @@ Package verification exercises graceful Web shutdown via SIGTERM on Unix and a v
 
 The active main-branch ruleset requires a pull request and the GitHub Actions checks `verify (ubuntu-latest)`, `verify (macos-latest)` and `verify (windows-latest)` before merging. The PR must be up to date with main; failed, pending or missing required checks block merging. No bypass actors are configured. These requirements live in GitHub repository settings, not workflow YAML; preserve or update the required names when renaming jobs.
 
+### Biome rules
+
+`pnpm check` runs Biome with the explicit rules in [biome.json](../biome.json). Correctness checks reject assignments to constants and unreachable code. Suspicious checks reject duplicate switch cases, duplicate object keys and comparisons of a value with itself. Use `Number.isNaN(value)` to test for NaN.
+
+To measure a candidate rule across the configured files before enabling it, run it in isolation. For example, to check for unreachable code, run the following command from the repository root.
+
+```bash
+pnpm exec biome lint --only=correctness/noUnreachable --max-diagnostics=none .
+```
+
 ## Dependency security repairs
 
 The shared lockfile records compatible security updates for indirect dependencies. Both Vitest declarations require at least 4.1.12 to include the patched mocker. [Workspace overrides](../pnpm-workspace.yaml) restrict Undici 8.x below 8.12.2 and Zod 4.x below 4.6.6 to patched versions without replacing other major versions. They cover peer and optional resolutions that retained vulnerable versions during ordinary updates.

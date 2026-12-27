@@ -29,12 +29,17 @@
     "rules": {
       "preset": "none",
       "correctness": {
+        "noConstAssign": "error",
+        "noUnreachable": "error",
         "noUnusedImports": "warn",
         "noUnusedVariables": "error"
       },
       "suspicious": {
         "noExplicitAny": "off",
-        "noDoubleEquals": "error"
+        "noDoubleEquals": "error",
+        "noDuplicateCase": "error",
+        "noDuplicateObjectKeys": "error",
+        "noSelfCompare": "error"
       },
       "style": {
         "useNodejsImportProtocol": "off",

@@ -1,9 +1,10 @@
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { crc32, deflateRawSync } from "node:zlib";
 import { expect, test } from "vitest";
 
+import { PermissionPolicy } from "../permissions/policy";
 import { createReadTool } from "./read";
 
 test("read honors line ranges and truncates long output", async () => {
@@ -95,6 +96,9 @@ test("read returns visual input for files and archive members and pages Word tex
       }),
     );
     const visual = [{ type: "image", mimeType: "image/png", data: png.toString("base64") }];
+    await writeFile(join(cwd, "image.data"), png);
+    await symlink(join(cwd, "image.data"), join(cwd, "alias.png"), "file");
+    await expect(read("alias.png")).resolves.toEqual(visual);
     await expect(read("image.png")).resolves.toEqual(visual);
     await expect(read("fake.png")).rejects.toThrow("does not match");
     await expect(read("archive.zip", { limit: 1 })).resolves.toEqual([
@@ -117,3 +121,22 @@ test("read returns visual input for files and archive members and pages Word tex
     await rm(cwd, { force: true, recursive: true });
   }
 });
+
+test.each(["read-only", "workspace-write"] as const)(
+  "%s identifies a ZIP alias by its requested name",
+  async (permissionPreset) => {
+    const cwd = await mkdtemp(join(tmpdir(), "loop-read-alias-"));
+    try {
+      const target = join(cwd, "archive.data");
+      await writeFile(target, zipFixture({ "note.txt": Buffer.from("sample") }));
+      await symlink(target, join(cwd, "alias.zip"), "file");
+      const tool = createReadTool(cwd, new PermissionPolicy(cwd, { permissionPreset }));
+      const signal = new AbortController().signal;
+      await expect(tool.execute({ path: "alias.zip", entry: "note.txt" }, signal)).resolves.toEqual(
+        [{ type: "text", text: "sample" }],
+      );
+    } finally {
+      await rm(cwd, { recursive: true, force: true });
+    }
+  },
+);

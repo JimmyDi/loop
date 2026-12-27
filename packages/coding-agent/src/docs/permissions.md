@@ -16,7 +16,7 @@ The table describes default authority. Managed write/edit operations outside tha
 
 ## Built-in read tool
 
-Under read-only and workspace-write, `read` rejects a path containing a complete `.ssh` or `.aws` component anywhere, ignoring case. Core checks both the resolved request and its canonical filesystem target before opening the file. A denial returns `PERMISSION_DENIED` without prompting. Ordinary paths outside the workspace remain readable. The danger-full-access preset skips this check.
+Under read-only and workspace-write, `read` rejects a path containing a complete `.ssh` or `.aws` component anywhere, ignoring case. Core checks both the resolved request and its canonical filesystem target before opening the file. For allowed aliases, the requested name determines the format and the reader opens the checked target. A denial returns `PERMISSION_DENIED` without prompting. Ordinary paths outside the workspace remain readable. The danger-full-access preset skips this check.
 
 This check covers the built-in read tool only. It does not isolate Bash, search, MCP, or hard links under unrelated names. Filesystem changes between validation and opening the file can affect the result.
 

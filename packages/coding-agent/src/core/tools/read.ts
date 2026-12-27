@@ -5,7 +5,8 @@ import type { AgentTool } from "@loop/agent";
 import { PermissionPolicy } from "../permissions/policy";
 import { resolveToCwd } from "./path-utils";
 import { readDocx } from "./readers/docx";
-import { imageContent, imageMimeType, readImageFile, readImageLimit } from "./readers/image";
+import { readBoundedFile } from "./readers/file-bytes";
+import { imageContent, imageMimeType, readImageLimit } from "./readers/image";
 import { readZipEntry, withZip, zipEntryKind, zipTextLimit } from "./readers/zip";
 import { truncate } from "./truncate";
 
@@ -35,8 +36,9 @@ export function createReadTool(cwd: string, policy = new PermissionPolicy(cwd)):
     async execute(args, signal) {
       signal.throwIfAborted();
 
-      const path = await policy.checkRead(resolveToCwd(String(args.path), cwd));
-      const extension = extname(path).toLowerCase();
+      const requested = resolveToCwd(String(args.path), cwd);
+      const path = await policy.checkRead(requested);
+      const extension = extname(requested).toLowerCase();
       const entry = args.entry === undefined ? undefined : String(args.entry);
       if (extension === ".doc")
         throw new Error("Legacy Word .doc is unsupported; convert it to .docx");
@@ -48,7 +50,9 @@ export function createReadTool(cwd: string, policy = new PermissionPolicy(cwd)):
         (!entry.startsWith("word/media/") || !imageMimeType(entry))
       )
         throw new Error("entry for DOCX must name a supported embedded image under word/media/");
-      if (imageMimeType(path)) return [await readImageFile(path, signal)];
+      if (imageMimeType(requested)) {
+        return [imageContent(requested, await readBoundedFile(path, readImageLimit, signal))];
+      }
 
       let text: string;
       if (entry !== undefined) {

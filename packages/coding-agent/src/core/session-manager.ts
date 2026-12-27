@@ -8,6 +8,7 @@ import type { Message } from "@earendil-works/pi-ai";
 import { getAgentDir, getSessionDir } from "../config";
 import {
   readSessionFiles,
+  publishConflictCopy,
   SessionVersionConflictError,
   writeSessionFiles,
   migrateSessionFiles,
@@ -305,10 +306,12 @@ export class SessionManager {
       if (!this.pending || !this.conflict || !directory)
         throw new Error("No pending save conflict");
       const id = crypto.randomUUID();
-      const path = join(directory, id, "meta.json");
       // Registered artifact files belong to the original session directory.
       const header = { ...this.pending.header, id, artifacts: undefined };
-      await writeSessionFiles(path, { header, messages: this.pending.messages });
+      const path = await publishConflictCopy(directory, {
+        header,
+        messages: this.pending.messages,
+      });
       this.pending = undefined;
       this.conflict = false;
       return path;

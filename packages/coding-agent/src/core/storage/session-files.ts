@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { open, readFile, mkdir, rename, rm, stat } from "node:fs/promises";
+import { open, readFile, mkdir, mkdtemp, rename, rm, stat } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type { Message } from "@earendil-works/pi-ai";
 
@@ -197,6 +197,24 @@ const publish = async (
     JSON.stringify(indexMessages(data.messages, generation)) + "\n",
   ).catch(() => {});
   return version;
+};
+
+export const publishConflictCopy = async (
+  collection: string,
+  data: SessionData,
+): Promise<string> => {
+  const directory = join(collection, data.header.id);
+  await mkdir(collection, { recursive: true, mode: 0o700 });
+  const staging = await mkdtemp(join(collection, ".copy-"));
+  try {
+    await writeSessionFiles(join(staging, "meta.json"), data);
+    await rename(staging, directory);
+  } catch (error) {
+    // Only this attempt's private directory is safe to remove on a collision.
+    await rm(staging, { recursive: true, force: true });
+    throw error;
+  }
+  return join(directory, "meta.json");
 };
 
 export const migrateSessionFiles = async (legacy: string, data: SessionData): Promise<string> => {

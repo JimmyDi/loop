@@ -6,7 +6,7 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ### Fixed
 
-- Coding-agent rejects stale saves across local processes, including metadata-only conflicts, recovers abandoned locks and retries interrupted session directory rebuilds safely. The CLI saves conflicting history separately so Print mode can exit with an error even after EOF.
+- Coding-agent rejects stale saves across local processes, including metadata-only conflicts, recovers abandoned locks and retries interrupted session directory rebuilds safely. The CLI saves conflicting history separately so Print mode can exit with an error even after EOF. Failed copy attempts clean up unpublished history before retry.
 - Web UI hides network error details during model retries and after interruptions. Each attempt gets its own Wi-Fi row, with a left-to-right highlight on the active retry.
 
 ## [0.14.0] - 2026-12-25

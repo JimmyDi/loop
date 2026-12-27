@@ -255,19 +255,46 @@ test("a failed conflict copy retains pending history until a separate session is
     const manager = await SessionManager.create(root, root);
     const path = manager.sessionFile!;
     const stale = await SessionManager.open(path);
+    const winner = [{ ...initial, content: "Winning history" }];
+    await manager.commit(winner);
     await manager.setPinned(true);
     await expect(stale.commit([initial])).rejects.toThrow("Session version conflict");
     expect(stale.hasSaveConflict).toBe(true);
     const publish = vi.spyOn(writes, "atomicWrite").mockRejectedValueOnce(new Error("Copy failed"));
     try {
       await expect(stale.saveConflictCopy()).rejects.toThrow("Copy failed");
+      expect(publish).toHaveBeenCalledWith(
+        expect.stringContaining("meta.json"),
+        expect.any(String),
+      );
     } finally {
       publish.mockRestore();
     }
     expect(stale.hasPendingSave).toBe(true);
     expect(stale.messages).toEqual([initial]);
+    const afterFailure = await readdir(root, { recursive: true });
+    const collision = vi
+      .spyOn(crypto, "randomUUID")
+      .mockReturnValueOnce(manager.getSessionId() as ReturnType<typeof crypto.randomUUID>);
+    try {
+      await expect(stale.saveConflictCopy()).rejects.toThrow();
+    } finally {
+      collision.mockRestore();
+    }
+    expect(stale.hasSaveConflict).toBe(true);
+    expect(stale.messages).toEqual([initial]);
     const copy = await stale.saveConflictCopy();
-    expect((await SessionManager.open(copy)).messages).toEqual([initial]);
+    const recovered = await SessionManager.open(copy);
+    expect(recovered.messages).toEqual([initial]);
+    expect((await SessionManager.open(path)).messages).toEqual(winner);
+    const files = (id: string) => [
+      id,
+      ...["meta.json", "index.json", "messages.jsonl"].map((name) => join(id, name)),
+    ];
+    expect((await readdir(root, { recursive: true })).sort()).toEqual(
+      [...files(manager.getSessionId()), ...files(recovered.getSessionId())].sort(),
+    );
+    expect(afterFailure.sort()).toEqual(files(manager.getSessionId()).sort());
     expect(stale.hasPendingSave).toBe(false);
     expect(stale.hasSaveConflict).toBe(false);
     expect((await SessionManager.open(path)).getHeader().pinnedAt).toBeDefined();

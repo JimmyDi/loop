@@ -190,6 +190,60 @@ raw response body`,
   expect(render("idle", messages.slice(0, 1))).toContain("Reconnecting 5/5");
 });
 
+test.each(["ERR_NETWORK", "UND_ERR_SOCKET", "ECONNRESET", null])(
+  "retry filtering preserves earlier text and tool calls across content parts (diagnostic=%s)",
+  (diagnostic) => {
+    const messages: Message[] = [
+      { role: "user", content: "Check configuration", timestamp: 1 },
+      {
+        role: "assistant",
+        api: "openai-completions",
+        provider: "fixture",
+        model: "fixture",
+        timestamp: 2,
+        stopReason: "error",
+        content: [
+          { type: "text", text: "First paragraph." },
+          { type: "text", text: diagnostic ? `Partial reply.\n${diagnostic}` : "Partial reply." },
+          { type: "text", text: "Additional details." },
+          { type: "toolCall", id: "read", name: "read", arguments: { path: "config.ts" } },
+          { type: "text", text: "Last paragraph." },
+        ],
+        usage: {
+          input: 0,
+          output: 0,
+          cacheRead: 0,
+          cacheWrite: 0,
+          totalTokens: 0,
+          cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+        },
+      },
+    ];
+    const html = renderToStaticMarkup(
+      <MessageTimeline
+        connected
+        snapshot={{
+          ...snapshot,
+          operation: "idle",
+          tools: projectTools(messages),
+          state: { ...snapshot.state, messages, isRunning: false },
+        }}
+      />,
+    );
+    expect(html).toContain("First paragraph.");
+    expect(html).toContain("Partial reply.");
+    expect(html).toContain("Read config.ts");
+    if (diagnostic) {
+      expect(html).not.toContain(diagnostic);
+      expect(html).not.toContain("Additional details.");
+      expect(html).not.toContain("Last paragraph.");
+    } else {
+      expect(html).toContain("Additional details.");
+      expect(html).toContain("Last paragraph.");
+    }
+  },
+);
+
 test("opening long history renders the latest three user rounds", () => {
   const messages: Message[] = Array.from({ length: 8 }, (_, index) => ({
     role: "user",

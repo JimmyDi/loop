@@ -5,6 +5,12 @@ export default defineConfig({
   resolve: { conditions: ["loop-source"] },
   ssr: { resolve: { conditions: ["loop-source", "node"] } },
   test: {
+    coverage: {
+      enabled: false,
+      provider: "v8",
+      reporter: ["text", "html"],
+      reportsDirectory: "reports/coverage",
+    },
     include: ["packages/**/*.test.{ts,tsx}", "scripts/**/*.test.ts"],
     exclude: ["**/node_modules/**", "**/dist/**"],
     testTimeout: 30000,

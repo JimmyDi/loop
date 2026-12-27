@@ -9,6 +9,7 @@
       "**/*.json",
       "!**/node_modules/**",
       "!**/dist/**",
+      "!!reports/coverage/**",
       "!!website/**",
       "!**/docs/assets/**",
       "!**/.tools/**",

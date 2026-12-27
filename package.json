@@ -32,6 +32,7 @@
     "dev": "tsx --conditions=loop-source packages/web-ui/dev.ts",
     "coding-agent": "node --conditions=loop-source --import tsx bin.ts",
     "build": "pnpm --filter @loop/web-ui... build && tsdown && node scripts/copy-web.mjs && pnpm check:distribution",
+    "test:windows": "vitest run packages/agent/src packages/desktop packages/web-ui/src/frontend packages/web-ui/src/shared packages/web-ui/src/backend/http/static-files.test.ts packages/coding-agent/src/cli/args.test.ts packages/coding-agent/src/core/sdk.test.ts packages/coding-agent/src/core/permissions/policy.test.ts packages/coding-agent/src/core/tools/read.test.ts packages/coding-agent/src/core/tools/search.test.ts packages/coding-agent/src/core/tools/search-process.test.ts packages/coding-agent/src/core/tools/write.test.ts packages/coding-agent/src/core/tools/edit.test.ts packages/coding-agent/src/core/sandbox/launcher.test.ts scripts/distribution.test.ts scripts/release.test.ts scripts/check-release.test.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "check": "biome check . && pnpm check:architecture",

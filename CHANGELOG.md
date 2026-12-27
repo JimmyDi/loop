@@ -4,6 +4,10 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ## [Unreleased]
 
+### Added
+
+- Web UI contributors can follow the [quick start](CONTRIBUTING.md#quick-start-for-a-targeted-web-ui-test) to install dependencies and verify English and Chinese reconnection messages.
+
 ### Fixed
 
 - Web UI hides network error details during model retries and after interruptions. Each attempt gets its own Wi-Fi row, with a left-to-right highlight on the active retry.

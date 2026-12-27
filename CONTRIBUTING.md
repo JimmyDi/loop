@@ -1,8 +1,28 @@
 # Contributing
 
-Use Node.js 24+, pnpm, Vitest, TypeScript and Biome. Run pnpm build before integration tests that launch the distribution. Keep examples synthetic and provider credentials in environment variables.
+## Quick start for a targeted Web UI test
+
+Install Node.js 24 or newer and pnpm 11.25.0, the version pinned in
+[package.json](package.json). From the repository root, check both versions,
+install workspace dependencies and run the model retry test once.
+
+```bash
+node --version
+pnpm --version
+pnpm run sync
+pnpm exec vitest run packages/web-ui/src/frontend/components/chat/ModelRetryStatus.test.tsx
+```
+
+`pnpm run sync` runs `pnpm install --frozen-lockfile`. It installs dependencies
+from the committed lockfile. Run it again after pulling dependency changes.
+
+Expect one passing test in [ModelRetryStatus.test.tsx](packages/web-ui/src/frontend/components/chat/ModelRetryStatus.test.tsx).
+It checks both `Reconnecting 3/5` in English and `正在重连 5/5` in Chinese.
+The test renders the component locally and needs no build or provider credentials.
 
 ## Validation
+
+Use Vitest, TypeScript and Biome. Run `pnpm build` before integration tests that launch the distribution. Keep examples synthetic and provider credentials in environment variables.
 
 Run only tests covering the changed behavior and directly affected consumers by default, using `pnpm exec vitest run <affected test files>`. Do not automatically run the full suite when finishing work or preparing a PR. Broaden coverage only for an explicit request or a concrete risk that targeted tests cannot verify, and explain why. Keep applicable formatting, type, architecture and build checks; Markdown-only edits normally require content/link checks instead of application tests. See [agent validation rules](AGENTS.md#validation).
 

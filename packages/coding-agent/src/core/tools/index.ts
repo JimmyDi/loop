@@ -16,7 +16,7 @@ export function createTools(
   policy = new PermissionPolicy(cwd),
 ): AgentTool[] {
   const factories: Record<string, (cwd: string) => AgentTool> = {
-    read: createReadTool,
+    read: (cwd) => createReadTool(cwd, policy),
     search: createSearchTool,
     bash: (cwd) => createBashTool(cwd, policy),
     edit: (cwd) => createEditTool(cwd, policy),

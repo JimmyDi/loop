@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { extname } from "node:path";
 import type { AgentTool } from "@loop/agent";
 
+import { PermissionPolicy } from "../permissions/policy";
 import { resolveToCwd } from "./path-utils";
 import { readDocx } from "./readers/docx";
 import { imageContent, imageMimeType, readImageFile, readImageLimit } from "./readers/image";
@@ -12,7 +13,7 @@ const builtinRead = Symbol("Loop read tool");
 
 export const isBuiltinReadTool = (tool: AgentTool): boolean => builtinRead in tool;
 
-export function createReadTool(cwd: string): AgentTool {
+export function createReadTool(cwd: string, policy = new PermissionPolicy(cwd)): AgentTool {
   const tool: AgentTool = {
     name: "read",
     description:
@@ -34,7 +35,7 @@ export function createReadTool(cwd: string): AgentTool {
     async execute(args, signal) {
       signal.throwIfAborted();
 
-      const path = resolveToCwd(String(args.path), cwd);
+      const path = await policy.checkRead(resolveToCwd(String(args.path), cwd));
       const extension = extname(path).toLowerCase();
       const entry = args.entry === undefined ? undefined : String(args.entry);
       if (extension === ".doc")

@@ -6,13 +6,19 @@ Managed coding sessions constrain built-in tool execution through a session perm
 
 | Preset | File tools | Bash | Approval policy |
 | --- | --- | --- | --- |
-| read-only | Reads allowed; writes and edits denied | File writes denied, except required sinks such as /dev/null | ask |
+| read-only | Reads subject to credential path checks, writes and edits denied | File writes denied, except required sinks such as /dev/null | ask |
 | workspace-write | Writes and edits inside the canonical workspace, excluding protected Loop storage | Workspace and a private per-call temporary directory writable | ask |
 | danger-full-access | Unconfined regular-file writes and edits | No process sandbox; host permissions apply | never |
 
 The built-in default is read-only. Restricted Bash also blocks networking, including loopback, and uses an environment allowlist. This is a separate fixed network policy in this implementation, not a claim that a filesystem preset inherently prevents networking. Model requests still run in the host and can reach the configured provider.
 
 The table describes default authority. Managed write/edit operations outside that authority can request [one-call approval](approvals.md), except writes overlapping protected Loop storage. Bash accepts sandbox_permissions (use_default or require_escalated) and requires a nonempty justification for escalation. A granted shell request runs that exact invocation without a sandbox, with host filesystem, network and environment access, including normally protected storage. File tools reject sandbox_permissions; their optional justification is display-only text and cannot grant authority. Missing handlers fail closed. No command is automatically retried with wider authority. Never means do not ask, not approve automatically; full-access sessions already execute with host authority.
+
+## Built-in read tool
+
+Under read-only and workspace-write, `read` rejects a path containing a complete `.ssh` or `.aws` component anywhere, ignoring case. Core checks both the resolved request and its canonical filesystem target before opening the file. A denial returns `PERMISSION_DENIED` without prompting. Ordinary paths outside the workspace remain readable. The danger-full-access preset skips this check.
+
+This check covers the built-in read tool only. It does not isolate Bash, search, MCP, or hard links under unrelated names. Filesystem changes between validation and opening the file can affect the result.
 
 ## Usage and configuration
 

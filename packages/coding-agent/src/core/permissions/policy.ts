@@ -4,6 +4,7 @@ import { realpathSync } from "node:fs";
 import { getAgentDir } from "../../config";
 import { canonicalPath, isWithin } from "./paths";
 import { PermissionError } from "./permission-error";
+import { checkRestrictedReadPath } from "./read-path";
 import { DEFAULT_PERMISSION_PRESET, isPermissionPreset } from "./types";
 import type { ExecutionPolicy, PermissionPreset, ToolPermissionOptions } from "./types";
 
@@ -84,6 +85,10 @@ export class PermissionPolicy {
       writableRootCount: writableRoots.length,
     });
     return { preset, workspaceRoot: this.workspaceRoot, writableRoots, protectedRoots };
+  }
+
+  async checkRead(path: string): Promise<string> {
+    return this.preset() === "danger-full-access" ? path : checkRestrictedReadPath(path);
   }
 
   async inspectWrite(

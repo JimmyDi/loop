@@ -66,7 +66,10 @@ export const adaptSessionTraceEvent = (
     case "context_budget":
       return { type: sessionTraceEventNames[event.type], data: event };
     case "permission_changed":
-      return { type: sessionTraceEventNames[event.type], data: event };
+      return {
+        type: sessionTraceEventNames[event.type],
+        data: { permissionPreset: event.permissionPreset },
+      };
     default:
       return undefined;
   }

@@ -11,9 +11,8 @@ import type { TraceEventData, TraceEventName } from "@loop/telemetry";
 import type { PromptContent } from "@loop/agent";
 import type { SessionEvent, SessionState } from "../types/session";
 import type { SessionWriteEvent } from "../session-manager";
-import type { PermissionObservation } from "../permissions/policy";
 import type { PermissionPreset } from "../permissions/types";
-import type { ApprovalOutcome } from "../approvals/types";
+import type { approvalStarted, approvalCompleted } from "./permission-audit";
 import type { NestedToolEvent } from "../approvals/tool-approvals";
 import type { QueuedMessage } from "../message-queue";
 import type { ModelEffort } from "../models/model-effort";
@@ -125,30 +124,30 @@ export const SESSION_TRACE_SCHEMA = defineTraceSchema({
     "tool.nested.completed": defineTraceEvent<NestedToolEvent & { resultBytes?: number }>(
       "Nested tool execution settled",
     ),
-    "approval.started": defineTraceEvent<
-      | Business<"approval_requested">
-      | { requestId: string; toolCallId: string; toolName: string; policy: "ask" | "never" }
-    >("Approval wait started"),
-    "approval.completed": defineTraceEvent<
-      | Business<"approval_resolved">
-      | { requestId: string; outcome: ApprovalOutcome; source?: "session-grant" | "full-access" }
-    >("Approval wait settled"),
-    "permission.change.started": defineTraceEvent<{ preset: PermissionPreset }>(
-      "Permission selection change started",
-    ),
+    "approval.started":
+      defineTraceEvent<ReturnType<typeof approvalStarted>>("Approval wait started"),
+    "approval.completed":
+      defineTraceEvent<ReturnType<typeof approvalCompleted>>("Approval wait settled"),
+    "permission.change.started": defineTraceEvent<{
+      previous?: PermissionPreset;
+      preset?: PermissionPreset;
+    }>("Permission selection change started"),
     "permission.change.completed": defineTraceEvent<
-      { preset: PermissionPreset; outcome: "success" } | { outcome: "error"; error: string }
+      { preset: PermissionPreset; outcome: "success" } | { outcome: "error" }
     >("Permission selection change settled"),
-    "permission.changed": defineTraceEvent<Business<"permission_changed">>(
+    "permission.changed": defineTraceEvent<{ permissionPreset: PermissionPreset }>(
       "Persisted permission updated",
     ),
-    "permission.policy.resolved": defineTraceEvent<
-      Extract<PermissionObservation, { type: "permission.policy.resolved" }>
-    >("Effective policy resolved"),
-    "permission.write.checked":
-      defineTraceEvent<Extract<PermissionObservation, { type: "permission.write.checked" }>>(
-        "Write target checked",
-      ),
+    "permission.policy.resolved": defineTraceEvent<{
+      preset: PermissionPreset;
+      writableRootCount: number;
+    }>("Effective policy resolved"),
+    "permission.write.checked": defineTraceEvent<{ preset: PermissionPreset; restricted: boolean }>(
+      "Write target checked",
+    ),
+    "permission.denied": defineTraceEvent<{ preset?: PermissionPreset }>(
+      "Tool execution blocked by permissions",
+    ),
     "compaction.started": defineTraceEvent<{
       trigger: "manual" | "automatic";
       historyMessageCount: number;

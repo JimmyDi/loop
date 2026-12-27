@@ -1,4 +1,5 @@
 import type { AgentEvent, AgentTool } from "@loop/agent";
+import { PermissionError } from "../permissions/permission-error";
 import type {
   ApprovalInput,
   ApprovalOperation,
@@ -56,6 +57,7 @@ export class ToolApprovals {
     ) => Promise<ApprovalResult>,
     private readonly observe?: (event: NestedToolEvent) => void,
     private readonly beforeExecute?: (tool: AgentTool) => void,
+    private readonly denied?: (toolCallId: string) => void,
   ) {}
 
   onEvent(event: AgentEvent): void {
@@ -142,6 +144,13 @@ export class ToolApprovals {
       });
       if (recovering) this.unknownOutcomes.delete(tool.name);
       return result;
+    } catch (error) {
+      try {
+        if (error instanceof PermissionError) this.denied?.(id);
+      } catch {
+        // An audit failure must preserve the original denial.
+      }
+      throw error;
     } finally {
       active = false;
     }

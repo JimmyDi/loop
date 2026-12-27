@@ -8,6 +8,9 @@ import type {
   SchemaTraceObservation,
 } from "@loop/telemetry";
 
+import { approvalStarted, approvalCompleted } from "./permission-audit";
+import type { PermissionObservation } from "../permissions/policy";
+import type { PermissionPreset } from "../permissions/types";
 import type { SessionEvent } from "../types/session";
 import type { NestedToolEvent } from "../approvals/tool-approvals";
 import { SESSION_TRACE_SCHEMA } from "./trace-schema";
@@ -53,11 +56,30 @@ export class SessionTrace {
   );
 
   observation(
-    event: SchemaTraceObservation<typeof SESSION_TRACE_SCHEMA>,
+    event: SchemaTraceObservation<typeof SESSION_TRACE_SCHEMA> | PermissionObservation,
     operationId?: string,
     parentOperationId?: string,
   ): void {
-    this.write({ type: event.type, data: event, operationId, parentOperationId });
+    if (event.type === "permission.write.checked") {
+      this.record(event.type, { preset: event.preset, restricted: event.denial !== undefined });
+      return;
+    }
+    if (event.type === "permission.policy.resolved") {
+      this.record(event.type, { preset: event.preset, writableRootCount: event.writableRootCount });
+      return;
+    }
+    if (event.type === "session.save.started" || event.type === "session.save.completed") {
+      this.write({ type: event.type, data: event, operationId, parentOperationId });
+    }
+  }
+
+  denied(toolCallId: string, preset: PermissionPreset | undefined): void {
+    this.record(
+      "permission.denied",
+      { preset },
+      undefined,
+      this.operations.get("tool:" + toolCallId),
+    );
   }
 
   private write(input: TraceInput, runId: string | null | undefined = this.runId): void {
@@ -68,7 +90,11 @@ export class SessionTrace {
         runId: runId ?? undefined,
       });
     } catch {
-      this.recorder.record({ type: "trace.capture.failed", data: { outcome: "error" } });
+      try {
+        this.recorder.record({ type: "trace.capture.failed", data: { outcome: "error" } });
+      } catch {
+        // The fallback uses the same sink. Its failure must not interrupt the session.
+      }
     }
   }
 
@@ -139,34 +165,17 @@ export class SessionTrace {
     }
     if (event.type === "approval_requested") {
       const parent = this.operations.get("tool:" + event.request.toolCallId);
-      const data =
-        this.mode === "metadata"
-          ? {
-              requestId: event.request.requestId,
-              toolCallId: event.request.toolCallId,
-              toolName: event.request.toolName,
-              policy: event.request.policy,
-            }
-          : event;
       this.operations.set(
         "approval:" + event.request.requestId,
-        this.begin("approval", data, parent),
+        this.begin("approval", approvalStarted(event), parent),
       );
       return;
     }
     if (event.type === "approval_resolved") {
       const key = "approval:" + event.result.request.requestId;
-      const data =
-        this.mode === "metadata"
-          ? {
-              requestId: event.result.request.requestId,
-              outcome: event.result.outcome,
-              source: event.result.source,
-            }
-          : event;
       this.record(
         "approval.completed",
-        data,
+        approvalCompleted(event.result),
         this.operations.get(key),
         this.operations.get("tool:" + event.result.request.toolCallId),
       );

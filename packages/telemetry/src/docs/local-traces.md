@@ -48,7 +48,7 @@ await recorder.close();
 
 Payload types are erased at runtime; schema metadata serializes only version, names and descriptions. Helpers perform no runtime validation, filtering, failure handling or disk writes; the bound sink retains those responsibilities. Core binds them to its best-effort recorder. Consumers of persisted or redacted records must still check data before using it. Existing open `TraceRecorder.record()` remains available.
 
-`SchemaTraceObservation<Schema>` derives a discriminated union of producer payloads whose own type field matches a schema event name. Core uses this type to forward complete save and permission observations without splitting identical recording calls into branches.
+`SchemaTraceObservation<Schema>` derives a discriminated union of producer payloads whose own type field matches a schema event name. Core uses this type for save observations and selects audit fields separately for permission observations.
 
 ## Format
 

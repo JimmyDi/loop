@@ -42,6 +42,7 @@ import { MessageQueue } from "./message-queue";
 import type { AutomaticCompaction } from "./context/automatic-compaction";
 import { prepareSessionInput, createSessionRequest } from "./context/session-input";
 import { stoppedResponse } from "./stopped-response";
+import { permissionChange } from "./telemetry/permission-audit";
 import { SessionTrace } from "./telemetry/session-trace";
 import { traceModelRuntime } from "./telemetry/model-trace";
 
@@ -125,6 +126,7 @@ export class AgentSession {
         if (this.planner.state.mode === "plan" && !this.planningTools.has(tool))
           throw new Error("Tool is not permitted in Plan mode");
       },
+      (id) => this.trace.denied(id, this.permissionPreset),
     );
     this.approvals = new ApprovalService(
       this.sessionId,
@@ -337,7 +339,10 @@ export class AgentSession {
       return Promise.reject(error);
     }
     this.busy = true;
-    const operationId = this.trace.begin("permission.change", { preset });
+    const operationId = this.trace.begin(
+      "permission.change",
+      permissionChange(this.permissionPreset, preset),
+    );
     this.active = this.sessionManager
       .setPermissionPreset(preset)
       .then(() => {
@@ -355,11 +360,7 @@ export class AgentSession {
         );
       })
       .catch((error) => {
-        this.trace.record(
-          "permission.change.completed",
-          { outcome: "error", error: String(error) },
-          operationId,
-        );
+        this.trace.record("permission.change.completed", { outcome: "error" }, operationId);
         throw error;
       })
       .finally(() => {

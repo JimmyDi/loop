@@ -12,7 +12,17 @@ The contracts describe producer data before capture-mode filtering, credential r
 
 Agent and Session subscribers retain their existing event names. Content records may retain the original event type inside data; native stream types such as text_delta remain inside model.stream.received data.
 
-Save and permission observations already contain a schema event name in their type discriminator. The typed observation entry forwards those complete objects once, preserving the discriminator/data relationship without branching only to narrow a name. Other record calls with independently supplied names still require name narrowing.
+Save observations retain their typed payloads. The [permission audit adapter](../core/telemetry/permission-audit.ts) and session trace select safe fields before capture in both modes.
+
+## Approval and permission audit
+
+With local recording enabled for a file-backed session, call `flushTrace()` before inspecting the session’s JSONL segments. Reopening the same session appends events in sequence. Use `operationId` to pair starts and completions and `parentOperationId` to find the associated tool when available. Existing rows remain unchanged.
+
+- Approval starts retain the policy, interactive flag and operation kind. Unknown kinds become `other`. Completions retain the outcome and any automatic decision source. Request text, caller IDs, tool names, arguments and origins are omitted.
+- Session preset changes record the previous preset and a valid requested preset. Completion reports success with the preset or an error outcome without exception text. The published change includes the persisted preset.
+- Policy resolution includes the preset and writable root count. Write checks include the preset and a restriction flag. Approval may still allow a restricted write. A managed tool that throws a permission error records a denial with the current preset when available.
+
+Audit records share local trace retention and storage limits. Check `traceStatus` for incomplete recordings. Recording failures leave decisions and enforcement unchanged. In-memory sessions and disabled tracing have no persistent audit. Other event families, including tool and model content, follow the [capture mode](telemetry.md). See the [audit tests](../core/telemetry/permission-audit.test.ts).
 
 ## Operation lifetimes
 
@@ -54,7 +64,8 @@ Nested completions with results report `resultBytes` (UTF-8 text plus decoded im
 | model.stream.received | A native stream event is consumed in stream mode, without the growing partial message |
 | permission.changed | A persisted permission preset is published |
 | permission.policy.resolved | Effective permission policy is resolved |
-| permission.write.checked | A file-write target is checked, with denial information when available |
+| permission.write.checked | A file-write restriction is checked |
+| permission.denied | A managed tool raises a permission error |
 | trace.capture.failed | Event adaptation failed; diagnostic metadata records the failure |
 
 Assistant message_start and all message_update events are omitted here. The model boundary records final responses and optionally native stream events, avoiding repeated growing draft snapshots.

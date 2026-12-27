@@ -238,6 +238,8 @@ To recover, run **Sync Gitee** on main with the exact published tag. Only stable
 
 ## Verification
 
+Use the [macOS checklist](release-smoke.md#macos) and [Windows checklist](release-smoke.md#windows) to record [release gate results](release-smoke.md#release-gate-record) for each desktop target.
+
 The npm distribution check accepts the shared browser interface chunk and checks the JavaScript for native client and updater references. It rejects desktop-only files and installer formats.
 
 Run pnpm typecheck, pnpm check, and pnpm exec vitest run packages/desktop packages/web-ui/src/backend/server-maintenance.test.ts. After pnpm desktop:build, run pnpm exec tsx packages/desktop/scripts/smoke.ts. Set LOOP_TEST_CHROMIUM=1 when running Vitest with Chrome or Edge installed to include the real browser tests.

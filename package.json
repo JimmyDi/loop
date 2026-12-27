@@ -33,6 +33,7 @@
     "coding-agent": "node --conditions=loop-source --import tsx bin.ts",
     "build": "pnpm --filter @loop/web-ui... build && tsdown && node scripts/copy-web.mjs && pnpm check:distribution",
     "test": "vitest run",
+    "eval:offline": "vitest run scripts/harness/baseline.test.ts --disableConsoleIntercept",
     "typecheck": "tsc --noEmit",
     "check": "biome check . && pnpm check:architecture",
     "check:sensitive": "node scripts/check-sensitive.ts",

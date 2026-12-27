@@ -86,6 +86,7 @@ export class SessionManager {
     readonly sessionFile?: string,
     private draft = false,
     readonly restored = false,
+    private storageVersion?: string,
   ) {}
 
   static inMemory(cwd = process.cwd()): SessionManager {
@@ -194,8 +195,15 @@ export class SessionManager {
     validateCompactions(header.compactions, messages);
     validateSystemPromptState(header.systemPromptCheckpoints, messages);
 
-    const file = !split && migrate ? await migrateSessionFiles(path, { header, messages }) : path;
-    return new SessionManager({ header, messages }, resolve(file), false, true);
+    if (!split && migrate)
+      return SessionManager.open(await migrateSessionFiles(path, { header, messages }));
+    return new SessionManager(
+      { header, messages },
+      resolve(path),
+      false,
+      true,
+      data?.storageVersion,
+    );
   }
 
   static async list(
@@ -694,7 +702,12 @@ export class SessionManager {
     this.notifyWrite({ type: "session.save.started", ...event });
     try {
       if (this.sessionFile)
-        await writeSessionFiles(this.sessionFile, data, data.messages === this.data.messages);
+        this.storageVersion = await writeSessionFiles(
+          this.sessionFile,
+          data,
+          this.storageVersion,
+          data.messages === this.data.messages,
+        );
       this.draft = false;
       this.notifyWrite({ type: "session.save.completed", ...event, outcome: "success" });
     } catch (error) {

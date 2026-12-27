@@ -5,10 +5,12 @@ import type { Message } from "@earendil-works/pi-ai";
 
 import type { SessionData, SessionHeader } from "../types/storage";
 import { atomicWrite } from "../../utils/atomic-write";
+import { withSessionWriteLock } from "./session-write-lock";
 
 type Metadata = {
   format: "loop-session";
   version: 3;
+  revision?: string;
   header: SessionHeader;
   generation: string;
   start: number;
@@ -70,7 +72,11 @@ const readRange = async (path: string, start: number, length: number) => {
   }
 };
 
-export const readSessionFiles = async (path: string): Promise<SessionData> => {
+const storageVersion = (meta: Metadata) => digest(JSON.stringify(meta));
+
+export const readSessionFiles = async (
+  path: string,
+): Promise<SessionData & { storageVersion: string }> => {
   const meta = await metadata(path);
   const text = await readRange(join(dirname(path), "messages.jsonl"), meta.start, meta.bytes);
   if (digest(text) !== meta.generation) throw new Error("Session message checksum mismatch");
@@ -81,25 +87,53 @@ export const readSessionFiles = async (path: string): Promise<SessionData> => {
         .map((line) => JSON.parse(line))
     : [];
   if (messages.length !== meta.messageCount) throw new Error("Invalid session message count");
-  return { header: meta.header, messages };
+  return { header: meta.header, messages, storageVersion: storageVersion(meta) };
 };
 
 export const writeSessionFiles = async (
   path: string,
   data: SessionData,
+  expectedVersion?: string,
   metadataOnly = false,
-): Promise<void> => {
+): Promise<string> => {
   const directory = dirname(path);
-  await mkdir(directory, { recursive: true, mode: 0o700 });
+  const created = await mkdir(directory, { recursive: true, mode: 0o700 });
+  return withSessionWriteLock(directory, async () => {
+    const previous = await currentMetadata(path);
+    // Preserve recovery when a failed save needs to recreate the whole directory.
+    const actual = previous && storageVersion(previous);
+    if (actual !== expectedVersion && !(created && !previous)) {
+      throw new Error("Session version conflict");
+    }
+    return publish(path, data, previous, metadataOnly);
+  });
+};
+
+const currentMetadata = async (path: string) => {
   let previous: Metadata | undefined;
   try {
     previous = await metadata(path);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
   }
+  return previous;
+};
+
+const publishMetadata = async (path: string, meta: Metadata) => {
+  const value = JSON.stringify({ ...meta, revision: crypto.randomUUID() });
+  await atomicWrite(path, value + "\n");
+  return digest(value);
+};
+
+const publish = async (
+  path: string,
+  data: SessionData,
+  previous: Metadata | undefined,
+  metadataOnly: boolean,
+) => {
+  const directory = dirname(path);
   if (metadataOnly && previous) {
-    await atomicWrite(path, JSON.stringify({ ...previous, header: data.header }) + "\n");
-    return;
+    return publishMetadata(path, { ...previous, header: data.header });
   }
   const text = encode(data.messages);
   const generation = digest(text);
@@ -150,12 +184,13 @@ export const writeSessionFiles = async (
     messageCount: data.messages.length,
   };
   // Metadata is the commit point. An interrupted append is ignored and truncated on retry.
-  await atomicWrite(path, JSON.stringify(next) + "\n");
+  const version = await publishMetadata(path, next);
   // The index is a rebuildable cache; its failure must not undo a committed history.
   await atomicWrite(
     join(directory, "index.json"),
     JSON.stringify(indexMessages(data.messages, generation)) + "\n",
   ).catch(() => {});
+  return version;
 };
 
 export const migrateSessionFiles = async (legacy: string, data: SessionData): Promise<string> => {

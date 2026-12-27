@@ -1,3 +1,5 @@
+import { spawn } from "node:child_process";
+import { once } from "node:events";
 import { appendFile, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { expect, test } from "vitest";
@@ -84,3 +86,126 @@ test("legacy sessions migrate only on explicit open and retain their original ba
     await rm(root, { recursive: true, force: true });
   }
 });
+
+const initial = { role: "user" as const, content: "Initial", timestamp: 1 };
+
+const writer = (path: string, content: string) => {
+  const child = spawn(
+    process.execPath,
+    [
+      "--conditions=loop-source",
+      "--import",
+      "tsx",
+      "--input-type=module",
+      "--eval",
+      `
+    import fs from "node:fs/promises";
+    import { syncBuiltinESMExports } from "node:module";
+    import { once } from "node:events";
+    import { SessionManager } from "@loop/coding-agent";
+    const [, path, content] = process.argv;
+    const manager = await SessionManager.open(path);
+    if (content === "paused") {
+      const rename = fs.rename;
+      fs.rename = async (source, target) => {
+        if (target === path) {
+          process.send("publishing");
+          await once(process, "message");
+        }
+        return rename(source, target);
+      };
+      syncBuiltinESMExports();
+    }
+    process.send("ready");
+    await once(process, "message");
+    try {
+      await manager.commit([...manager.messages, { role: "user", content, timestamp: 2 }]);
+      process.send("saved");
+    } catch (error) {
+      process.send(error.message);
+    }
+    process.disconnect();
+    `,
+      path,
+      content,
+    ],
+    { stdio: ["ignore", "ignore", "inherit", "ipc"] },
+  );
+  const receive = async () =>
+    (await once(child, "message", { signal: AbortSignal.timeout(10000) }))[0];
+  const ready = receive();
+  const start = async () => {
+    const response = receive();
+    child.send("start");
+    return response;
+  };
+  return { child, ready, start, content };
+};
+
+test("two processes committing the same snapshot publish exactly one append", async () => {
+  const root = await mkdtemp(join(import.meta.dirname, ".race-test-"));
+  const writers: ReturnType<typeof writer>[] = [];
+  try {
+    const manager = await SessionManager.create(root, root);
+    await manager.commit([initial]);
+    const path = manager.sessionFile!;
+    writers.push(writer(path, "first"), writer(path, "second"));
+    expect(await Promise.all(writers.map((item) => item.ready))).toEqual(["ready", "ready"]);
+    const results = await Promise.all(writers.map((item) => item.start()));
+    expect([...results].sort()).toEqual(["Session version conflict", "saved"]);
+    const content = writers[results.indexOf("saved")]!.content;
+    const expected = [initial, { role: "user", content, timestamp: 2 }];
+    expect((await SessionManager.open(path)).messages).toEqual(expected);
+    expect(await readFile(join(dirname(path), "messages.jsonl"), "utf8")).toBe(
+      expected.map((row) => JSON.stringify(row) + "\n").join(""),
+    );
+  } finally {
+    for (const item of writers) item.child.kill();
+    await rm(root, { recursive: true, force: true });
+  }
+}, 20000);
+
+test("a metadata-only change rejects stale history before truncating even an uncommitted tail", async () => {
+  const root = await mkdtemp(join(import.meta.dirname, ".metadata-test-"));
+  try {
+    const manager = await SessionManager.create(root, root);
+    const path = manager.sessionFile!;
+    const stale = await SessionManager.open(path);
+    await manager.setPinned(true);
+    const messages = join(dirname(path), "messages.jsonl");
+    await appendFile(messages, "partial");
+    const snapshot = () =>
+      Promise.all(
+        [path, messages, join(dirname(path), "index.json")].map((file) => readFile(file)),
+      );
+    const before = await snapshot();
+    await expect(stale.commit([initial])).rejects.toThrow("Session version conflict");
+    await expect(stale.flush()).rejects.toThrow("Session version conflict");
+    expect(await snapshot()).toEqual(before);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("a live writer blocks publication until timeout and a killed writer permits recovery", async () => {
+  const root = await mkdtemp(join(import.meta.dirname, ".lock-test-"));
+  let holder: ReturnType<typeof writer> | undefined;
+  try {
+    const manager = await SessionManager.create(root, root);
+    await manager.commit([initial]);
+    const path = manager.sessionFile!;
+    holder = writer(path, "paused");
+    expect(await holder.ready).toBe("ready");
+    expect(await holder.start()).toBe("publishing");
+    await expect(manager.setPinned(true)).rejects.toThrow("Session write lock timeout");
+    const exited = once(holder.child, "exit");
+    holder.child.kill("SIGKILL");
+    await exited;
+    const next = { ...initial, content: "Recovered" };
+    await manager.commit([initial, next]);
+    expect((await SessionManager.open(path)).messages).toEqual([initial, next]);
+  } finally {
+    holder?.child.kill();
+    await rm(root, { recursive: true, force: true });
+  }
+}, 20000);

@@ -56,7 +56,9 @@ The prompt_timing event publishes start and finish snapshots. SessionManager.get
 
 If storage fails before metadata publication, the previous committed range remains readable and the attempted snapshot stays in memory. An uncommitted tail is ignored and truncated on retry. `state.hasPendingSave` becomes true; new prompts, model changes, session replacement, and disposal reject until saving succeeds.
 
-Keep the live session, repair the directory or storage issue, and call `await session.flush()`. This writes the retained snapshot without running tools or requesting the model again. If execution and saving both fail, `prompt()` rejects with an `AggregateError` containing both failures.
+For `Session version conflict`, retain any unsaved work and reopen the session to review the latest history before applying changes. A stale `flush()` fails again. Loop never merges snapshots automatically. For `Session write lock timeout`, wait for the active writer to finish before retrying. A retry still checks the version.
+
+For a storage failure, keep the live session, repair the directory or storage issue, and call `await session.flush()`. This writes the retained snapshot without running tools or requesting the model again. If execution and saving both fail, `prompt()` rejects with an `AggregateError` containing both failures.
 
 The CLI accepts `/flush` and refuses ordinary exit while a save is pending. Print-mode recovery also waits for `/flush`. An SDK host is responsible for retaining its session and offering a recovery path instead of unconditionally discarding it in cleanup.
 

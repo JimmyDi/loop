@@ -2,7 +2,11 @@ import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 
 import type { McpToolDetails } from "./types";
 
-export const describeMcpTool = ({ name, description, inputSchema }: Tool): McpToolDetails => {
+export const declaresWrite = ({ annotations }: Tool) =>
+  annotations?.destructiveHint === true || annotations?.readOnlyHint === false;
+
+export const describeMcpTool = (tool: Tool): McpToolDetails => {
+  const { name, description, inputSchema } = tool;
   const properties = new Map(Object.entries(inputSchema.properties ?? {}));
   const required = new Set(inputSchema.required ?? []);
   const parameterNames = new Set([...properties.keys(), ...required]);
@@ -21,5 +25,5 @@ export const describeMcpTool = ({ name, description, inputSchema }: Tool): McpTo
       ...(typeof schema?.description === "string" ? { description: schema.description } : {}),
     };
   });
-  return { name, description, parameters };
+  return { name, description, parameters, ...(declaresWrite(tool) ? { declaresWrite: true } : {}) };
 };

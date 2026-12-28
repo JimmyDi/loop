@@ -14,6 +14,8 @@ test("desktop generates a QR code and explicitly approves, declines and revokes 
   };
   Object.assign(globalThis, { window, document: window.document });
   let pending = false;
+  const writeText = vi.fn(async (_value: string) => {});
+  vi.stubGlobal("navigator", { userAgent: window.navigator.userAgent, clipboard: { writeText } });
   let invitations = 0;
   const fetcher = vi.fn(async (url, init) => {
     if (url === "/api/remote-access/pairing" && init?.method === "POST") {
@@ -73,6 +75,14 @@ test("desktop generates a QR code and explicitly approves, declines and revokes 
       refresh.closest(".remote-access-step-title")?.querySelector("h4")?.previousElementSibling,
     ).toBe(refresh.closest(".remote-access-actions"));
     await vi.waitFor(() => expect(refresh.disabled).toBe(false));
+    const pairingUrl = () => view.getByRole("textbox", { name: "Pairing URL" }) as HTMLInputElement;
+    expect(pairingUrl().readOnly).toBe(true);
+    expect(pairingUrl().value).toBe("https://example.test/#pair=synthetic-invite-1");
+    const copy = () => view.getByRole("button", { name: "Copy pairing URL" });
+    expect(copy().querySelector("svg")).toBeTruthy();
+    fireEvent.click(copy());
+    await vi.waitFor(() => expect(view.getByRole("button", { name: "Copied" })).toBeTruthy());
+    expect(writeText).toHaveBeenCalledWith("https://example.test/#pair=synthetic-invite-1");
     const oldQr = view.getByRole("img", { name: "Device pairing QR code" }).getAttribute("src");
     fireEvent.click(refresh);
     expect(refresh.disabled).toBe(true);
@@ -82,6 +92,13 @@ test("desktop generates a QR code and explicitly approves, declines and revokes 
       ).not.toBe(oldQr),
     );
     expect(invitations).toBe(2);
+    expect(pairingUrl().value).toBe("https://example.test/#pair=synthetic-invite-2");
+    writeText.mockRejectedValueOnce(new Error("Clipboard unavailable"));
+    fireEvent.click(copy());
+    await vi.waitFor(() =>
+      expect(view.getByRole("button", { name: "Could not copy" })).toBeTruthy(),
+    );
+    expect(writeText).toHaveBeenLastCalledWith("https://example.test/#pair=synthetic-invite-2");
     pending = true;
     await act(async () => {
       await client.refetchQueries({ queryKey: ["remote-devices"] });
@@ -89,6 +106,8 @@ test("desktop generates a QR code and explicitly approves, declines and revokes 
     await vi.waitFor(() => expect(view.getByText("Confirmation code: 123456")).toBeTruthy());
     expect(view.queryByRole("img", { name: "Device pairing QR code" })).toBeNull();
     expect(view.queryByText(scan.textContent!)).toBeNull();
+    expect(view.queryByRole("textbox", { name: "Pairing URL" })).toBeNull();
+    expect(view.container.querySelector(".copy-button")).toBeNull();
     expect(refresh.disabled).toBe(true);
     for (const [label, approve] of [
       ["Approve", true],
@@ -115,6 +134,7 @@ test("desktop generates a QR code and explicitly approves, declines and revokes 
     );
     await vi.waitFor(() => expect(revoke.disabled).toBe(false));
   } finally {
+    vi.unstubAllGlobals();
     cleanup();
     client.clear();
     Object.assign(globalThis, previous);
@@ -222,6 +242,54 @@ test("approval shows green checks, expired devices show crosses and valid device
     fireEvent.click(within(phone).getByRole("button", { name: "Remove device" }));
     await vi.waitFor(() => expect(view.queryByRole("group", { name: "First phone" })).toBeNull());
     expect(marker().getAttribute("data-state")).toBe("incomplete");
+  } finally {
+    cleanup();
+    client.clear();
+    vi.useRealTimers();
+    Object.assign(globalThis, previous);
+    await window.happyDOM.close();
+  }
+});
+
+test("a stalled invitation disables refresh but allows removal of expired devices", async () => {
+  const window = new Window();
+  const previous = {
+    window: globalThis.window,
+    document: globalThis.document,
+    fetch: globalThis.fetch,
+  };
+  Object.assign(globalThis, { window, document: window.document });
+  const client = new QueryClient();
+  let removed = false;
+  globalThis.fetch = vi.fn(async (url, init) => {
+    if (url === "/api/remote-access/pairing") return new Promise<Response>(() => {});
+    if (init?.method === "DELETE") removed = true;
+    return Response.json({
+      connected: true,
+      connectionId: "test",
+      devices: [],
+      pending: [],
+      expiredDevices: removed ? [] : [{ id: "expired", name: "Old phone", expiresAt: 1 }],
+    });
+  }) as typeof fetch;
+  const { render, cleanup, fireEvent, act } = await import("@testing-library/react/pure");
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    const view = render(
+      <QueryClientProvider client={client}>
+        <RemoteDevicesSettings />
+      </QueryClientProvider>,
+    );
+    await vi.waitFor(() => expect(view.getByText("Generating pairing code…")).toBeTruthy());
+    const refresh = view.getByRole("button", { name: "Refresh pairing code" }) as HTMLButtonElement;
+    expect(refresh.disabled).toBe(true);
+    fireEvent.click(view.getByRole("button", { name: "Remove device" }));
+    await vi.waitFor(() => expect(removed).toBe(true));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(30_000);
+    });
+    expect(refresh.disabled).toBe(false);
+    expect(view.getByRole("alert")).toBeTruthy();
   } finally {
     cleanup();
     client.clear();

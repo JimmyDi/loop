@@ -1,11 +1,13 @@
 import { useTranslation } from "react-i18next";
 
-import { useRemoteDevices } from "../../hooks/useRemoteDevices";
+import { remoteAccessSteps } from "../../../shared/remote-access";
+import { type TunnelReadiness, useRemoteDevices } from "../../hooks/useRemoteDevices";
 import { ActionButton } from "../ui/ActionButton";
+import { CopyButton } from "../ui/CopyButton";
 import { RemoteAccessMarker } from "./RemoteAccessMarker";
 import "./RemoteDevicesSettings.css";
 
-export const RemoteDevicesSettings = ({ connected = true }: { connected?: boolean }) => {
+export const RemoteDevicesSettings = ({ connected = true }: { connected?: TunnelReadiness }) => {
   const { t, i18n } = useTranslation();
   const devices = useRemoteDevices(connected);
   const complete = !!devices.query.data?.devices.length;
@@ -22,7 +24,9 @@ export const RemoteDevicesSettings = ({ connected = true }: { connected?: boolea
       <RemoteAccessMarker complete={complete} loading={loading} failed={failed} />
       <section className="remote-access-step-content" aria-label={t("pairing.devices")}>
         <div className="remote-access-step-heading">
-          <span className="remote-access-step-number">{t("remote.step", { number: 4 })}</span>
+          <span className="remote-access-step-number">
+            {t("remote.step", { number: remoteAccessSteps.length + 1 })}
+          </span>
           <div className="remote-access-step-title">
             <div className="remote-access-actions">
               <span className="remote-access-action" title={t("pairing.refreshCode")}>
@@ -31,7 +35,8 @@ export const RemoteDevicesSettings = ({ connected = true }: { connected?: boolea
                   aria-label={t("pairing.refreshCode")}
                   title={t("pairing.refreshCode")}
                   disabled={
-                    !connected ||
+                    connected !== true ||
+                    devices.generating ||
                     !devices.query.data?.connected ||
                     devices.query.isError ||
                     devices.pending ||
@@ -90,6 +95,15 @@ export const RemoteDevicesSettings = ({ connected = true }: { connected?: boolea
             {devices.invite && devices.qr && (
               <div className="remote-devices-invite">
                 <img src={devices.qr} alt={t("pairing.qrAlt")} width={208} height={208} />
+                <div className="remote-devices-url">
+                  <input
+                    aria-label={t("pairing.url")}
+                    readOnly
+                    value={devices.invite.url}
+                    onFocus={(event) => event.currentTarget.select()}
+                  />
+                  <CopyButton text={devices.invite.url} label={t("pairing.copyUrl")} />
+                </div>
               </div>
             )}
             {!!((devices.query.data?.devices.length ?? 0) + expired.length) && (

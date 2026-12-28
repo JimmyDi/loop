@@ -70,12 +70,15 @@ export type ApprovalInput = {
   operation?: ApprovalOperation;
 };
 
+export type McpRecoveryReason = "unknown" | "timeout" | "interrupted";
+
 export type ApprovalRequest = Readonly<
   ApprovalInput & {
     requestId: string;
     sessionId: string;
     policy: ApprovalPolicy;
     allowSession?: boolean;
+    mcpRecovery?: McpRecoveryReason;
     createdAt: number;
     /** Null means the request waits until a decision or cancellation. */
     expiresAt: number | null;
@@ -98,7 +101,12 @@ export type ApprovalResponse = {
 export type ApprovalRequestOptions = {
   signal?: AbortSignal;
   /** Host-owned MCP tool identity, never accepted from an approval response or model arguments. */
-  mcp?: { lifetime: AbortSignal; toolKey: string; requireFreshApproval?: boolean };
+  mcp?: {
+    lifetime: AbortSignal;
+    toolKey: string;
+    requireFreshApproval?: boolean;
+    recovery?: McpRecoveryReason;
+  };
   /** Omit or use null to wait indefinitely; positive values opt into a deadline. */
   timeoutMs?: number | null;
 };

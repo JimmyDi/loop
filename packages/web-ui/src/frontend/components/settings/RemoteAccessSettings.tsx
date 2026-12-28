@@ -2,7 +2,12 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
-import type { RemoteAccessCommand } from "../../../shared/remote-access";
+import {
+  remoteAccessSteps,
+  type RemoteAccessCommand,
+  type RemoteAccessStep,
+} from "../../../shared/remote-access";
+import type { TunnelReadiness } from "../../hooks/useRemoteDevices";
 import { useRemoteAccess } from "../../hooks/useRemoteAccess";
 import { ActionButton } from "../ui/ActionButton";
 import { RemoteAccessInfo } from "./RemoteAccessInfo";
@@ -17,26 +22,15 @@ import "./RemoteAccessSettings.css";
 export const RemoteAccessSettings = ({
   children,
 }: {
-  children?: (connected: boolean) => ReactNode;
+  children?: (connected: TunnelReadiness) => ReactNode;
 }) => {
   const { t } = useTranslation();
   const { query, execute, checking, pending, error } = useRemoteAccess();
   const [requested, setRequested] = useState<RemoteAccessCommand>();
-  const [requestStep, setRequestStep] = useState(-1);
-  const run = async (action: RemoteAccessCommand) => {
+  const [requestStep, setRequestStep] = useState<RemoteAccessStep>();
+  const run = async (step: RemoteAccessStep, action: RemoteAccessCommand) => {
     setRequested(action);
-    setRequestStep(
-      {
-        install: 0,
-        uninstall: 0,
-        login: 1,
-        logout: 1,
-        start: 2,
-        stop: current,
-        pause: 0,
-        resume: 0,
-      }[action],
-    );
+    setRequestStep(step);
     try {
       await execute(action);
     } finally {
@@ -47,27 +41,53 @@ export const RemoteAccessSettings = ({
   const blocked = checking || pending || query.isError || !status?.supported;
   const progress = remoteAccessProgress(status, requested, requestStep);
   const { phase, active, connected, installing, accountActivity, activities } = progress;
-  const { current, busyStep, canDisconnect } = progress;
+  const { current, busyStep, canDisconnect, retryDisconnect } = progress;
   const installTitle = status?.installed ? "uninstall" : "install";
   const accountAction = status?.signedIn || accountActivity === "signing-out" ? "logout" : "login";
   const errorStep = remoteAccessErrorStep(status);
-  const errorMessage =
-    "remote.errors." + (status?.supported === false ? "unsupported_platform" : status?.error);
-  const steps = [
-    { title: installTitle, action: "install", complete: !!status?.installed, ready: true },
-    {
+  const errorMessage = retryDisconnect
+    ? "remote.disconnectUnsaved"
+    : "remote.errors." + (status?.supported === false ? "unsupported_platform" : status?.error);
+  const tunnelAction = retryDisconnect ? "retryDisconnect" : "disconnect";
+  const setupDisabled = blocked || active || retryDisconnect;
+  const controls = {
+    install: {
+      title: installTitle,
+      complete: !!status?.installed,
+      actions: [{ action: installTitle, label: installTitle, disabled: setupDisabled }],
+    },
+    login: {
       title: accountAction,
-      action: "login",
       complete: !!status?.signedIn,
-      ready: !!status?.installed,
+      actions: [
+        {
+          action: accountAction,
+          label: accountAction,
+          disabled:
+            accountAction === "logout"
+              ? blocked || (active && !connected)
+              : setupDisabled || !status?.installed,
+        },
+      ],
     },
-    {
-      title: connected || phase === "stopping" ? "disconnect" : "start",
-      action: "start",
+    start: {
+      title: canDisconnect ? tunnelAction : "start",
       complete: connected,
-      ready: !!status?.signedIn,
+      actions: [
+        canDisconnect
+          ? {
+              action: "stop" as const,
+              label: tunnelAction,
+              disabled: checking || pending || phase === "stopping",
+            }
+          : {
+              action: "start" as const,
+              label: "start",
+              disabled: setupDisabled || !status?.signedIn,
+            },
+      ],
     },
-  ] as const;
+  } as const;
 
   return (
     <div className="remote-access-settings">
@@ -76,12 +96,12 @@ export const RemoteAccessSettings = ({
         <RemoteAccessInfo />
       </header>
       <ol className="remote-access-steps" aria-label={t("remote.steps")}>
-        {steps.map((step, index) => {
-          const loading = (checking && status?.supported !== false) || busyStep === index;
-          const failed =
-            !!status?.failedSteps?.includes(step.action) || (query.isError && step.complete);
+        {remoteAccessSteps.map((id, index) => {
+          const step = controls[id];
+          const loading = (checking && status?.supported !== false) || busyStep === id;
+          const failed = !!status?.failedSteps?.includes(id) || (query.isError && step.complete);
           return (
-            <li key={step.action} data-complete={step.complete && !loading && !failed}>
+            <li key={id} data-complete={step.complete && !loading && !failed}>
               <RemoteAccessMarker complete={step.complete} loading={loading} failed={failed} />
               <div className="remote-access-step-content">
                 <div className="remote-access-step-heading">
@@ -90,35 +110,7 @@ export const RemoteAccessSettings = ({
                   </span>
                   <div className="remote-access-step-title">
                     <div className="remote-access-actions">
-                      {[
-                        ...(!step.complete && !(index === 2 && phase === "stopping")
-                          ? [
-                              {
-                                action: index === 1 ? accountAction : step.action,
-                                label: step.title,
-                                disabled: blocked || active || !step.ready,
-                              } as const,
-                            ]
-                          : []),
-                        ...((index === 0 && status?.installed) || (index === 1 && status?.signedIn)
-                          ? [
-                              {
-                                action: index === 0 ? ("uninstall" as const) : ("logout" as const),
-                                label: index === 0 ? "uninstall" : "logout",
-                                disabled: blocked || (active && !(index === 1 && connected)),
-                              },
-                            ]
-                          : []),
-                        ...(index === 2 && canDisconnect
-                          ? [
-                              {
-                                action: "stop" as const,
-                                label: "disconnect",
-                                disabled: checking || pending || phase === "stopping",
-                              },
-                            ]
-                          : []),
-                      ].map(({ action, label, disabled }) => (
+                      {step.actions.map(({ action, label, disabled }) => (
                         <span
                           className="remote-access-action"
                           key={action}
@@ -129,7 +121,7 @@ export const RemoteAccessSettings = ({
                             aria-label={t("remote." + label)}
                             title={t("remote." + label)}
                             disabled={disabled}
-                            onClick={() => void run(action)}
+                            onClick={() => void run(id, action)}
                           >
                             <svg
                               viewBox="0 0 24 24"
@@ -147,25 +139,25 @@ export const RemoteAccessSettings = ({
                       ))}
                     </div>
                     <h4 title={t("remote." + step.title)}>{t("remote." + step.title)}</h4>
-                    {activities[index] && <RemoteCliProgress activity={activities[index]} />}
-                    {index === 0 && installing && (
+                    {activities[id] && <RemoteCliProgress activity={activities[id]} />}
+                    {id === "install" && installing && (
                       <RemoteCliProgress
                         download={status?.download}
                         onTogglePause={() =>
-                          void run(status?.download?.paused ? "resume" : "pause")
+                          void run(id, status?.download?.paused ? "resume" : "pause")
                         }
-                        onCancel={() => void run("stop")}
+                        onCancel={() => void run(id, "stop")}
                         controlsDisabled={checking || pending}
                         pauseDisabled={!status?.download}
                       />
                     )}
-                    {errorStep === step.action && (
+                    {errorStep === id && (
                       <RemoteAccessIssue
                         message={errorMessage}
                         warning={status?.supported === false}
                       />
                     )}
-                    {!!error && requestStep === index && (
+                    {!!error && requestStep === id && (
                       <RemoteAccessIssue message="remote.requestFailed" warning />
                     )}
                   </div>
@@ -173,10 +165,10 @@ export const RemoteAccessSettings = ({
                 <div className="remote-access-step-detail">
                   {active &&
                     !connected &&
-                    current === index &&
-                    index !== 1 &&
-                    !activities[index] &&
-                    !(index === 0 && installing) && (
+                    current === id &&
+                    id !== "login" &&
+                    !activities[id] &&
+                    !(id === "install" && installing) && (
                       <p role="status" className="remote-access-progress">
                         {t("remote.phases." + phase)}
                       </p>
@@ -186,7 +178,7 @@ export const RemoteAccessSettings = ({
             </li>
           );
         })}
-        {children?.(connected && !checking && !pending && !query.isError)}
+        {children?.(checking || pending || query.isError ? "checking" : connected)}
       </ol>
       {!!query.error && <RemoteAccessIssue message="remote.requestFailed" warning />}
       {query.isError && (

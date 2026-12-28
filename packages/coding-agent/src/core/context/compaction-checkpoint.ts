@@ -7,6 +7,7 @@ export type CompactionCheckpoint = {
   toolBatchEndIndex?: number;
   historyMessageCount: number;
   summary: string;
+  local?: true;
   timestamp: number;
   provider: string;
   model: string;
@@ -49,6 +50,7 @@ export const validateCompactions = (
           messages
             .slice(entry.firstKeptMessageIndex + 1, entry.toolBatchEndIndex)
             .some((message) => message.role === "user"))) ||
+      (entry.local !== undefined && entry.local !== true) ||
       typeof entry.summary !== "string" ||
       !entry.summary.trim() ||
       !Number.isSafeInteger(entry.timestamp) ||

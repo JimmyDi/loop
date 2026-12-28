@@ -190,6 +190,8 @@ Wide-screen layout and surface styles are shared with the Web frontend. The 52-p
 
 The shell starts the packaged Node executable, waits for readiness, and opens the existing Web UI through a loopback gateway. A per-launch HttpOnly cookie authenticates the desktop window. The backend requires an additional per-launch secret. Remote access retains its existing device authorization.
 
+For same-origin Remote Access management requests, the gateway forwards a single `loop_remote_control` cookie on POST and DELETE. The backend validates it before changing tunnel or device state. The desktop login cookie and unrelated cookies stay at the gateway.
+
 The macOS Dock icon shows the unread count across unarchived chats in local projects and outside projects while Loop runs. The count follows session updates and clears when no unread chats remain.
 
 The macOS message scrollbar starts below the 68-pixel title-bar fade. Its narrow thumb uses theme-aware colors and an inset from the window edge, keeping the full thumb visible and available for dragging.

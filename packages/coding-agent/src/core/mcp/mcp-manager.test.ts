@@ -429,3 +429,19 @@ test("rename preserves a catalog lifetime; connection edits, refresh and disabli
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+test("trusted tool names survive renaming and are cleared on a connection change", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "loop-mcp-read-"));
+  const manager = new McpManager(join(directory, "mcp.json"));
+  const initial = { ...config("fixture"), enabled: false, trustedReadOnlyTools: ["inspect"] };
+  try {
+    await manager.save(initial, true);
+    await manager.save({ ...initial, name: "Renamed", toolTimeoutSeconds: 90 });
+    expect((await manager.list())[0]?.trustedReadOnlyTools).toEqual(["inspect"]);
+    await manager.save({ ...initial, args: ["changed"] });
+    expect((await manager.list())[0]?.trustedReadOnlyTools).toBeUndefined();
+  } finally {
+    await manager.close();
+    await rm(directory, { recursive: true, force: true });
+  }
+});

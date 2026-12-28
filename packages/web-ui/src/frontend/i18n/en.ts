@@ -308,8 +308,13 @@ export const en = {
   queueSteering: "Waiting for next step",
   queueDelete: "Delete",
   compaction: {
+    summary_failed: "Automatic summarization failed. ",
+    no_reduction: "The summary did not reduce input size. ",
+    local: "Context compacted using partial local excerpts. Check prior actions before continuing.",
+    tryManual:
+      "Try /compact before continuing. If summarization times out or the provider repeatedly returns OTHER, manual compaction uses partial local excerpts. ",
     overBudget:
-      "The task stopped because the conversation exceeded the model’s context limit. History is preserved. Choose a model with a larger context window or start a new chat with a shorter input.",
+      "{{reason}}Estimated input exceeds the available budget ({{used}} / {{limit}} tokens). The task stopped and history was preserved. {{recovery}}Choose a model with a larger context window or start a new chat with a shorter input.",
     running: "Compacting context",
     completed: "Context compacted",
     waitHint: "This can take a few minutes",

@@ -40,6 +40,11 @@ export const ApprovalCard = ({
             : request.reason}
         </p>
         {operation?.kind === "shell-unrestricted" && <p>{t("permissions.hostScope")}</p>}
+        {operation?.kind === "mcp-tool" && request.mcpRecovery && (
+          <p>
+            {t("mcp.recovery." + request.mcpRecovery)} {t("mcp.confirmRetry")}
+          </p>
+        )}
         {request.allowSession && <p>{t("mcp.sessionScope")}</p>}
         {!operation && <p>{t("permissions.unknownScope")}</p>}
         {operation && <ApprovalDetails key={request.requestId} operation={operation} />}

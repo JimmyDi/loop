@@ -29,7 +29,7 @@ import type {
 } from "./types/session";
 
 import type { PromptTiming } from "./prompt-timing";
-import type { ContextBudget } from "./context-budget";
+import { type ContextBudget, ContextBudgetExceededError } from "./context-budget";
 import type { ModelInputProjection } from "./model-input-projection";
 import { withToolDisplayName } from "./tool-display";
 import type { PermissionTool } from "./approvals/tool-approvals";
@@ -398,6 +398,7 @@ export class AgentSession {
         ? {
             compaction: {
               id: checkpoint.id,
+              local: checkpoint.local,
               firstKeptMessageIndex: checkpoint.firstKeptMessageIndex,
               toolBatchEndIndex: checkpoint.toolBatchEndIndex,
               historyMessageCount: checkpoint.historyMessageCount,
@@ -1158,6 +1159,9 @@ export class AgentSession {
       else await this.agent.prompt(content);
       signal.throwIfAborted();
     } catch (error) {
+      if (error instanceof ContextBudgetExceededError && error.budget.compactionFailure) {
+        this.contextBudget = structuredClone(error.budget);
+      }
       failures.push(error);
     } finally {
       this.acceptingRunApprovals = false;

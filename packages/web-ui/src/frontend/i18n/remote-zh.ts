@@ -21,6 +21,8 @@ export const remoteZh = {
   logout: "退出登录",
   start: "连接隧道",
   disconnect: "断开隧道",
+  retryDisconnect: "重试断开隧道",
+  disconnectUnsaved: "未能保存断开设置，重启后可能自动重连。请检查数据目录权限，然后重试断开。",
   stop: "停止 / 取消",
   requestFailed: "无法确认操作结果，请刷新状态后再试。",
   phases: {

@@ -13,15 +13,22 @@ export const compactSession = async (
   signal: AbortSignal,
 ): Promise<void> => {
   const { history, checkpoints, previous, plan } = prepareSessionCompaction(manager, model);
-  const bounded = AbortSignal.any([signal, AbortSignal.timeout(120000)]);
-  const result = await generateSummary(runtime, model, plan.messages, bounded, previous?.summary);
-  bounded.throwIfAborted();
+  const result = await generateSummary(
+    runtime,
+    model,
+    plan.messages,
+    signal,
+    previous?.summary,
+    "manual",
+  );
+  signal.throwIfAborted();
   await manager.commit(history, undefined, undefined, {
     compactions: [
       ...checkpoints,
       {
         id: crypto.randomUUID(),
         firstKeptMessageIndex: plan.firstKeptMessageIndex,
+        toolBatchEndIndex: plan.toolBatchEndIndex,
         historyMessageCount: history.length,
         timestamp: Date.now(),
         provider: model.provider,

@@ -6,6 +6,8 @@ import { useAsyncAction } from "../../hooks/useAsyncAction";
 import { ActionButton } from "../ui/ActionButton";
 import { ErrorNotice } from "../ui/ErrorNotice";
 import { SettingsField } from "../ui/SettingsField";
+import { mcpFormConfig } from "./mcp-form-config";
+import { McpTrustedReads } from "./McpTrustedReads";
 import { McpTransportFields } from "./McpTransportFields";
 import { McpSetupStatus } from "./McpSetupStatus";
 import "./McpForm.css";
@@ -18,7 +20,7 @@ export const McpForm = ({
   onBack,
   remove,
 }: {
-  initial: McpServerConfig;
+  initial: McpServerConfig & Partial<Pick<McpServerView, "toolNames" | "toolDetails">>;
   existing: boolean;
   server?: McpServerView;
   save(value: McpServerConfig): Promise<void>;
@@ -58,6 +60,8 @@ export const McpForm = ({
   const [transport, setTransport] = useState(initial.transport);
   const [name, setName] = useState(initial.name);
   const [timeout, setTimeoutValue] = useState(initial.toolTimeoutSeconds?.toString() ?? "");
+  const [reads, setReads] = useState(initial.trustedReadOnlyTools ?? []);
+  const [targetChanged, setTargetChanged] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [saving, setSaving] = useState(false);
   const action = useAsyncAction();
@@ -65,32 +69,8 @@ export const McpForm = ({
     server && ["queued", "connecting", "refreshing"].includes(server.status),
   );
   const value = transport === "stdio" ? stdio : http;
-  const filledRows = (rows: McpValue[]) => rows.filter((row) => row.key || row.value || row.saved);
-  const common = {
-    id: value.id,
-    name: name.trim(),
-    enabled: value.enabled,
-    ...(timeout ? { toolTimeoutSeconds: Number(timeout) } : {}),
-  };
-  const submitValue: McpServerConfig =
-    value.transport === "stdio"
-      ? {
-          ...common,
-          transport: value.transport,
-          command: value.command,
-          args: value.args,
-          env: filledRows(value.env),
-          envVars: value.envVars.filter(Boolean),
-          cwd: value.cwd,
-        }
-      : {
-          ...common,
-          transport: value.transport,
-          url: value.url,
-          bearerTokenEnv: value.bearerTokenEnv,
-          headers: filledRows(value.headers),
-          envHeaders: filledRows(value.envHeaders),
-        };
+  const originalTarget = !targetChanged && transport === initial.transport;
+  const submitValue = mcpFormConfig(value, name, timeout, originalTarget ? reads : []);
   return (
     <form
       className="mcp-form"
@@ -149,9 +129,11 @@ export const McpForm = ({
           </div>
           <McpTransportFields
             value={value}
-            onChange={(config) =>
-              config.transport === "stdio" ? setStdio(config) : setHttp(config)
-            }
+            onChange={(config) => {
+              setTargetChanged(true);
+              if (config.transport === "stdio") setStdio(config);
+              else setHttp(config);
+            }}
           />
           <SettingsField
             label={t("mcp.toolTimeout")}
@@ -164,6 +146,14 @@ export const McpForm = ({
             value={timeout}
             onChange={(event) => setTimeoutValue(event.target.value)}
           />
+          {originalTarget && (
+            <McpTrustedReads
+              names={initial.toolNames ?? []}
+              details={initial.toolDetails}
+              selected={reads}
+              onChange={setReads}
+            />
+          )}
           <p className="mcp-storage-hint">{t("mcp.storage")}</p>
           <ErrorNotice error={action.error} />
           {server && !saving && !checking && <McpSetupStatus server={server} />}

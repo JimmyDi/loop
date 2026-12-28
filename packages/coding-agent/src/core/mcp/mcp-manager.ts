@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import type { AgentTool } from "@loop/agent";
 
 import { readMcpConfigs, writeMcpConfigs, mergeMcpSecrets, redactMcpConfig } from "./config-store";
@@ -10,6 +11,14 @@ import { createMcpTools } from "./mcp-tools";
 import { McpConfigError } from "./types";
 import type { McpFailureCode, McpServerConfig, McpServerView, McpStatus } from "./types";
 import { validateMcpConfig } from "./validate-config";
+
+const connectionSettings = ({
+  name,
+  enabled,
+  toolTimeoutSeconds,
+  trustedReadOnlyTools,
+  ...settings
+}: McpServerConfig) => settings;
 
 type Entry = {
   config: McpServerConfig;
@@ -79,6 +88,12 @@ export class McpManager {
       if (create && previous) throw new McpConfigError("mcp_exists");
       if (!create && !previous) throw new McpConfigError("mcp_not_found");
       const config = mergeMcpSecrets(value, previous);
+      if (
+        previous &&
+        config.trustedReadOnlyTools &&
+        !isDeepStrictEqual(connectionSettings(previous), connectionSettings(config))
+      )
+        delete config.trustedReadOnlyTools;
       return previous
         ? configs.map((item) => (item.id === value.id ? config : item))
         : [...configs, config];

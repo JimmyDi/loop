@@ -222,7 +222,21 @@ test("MCP session approval displays its scope and submits only the live request 
       fireEvent.click(view.getByRole("button", { name: "Allow this tool for this session" })),
     );
     expect(responses).toEqual([{ decision: "allowed-session" }]);
-    view.rerender(<ApprovalCard request={{ ...request, allowSession: undefined }} connected />);
+    expect(view.queryByText(/previous call/i)).toBeNull();
+    view.rerender(
+      <ApprovalCard
+        request={{ ...request, allowSession: undefined, mcpRecovery: "timeout" }}
+        connected
+      />,
+    );
+    expect(view.getByText(/previous call timed out/i).closest("details")).toBeNull();
+    view.rerender(
+      <ApprovalCard
+        request={{ ...request, allowSession: undefined, mcpRecovery: "unknown" }}
+        connected
+      />,
+    );
+    expect(view.getByText(/previous call.*unknown/i)).toBeTruthy();
     expect(view.queryByRole("button", { name: "Allow this tool for this session" })).toBeNull();
   } finally {
     cleanup();

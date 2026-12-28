@@ -148,6 +148,17 @@ export const createGateway = async (options: {
         "x-loop-desktop": options.token,
       };
       delete headers.cookie;
+      if (
+        incoming.headers.origin === origin &&
+        (incoming.method === "POST" || incoming.method === "DELETE") &&
+        (url.pathname === "/api/remote-access" || url.pathname.startsWith("/api/remote-access/"))
+      ) {
+        const controls = (incoming.headers.cookie ?? "")
+          .split(";")
+          .map((item) => item.trim())
+          .filter((item) => item.startsWith("loop_remote_control="));
+        if (controls.length === 1) headers.cookie = controls[0]!;
+      }
       const upstream = httpRequest(
         new URL(url.pathname + url.search, backend.origin),
         {

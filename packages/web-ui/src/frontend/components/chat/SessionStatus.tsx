@@ -29,7 +29,7 @@ export const SessionStatus = ({
     return () => clearTimeout(timer);
   }, [connected, snapshot.sessionId]);
   const showConnection = !connected && (!online || delayedSession === snapshot.sessionId);
-  const { canResume, error: runError, outcome } = snapshot.state;
+  const { canResume, error: runError, outcome, contextBudget } = snapshot.state;
   const commandError = snapshot.commandError;
   const error = [
     canResume || (outcome === "error" && commandError === runError) ? undefined : commandError,
@@ -37,8 +37,15 @@ export const SessionStatus = ({
     !canResume &&
     !snapshot.state.hasPendingSave &&
     outcome === "error" &&
-    snapshot.state.contextBudget?.fits === false
-      ? t("compaction.overBudget")
+    contextBudget?.fits === false
+      ? t("compaction.overBudget", {
+          reason: contextBudget.compactionFailure
+            ? t(`compaction.${contextBudget.compactionFailure}`)
+            : "",
+          recovery: snapshot.state.compactionAvailable ? t("compaction.tryManual") : "",
+          used: contextBudget.estimatedInputTokens,
+          limit: contextBudget.inputLimit,
+        })
       : undefined,
     action.error,
   ].find((candidate) => candidate && !isNothingToCompact(candidate));

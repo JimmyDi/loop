@@ -1,6 +1,10 @@
 import { randomInt, randomUUID } from "node:crypto";
 
-import type { PairingRequest, PairingStatus } from "../../shared/remote-devices";
+import {
+  pairingLifetimeMs,
+  type PairingRequest,
+  type PairingStatus,
+} from "../../shared/remote-devices";
 import { HttpError } from "../http/errors";
 import { credentialHash, newCredential } from "./device-credentials";
 
@@ -20,7 +24,7 @@ export class PairingRequests {
 
   issue(origin: string) {
     const token = newCredential();
-    const expiresAt = Date.now() + 5 * 60_000;
+    const expiresAt = Date.now() + pairingLifetimeMs;
     this.invite = { hash: credentialHash(token), origin, expiresAt };
     return { url: origin + "/#pair=" + token, expiresAt };
   }
@@ -44,7 +48,7 @@ export class PairingRequests {
       name: name.trim(),
       credentialHash: credentialHash(credential),
       confirmation: String(randomInt(0, 1_000_000)).padStart(6, "0"),
-      expiresAt: Date.now() + 5 * 60_000,
+      expiresAt: Date.now() + pairingLifetimeMs,
       state: "pending",
     };
     this.pending.set(pending.id, pending);

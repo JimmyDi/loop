@@ -1,3 +1,4 @@
+import { withRequestTimeout } from "./request-timeout";
 import { checkRemoteSession, remoteCsrfHeaders } from "./remote-session";
 
 export class ApiError extends Error {
@@ -10,7 +11,7 @@ export class ApiError extends Error {
   }
 }
 
-const request = async <T>(path: string, init?: RequestInit): Promise<T> => {
+const request = async <T>(path: string, init: RequestInit, recheckSession: boolean): Promise<T> => {
   const response = await fetch("/api" + path, {
     ...init,
     headers: {
@@ -21,7 +22,7 @@ const request = async <T>(path: string, init?: RequestInit): Promise<T> => {
   });
 
   if (!response.ok) {
-    if ((response.status === 401 || response.status === 403) && !path.startsWith("/remote-"))
+    if (recheckSession && (response.status === 401 || response.status === 403))
       checkRemoteSession();
     const body = await response.json().catch(() => ({}));
 
@@ -35,29 +36,35 @@ const request = async <T>(path: string, init?: RequestInit): Promise<T> => {
   return response.status === 204 ? (undefined as T) : response.json();
 };
 
-export const api = async <T>(path: string, init?: RequestInit): Promise<T> => {
-  if (!["GET", "HEAD"].includes(init?.method?.toUpperCase() ?? "GET") && !path.endsWith("/prompt"))
-    return request<T>(path, init);
-  const abort = new AbortController();
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(() => {
-      reject(new Error("Request timed out; delivery may be unconfirmed."));
-      abort.abort();
-    }, 30_000);
-  });
-  try {
-    return await Promise.race([
-      request<T>(path, {
-        ...init,
-        signal: init?.signal ? AbortSignal.any([init.signal, abort.signal]) : abort.signal,
-      }),
-      timeout,
-    ]);
-  } finally {
-    clearTimeout(timer);
-  }
+const defaultTimeoutMs = 30_000;
+
+type RequestPolicy = {
+  writeTimeoutMs?: number;
+  recheckSession?: boolean;
 };
 
-export const command = <T>(path: string, body?: unknown, method = "POST") =>
-  api<T>(path, { method, body: body === undefined ? undefined : JSON.stringify(body) });
+export const createApiClient = ({ writeTimeoutMs, recheckSession = true }: RequestPolicy = {}) => {
+  const send = async <T>(path: string, init: RequestInit = {}): Promise<T> => {
+    const read = ["GET", "HEAD"].includes(init.method?.toUpperCase() ?? "GET");
+    const timeoutMs = read ? defaultTimeoutMs : writeTimeoutMs;
+    if (timeoutMs === undefined) return request<T>(path, init, recheckSession);
+    return withRequestTimeout(
+      (signal) => request<T>(path, { ...init, signal }, recheckSession),
+      timeoutMs,
+      init.signal,
+    );
+  };
+
+  const command = <T>(path: string, body?: unknown, method = "POST") =>
+    send<T>(path, { method, body: body === undefined ? undefined : JSON.stringify(body) });
+  return { request: send, command };
+};
+
+export const { request: api, command } = createApiClient();
+
+export const { command: timedCommand } = createApiClient({ writeTimeoutMs: defaultTimeoutMs });
+
+export const remoteApi = createApiClient({
+  writeTimeoutMs: defaultTimeoutMs,
+  recheckSession: false,
+});

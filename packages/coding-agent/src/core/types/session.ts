@@ -68,13 +68,18 @@ export type SessionState = {
   titleError?: string;
   promptTimings?: PromptTiming[];
   contextBudget?: ContextBudget;
-  /** Whether the local retention planner has an older complete turn to summarize. */
+  /** Whether the local retention planner can summarize older turns or completed tool batches. */
   compactionAvailable?: boolean;
   /** Transient automatic-compaction activity; the prompt remains running. */
   activeCompaction?: { startedAt: number; historyMessageCount: number };
   compaction?: Pick<
     CompactionCheckpoint,
-    "id" | "firstKeptMessageIndex" | "toolBatchEndIndex" | "historyMessageCount" | "timestamp"
+    | "id"
+    | "firstKeptMessageIndex"
+    | "toolBatchEndIndex"
+    | "historyMessageCount"
+    | "timestamp"
+    | "local"
   >;
   permissionPreset?: PermissionPreset;
   pendingApprovals?: ApprovalRequest[];

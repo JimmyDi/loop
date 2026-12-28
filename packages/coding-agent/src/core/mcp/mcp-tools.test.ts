@@ -1,4 +1,5 @@
 import { expect, test, vi } from "vitest";
+import { ErrorCode, McpError } from "@modelcontextprotocol/sdk/types.js";
 
 import { McpToolResultError } from "./connection-errors";
 import type { McpConnection } from "./connection";
@@ -353,6 +354,7 @@ test.each([false, true])(
       await expect(execute(0, 3)).rejects.toThrow("approval was not granted");
       expect(call).toHaveBeenCalledTimes(2);
       expect(handler.mock.lastCall?.[0]).toMatchObject({
+        mcpRecovery: "unknown",
         reason: expect.stringContaining("may have changed external state"),
         operation: { kind: "mcp-tool", toolName: "write", arguments: { value: 3 } },
       });
@@ -371,6 +373,97 @@ test.each([false, true])(
       await execute(0, 6);
       expect(call).toHaveBeenCalledTimes(4);
       expect(handler.mock.lastCall?.[0].allowSession).toBe(fullAccess ? undefined : true);
+
+      call.mockImplementationOnce(async () => {
+        lifetime.abort();
+        throw new Error("synthetic interruption");
+      });
+      await expect(execute(0, 7)).rejects.toThrow("interrupted");
+      lifetime = new AbortController();
+      await execute(0, 8);
+      expect(handler.mock.lastCall?.[0].mcpRecovery).toBe("interrupted");
+    } finally {
+      service.dispose();
+    }
+  },
+);
+
+test.each([true, false])(
+  "only host-confirmed reads avoid a recovery prompt after timeout (full access %s)",
+  async (full) => {
+    const config: McpServerConfig = {
+      id: "example",
+      name: "Example",
+      enabled: true,
+      transport: "stdio",
+      command: "synthetic-command",
+      args: [],
+      env: [],
+      envVars: [],
+      cwd: "",
+      toolTimeoutSeconds: 93,
+      trustedReadOnlyTools: ["inspect", "conflict"],
+    };
+    const call = vi.fn<McpConnection["call"]>(async () => []);
+    const connection: McpConnection = {
+      tools: ["inspect", "inspect_more", "conflict"].map((name) => ({
+        name,
+        inputSchema: { type: "object" },
+        annotations: name === "conflict" ? { destructiveHint: true } : { readOnlyHint: true },
+      })),
+      call,
+      refresh: async () => [],
+      close: async () => {},
+    };
+    const service = new ApprovalService(
+      "session",
+      () => "ask",
+      () => {},
+      () => full,
+    );
+    const handler = vi.fn<import("../approvals/types").ApprovalHandler>((request) => {
+      service.respond({
+        ...request,
+        decision: request.allowSession ? "allowed-session" : "allowed-once",
+      });
+    });
+    service.registerHandler(handler);
+    const approvals = new ToolApprovals((input, options) => service.request(input, options));
+    const signal = new AbortController().signal;
+    const tools = approvals.bind(createMcpTools(config, connection, signal, () => true, "."));
+    const execute = (index: number) => {
+      const tool = tools[index]!;
+      approvals.onEvent({
+        type: "tool_execution_start",
+        toolName: tool.name,
+        toolCallId: crypto.randomUUID(),
+        args: {},
+      });
+      return tool.execute({}, signal);
+    };
+    try {
+      for (const [index, needsConfirmation] of [
+        [0, false],
+        [1, true],
+        [2, true],
+      ] as const) {
+        handler.mockClear();
+        call.mockRejectedValueOnce(
+          new McpError(ErrorCode.RequestTimeout, "synthetic private diagnostic"),
+        );
+        await expect(execute(index)).rejects.toThrow(/timed out/);
+        expect(handler).toHaveBeenCalledTimes(full ? 0 : 1);
+        handler.mockClear();
+        await execute(index);
+        expect(handler).toHaveBeenCalledTimes(needsConfirmation ? 1 : 0);
+        if (needsConfirmation) {
+          expect(handler.mock.calls[0]?.[0].mcpRecovery).toBe("timeout");
+          expect(handler.mock.calls[0]?.[0].allowSession).toBeUndefined();
+          expect(JSON.stringify(handler.mock.calls)).not.toContain("synthetic private diagnostic");
+        }
+      }
+      expect(call).toHaveBeenCalledTimes(6);
+      expect(tools[0]!.description).toContain("93000 ms");
     } finally {
       service.dispose();
     }

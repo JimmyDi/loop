@@ -1,18 +1,13 @@
+// @vitest-environment happy-dom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { Window } from "happy-dom";
+import { act, cleanup, fireEvent, render, within } from "@testing-library/react/pure";
 import { expect, test, vi } from "vitest";
 
 import "../../i18n/setup";
 import { RemoteDevicesSettings } from "./RemoteDevicesSettings";
 
 test("desktop generates a QR code and explicitly approves, declines and revokes devices", async () => {
-  const window = new Window();
-  const previous = {
-    window: globalThis.window,
-    document: globalThis.document,
-    fetch: globalThis.fetch,
-  };
-  Object.assign(globalThis, { window, document: window.document });
+  const previousFetch = globalThis.fetch;
   let pending = false;
   const writeText = vi.fn(async (_value: string) => {});
   vi.stubGlobal("navigator", { userAgent: window.navigator.userAgent, clipboard: { writeText } });
@@ -46,7 +41,6 @@ test("desktop generates a QR code and explicitly approves, declines and revokes 
   });
   globalThis.fetch = fetcher as typeof fetch;
   const client = new QueryClient();
-  const { render, cleanup, fireEvent, act } = await import("@testing-library/react/pure");
   try {
     const view = render(
       <QueryClientProvider client={client}>
@@ -137,19 +131,12 @@ test("desktop generates a QR code and explicitly approves, declines and revokes 
     vi.unstubAllGlobals();
     cleanup();
     client.clear();
-    Object.assign(globalThis, previous);
-    await window.happyDOM.close();
+    globalThis.fetch = previousFetch;
   }
 });
 
 test("approval shows green checks, expired devices show crosses and valid devices keep Step 4 complete", async () => {
-  const window = new Window();
-  const previous = {
-    window: globalThis.window,
-    document: globalThis.document,
-    fetch: globalThis.fetch,
-  };
-  Object.assign(globalThis, { window, document: window.document });
+  const previousFetch = globalThis.fetch;
   const client = new QueryClient();
   const lifetime = 14 * 86_400_000;
   const first = {
@@ -198,7 +185,6 @@ test("approval shows green checks, expired devices show crosses and valid device
           ],
     });
   }) as typeof fetch;
-  const { render, cleanup, fireEvent, act, within } = await import("@testing-library/react/pure");
   try {
     const view = render(
       <QueryClientProvider client={client}>
@@ -246,19 +232,12 @@ test("approval shows green checks, expired devices show crosses and valid device
     cleanup();
     client.clear();
     vi.useRealTimers();
-    Object.assign(globalThis, previous);
-    await window.happyDOM.close();
+    globalThis.fetch = previousFetch;
   }
 });
 
 test("a stalled invitation disables refresh but allows removal of expired devices", async () => {
-  const window = new Window();
-  const previous = {
-    window: globalThis.window,
-    document: globalThis.document,
-    fetch: globalThis.fetch,
-  };
-  Object.assign(globalThis, { window, document: window.document });
+  const previousFetch = globalThis.fetch;
   const client = new QueryClient();
   let removed = false;
   globalThis.fetch = vi.fn(async (url, init) => {
@@ -272,7 +251,6 @@ test("a stalled invitation disables refresh but allows removal of expired device
       expiredDevices: removed ? [] : [{ id: "expired", name: "Old phone", expiresAt: 1 }],
     });
   }) as typeof fetch;
-  const { render, cleanup, fireEvent, act } = await import("@testing-library/react/pure");
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   try {
     const view = render(
@@ -294,7 +272,6 @@ test("a stalled invitation disables refresh but allows removal of expired device
     cleanup();
     client.clear();
     vi.useRealTimers();
-    Object.assign(globalThis, previous);
-    await window.happyDOM.close();
+    globalThis.fetch = previousFetch;
   }
 });

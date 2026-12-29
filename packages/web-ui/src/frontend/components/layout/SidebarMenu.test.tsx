@@ -78,6 +78,23 @@ test.each([
   },
 );
 
+test("the Desktop drawer provides an inline mount for the host update button", async () => {
+  const window = new Window();
+  Object.assign(window, { __LOOP_DESKTOP_BROWSER__: true, __TAURI_INTERNALS__: {} });
+  const previous = { window: globalThis.window, document: globalThis.document };
+  Object.assign(globalThis, { window, document: window.document });
+  const { render, cleanup } = await import("@testing-library/react/pure");
+  try {
+    const view = render(<SidebarMenu onOpenSettings={() => {}} closeDrawer={() => {}} />);
+    expect(view.container.querySelector(".sidebar-menu > .navigation-bar")).toBeTruthy();
+    expect(view.queryByRole("navigation")).toBeNull();
+  } finally {
+    cleanup();
+    Object.assign(globalThis, previous);
+    await window.happyDOM.close();
+  }
+});
+
 test("remote application menu hides desktop settings", async () => {
   const window = new Window();
   window.document.head.innerHTML = '<meta name="loop-remote" content="1">';

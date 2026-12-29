@@ -8,8 +8,13 @@ import { useTheme } from "../../state/theme-store";
 import { AppShell } from "../layout/AppShell";
 import { SettingsPanel } from "./SettingsPanel";
 
-test("Settings opens from its menu in a dialog and closes without losing workspace state", async () => {
-  const window = new Window({ width: 390 });
+test.each([390, 1200])("Settings preserves workspace state at %ipx", async (width) => {
+  const window = new Window({ width });
+  const mobile = width === 390;
+  // happy-dom does not match the comma-separated drawer query at this width.
+  const match = window.matchMedia.bind(window);
+  window.matchMedia = (query) =>
+    match(query.includes("max-width: 767px") ? "(max-width: 767px)" : query);
   const previous = {
     window: globalThis.window,
     document: globalThis.document,
@@ -44,6 +49,7 @@ test("Settings opens from its menu in a dialog and closes without losing workspa
         <AppShell />
       </QueryClientProvider>,
     );
+    const folder = view.container.querySelector<HTMLButtonElement>(".session-folder")!;
     const trigger = view.getByRole("button", { name: "Settings" });
     const home = view.container.querySelector<HTMLElement>(".app-shell-home")!;
 
@@ -54,12 +60,17 @@ test("Settings opens from its menu in a dialog and closes without losing workspa
     expect(view.getAllByRole("menuitem")).toHaveLength(2);
     fireEvent.click(view.getByRole("menuitem", { name: i18n.t("settings") }));
 
+    // Either viewport can be the first to load the lazy module.
     const loading = home.nextElementSibling;
-    expect(loading?.getAttribute("role")).toBe("status");
-    expect(loading?.classList.contains("sr-only")).toBe(true);
+    const pending = loading?.tagName !== "DIALOG";
+    if (pending) {
+      expect(loading?.getAttribute("role")).toBe("status");
+      expect(loading?.classList.contains("sr-only")).toBe(true);
+    }
 
     const panel = await view.findByRole("dialog", { name: "Settings" });
-    expect(loading?.isConnected).toBe(false);
+    if (pending) expect(loading?.isConnected).toBe(false);
+    else expect(loading).toBe(panel);
     expect(panel.querySelector(".settings-feedback")).toBeNull();
     expect(view.queryByRole("link", { name: "Feedback" })).toBeNull();
     expect(view.container.querySelector(".app-shell-home")).toBe(home);
@@ -157,9 +168,10 @@ test("Settings opens from its menu in a dialog and closes without losing workspa
     expect(view.queryByRole("dialog", { name: "设置" })).toBeNull();
 
     expect(view.getByRole("button", { name: "设置" })).toBe(trigger);
-    expect(useWorkspace.getState().sidebar).toBe(true);
-    expect(document.activeElement).toBe(trigger);
+    expect(useWorkspace.getState().sidebar).toBe(!mobile);
+    expect(document.activeElement).toBe(mobile ? folder : trigger);
 
+    if (mobile) fireEvent.click(folder);
     fireEvent.click(trigger);
     expect(view.getAllByRole("menuitem")).toHaveLength(2);
     fireEvent.click(view.getByRole("menuitem", { name: i18n.t("settings") }));
@@ -168,8 +180,9 @@ test("Settings opens from its menu in a dialog and closes without losing workspa
     fireEvent.click(view.getByRole("button", { name: "关闭" }));
     expect(home.hidden).toBe(false);
 
-    expect(document.activeElement).toBe(trigger);
+    expect(document.activeElement).toBe(mobile ? folder : trigger);
 
+    if (mobile) fireEvent.click(folder);
     fireEvent.click(trigger);
     expect(view.getAllByRole("menuitem")).toHaveLength(2);
     fireEvent.click(view.getByRole("menuitem", { name: i18n.t("settings") }));

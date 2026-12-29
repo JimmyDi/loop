@@ -10,6 +10,7 @@ import { useVisualViewport } from "../../hooks/useVisualViewport";
 import { useWorkspace } from "../../state/workspace-store";
 import { ChatWorkspace } from "../chat/ChatWorkspace";
 import { Sidebar } from "./Sidebar";
+import { SidebarMenu } from "./SidebarMenu";
 import { NavigationBar } from "./NavigationBar";
 import { useSettings } from "../../state/settings-store";
 import { PwaStatus } from "../pwa/PwaStatus";
@@ -50,7 +51,10 @@ export const AppShell = () => {
     return () => window.removeEventListener("loop:toggle-desktop-sidebar", toggle);
   }, []);
 
-  useMobileDrawer(drawer, sidebar && !settings.section, toggleSidebar, content);
+  const open = sidebar && !settings.section;
+  const mobile = useMobileDrawer(drawer, open, toggleSidebar, content);
+  const collapsed = !mobile && sidebarCollapsed;
+  const onSettings = () => settings.open();
   useListEvents();
   useDockBadge();
 
@@ -58,8 +62,8 @@ export const AppShell = () => {
     <div
       className="app-shell"
       ref={viewport}
-      data-sidebar={sidebar}
-      data-sidebar-collapsed={sidebarCollapsed}
+      data-sidebar={open}
+      data-sidebar-collapsed={collapsed}
       style={{ "--sidebar-width": resize.width + "px" } as CSSProperties}
     >
       <button
@@ -81,22 +85,34 @@ export const AppShell = () => {
           <path d="M9 4v16" />
         </svg>
       </button>
-      <NavigationBar
-        collapsed={sidebarCollapsed}
-        settingsOpen={!!settings.section}
-        onSettings={() => settings.open()}
-      />
+      {!mobile && (
+        <NavigationBar
+          collapsed={sidebarCollapsed}
+          settingsOpen={!!settings.section}
+          onSettings={onSettings}
+        />
+      )}
       <div className="app-shell-workspace">
         <div className="app-shell-home">
           <div className="sidebar-container" ref={drawer}>
-            <div className="sidebar-content" inert={sidebarCollapsed}>
-              <Sidebar />
+            <div className="sidebar-content" inert={collapsed}>
+              <Sidebar
+                footer={
+                  mobile && (
+                    <SidebarMenu
+                      onOpenSettings={onSettings}
+                      closeDrawer={() => toggleSidebar(false)}
+                    />
+                  )
+                }
+              />
             </div>
           </div>
-          {sidebar && !settings.section && (
+          {mobile && open && (
             <button
               type="button"
               className="sidebar-scrim"
+              tabIndex={-1}
               aria-label={t("closeSidebar")}
               onClick={() => toggleSidebar(false)}
             />

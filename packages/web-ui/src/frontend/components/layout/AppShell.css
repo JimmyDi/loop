@@ -26,7 +26,8 @@
 }
 @media (max-width: 767px), (pointer: coarse) and (max-width: 1024px) {
   .app-shell {
-    --navigation-width: 40px;
+    --navigation-width: 0px;
+    grid-template-columns: minmax(0, 1fr);
     position: fixed;
     inset-inline: 0;
     top: var(--app-viewport-top, 0px);
@@ -68,6 +69,18 @@
   height: auto;
 }
 @media (max-width: 767px), (pointer: coarse) and (max-width: 1024px) {
+  /* Override the macOS title bar grid and leave space for native window controls. */
+  .desktop-macos-titlebar .app-shell[data-sidebar] {
+    grid-template-columns: minmax(0, 1fr);
+    --session-header-start: 112px;
+  }
+  .desktop-macos-titlebar .app-shell .app-shell-workspace { grid-column: 1; }
+  .desktop-macos-titlebar .app-shell .app-shell-home { grid-template-columns: minmax(0, 1fr); }
+  .desktop-macos-titlebar .app-shell .sidebar-content { width: 100%; }
+  .desktop-macos-titlebar .app-shell .sidebar-container { background: var(--surface-sidebar); }
+  .desktop-macos-titlebar .app-shell::before,
+  .desktop-macos-titlebar .app-shell .desktop-sidebar-toggle,
+  .desktop-macos-titlebar .app-shell .desktop-titlebar-drag { display: none; }
   .sidebar-container, .sidebar-scrim {
     position: absolute;
   }

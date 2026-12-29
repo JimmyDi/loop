@@ -74,6 +74,61 @@ test("open drawer contains focus and makes background inert only on mobile", asy
   }
 });
 
+test.each(["dialog", "brand"])("drawer focus and Escape with a %s click", async (target) => {
+  const window = new Window({ width: 390 });
+  const previous = { window: globalThis.window, document: globalThis.document };
+  Object.assign(globalThis, { window, document: window.document });
+  const { renderHook, cleanup } = await import("@testing-library/react/pure");
+  try {
+    const { useMobileDrawer } = await import("./useMobileDrawer");
+    const media = Object.assign(new window.EventTarget(), { matches: true });
+    window.matchMedia = () => media as unknown as ReturnType<typeof window.matchMedia>;
+    const drawer = document.createElement("aside");
+    drawer.innerHTML = "<strong>Loop</strong><button>Close</button><button>Add</button>";
+    document.body.append(drawer);
+    const [first, add] = drawer.querySelectorAll("button");
+    let closed = false;
+    renderHook(() =>
+      useMobileDrawer({ current: drawer }, true, () => {
+        closed = true;
+      }),
+    );
+    const escape = () =>
+      document.activeElement!.dispatchEvent(
+        new window.KeyboardEvent("keydown", {
+          key: "Escape",
+          bubbles: true,
+          cancelable: true,
+        }) as unknown as KeyboardEvent,
+      );
+    if (target === "dialog") {
+      add.focus();
+      const dialog = document.createElement("dialog");
+      const name = document.createElement("input");
+      dialog.append(name);
+      drawer.append(dialog);
+      dialog.showModal();
+      name.focus();
+      name.click();
+      expect(document.activeElement).toBe(name);
+      expect(escape()).toBe(true);
+      expect(closed).toBe(false);
+      dialog.close();
+      add.focus();
+    } else {
+      first.blur();
+      drawer.querySelector("strong")!.click();
+      expect(document.activeElement).toBe(first);
+    }
+    expect(escape()).toBe(false);
+    expect(closed).toBe(true);
+  } finally {
+    cleanup();
+    Object.assign(globalThis, previous);
+    await window.happyDOM.close();
+  }
+});
+
 test("portrait phones and compact unfolded touch screens use the same breakpoint as drawer focus", async () => {
   const window = new Window({ width: 980, height: 1600 });
   const previous = { window: globalThis.window, document: globalThis.document };

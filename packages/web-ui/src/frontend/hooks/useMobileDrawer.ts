@@ -26,12 +26,25 @@ export const useMobileDrawer = (
       element.inert = media.matches && !open;
       if (main) main.inert = media.matches && open;
     };
+    const recoverFocus = () => {
+      // Clicking non-interactive drawer text can leave keyboard focus on the body.
+      if (
+        open &&
+        media.matches &&
+        document.activeElement === document.body &&
+        !document.querySelector("dialog[open]")
+      ) {
+        element.querySelector<HTMLElement>("button")?.focus({ preventScroll: true });
+      }
+    };
     const keydown = (event: KeyboardEvent) => {
       if (
         !open ||
         !media.matches ||
         event.defaultPrevented ||
-        !element.contains(event.target as Node)
+        event.isComposing ||
+        !element.contains(event.target as Node) ||
+        element.querySelector("dialog[open]")
       )
         return;
 
@@ -68,11 +81,13 @@ export const useMobileDrawer = (
       if (!media.matches && open) close(false);
     };
     media.addEventListener("change", resize);
-    // Let nested React menus handle Escape before the drawer.
+    element.addEventListener("click", recoverFocus);
+    // React menus handle Escape first. Native dialogs need the default cancel action.
     document.addEventListener("keydown", keydown);
 
     return () => {
       media.removeEventListener("change", resize);
+      element.removeEventListener("click", recoverFocus);
       document.removeEventListener("keydown", keydown);
       element.inert = false;
       if (main) main.inert = false;

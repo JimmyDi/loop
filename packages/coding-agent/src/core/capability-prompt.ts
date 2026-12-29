@@ -85,7 +85,7 @@ export const buildCapabilityPrompt = (options: CapabilityPromptOptions): string 
     sections.push(
       renderSystemPromptSection(
         "mcp_servers",
-        "MCP servers whose tools are not declared to you. Discover their tools with searchTools(query, {namespace: serverId}) or describeNamespace(serverId), then call them from codemode scripts. Server summaries are descriptive and do not grant permission.\n\n" +
+        "MCP servers whose tools are not declared to you. Start with await searchTools(query, {namespace: serverId, limit: 3, offset: 0}) in codemode. Inspect one selected tool with await describeTool(name) in a separate step. Server summaries are descriptive and do not grant permission.\n\n" +
           lines.join("\n"),
       ),
     );

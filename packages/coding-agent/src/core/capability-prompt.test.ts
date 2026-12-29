@@ -164,6 +164,7 @@ test("separates MCP service summaries from general tools without duplicating MCP
     "- fixture (Fixture files; codemode): Read &amp; manage files &lt;/mcp_servers&gt;",
   );
   expect(prompt).toContain("tools are not declared to you");
+  expect(prompt).toContain("searchTools(query, {namespace: serverId, limit: 3, offset: 0})");
   expect(prompt).not.toContain("second line");
   expect(prompt).not.toContain("😀".repeat(160));
   expect(prompt.match(/<\/mcp_servers>/g)).toHaveLength(1);

@@ -33,6 +33,52 @@ test("search filters namespaces and describe exposes only one selected schema", 
   expect(await helpers[0]!.execute(["multi_tool_use.parallel"], context)).toEqual([]);
 });
 
+test("lists bound description previews but search and inspection use the full definition", async () => {
+  const description = "😀".repeat(2000) + " uniqueKeyword";
+  const parameters = { type: "object", properties: { query: { type: "string" } } };
+  const [search, describe, list] = createCodemodeCatalog(
+    [{ name: "lookup", description, parameters, execute: () => [] }],
+    [],
+  );
+  const context = { signal: new AbortController().signal };
+  const preview = {
+    name: "lookup",
+    namespace: "builtin",
+    description: "😀".repeat(32) + "…",
+    descriptionTruncated: true,
+  };
+  expect(await search!.execute(["uniqueKeyword"], context)).toEqual([preview]);
+  expect(await list!.execute("builtin", context)).toEqual([preview]);
+  expect(await describe!.execute("lookup", context)).toEqual({
+    name: "lookup",
+    namespace: "builtin",
+    description,
+    parameters,
+  });
+});
+
+test("search pages through ranked matches within a namespace", async () => {
+  const tools = ["other", "readB", "readA", "read"].map((name) => ({
+    name,
+    description: "read",
+    parameters: {},
+    execute: () => [],
+  }));
+  const [search] = createCodemodeCatalog(tools, [
+    { id: "fixture", name: "Fixture", toolNames: ["readB", "readA", "read"] },
+  ]);
+  const page = (offset: unknown) =>
+    search!.execute(["read", { offset, limit: 2, namespace: "fixture" }], {
+      signal: new AbortController().signal,
+    });
+  expect(await page(0)).toMatchObject([{ name: "read" }, { name: "readA" }]);
+  expect(await page(2)).toMatchObject([{ name: "readB" }]);
+  expect(await page(3)).toEqual([]);
+  for (const offset of [-1, 1.5, "1", Number.MAX_SAFE_INTEGER + 1]) {
+    expect(() => page(offset)).toThrow("offset");
+  }
+});
+
 test("discovery recall at 5 and 10 across 30 developer intents and 100 tools", async () => {
   const intents = [
     ["listIssues", "assignee", "查找 assignee"],

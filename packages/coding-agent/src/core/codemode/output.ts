@@ -135,8 +135,12 @@ export const renderCodemodeOutput = (
     });
   }
   if (overflow && strict && result.ok) {
+    const guidance = result.calls.length
+      ? ""
+      : "\nFor discovery, page with await searchTools(query, {limit: 3, offset: 0}). In a separate script, return only needed fields from await describeTool(name).";
     throw new Error(
       content.map((part) => (part.type === "text" ? part.text : "")).join("\n") +
+        guidance +
         "\nCompleted or dispatched tool calls are not rolled back. No automatic retry was performed.",
     );
   }

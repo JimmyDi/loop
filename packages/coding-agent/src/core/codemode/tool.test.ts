@@ -86,6 +86,54 @@ test.each(['describeNamespace("fixture")', 'searchTools("read", { namespace: "fi
   },
 );
 
+test("a namespace preview fits alongside a large browser definition and short tool labels", async () => {
+  const execute = vi.fn(() => []);
+  const browser = {
+    name: "browser",
+    description: "b".repeat(8400),
+    parameters: { type: "object", description: "p".repeat(7300) },
+    execute,
+  };
+  const searches = Array.from({ length: 4 }, (_, index) => ({
+    name: "search_" + index,
+    description: "s".repeat(5200),
+    parameters: { type: "object" },
+    execute,
+  }));
+  const content = await run(
+    [browser, ...searches],
+    `const searchNs = (await describeNamespace("fixture")).filter(t => t.name.startsWith("search_"));
+    const browserDesc = await describeTool("browser");
+    const allNames = ALL_TOOLS.map(t => ({ name: t.name, desc: t.description.slice(0, 120) }));
+    return {searchNs, browserDesc, allNames};`,
+  );
+  const block = content[0];
+  if (block?.type !== "text") throw new Error("Missing discovery result");
+  expect(block.text).toMatch(/^Script completed\.\n/);
+  const result = JSON.parse(block.text.slice(block.text.indexOf("\n") + 1));
+  expect(result.searchNs).toHaveLength(4);
+  expect(result.browserDesc).toMatchObject({
+    description: browser.description,
+    parameters: browser.parameters,
+  });
+  expect(result.allNames).toHaveLength(5);
+  expect(execute).not.toHaveBeenCalled();
+});
+
+test("oversized discovery gives a concrete paging example without returning partial data", async () => {
+  const tool = {
+    name: "large",
+    description: "private-marker" + "x".repeat(22000),
+    parameters: {},
+    execute: () => [],
+  };
+  const result = run([tool], 'return await describeTool("large");');
+  await expect(result).rejects.toThrow(
+    /Script overflow[\s\S]*searchTools[\s\S]*offset[\s\S]*describeTool/,
+  );
+  await expect(result).rejects.not.toThrow("private-marker");
+});
+
 test("built-in visual results can be emitted as images while text still resolves to a string", async () => {
   const screenshot = { type: "image" as const, mimeType: "image/jpeg", data: "/9j/2Q==" };
   const tool: AgentTool = {
@@ -382,6 +430,8 @@ test("preserves empty arrays and offers namespace and typo guidance", async () =
   const result = await run(tools, 'return await searchTools("unrelated");');
   expect(result[0]).toMatchObject({ text: "Script completed.\n[]" });
   expect(result[1]).toMatchObject({ text: expect.stringContaining("Namespaces: fixture") });
+  const end = await run(tools, 'return await searchTools("", {offset: 4});');
+  expect(end).toEqual([{ type: "text", text: "Script completed.\n[]" }]);
   await expect(run(tools, "await tools.raedFile({});")).rejects.toThrow("Closest tools: readFile");
   await expect(run(tools, 'await describeTool("readFiel");')).rejects.toThrow(
     "Closest tools: readFile",

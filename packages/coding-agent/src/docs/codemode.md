@@ -4,19 +4,25 @@ Codemode lets the model discover and call tools from JavaScript, then return sel
 
 ## Minimal usage
 
-Connect an MCP server in Web Settings, wait for it to become ready, and ask Loop to use it. No new server configuration is required. The model sees a service directory in `<mcp_servers>` and submits `codemode({ code })`. This script illustrates discovery and inspection; replace the service ID with the installed service's ID:
+Connect an MCP server in Web Settings, wait for it to become ready, and ask Loop to use it. The model sees a service directory in `<mcp_servers>` and submits `codemode({ code })`. Start with a small page of matches. Replace the service ID with the installed service's ID.
 
 ```javascript
-const matches = await searchTools("list directory", { namespace: "filesystem" });
-text(matches);
-text(await describeTool(matches[0].name));
+text(await searchTools("list directory", { namespace: "filesystem", limit: 3, offset: 0 }));
 ```
 
-After inspecting the schema, a subsequent script can call the discovered tool with its actual parameters:
+Increase `offset` by the page size to continue. Inspect one match in a separate script using its exact returned name. For a large definition, emit only the instructions and fields needed for the next call.
 
 ```javascript
-const matches = await searchTools("list directory", { namespace: "filesystem" });
-const result = await tools[matches[0].name]({ path: "<allowed-directory>" });
+const tool = await describeTool("<selected-name>");
+text(tool.description);
+text(tool.parameters.required ?? []);
+text(tool.parameters.properties?.path);
+```
+
+After confirming the tool and its arguments, call it by name in a subsequent script.
+
+```javascript
+const result = await tools["<selected-name>"]({ path: "<allowed-directory>" });
 text(result.content);
 ```
 
@@ -28,9 +34,9 @@ The `code` argument is raw JavaScript evaluated as an async function body. Top-l
 
 | API | Contract |
 | --- | --- |
-| `await searchTools(query, { limit?, namespace? })` | Search names, descriptions, server IDs and top-level parameter names, splitting identifiers and weighting rare terms more heavily. Return name, description and namespace metadata. Default limit 10, maximum 50. Query length is at most 1000 characters. Namespace is an exact server ID or `builtin`. |
-| `await describeTool(name)` | Return one tool's name, description, namespace and complete parameter schema. |
-| `await describeNamespace(serverId)` | List names and descriptions for one exact namespace. |
+| `await searchTools(query, { limit?, offset?, namespace? })` | Search names, full descriptions, server IDs and top-level parameter names, weighting rare terms more heavily. Use up to 1000 characters or an empty query to browse. Filter by exact server ID or `builtin`. Skip `offset` ranked matches (non-negative safe integer, default 0) and return up to `limit` previews (1–50, default 10). |
+| `await describeTool(name)` | Return one tool's name, full description, namespace and complete parameter schema. |
+| `await describeNamespace(serverId)` | List every tool preview for one exact namespace. Use scoped search for pagination. |
 | `ALL_TOOLS` | Script-local name/description metadata; names are JavaScript identifiers. |
 | `await tools[name](args)` | Call with an argument object. MCP tools and built-in tools returning an image resolve to `{ content }` with text/image blocks; other built-in results resolve to text. Failures reject inside the script. |
 | `text(value)` / `return value` | Emit a string or JSON value into the final tool result. |
@@ -40,7 +46,9 @@ The `code` argument is raw JavaScript evaluated as an async function body. Top-l
 
 Scripts have no Node globals, filesystem, network, module imports or timers. Discovery helpers do not install or connect servers; they search the run's captured catalog. Nested results enter model context only when emitted. A compact nested-call status summary accompanies output. MCP `structuredContent` is not exposed by the current adapter.
 
-An empty search still returns an empty array. If the last search missed and no nested tool was attempted, the script receipt suggests available namespaces. Guard access to the first match. Unknown names in `describeTool` and uncaught missing tool member errors include up to three nearby identifiers. Argument errors include a bounded field summary with optional fields marked `?`. Use `describeTool` for nested constraints.
+Each preview contains `name`, `namespace` and `description`. Descriptions longer than 64 estimated tokens end with an added ellipsis and carry `descriptionTruncated: true`. Scripts that need the entire text should read `(await describeTool(name)).description`. Large lists and full definitions can still exceed the [output limits](#limits) when emitted together.
+
+An empty page returns `[]`. If the last search missed at offset zero and no nested tool was attempted, the script receipt suggests available namespaces. Guard access to the first match. Unknown names in `describeTool` and uncaught missing tool member errors include up to three nearby identifiers. Argument errors include a bounded field summary with optional fields marked `?`. Use `describeTool` for nested constraints.
 
 ## Lifecycle and permissions
 
@@ -59,6 +67,8 @@ Calls execute sequentially even with `Promise.all`. Script lifetime and cancella
 - Deadline defaults to five minutes, including approvals and tool calls. An optional first line `// @options: {"timeout_ms": 720000}` sets a custom deadline up to 60 minutes. Each MCP call retains its own deadline. For a tool that supports a wait budget, keep that budget below the MCP call deadline and allow additional time in the script for approvals and other calls.
 - Text: at most 20 KiB and approximately 5000 tokens by default. The options field `max_output_tokens` can lower the allowance. Successful scripts that exceed the text budget fail by default (`strict_output: true`) without returning partial text; the error reports payload sizes, call status and no-rollback guidance so the script can filter or paginate read operations.
 - Emitted images: at most 4 MiB decoded in total; excess images are explicitly omitted.
+
+If strict output overflows with no nested calls, the error includes a paging example. Keep `ALL_TOOLS` inside the script and emit selected matches separately from large schemas. Check the nested call summary before repeating any operation that may have changed external state.
 
 Use `// @options: {"strict_output": false}` (optionally with `max_output_tokens`) when a truncated preview is explicitly wanted — for example, for non-idempotent calls or raw inspection. Truncated previews lead with a `TRUNCATED` notice comparing retained and original bytes/tokens, preserve whole JSON array elements or complete lines where possible, and keep failure and call summaries separate. Omitted text is not saved to a file; emit compact summaries.
 

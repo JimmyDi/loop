@@ -130,6 +130,18 @@ test("a collapsed desktop sidebar switches to a keyboard-accessible drawer and b
     expect(toggle.getAttribute("aria-expanded")).toBe("true");
     expect(view.container.querySelector(".navigation-bar")!.hasAttribute("inert")).toBe(false);
     expect(view.container.querySelector(".sidebar-content")).toBe(content);
+
+    // The chat folder can set the open flag before the viewport becomes narrow.
+    folder.focus();
+    fireEvent.click(folder);
+    expect(main.inert).toBe(false);
+    await resize(true);
+    expect(main.inert).toBe(true);
+    expect(document.activeElement).toBe(first);
+    fireEvent.keyDown(first, { key: "Escape" });
+    expect(drawer.inert).toBe(true);
+    expect(main.inert).toBe(false);
+    expect(document.activeElement).toBe(folder);
   } finally {
     cleanup();
     client.clear();

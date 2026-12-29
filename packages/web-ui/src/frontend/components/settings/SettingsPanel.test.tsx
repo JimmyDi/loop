@@ -13,8 +13,11 @@ test.each([390, 1200])("Settings preserves workspace state at %ipx", async (widt
   const mobile = width === 390;
   // happy-dom does not match the comma-separated drawer query at this width.
   const match = window.matchMedia.bind(window);
+  const media = Object.assign(new window.EventTarget(), { matches: mobile });
   window.matchMedia = (query) =>
-    match(query.includes("max-width: 767px") ? "(max-width: 767px)" : query);
+    query.includes("max-width: 767px")
+      ? (media as unknown as ReturnType<typeof match>)
+      : match(query);
   const previous = {
     window: globalThis.window,
     document: globalThis.document,
@@ -201,6 +204,21 @@ test.each([390, 1200])("Settings preserves workspace state at %ipx", async (widt
     expect(useWorkspace.getState().drafts).toEqual({ example: "Unsent draft" });
     fireEvent.click(view.getByRole("button", { name: "Close" }));
     expect(view.getByRole("button", { name: "Settings" })).toBe(trigger);
+    if (!mobile) {
+      await act(() => useWorkspace.getState().toggleSidebar(false));
+      fireEvent.click(trigger);
+      fireEvent.click(view.getByRole("menuitem", { name: "Settings" }));
+      const dialog = await view.findByRole("dialog", { name: "Settings" });
+      await act(() => {
+        media.matches = true;
+        media.dispatchEvent(new window.Event("change"));
+      });
+      expect(trigger.isConnected).toBe(false);
+      expect(dialog.contains(document.activeElement)).toBe(true);
+      fireEvent.click(view.getByRole("button", { name: "Close" }));
+      expect(document.activeElement).toBe(folder);
+      expect(folder.closest("[inert]")).toBeNull();
+    }
   } finally {
     await act(async () => {
       cleanup();

@@ -34,6 +34,10 @@ export const SidebarMenu = ({
     <div
       className="sidebar-menu"
       ref={menu.root}
+      onKeyDown={(event) => {
+        // The host update button also participates in the open menu's tab order.
+        if (menu.page && event.key === "Escape") menu.navigate(event);
+      }}
       onBlur={(event) => {
         if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget))
           menu.close(false);

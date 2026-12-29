@@ -23,7 +23,6 @@ export const useMobileDrawer = (
 
     const update = () => {
       setMobile(media.matches);
-      if (!media.matches) opener.current = null;
       element.inert = media.matches && !open;
       if (main) main.inert = media.matches && open;
     };
@@ -63,18 +62,7 @@ export const useMobileDrawer = (
       }
     };
 
-    if (open && media.matches) {
-      opener.current =
-        main?.querySelector<HTMLElement>(".session-folder") ??
-        (document.activeElement as HTMLElement | null);
-    }
     update();
-    if (open && media.matches) element.querySelector<HTMLElement>("button")?.focus();
-    else if (opener.current) {
-      opener.current.focus({ preventScroll: true });
-      opener.current = null;
-    }
-
     const resize = () => {
       update();
       if (!media.matches && open) close(false);
@@ -90,5 +78,23 @@ export const useMobileDrawer = (
       if (main) main.inert = false;
     };
   }, [ref, open, close, background]);
+
+  // Wait for React to remove desktop-only inert before focusing the drawer.
+  useLayoutEffect(() => {
+    if (!mobile) {
+      opener.current = null;
+      return;
+    }
+    if (open) {
+      opener.current =
+        background?.current?.querySelector<HTMLElement>(".session-folder") ??
+        (document.activeElement as HTMLElement | null);
+      ref.current?.querySelector<HTMLElement>("button")?.focus();
+    } else {
+      opener.current?.focus({ preventScroll: true });
+      opener.current = null;
+    }
+  }, [mobile, open, ref, background]);
+
   return mobile;
 };

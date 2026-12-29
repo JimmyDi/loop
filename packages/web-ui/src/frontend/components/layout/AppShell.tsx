@@ -55,6 +55,22 @@ export const AppShell = () => {
   const mobile = useMobileDrawer(drawer, open, toggleSidebar, content);
   const collapsed = !mobile && sidebarCollapsed;
   const onSettings = () => settings.open();
+  const settingsWasOpen = useRef(false);
+  useEffect(() => {
+    // Narrowing the window unmounts the desktop trigger saved by the dialog.
+    if (
+      settingsWasOpen.current &&
+      !settings.section &&
+      mobile &&
+      !open &&
+      document.activeElement === document.body
+    ) {
+      content.current
+        ?.querySelector<HTMLButtonElement>(".session-folder")
+        ?.focus({ preventScroll: true });
+    }
+    settingsWasOpen.current = !!settings.section;
+  }, [settings.section, mobile, open]);
   useListEvents();
   useDockBadge();
 

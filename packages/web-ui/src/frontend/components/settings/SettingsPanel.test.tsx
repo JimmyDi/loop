@@ -8,7 +8,7 @@ import { useTheme } from "../../state/theme-store";
 import { AppShell } from "../layout/AppShell";
 import { SettingsPanel } from "./SettingsPanel";
 
-test.each([390, 1200])("Settings preserves workspace state at %ipx", async (width) => {
+const setupWorkspace = async (width: number) => {
   const window = new Window({ width });
   const mobile = width === 390;
   // happy-dom does not match the comma-separated drawer query at this width.
@@ -40,18 +40,84 @@ test.each([390, 1200])("Settings preserves workspace state at %ipx", async (widt
   Object.assign(globalThis, { window, document: window.document, EventSource: LocalSource });
   const { render, fireEvent, act, cleanup } = await import("@testing-library/react/pure");
 
+  const dispose = async () => {
+    await act(async () => {
+      cleanup();
+      client.clear();
+      useWorkspace.setState(state, true);
+      useTheme.setState({ theme });
+      await i18n.changeLanguage(language);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    Object.assign(globalThis, previous);
+    await window.happyDOM.close();
+  };
+  await i18n.changeLanguage("en");
+  const mount = () =>
+    render(
+      <QueryClientProvider client={client}>
+        <AppShell />
+      </QueryClientProvider>,
+    );
+  return { window, mobile, media, mount, fireEvent, act, dispose };
+};
+
+test.each([
+  { clickFolder: false, dismiss: "close" },
+  { clickFolder: false, dismiss: "cancel" },
+  { clickFolder: true, dismiss: "close" },
+  { clickFolder: true, dismiss: "cancel" },
+])(
+  "Settings $dismiss after narrowing returns to chat (folder click: $clickFolder)",
+  async ({ clickFolder, dismiss }) => {
+    const { window, media, mount, fireEvent, act, dispose } = await setupWorkspace(1200);
+    try {
+      const view = mount();
+      const folder = view.container.querySelector<HTMLButtonElement>(".session-folder")!;
+      const trigger = view.getByRole("button", { name: "Settings" });
+      if (clickFolder) fireEvent.click(folder);
+      expect(useWorkspace.getState().sidebar).toBe(clickFolder);
+      trigger.focus();
+      fireEvent.click(trigger);
+      fireEvent.click(view.getByRole("menuitem", { name: "Settings" }));
+      const dialog = await view.findByRole("dialog", { name: "Settings" });
+      expect(useWorkspace.getState().sidebar).toBe(clickFolder);
+      await act(() => {
+        window.happyDOM.setInnerWidth(390);
+        media.matches = true;
+        media.dispatchEvent(new window.Event("change"));
+      });
+      expect(trigger.isConnected).toBe(false);
+      expect(dialog.contains(document.activeElement)).toBe(true);
+      if (dismiss === "cancel") {
+        fireEvent(dialog, new window.Event("cancel", { cancelable: true }) as unknown as Event);
+      } else {
+        fireEvent.click(view.getByRole("button", { name: "Close" }));
+      }
+      expect(dialog.isConnected).toBe(false);
+      expect(view.queryByRole("menu")).toBeNull();
+      expect(view.container.querySelector(".sidebar-scrim")).toBeNull();
+      expect(view.container.querySelector<HTMLElement>(".sidebar-container")?.inert).toBe(true);
+      expect(view.container.querySelector<HTMLElement>(".app-shell-content")?.inert).toBe(false);
+      expect(document.activeElement).toBe(folder);
+      expect(folder.closest("[inert]")).toBeNull();
+      fireEvent.click(folder);
+      expect(view.container.querySelector(".sidebar-scrim")).toBeTruthy();
+    } finally {
+      await dispose();
+    }
+  },
+);
+
+test.each([390, 1200])("Settings preserves workspace state at %ipx", async (width) => {
+  const { window, mobile, mount, fireEvent, act, dispose } = await setupWorkspace(width);
   try {
-    await i18n.changeLanguage("en");
     useWorkspace.setState({
       sidebar: true,
       active: undefined,
       drafts: { example: "Unsent draft" },
     });
-    const view = render(
-      <QueryClientProvider client={client}>
-        <AppShell />
-      </QueryClientProvider>,
-    );
+    const view = mount();
     const folder = view.container.querySelector<HTMLButtonElement>(".session-folder")!;
     const trigger = view.getByRole("button", { name: "Settings" });
     const home = view.container.querySelector<HTMLElement>(".app-shell-home")!;
@@ -204,32 +270,8 @@ test.each([390, 1200])("Settings preserves workspace state at %ipx", async (widt
     expect(useWorkspace.getState().drafts).toEqual({ example: "Unsent draft" });
     fireEvent.click(view.getByRole("button", { name: "Close" }));
     expect(view.getByRole("button", { name: "Settings" })).toBe(trigger);
-    if (!mobile) {
-      await act(() => useWorkspace.getState().toggleSidebar(false));
-      fireEvent.click(trigger);
-      fireEvent.click(view.getByRole("menuitem", { name: "Settings" }));
-      const dialog = await view.findByRole("dialog", { name: "Settings" });
-      await act(() => {
-        media.matches = true;
-        media.dispatchEvent(new window.Event("change"));
-      });
-      expect(trigger.isConnected).toBe(false);
-      expect(dialog.contains(document.activeElement)).toBe(true);
-      fireEvent.click(view.getByRole("button", { name: "Close" }));
-      expect(document.activeElement).toBe(folder);
-      expect(folder.closest("[inert]")).toBeNull();
-    }
   } finally {
-    await act(async () => {
-      cleanup();
-      client.clear();
-      useWorkspace.setState(state, true);
-      useTheme.setState({ theme });
-      await i18n.changeLanguage(language);
-      await new Promise((resolve) => setTimeout(resolve, 0));
-    });
-    Object.assign(globalThis, previous);
-    await window.happyDOM.close();
+    await dispose();
   }
 });
 

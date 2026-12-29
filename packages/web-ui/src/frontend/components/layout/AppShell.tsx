@@ -55,6 +55,11 @@ export const AppShell = () => {
   const mobile = useMobileDrawer(drawer, open, toggleSidebar, content);
   const collapsed = !mobile && sidebarCollapsed;
   const onSettings = () => settings.open();
+  const closeSettings = () => {
+    // A folder click on a wide screen can leave a pending drawer open behind Settings.
+    if (mobile && sidebar) toggleSidebar(false);
+    settings.close();
+  };
   const settingsWasOpen = useRef(false);
   useEffect(() => {
     // Narrowing the window unmounts the desktop trigger saved by the dialog.
@@ -177,7 +182,7 @@ export const AppShell = () => {
         )}
         <Suspense fallback={null}>
           {settings.section && readySection && (
-            <SettingsPanel initialSection={readySection} onClose={settings.close} />
+            <SettingsPanel initialSection={readySection} onClose={closeSettings} />
           )}
         </Suspense>
       </div>

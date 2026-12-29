@@ -111,6 +111,11 @@ Use the following cycle for each new behavior and bug fix.
 
 - Do not run Git commands unless the user explicitly requests them.
 - Do not create commits, branches, tags, pull requests, or push changes without explicit user authorization.
+- For an Orca task, the user's explicit request to implement a specific change includes permission
+  for the assigned engineer to inspect local branch and worktree state and create or reuse only
+  that task's local branch and isolated worktree. Reuse a matching worktree with a single writer.
+  Preserve existing changes and stop on ownership conflicts. Planning, review and bot assignments
+  alone grant no permission. All other Git actions still require explicit user authorization.
 - Obtain the user's explicit approval for the specific PR before merging it by any method, including administrator overrides. The same approval is required before enabling auto-merge or adding the PR to a merge queue.
 - Treat approval to prepare or publish a release, approval to create or update a PR, and passing checks as separate from approval to merge that PR.
 - Do not send messages, publish content, or modify external services unless explicitly authorized.

@@ -74,7 +74,15 @@ export const createCodemodeTool = (
   name: "codemode",
   displayName: "Codemode",
   description:
-    'Run JavaScript in an isolated QuickJS worker to discover, call and filter tools, including MCPs. Submit {code: raw JavaScript}; top-level await and return work. No Node, filesystem, fetch, imports or timers. Helpers: await searchTools(query, {limit?, namespace?}) returns names and descriptions (limit 1–50, default 10); await describeTool(name) returns parameters; await describeNamespace(serverId) lists tools; ALL_TOOLS lists all names/descriptions. Call await tools[name]({args}); MCP tools and built-in image results return {content: text/image blocks}. Other built-in results return text. Use text(value), image(block), or return to emit only needed results. Every nested call follows existing permissions and runs sequentially. Await calls; pending calls are cancelled when the script ends. Maximum 64 calls per script. Default script deadline is 5 minutes. For long-running tools, set the first line to // @options: {"timeout_ms": 720000} or another value up to 3600000 ms. Text output exceeding 20 KiB or 5000 tokens fails by default without returning partial text; filter or paginate inside the script, or set strict_output: false in @options to allow a truncated preview. Leave enough time for the tool call and approvals. Scripts start fresh; store/load are not persisted. Failures never retry or roll back earlier effects.' +
+    "Run JavaScript in an isolated QuickJS worker to discover, call and filter tools, including MCPs. Submit {code: raw JavaScript}. Top-level await and return work. No Node, filesystem, fetch, imports or timers. " +
+    "Start with await searchTools(query, {limit: 3, offset: 0}). Optionally set namespace to a server ID. Use an empty query to browse. Limit is 1–50 (default 10). Increase offset to page through matches. " +
+    "searchTools and await describeNamespace(serverId) return names and description previews marked descriptionTruncated when shortened. Keep full lists and ALL_TOOLS (all names/descriptions) local. " +
+    "Read instructions and parameters with await describeTool(name) for one selected tool. Emit large schemas separately from search results and return only needed fields. " +
+    "Call await tools[name]({args}). MCP tools and built-in image results return {content: text/image blocks}. Other built-in results return text. Emit with text(value), image(block), or return. " +
+    "Every nested call follows existing permissions and runs sequentially. Await calls. Pending calls are cancelled when the script ends. Maximum 64 calls per script. " +
+    'Default script deadline is 5 minutes. For long-running tools, set the first line to // @options: {"timeout_ms": 720000} or another value up to 3600000 ms. Leave enough time for the tool call and approvals. ' +
+    "Text output exceeding 20 KiB or 5000 tokens fails by default without returning partial text. Filter or paginate inside the script, or set strict_output: false in @options to allow a truncated preview. " +
+    "Scripts start fresh. Values from store/load do not persist. Failures never retry or roll back earlier effects." +
     (scriptTools.length
       ? "\nScript-only tools: " +
         scriptTools.map((tool) => tool.name).join(", ") +

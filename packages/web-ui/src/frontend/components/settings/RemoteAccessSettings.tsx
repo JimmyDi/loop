@@ -17,6 +17,7 @@ import { RemoteCliProgress } from "./RemoteCliProgress";
 import { remoteAccessErrorStep } from "./remote-access-error";
 import { remoteAccessIcons } from "./remote-access-icons";
 import { remoteAccessProgress } from "./remote-access-progress";
+import "../../i18n/remote";
 import "./RemoteAccessSettings.css";
 
 export const RemoteAccessSettings = ({

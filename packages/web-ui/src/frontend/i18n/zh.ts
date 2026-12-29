@@ -3,7 +3,6 @@ import { projectsZh } from "./projects-zh";
 import { skillsZh } from "./skills-zh";
 import { permissionsZh } from "./permissions-zh";
 
-import { remoteZh } from "./remote-zh";
 import { pwaZh } from "./pwa-zh";
 import { voiceZh } from "./voice-zh";
 
@@ -293,7 +292,6 @@ export const zh = {
   pairing: pairingZh,
   connectivity: "连接",
   remoteAccess: "远程访问",
-  remote: remoteZh,
   queuePaused: "已暂停，队列已保留",
   resume: "继续生成",
   queueTitle: "队列（{{count}}）",
@@ -325,7 +323,6 @@ export const zh = {
   },
   integrations: "集成",
   mcps: "MCPs",
-  mcp: mcpZh,
   skills: skillsZh,
   ...projectsZh,
   permissions: permissionsZh,
@@ -667,4 +664,3 @@ export const zh = {
     operation_failed: "操作失败。",
   },
 };
-import { mcpZh } from "./mcp-zh";

@@ -9,10 +9,13 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 - Coding-agent and Web UI let users mark verified read-only MCP tools per server. Failed reads retain normal session permissions. One-time approvals for uncertain operations explain whether the previous call timed out, was interrupted or had an unknown outcome. Codemode tool descriptions include the configured call deadline.
 - Desktop and local Web UI show a read-only pairing URL next to the Remote Access QR code with a button to copy the full invitation.
 
+### Changed
+
+- Web UI loads Remote Access and MCP translations with their settings and approval views to reduce the initial chat download.
+
 ### Fixed
 
 - Desktop and Web UI show one disabled Connect Tunnel button while connecting. Disconnect Tunnel becomes available after connection.
-
 - Coding-agent splits large automatic and manual summaries, retries a provider OTHER stop with smaller fragments and lets manual compaction recover with labeled local excerpts after a timeout or a second OTHER stop. Each manual summary request gets two minutes within a ten-minute overall limit. Manual compaction can include completed tool batches in a single turn. Web UI shows the estimated input budget and recovery options.
 - Desktop and Web UI keep valid pairing links through brief status failures and use the latest invitation opened in the same tab. If sign-in loses the invitation, the phone can accept a full pairing URL for the current tunnel without another redirect. Device removal stays available during QR generation, and stalled management requests time out after 30 seconds.
 - Desktop and Web UI offer **Retry disconnect** when saving the reconnect preference fails. Loop retries a pending disconnect on shutdown.

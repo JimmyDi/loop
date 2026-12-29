@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 
 import type { ApprovalRequest } from "../../../shared/protocol";
+import "../../i18n/mcp";
 import "./ApprovalDetails.css";
 
 export const ApprovalDetails = ({

@@ -10,6 +10,7 @@ import { mcpFormConfig } from "./mcp-form-config";
 import { McpTrustedReads } from "./McpTrustedReads";
 import { McpTransportFields } from "./McpTransportFields";
 import { McpSetupStatus } from "./McpSetupStatus";
+import "../../i18n/mcp";
 import "./McpForm.css";
 
 export const McpForm = ({

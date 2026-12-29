@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 
 import type { McpToolDetails } from "../../../shared/mcp";
+import "../../i18n/mcp";
 import "./McpTrustedReads.css";
 
 export const McpTrustedReads = ({

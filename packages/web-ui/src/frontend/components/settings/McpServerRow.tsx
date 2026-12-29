@@ -4,6 +4,7 @@ import type { McpServerView } from "../../../shared/mcp";
 import { ActionButton } from "../ui/ActionButton";
 import { SettingsIcon } from "../ui/SettingsIcon";
 import { McpToolCount } from "./McpToolCount";
+import "../../i18n/mcp";
 import "./McpServerRow.css";
 
 export type McpServerActions = {

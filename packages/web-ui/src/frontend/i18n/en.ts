@@ -1,9 +1,7 @@
 import { pairingEn } from "./pairing-en";
 import { projectsEn } from "./projects-en";
 import { permissionsEn } from "./permissions-en";
-import { mcpEn } from "./mcp-en";
 import { skillsEn } from "./skills-en";
-import { remoteEn } from "./remote-en";
 import { pwaEn } from "./pwa-en";
 import { voiceEn } from "./voice-en";
 
@@ -294,7 +292,6 @@ export const en = {
   pairing: pairingEn,
   connectivity: "Connectivity",
   remoteAccess: "Remote access",
-  remote: remoteEn,
   queuePaused: "Paused — queued messages are retained",
   resume: "Resume",
   queueTitle: "Queue ({{count}})",
@@ -326,7 +323,6 @@ export const en = {
   },
   integrations: "Integrations",
   mcps: "MCPs",
-  mcp: mcpEn,
   skills: skillsEn,
   ...projectsEn,
   permissions: permissionsEn,

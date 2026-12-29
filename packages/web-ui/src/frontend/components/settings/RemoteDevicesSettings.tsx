@@ -5,6 +5,7 @@ import { type TunnelReadiness, useRemoteDevices } from "../../hooks/useRemoteDev
 import { ActionButton } from "../ui/ActionButton";
 import { CopyButton } from "../ui/CopyButton";
 import { RemoteAccessMarker } from "./RemoteAccessMarker";
+import "../../i18n/remote";
 import "./RemoteDevicesSettings.css";
 
 export const RemoteDevicesSettings = ({ connected = true }: { connected?: TunnelReadiness }) => {

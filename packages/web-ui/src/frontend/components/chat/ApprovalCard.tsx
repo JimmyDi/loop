@@ -5,6 +5,7 @@ import { useApprovalDecision } from "../../hooks/useApprovalDecision";
 import { ActionButton } from "../ui/ActionButton";
 import { ErrorNotice } from "../ui/ErrorNotice";
 import { ApprovalDetails } from "./ApprovalDetails";
+import "../../i18n/mcp";
 import "./ApprovalCard.css";
 
 export const ApprovalCard = ({

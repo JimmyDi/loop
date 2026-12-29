@@ -46,6 +46,14 @@ test("row routes exact server actions and blocks them while pending", async () =
     expect(actions.onToggle).toHaveBeenCalledOnce();
     view.rerender(
       <McpServerRow
+        server={{ ...server, error: undefined, status: "queued", reconnectAttempt: 1 }}
+        pending={false}
+        {...actions}
+      />,
+    );
+    expect(view.getByText("Reconnecting (1/2)…")).toBeTruthy();
+    view.rerender(
+      <McpServerRow
         server={{
           ...server,
           status: "ready",

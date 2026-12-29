@@ -6,11 +6,12 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ### Breaking Changes
 
+- Coding-agent and Web UI apply normal session permissions after uncertain MCP results, including Full access. Remove `trustedReadOnlyTools` from server settings and stop relying on a second approval to prevent duplicate changes. Check the [MCP recovery guidance](packages/coding-agent/src/docs/mcp.md#recovering-from-failures) before repeating an operation.
 - Coding-agent Codemode now returns short description previews from `searchTools` and `describeNamespace` to reduce output overflows. When `descriptionTruncated` is true, use `(await describeTool(name)).description` for the full text. Search still matches full descriptions and now accepts `offset` for pagination.
 
 ### Added
 
-- Coding-agent and Web UI let users mark verified read-only MCP tools per server. Failed reads retain normal session permissions. One-time approvals for uncertain operations explain whether the previous call timed out, was interrupted or had an unknown outcome. Codemode tool descriptions include the configured call deadline.
+- Coding-agent retries transient MCP connection failures twice. Web UI shows the reconnect attempt and Codemode reports the configured tool deadline.
 - Desktop and local Web UI show a read-only pairing URL next to the Remote Access QR code with a button to copy the full invitation.
 
 ### Changed

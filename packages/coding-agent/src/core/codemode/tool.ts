@@ -6,6 +6,8 @@ import {
 import type { AgentTool } from "@loop/agent";
 
 import type { PermissionTool } from "../approvals/tool-approvals";
+import { McpAttempts } from "../mcp/mcp-attempts";
+import { McpToolResultError } from "../mcp/connection-errors";
 import type { McpPromptServer } from "../mcp/mcp-manager";
 import { validateSessionToolArguments } from "../model-runtime";
 import { createCodemodeCatalog, type ParameterSchema, suggestTools } from "./catalog";
@@ -70,6 +72,7 @@ export const createCodemodeTool = (
   tools: readonly AgentTool[],
   servers: readonly McpPromptServer[],
   scriptTools: readonly AgentTool[] = [],
+  attempts = new McpAttempts(),
 ): PermissionTool => ({
   name: "codemode",
   displayName: "Codemode",
@@ -102,6 +105,8 @@ export const createCodemodeTool = (
     const timeout = parsed.options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
     if (timeout > MAX_TIMEOUT_MS) throw new Error("Codemode timeout cannot exceed 60 minutes");
     const mcp = new Set(servers.flatMap((server) => server.toolNames));
+    // A script can catch a rejection or queue the same call before the model sees the result.
+    const uncertain = new Map<string, string>();
     const limits = new AbortController();
     let hint = "";
     let calls = 0;
@@ -125,7 +130,24 @@ export const createCodemodeTool = (
           const pending = queue.then(async () => {
             nestedSignal.throwIfAborted();
             const args = validate(tool, input);
-            const content = await approval.executeNested!(tool, args, nestedSignal);
+            const operation = mcp.has(tool.name) ? attempts.operation(tool.name, args) : undefined;
+            if (operation) {
+              if (uncertain.has(operation))
+                throw new Error(
+                  "Duplicate MCP operation stopped. Check the previous outcome first.",
+                );
+              await attempts.before(operation, nestedSignal);
+            }
+            const content = await approval.executeNested!(tool, args, nestedSignal).catch(
+              (error: unknown) => {
+                if (operation && error instanceof McpToolResultError) {
+                  attempts.failed(operation);
+                  if (error.outcomeUnknown) uncertain.set(operation, tool.name);
+                }
+                throw error;
+              },
+            );
+            if (operation) attempts.succeeded(operation);
             nestedSignal.throwIfAborted();
             return mcp.has(tool.name) || content.some((block) => block.type === "image")
               ? { content }
@@ -154,7 +176,9 @@ ${parsed.code}
           result.error.message =
             suggestTools(missing[1]!, tools).trim() + "\n" + result.error.message;
       }
-      const content = renderCodemodeOutput(result, parsed.options.maxOutputTokens, parsed.strict);
+      const content = renderCodemodeOutput(result, parsed.options.maxOutputTokens, parsed.strict, [
+        ...uncertain.values(),
+      ]);
       if (hint && !calls) content.push({ type: "text", text: hint });
       if (!result.ok) {
         throw new Error(

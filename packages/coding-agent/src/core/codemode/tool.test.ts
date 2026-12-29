@@ -5,6 +5,7 @@ import { estimateTextTokens } from "../context-budget";
 import { ToolApprovals } from "../approvals/tool-approvals";
 import { ApprovalService } from "../approvals/approval-service";
 import type { ApprovalRequest } from "../approvals/types";
+import { McpToolResultError } from "../mcp/connection-errors";
 import { createMcpTools } from "../mcp/mcp-tools";
 import { createCodemodeTool } from "./tool";
 
@@ -340,25 +341,24 @@ test("nested MCP approval binds each tool, reuses only exact grants and rejects 
     expect(dispatch).toHaveBeenCalledTimes(3);
 
     dispatch.mockRejectedValueOnce(new Error("Synthetic transport interruption"));
-    await expect(
-      execute(
-        "recovery",
-        'const tool = tools[ALL_TOOLS.find(row => row.description.includes("Tool: read.")).name]; try { await tool({value: "interrupted"}); } catch {} await tool({value: "changed"});',
-      ),
-    ).rejects.toThrow("approval was not granted");
-    expect(received[2]).toMatchObject({
-      toolCallId: "recovery/2",
-      reason: expect.stringContaining("may have changed external state"),
-      operation: { arguments: { value: "changed" } },
-    });
-    expect(received[2]?.allowSession).toBeUndefined();
-    expect(dispatch).toHaveBeenCalledTimes(4);
+    const recovered = await execute(
+      "recovery",
+      'const tool = tools[ALL_TOOLS.find(row => row.description.includes("Tool: read.")).name]; try { await tool({value: "interrupted"}); } catch {} await tool({value: "changed"});',
+    );
+    expect(JSON.stringify(recovered)).toContain("Unknown MCP outcome");
+    expect(received).toHaveLength(2);
+    expect(dispatch).toHaveBeenLastCalledWith(
+      "read",
+      { value: "changed" },
+      expect.any(AbortSignal),
+    );
+    expect(dispatch).toHaveBeenCalledTimes(5);
 
     lifetime.abort();
     await expect(
       execute("revoked", 'await tools[ALL_TOOLS[0].name]({value: "stale"});'),
     ).rejects.toThrow();
-    expect(dispatch).toHaveBeenCalledTimes(4);
+    expect(dispatch).toHaveBeenCalledTimes(5);
   } finally {
     approvals.dispose();
   }
@@ -475,4 +475,24 @@ test("filtered multi-step scripts preserve fixture facts with under 20% of raw e
       0.2 * estimateTextTokens(raw.join("\n")),
     );
   }
+});
+
+test("a script cannot hide a lost reply or repeat the same operation before the model can check", async () => {
+  const dispatch = vi.fn(async ({ key }: Record<string, unknown>) => {
+    if (key === "one") throw McpToolResultError.unknown("Reply lost.");
+    return [{ type: "text" as const, text: "independent" }];
+  });
+  const tool: AgentTool = {
+    name: "fixture",
+    description: "Synthetic tool",
+    parameters: { type: "object" },
+    execute: dispatch,
+  };
+  const result = await run(
+    [tool],
+    'for(const args of [{key:"one",v:1},{v:1,key:"one"},{key:"two"}]){try{text(await tools.fixture(args))}catch{}}',
+  );
+  expect(dispatch).toHaveBeenCalledTimes(2);
+  expect(JSON.stringify(result)).toContain("independent");
+  expect(JSON.stringify(result)).toContain("Check the external state");
 });

@@ -20,7 +20,9 @@ export const McpSetupStatus = ({
       <div className="mcp-setup-status-heading">
         {checking && <span className="mcp-setup-spinner" aria-hidden="true" />}
         <span>
-          {t(saving ? "saving" : "mcp.status." + status)}
+          {!saving && server?.reconnectAttempt
+            ? t("mcp.reconnecting", { attempt: server.reconnectAttempt })
+            : t(saving ? "saving" : "mcp.status." + status)}
           {server && status === "ready" && " · " + t("mcp.toolCount", { count: server.toolCount })}
         </span>
       </div>

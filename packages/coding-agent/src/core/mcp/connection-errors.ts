@@ -105,3 +105,28 @@ export class McpToolResultError extends Error {
     );
   }
 }
+
+/** Do not propagate arbitrary provider diagnostics or replay an ambiguous dispatch. */
+export const classifyMcpCallFailure = (
+  error: unknown,
+  interrupted: boolean,
+): McpToolResultError => {
+  if (error instanceof McpToolResultError) return error;
+  const code = mcpFailureCode(error);
+  if (code === "authentication_required")
+    return new McpToolResultError(
+      "MCP authentication or authorization required. Check access before continuing.",
+    );
+  if (interrupted) return McpToolResultError.unknown("MCP tool call was interrupted.");
+  if (error instanceof McpError && error.code === ErrorCode.InvalidParams)
+    return new McpToolResultError(
+      "MCP rejected the arguments. Check the tool schema and correct the input.",
+    );
+  if (error instanceof StreamableHTTPError && error.code === 429)
+    return new McpToolResultError("MCP rate limit reached. Wait before making more requests.");
+  return McpToolResultError.unknown(
+    code === "connection_timeout"
+      ? "MCP tool timed out. Shorten the wait or check status before retrying."
+      : "MCP tool failed or was interrupted; its external outcome may be unknown.",
+  );
+};

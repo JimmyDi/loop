@@ -12,8 +12,6 @@ export type McpServerConfig = {
   name: string;
   enabled: boolean;
   toolTimeoutSeconds?: number;
-  /** Exact names independently verified by the host. Never inferred from catalog hints. */
-  trustedReadOnlyTools?: string[];
 } & (
   | {
       transport: "stdio";
@@ -59,6 +57,7 @@ export type McpToolDetails = {
 /** Literal environment/header values are write-only in management snapshots. */
 export type McpServerView = McpServerConfig & {
   status: McpStatus;
+  reconnectAttempt?: number;
   toolCount: number;
   toolNames: string[];
   toolDetails?: McpToolDetails[];

@@ -56,7 +56,11 @@ Each invocation starts a fresh QuickJS WebAssembly VM in a separate Node worker 
 
 Nested calls use the model runtime's argument validation and the same host approval bridge as ordinary tools. Child approvals identify the actual tool and captured arguments with IDs derived from the parent call and a counter. File and shell checks remain authoritative. MCP Full access, Allow once and exact tool/session grants retain their behavior. Each child has an independent approval context; scripts never receive approval handles or host executors.
 
-Calls execute sequentially even with `Promise.all`. Script lifetime and cancellation combine with tool signals. Disabling, reconnecting or refreshing a server invalidates captured tools and grants. New catalogs enter the next user prompt. Failures become failed tool results, preserving partial text and identifying calls that ran. Earlier effects are not rolled back; no automatic retries occur. Unawaited calls are cancelled when the script settles, but cancellation cannot guarantee rollback of dispatched external work.
+Calls execute sequentially even with `Promise.all`. Script lifetime and cancellation combine with tool signals. Disabling, manually reconnecting or refreshing a server invalidates captured tools and grants. Automatic reconnection revokes grants and allows new calls only for unchanged tools. New catalogs enter the next user prompt. Failures become failed tool results, preserving partial text and identifying calls that ran. Earlier effects are not rolled back; no automatic retries occur. Unawaited calls are cancelled when the script settles, but cancellation cannot guarantee rollback of dispatched external work.
+
+If an MCP reply is uncertain, the script receipt records the affected tool even when the script catches the error. An identical call in that script is blocked. Other arguments and tools remain available under normal permissions. Check the [external outcome](mcp.md#recovering-from-failures) before repeating a change.
+
+Within the same prompt, explicit retries of the same failed MCP tool and validated arguments wait at least 1, 2 and 4 seconds from each failure. A fourth retry is refused. Success clears that operation’s failure count. This limit counts failed invocations, not successful queries that returned inconclusive data. The retry budget stores only fingerprints, counts and times.
 
 ## Limits
 

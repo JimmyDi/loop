@@ -3,7 +3,10 @@ import {
   getDefaultEnvironment,
   StdioClientTransport,
 } from "@modelcontextprotocol/sdk/client/stdio.js";
-import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import {
+  StreamableHTTPClientTransport,
+  StreamableHTTPError,
+} from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import {
   CallToolResultSchema,
   ToolListChangedNotificationSchema,
@@ -95,6 +98,8 @@ export const connectMcp: McpConnector = async (
     if (!closing) changed("closed", "connection_closed");
   };
   client.onerror = (error) => {
+    // The SDK also reports per-request HTTP rejections here. Throttling does not invalidate the catalog.
+    if (error instanceof StreamableHTTPError && error.code === 429) return;
     if (!closing) changed("closed", mcpFailureCode(error));
   };
   client.setNotificationHandler(ToolListChangedNotificationSchema, () => changed("catalog"));

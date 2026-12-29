@@ -3,7 +3,12 @@ import { UnauthorizedError } from "@modelcontextprotocol/sdk/client/auth.js";
 import { StreamableHTTPError } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { ErrorCode, McpError } from "@modelcontextprotocol/sdk/types.js";
 
-import { McpConnectionError, mcpFailureCode, McpToolResultError } from "./connection-errors";
+import {
+  classifyMcpCallFailure,
+  McpConnectionError,
+  mcpFailureCode,
+  McpToolResultError,
+} from "./connection-errors";
 
 test("classifies known failures without passing server diagnostics to the UI", () => {
   expect(mcpFailureCode(new UnauthorizedError("synthetic diagnostic"))).toBe(
@@ -107,4 +112,25 @@ test("shows safe Graph read errors while ignoring malformed statuses and remote 
     });
     expect(unrecognized.message).toContain("external outcome may be unknown");
   }
+});
+
+test("actionable errors distinguish rejection from uncertain transport failure without exposing diagnostics", () => {
+  for (const [error, expected, unknown] of [
+    [new McpError(ErrorCode.InvalidParams, "synthetic diagnostic"), "arguments", false],
+    [new StreamableHTTPError(429, "synthetic diagnostic"), "rate limit", false],
+    [new UnauthorizedError("synthetic diagnostic"), "authentication", false],
+    [new McpError(ErrorCode.RequestTimeout, "synthetic diagnostic"), "timed out", true],
+    [new StreamableHTTPError(404, "synthetic diagnostic"), "unknown", true],
+    [new StreamableHTTPError(503, "synthetic diagnostic"), "unknown", true],
+  ] as const) {
+    const failure = classifyMcpCallFailure(error, false);
+    expect(failure.message).toContain(expected);
+    expect(failure.message).not.toContain("synthetic diagnostic");
+    expect(failure.outcomeUnknown).toBe(unknown);
+  }
+  const authentication = classifyMcpCallFailure(
+    new StreamableHTTPError(403, "synthetic diagnostic"),
+    true,
+  );
+  expect(authentication.message).toContain("authorization");
 });

@@ -7,7 +7,6 @@ import { ActionButton } from "../ui/ActionButton";
 import { ErrorNotice } from "../ui/ErrorNotice";
 import { SettingsField } from "../ui/SettingsField";
 import { mcpFormConfig } from "./mcp-form-config";
-import { McpTrustedReads } from "./McpTrustedReads";
 import { McpTransportFields } from "./McpTransportFields";
 import { McpSetupStatus } from "./McpSetupStatus";
 import "../../i18n/mcp";
@@ -61,8 +60,6 @@ export const McpForm = ({
   const [transport, setTransport] = useState(initial.transport);
   const [name, setName] = useState(initial.name);
   const [timeout, setTimeoutValue] = useState(initial.toolTimeoutSeconds?.toString() ?? "");
-  const [reads, setReads] = useState(initial.trustedReadOnlyTools ?? []);
-  const [targetChanged, setTargetChanged] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [saving, setSaving] = useState(false);
   const action = useAsyncAction();
@@ -70,8 +67,7 @@ export const McpForm = ({
     server && ["queued", "connecting", "refreshing"].includes(server.status),
   );
   const value = transport === "stdio" ? stdio : http;
-  const originalTarget = !targetChanged && transport === initial.transport;
-  const submitValue = mcpFormConfig(value, name, timeout, originalTarget ? reads : []);
+  const submitValue = mcpFormConfig(value, name, timeout);
   return (
     <form
       className="mcp-form"
@@ -131,7 +127,6 @@ export const McpForm = ({
           <McpTransportFields
             value={value}
             onChange={(config) => {
-              setTargetChanged(true);
               if (config.transport === "stdio") setStdio(config);
               else setHttp(config);
             }}
@@ -147,14 +142,6 @@ export const McpForm = ({
             value={timeout}
             onChange={(event) => setTimeoutValue(event.target.value)}
           />
-          {originalTarget && (
-            <McpTrustedReads
-              names={initial.toolNames ?? []}
-              details={initial.toolDetails}
-              selected={reads}
-              onChange={setReads}
-            />
-          )}
           <p className="mcp-storage-hint">{t("mcp.storage")}</p>
           <ErrorNotice error={action.error} />
           {server && !saving && !checking && <McpSetupStatus server={server} />}

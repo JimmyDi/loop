@@ -4,6 +4,52 @@ import { expect, test, vi } from "vitest";
 
 import { createGateway } from "./gateway";
 
+test("desktop forwards only the remote control cookie for same-origin management writes", async () => {
+  const backend = createServer((request, response) => {
+    response.end(request.headers.cookie ?? "");
+  });
+  backend.listen(0, "127.0.0.1");
+  await once(backend, "listening");
+  const gateway = await createGateway({
+    backend: "http://127.0.0.1:" + (backend.address() as { port: number }).port,
+    token: "synthetic-test-token",
+    port: 0,
+    state: () => ({ phase: "idle" }),
+  });
+  try {
+    const origin = "http://127.0.0.1:" + (gateway.address() as { port: number }).port;
+    const login = await fetch(origin + "/__desktop/bootstrap?token=synthetic-test-token", {
+      redirect: "manual",
+    });
+    const desktop = login.headers.get("set-cookie")!.split(";")[0]!;
+    const control = "loop_remote_control=synthetic";
+    const cookie = [desktop, control, "loop_remote_control_extra=other"].join("; ");
+    const headers = { origin, cookie };
+    const path = "/api/remote-access";
+    const forwarded = async (
+      method: string,
+      route: string,
+      requestHeaders: HeadersInit = headers,
+    ) => {
+      const response = await fetch(origin + route, { method, headers: requestHeaders });
+      expect(response.status).toBe(200);
+      return response.text();
+    };
+    expect(await forwarded("POST", path)).toBe(control);
+    expect(await forwarded("DELETE", path + "/devices/" + crypto.randomUUID())).toBe(control);
+    expect(await forwarded("POST", path + "/pairing")).toBe(control);
+    expect(await forwarded("GET", path)).toBe("");
+    expect(await forwarded("POST", path + "-other")).toBe("");
+    expect(await forwarded("POST", path, { cookie })).toBe("");
+    expect(await forwarded("POST", path, { origin, cookie: cookie + "; " + control })).toBe("");
+  } finally {
+    for (const server of [gateway, backend]) {
+      server.closeAllConnections();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  }
+});
+
 test("desktop gateway authenticates requests, rewrites origin and protects update commands", async () => {
   const backend = createServer((request, response) =>
     response.end(JSON.stringify(request.headers)),

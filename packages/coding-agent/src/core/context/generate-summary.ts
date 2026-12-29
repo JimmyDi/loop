@@ -6,10 +6,21 @@ import { resolveModelOutputTokens } from "../model-runtime";
 import { withOutputBudget } from "../models/output-budget";
 import {
   ContextBudgetExceededError,
+  estimateTextTokens,
   measureContextBudget,
   textWithinBudget,
 } from "../context-budget";
 import { messageText } from "../messages";
+import { localExcerpts } from "./local-excerpts";
+
+const MAX_FRAGMENT_TOKENS = 192000;
+
+const isTimeout = (error: unknown) =>
+  error instanceof Error &&
+  (error.name === "TimeoutError" || error.message === "The operation was aborted due to timeout");
+
+const isOther = (error: unknown) =>
+  error instanceof Error && error.message.trim() === "Provider stopped with: OTHER";
 
 const SUMMARY_SYSTEM = [
   "Summarize the conversation as a context checkpoint for continuing the same task.",
@@ -49,8 +60,9 @@ export const generateSummary = async (
   messages: readonly Message[],
   signal: AbortSignal,
   previousSummary?: string,
-  allowFragments = false,
+  mode?: "manual" | "automatic",
 ) => {
+  const deadline = mode === "manual" ? AbortSignal.timeout(600_000) : undefined;
   const data = messages
     .filter(
       (message) =>
@@ -89,7 +101,10 @@ export const generateSummary = async (
     );
   const summarize = async (prompt: string, budget: ReturnType<typeof measure>) => {
     if (!budget.fits) throw new ContextBudgetExceededError(budget);
-    signal.throwIfAborted();
+    const requestSignal = deadline
+      ? AbortSignal.any([signal, deadline, AbortSignal.timeout(120_000)])
+      : signal;
+    requestSignal.throwIfAborted();
     const response = await runAgentLoop(
       prompt,
       [],
@@ -99,8 +114,8 @@ export const generateSummary = async (
         tools: [],
         maxTurns: 1,
         streamFn: async (selected, context, options) => {
-          await runtime.checkModel(selected, signal);
-          signal.throwIfAborted();
+          await runtime.checkModel(selected, requestSignal);
+          requestSignal.throwIfAborted();
           return (runtime.forPurpose?.("compaction") ?? runtime).streamSimple(
             selected,
             context,
@@ -110,9 +125,9 @@ export const generateSummary = async (
         streamOptions,
       },
       undefined,
-      signal,
+      requestSignal,
     );
-    signal.throwIfAborted();
+    requestSignal.throwIfAborted();
     if (response.stopReason !== "stop" || response.content.some((part) => part.type === "toolCall"))
       throw new Error("Summary must be complete and must not call tools");
     const summary = messageText(response).trim();
@@ -121,10 +136,30 @@ export const generateSummary = async (
   };
 
   const budget = measure(prompt);
-  if (budget.fits || !allowFragments) return summarize(prompt, budget);
+  if (!mode) return summarize(prompt, budget);
 
-  // A single tool result can exceed even the tool-free context. Fold the sanitized
-  // transcript in order under one deadline and publish only the final checkpoint.
+  const recover = (usage?: Usage) =>
+    localExcerpts(
+      messages,
+      previousSummary,
+      Math.min(4096, Math.floor(budget.inputLimit / 8)),
+      usage,
+    );
+  let cap = MAX_FRAGMENT_TOKENS;
+  let retried = false;
+  if (budget.fits && budget.messageTokens <= cap) {
+    try {
+      return await summarize(prompt, budget);
+    } catch (error) {
+      signal.throwIfAborted();
+      if (mode === "manual" && isTimeout(error)) return recover();
+      if (!isOther(error)) throw error;
+      cap = Math.max(2, Math.floor(estimateTextTokens(JSON.stringify(data)) / 2));
+      retried = true;
+    }
+  }
+
+  // Advance only after a complete response. Retries remain subject to the overall deadline.
   let remaining = JSON.stringify(data);
   let summary = previousSummary;
   let usage: Usage | undefined;
@@ -133,11 +168,23 @@ export const generateSummary = async (
     const prefix =
       JSON.stringify({ previousSummary: summary }) +
       " Next fragment of the conversation JSON (may start or end inside a message) ";
-    const available = measure(prefix).remainingInputTokens;
+    const available = Math.min(cap, measure(prefix).remainingInputTokens);
     const fragment = textWithinBudget(remaining, available);
     if (!fragment) throw new ContextBudgetExceededError(budget);
     const part = prefix + fragment;
-    const next = await summarize(part, measure(part));
+    let next: Awaited<ReturnType<typeof summarize>>;
+    try {
+      next = await summarize(part, measure(part));
+    } catch (error) {
+      signal.throwIfAborted();
+      if (mode === "manual" && (isTimeout(error) || (retried && isOther(error)))) {
+        return recover(usage);
+      }
+      if (retried || !isOther(error)) throw error;
+      retried = true;
+      cap = Math.max(2, Math.floor(estimateTextTokens(fragment) / 2));
+      continue;
+    }
     summary = next.summary;
     usage = usage ? combineUsage(usage, next.usage) : next.usage;
     remaining = remaining.slice(fragment.length);

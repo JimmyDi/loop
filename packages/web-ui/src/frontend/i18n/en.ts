@@ -1,9 +1,7 @@
 import { pairingEn } from "./pairing-en";
 import { projectsEn } from "./projects-en";
 import { permissionsEn } from "./permissions-en";
-import { mcpEn } from "./mcp-en";
 import { skillsEn } from "./skills-en";
-import { remoteEn } from "./remote-en";
 import { pwaEn } from "./pwa-en";
 import { voiceEn } from "./voice-en";
 
@@ -294,7 +292,6 @@ export const en = {
   pairing: pairingEn,
   connectivity: "Connectivity",
   remoteAccess: "Remote access",
-  remote: remoteEn,
   queuePaused: "Paused — queued messages are retained",
   resume: "Resume",
   queueTitle: "Queue ({{count}})",
@@ -308,8 +305,13 @@ export const en = {
   queueSteering: "Waiting for next step",
   queueDelete: "Delete",
   compaction: {
+    summary_failed: "Automatic summarization failed. ",
+    no_reduction: "The summary did not reduce input size. ",
+    local: "Context compacted using partial local excerpts. Check prior actions before continuing.",
+    tryManual:
+      "Try /compact before continuing. If summarization times out or the provider repeatedly returns OTHER, manual compaction uses partial local excerpts. ",
     overBudget:
-      "The task stopped because the conversation exceeded the model’s context limit. History is preserved. Choose a model with a larger context window or start a new chat with a shorter input.",
+      "{{reason}}Estimated input exceeds the available budget ({{used}} / {{limit}} tokens). The task stopped and history was preserved. {{recovery}}Choose a model with a larger context window or start a new chat with a shorter input.",
     running: "Compacting context",
     completed: "Context compacted",
     waitHint: "This can take a few minutes",
@@ -321,7 +323,6 @@ export const en = {
   },
   integrations: "Integrations",
   mcps: "MCPs",
-  mcp: mcpEn,
   skills: skillsEn,
   ...projectsEn,
   permissions: permissionsEn,

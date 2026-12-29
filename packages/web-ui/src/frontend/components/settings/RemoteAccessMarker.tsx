@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { SetupStepMarker } from "../ui/SetupStepMarker";
 import type { SetupStepMarkerProps } from "../ui/setup-step-marker-types";
 
+import "../../i18n/remote";
 import "./RemoteAccessMarker.css";
 
 export const RemoteAccessMarker = ({

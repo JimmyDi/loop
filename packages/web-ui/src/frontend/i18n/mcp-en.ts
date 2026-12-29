@@ -1,4 +1,15 @@
 export const mcpEn = {
+  recovery: {
+    timeout: "The previous call timed out.",
+    interrupted: "The previous call was interrupted.",
+    unknown: "The previous call’s outcome is unknown.",
+  },
+  confirmRetry:
+    "Check whether it already took effect. This call needs one-time approval even with Full access.",
+  declaresWrite: "This tool may change external state. Read-only trust is inactive.",
+  trustedReads: "Trusted read-only tools",
+  trustedReadsHint:
+    "Select only tools you have verified never change external state. After an error, these tools follow normal session permissions without an extra confirmation. Applies across projects.",
   reviewCall: "Review MCP call",
   allowSession: "Allow this tool for this session",
   sessionScope:

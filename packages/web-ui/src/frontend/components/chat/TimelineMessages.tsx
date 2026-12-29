@@ -109,7 +109,9 @@ export const TimelineMessages = ({
             {timing?.finishedAt !== undefined && turns[position + 1]?.type !== "assistant" && (
               <PromptDuration timing={timing} />
             )}
-            {position === compactedPosition && <CompactionStatus key={checkpoint?.id} />}
+            {position === compactedPosition && (
+              <CompactionStatus key={checkpoint?.id} local={checkpoint?.local} />
+            )}
           </Fragment>
         ),
       });
@@ -157,7 +159,7 @@ export const TimelineMessages = ({
             {position === compactedPosition &&
               (entry === entries.at(-1) ||
                 entries.slice(entries.indexOf(entry)).every(onlyToolCalls)) && (
-                <CompactionStatus key={checkpoint?.id} />
+                <CompactionStatus key={checkpoint?.id} local={checkpoint?.local} />
               )}
           </Fragment>
         ),

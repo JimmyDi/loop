@@ -65,6 +65,7 @@ export class AutomaticCompaction {
     let started = false;
     let saved: CompactionCheckpoint | undefined;
     let failure: string | undefined;
+    let compactionFailure: typeof request.budget.compactionFailure;
     let requireBatch = false;
     try {
       for (let attempt = 0; attempt < 2; attempt++) {
@@ -106,11 +107,12 @@ export class AutomaticCompaction {
             plan.messages,
             bounded,
             previous?.summary,
-            plan.messages.some((message) => message.role === "toolResult"),
+            "automatic",
           );
           bounded.throwIfAborted();
         } catch (error) {
           signal.throwIfAborted();
+          compactionFailure = "summary_failed";
           failure = error instanceof Error ? error.message : String(error);
           break;
         }
@@ -144,6 +146,7 @@ export class AutomaticCompaction {
             requireBatch = true;
             continue;
           }
+          compactionFailure = "no_reduction";
           failure = "Compaction did not reduce the model input";
           break;
         }
@@ -160,7 +163,9 @@ export class AutomaticCompaction {
         signal.throwIfAborted();
         if (current.budget.fits) break;
       }
-      if (!current.budget.fits) throw new ContextBudgetExceededError(current.budget);
+      if (!current.budget.fits) {
+        throw new ContextBudgetExceededError({ ...current.budget, compactionFailure });
+      }
       return previous;
     } catch (error) {
       failure = error instanceof Error ? error.message : String(error);

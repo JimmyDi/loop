@@ -14,7 +14,7 @@ import type { AgentTool } from "@loop/agent";
 
 import { McpConnectionError, mcpFailureCode, McpToolResultError } from "./connection-errors";
 import { readMcpToolCatalog } from "./tool-catalog";
-import { DEFAULT_MCP_TOOL_TIMEOUT_SECONDS } from "./types";
+import { mcpToolTimeoutMs } from "./types";
 import type { McpFailureCode, McpServerConfig } from "./types";
 
 export type McpConnection = {
@@ -78,7 +78,7 @@ export const connectMcp: McpConnector = async (
   changed,
   initializeTimeoutMs = 10_000,
 ) => {
-  const toolTimeoutMs = (config.toolTimeoutSeconds ?? DEFAULT_MCP_TOOL_TIMEOUT_SECONDS) * 1000;
+  const toolTimeoutMs = mcpToolTimeoutMs(config);
   const transport = transportFor(config);
   const client = new Client({ name: "loop", version: "1.0.0" }, { capabilities: {} });
   let closing = false;

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import type { SessionSnapshot } from "../../shared/protocol";
-import { api, ApiError, command } from "../lib/api";
+import { api, ApiError, timedCommand } from "../lib/api";
 import { useRequests } from "../state/request-store";
 import type { PendingRequest } from "../state/request-store";
 import { useWorkspace } from "../state/workspace-store";
@@ -109,7 +109,7 @@ export const usePrompt = (snapshot: SessionSnapshot, hasProject = true): PromptC
             409,
           );
       }
-      await command("/sessions/" + id + "/prompt", {
+      await timedCommand("/sessions/" + id + "/prompt", {
         requestId: next.requestId,
         streamId: next.streamId,
         text: next.text,

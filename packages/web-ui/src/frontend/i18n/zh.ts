@@ -3,7 +3,6 @@ import { projectsZh } from "./projects-zh";
 import { skillsZh } from "./skills-zh";
 import { permissionsZh } from "./permissions-zh";
 
-import { remoteZh } from "./remote-zh";
 import { pwaZh } from "./pwa-zh";
 import { voiceZh } from "./voice-zh";
 
@@ -293,7 +292,6 @@ export const zh = {
   pairing: pairingZh,
   connectivity: "连接",
   remoteAccess: "远程访问",
-  remote: remoteZh,
   queuePaused: "已暂停，队列已保留",
   resume: "继续生成",
   queueTitle: "队列（{{count}}）",
@@ -307,8 +305,13 @@ export const zh = {
   queueSteering: "等待下一步插入",
   queueDelete: "删除",
   compaction: {
+    summary_failed: "自动生成摘要失败。",
+    no_reduction: "生成摘要后输入量未减少。",
+    local: "已使用部分本地摘录压缩上下文。继续前请核对已执行的操作。",
+    tryManual:
+      "请先尝试 /compact。若摘要生成超时或服务商反复返回 OTHER，手动压缩会使用部分本地摘录。",
     overBudget:
-      "对话内容超出模型的上下文上限，任务已停止。历史记录已保留。请切换到上下文更大的模型，或新建对话并缩短输入。",
+      "{{reason}}预估输入量已超出可用预算（{{used}} / {{limit}} tokens）。任务已停止，历史记录已保留。{{recovery}}请切换到上下文更大的模型，或新建对话并缩短输入。",
     running: "正在压缩上下文",
     completed: "上下文已压缩",
     waitHint: "可能需要几分钟",
@@ -320,7 +323,6 @@ export const zh = {
   },
   integrations: "集成",
   mcps: "MCPs",
-  mcp: mcpZh,
   skills: skillsZh,
   ...projectsZh,
   permissions: permissionsZh,
@@ -662,4 +664,3 @@ export const zh = {
     operation_failed: "操作失败。",
   },
 };
-import { mcpZh } from "./mcp-zh";

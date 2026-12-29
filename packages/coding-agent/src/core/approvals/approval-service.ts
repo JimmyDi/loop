@@ -107,6 +107,7 @@ export class ApprovalService {
       sessionId: this.sessionId,
       policy: input.operation?.kind === "mcp-tool" ? "ask" : this.policy(),
       ...(mcp && !mcp.requireFreshApproval ? { allowSession: true } : {}),
+      ...(mcp?.requireFreshApproval ? { mcpRecovery: mcp.recovery ?? "unknown" } : {}),
       createdAt,
       expiresAt: timeoutMs === null ? null : createdAt + timeoutMs,
     });

@@ -1,5 +1,9 @@
 export const DEFAULT_MCP_TOOL_TIMEOUT_SECONDS = 60;
 export const MAX_MCP_TOOL_TIMEOUT_SECONDS = 1_860;
+export const MAX_MCP_TOOLS = 500;
+
+export const mcpToolTimeoutMs = ({ toolTimeoutSeconds }: McpServerConfig) =>
+  (toolTimeoutSeconds ?? DEFAULT_MCP_TOOL_TIMEOUT_SECONDS) * 1000;
 
 export type McpValue = { key: string; value: string; saved?: boolean };
 
@@ -8,6 +12,8 @@ export type McpServerConfig = {
   name: string;
   enabled: boolean;
   toolTimeoutSeconds?: number;
+  /** Exact names independently verified by the host. Never inferred from catalog hints. */
+  trustedReadOnlyTools?: string[];
 } & (
   | {
       transport: "stdio";
@@ -41,6 +47,7 @@ export type McpFailureCode =
 export type McpToolDetails = {
   name: string;
   description?: string;
+  declaresWrite?: true;
   parameters: {
     name: string;
     description?: string;

@@ -14,6 +14,9 @@ export const remoteBootstrapView = (document: Document) => {
     node.textContent = labels[key];
   }
   const form = document.querySelector<HTMLFormElement>(".remote-bootstrap form")!;
+  const invitation = document.querySelector<HTMLFormElement>("[data-invitation]")!;
+  const url = invitation.querySelector<HTMLInputElement>("input")!;
+  const invalid = invitation.querySelector<HTMLElement>("[data-invalid]")!;
   const input = form.querySelector<HTMLInputElement>("input")!;
   const submit = form.querySelector<HTMLButtonElement>("button")!;
   const status = document.querySelector<HTMLElement>("[data-pairing-status]")!;
@@ -25,6 +28,9 @@ export const remoteBootstrapView = (document: Document) => {
   const retry = document.querySelector<HTMLButtonElement>("[data-retry]")!;
   return {
     form,
+    invitation,
+    url,
+    invalid,
     input,
     retry,
     busy: (value: boolean) => {
@@ -35,6 +41,9 @@ export const remoteBootstrapView = (document: Document) => {
       document.documentElement.toggleAttribute("data-pairing", !opening);
       if (opening) loading.textContent = labels[key];
       form.hidden = !!key;
+      invitation.hidden = key !== "unpaired" && key !== "expired" && key !== "rejected";
+      invalid.hidden = true;
+      url.value = "";
       status.hidden = !key;
       caption.textContent = key ? labels[key] : "";
       code.textContent = confirmation ?? "";

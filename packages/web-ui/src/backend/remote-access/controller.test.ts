@@ -894,3 +894,59 @@ test("a late installation check cannot restore stale connected state during reco
     await controller.close();
   }
 });
+
+test.each(["stop", "close"] as const)(
+  "failed disconnect preference can be cleared on %s without reopening",
+  async (retry) => {
+    const { runtime } = setup();
+    runtime.installed = vi.fn(async () => true);
+    let enabled = false;
+    let failing = false;
+    const controller = new RemoteAccessController({
+      supported: true,
+      signedIn: true,
+      runtime: () => runtime,
+      saveConnection: async (next) => {
+        if (failing) throw new RemoteAccessError("connection_state_failed");
+        enabled = next;
+      },
+    });
+    try {
+      controller.command("start");
+      await vi.waitFor(() => expect(enabled).toBe(true));
+      failing = true;
+      controller.command("stop");
+      await vi.waitFor(() => expect(controller.status().phase).toBe("error"));
+      expect(await controller.refresh()).toMatchObject({
+        disconnectPending: true,
+        error: "connection_state_failed",
+      });
+      expect(enabled).toBe(true);
+      expect(() => controller.command("start")).toThrow("busy");
+      failing = false;
+      if (retry === "close") await controller.close();
+      else controller.command("stop");
+      await vi.waitFor(() => expect(controller.status().phase).toBe("off"));
+      expect(controller.status().disconnectPending).toBeFalsy();
+      expect(enabled).toBe(false);
+      expect(runtime.start).toHaveBeenCalledOnce();
+    } finally {
+      await controller.close();
+    }
+  },
+);
+
+test("shutdown waits for a disconnect in progress and retries a failed preference write", async () => {
+  const { runtime } = setup();
+  const saveConnection = vi.fn(async (_enabled: boolean) => {});
+  saveConnection.mockRejectedValueOnce(new RemoteAccessError("connection_state_failed"));
+  const controller = new RemoteAccessController({
+    supported: true,
+    runtime: () => runtime,
+    saveConnection,
+  });
+  controller.command("stop");
+  await controller.close();
+  expect(saveConnection.mock.calls).toEqual([[false], [false]]);
+  expect(controller.status().phase).toBe("off");
+});

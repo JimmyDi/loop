@@ -16,6 +16,8 @@ export type ContextBudget = {
   inputLimit: number;
   remainingInputTokens: number;
   fits: boolean;
+  /** Safe diagnostic when automatic compaction could not restore the input budget. */
+  compactionFailure?: "summary_failed" | "no_reduction";
 };
 
 const MESSAGE_OVERHEAD = 16;

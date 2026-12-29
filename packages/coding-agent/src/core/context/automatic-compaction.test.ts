@@ -273,6 +273,9 @@ test.each([false, true])(
         await expect(session.prompt("Continue")).rejects.toBeInstanceOf(ContextBudgetExceededError);
       else await session.prompt("Continue");
       expect(main).toBe(overflow ? 0 : 1);
+      expect(session.state.contextBudget?.compactionFailure).toBe(
+        overflow ? "summary_failed" : undefined,
+      );
       expect(manager.getCompactions()).toEqual([]);
       expect(manager.messages[2]?.content).toBe("Continue");
       expect(session.state.activeCompaction).toBeUndefined();
@@ -636,6 +639,7 @@ test("a failed fragment never publishes a partial checkpoint or repeats tools", 
   try {
     await expect(session.prompt("Inspect")).rejects.toBeInstanceOf(ContextBudgetExceededError);
     expect([summaries, executions]).toEqual([2, 1]);
+    expect(session.state.contextBudget).toMatchObject({ compactionFailure: "summary_failed" });
     expect(manager.getCompactions()).toEqual([]);
     expect(manager.messages.at(-1)?.role).toBe("toolResult");
     expect(session.state.contextBudget?.fits).toBe(false);
@@ -782,6 +786,124 @@ test("a nonreducing prefix can give way to a completed batch on hard overflow", 
     expect(calls).toBe(2);
     expect(summaries).toBe(2);
     expect(manager.getCompactions()).toMatchObject([{ toolBatchEndIndex: 5 }]);
+  } finally {
+    session.dispose();
+  }
+});
+
+test("oversized earlier text is summarized in order before dispatching the latest prompt", async () => {
+  const manager = SessionManager.inMemory();
+  const earlier = user(120000);
+  await manager.commit([earlier, answer()]);
+  const fragments: string[] = [];
+  let main = 0;
+  const session = new AgentSession({
+    model,
+    sessionManager: manager,
+    systemPrompt: "Rules",
+    tools: [],
+    modelRuntime: runtime((_model, context) => {
+      if (isSummary(context)) {
+        fragments.push(String(context.messages[0]?.content));
+        return stream(answer("Progress " + fragments.length));
+      }
+      main++;
+      expect(context.messages.at(-1)?.content).toBe("Continue");
+      return stream();
+    }),
+  });
+  try {
+    await session.prompt("Continue");
+    expect(fragments).toHaveLength(2);
+    expect(fragments[1]).toContain("Progress 1");
+    expect(fragments[1]).toContain("Complete");
+    expect(main).toBe(1);
+    expect(manager.messages[0]).toEqual(earlier);
+    expect(manager.getCompactions()).toMatchObject([{ summary: "Progress 2" }]);
+  } finally {
+    session.dispose();
+  }
+});
+
+test("a large summary rejected with OTHER shrinks and resumes without replaying the prompt", async () => {
+  const manager = SessionManager.inMemory();
+  const large = { ...model, contextWindow: 1048576, maxTokens: 69839 };
+  await manager.commit([user(3900000), answer("End of history")]);
+  const sizes: number[] = [];
+  let main = 0;
+  const session = new AgentSession({
+    model: large,
+    sessionManager: manager,
+    systemPrompt: "Rules",
+    tools: [],
+    modelRuntime: runtime((_model, context) => {
+      if (!isSummary(context)) {
+        main++;
+        return stream();
+      }
+      const input = String(context.messages[0]?.content);
+      sizes.push(input.length);
+      if (input.length > 500000) throw new Error("Provider stopped with: OTHER");
+      return stream(answer(input.includes("End of history") ? "Finished" : "Progress"));
+    }),
+  });
+  try {
+    await session.prompt("Continue");
+    expect(sizes[0]).toBeLessThan(800000);
+    expect(sizes[1]).toBeLessThan(sizes[0]!);
+    expect(sizes.length).toBeLessThan(15);
+    expect(main).toBe(1);
+    expect(manager.getCompactions()).toMatchObject([{ summary: "Finished" }]);
+    expect(session.state.contextBudget?.fits).toBe(true);
+  } finally {
+    session.dispose();
+  }
+});
+
+test("manual compaction recovers persistent OTHER after an automatic failure without losing history", async () => {
+  const manager = SessionManager.inMemory();
+  await manager.commit([
+    { role: "user", content: "Review files " + "x".repeat(120000), timestamp: 1 },
+    answer("Review finished"),
+  ]);
+  let summaries = 0;
+  let main = 0;
+  const session = new AgentSession({
+    model,
+    sessionManager: manager,
+    systemPrompt: "Rules",
+    tools: [],
+    modelRuntime: runtime((_model, context) => {
+      if (!isSummary(context)) {
+        main++;
+        return stream();
+      }
+      summaries++;
+      const native = createAssistantMessageEventStream();
+      native.push({
+        type: "error",
+        reason: "error",
+        error: { ...answer(), stopReason: "error", errorMessage: "Provider stopped with: OTHER" },
+      });
+      native.end();
+      return native;
+    }),
+  });
+  try {
+    await expect(session.prompt("Continue")).rejects.toBeInstanceOf(ContextBudgetExceededError);
+    expect(manager.getCompactions()).toEqual([]);
+    const original = manager.messages;
+    await session.compact();
+    expect(summaries).toBe(4);
+    expect(session.state.compaction?.local).toBe(true);
+    expect(session.state.contextBudget?.fits).toBe(true);
+    expect(manager.messages).toEqual(original);
+    const saved = manager.getCompactions()[0]!;
+    expect(saved.summary).toContain("Review files");
+    expect(saved.summary).toContain("Review finished");
+    expect(saved.summary).not.toContain("x".repeat(10000));
+    await session.prompt("Resume");
+    expect(main).toBe(1);
   } finally {
     session.dispose();
   }

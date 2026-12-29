@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { Window } from "happy-dom";
-import type { HTMLButtonElement, HTMLElement } from "happy-dom";
+import type { HTMLButtonElement, HTMLElement, HTMLFormElement } from "happy-dom";
 import { expect, test, vi } from "vitest";
 
 import { mountRemoteBootstrap } from "./remote-bootstrap";
@@ -312,6 +312,109 @@ test("cleanup aborts a slow authorization check and prevents chat mounting", asy
     resolve(Response.json({ mode: "remote", authorized: true }));
     await new Promise((done) => setTimeout(done, 0));
     expect(loadChat).not.toHaveBeenCalled();
+  } finally {
+    await page.close(dispose);
+  }
+});
+
+test("a new invitation in the same tab replaces an in-flight submission", async () => {
+  const page = await setup();
+  const first = Promise.withResolvers<Response>();
+  const submitted: string[] = [];
+  globalThis.fetch = vi.fn(async (_url, init) => {
+    if (init?.method !== "POST") return Response.json({ mode: "remote", authorized: false });
+    submitted.push(JSON.parse(String(init.body)).token);
+    if (submitted.length === 1) return first.promise;
+    return Response.json({ state: "pending", confirmation: "654321" });
+  }) as typeof fetch;
+  const dispose = mountRemoteBootstrap(async () => {});
+  const submit = () => {
+    page.input.value = "Example phone";
+    page.form.dispatchEvent(new page.window.Event("submit", { cancelable: true }));
+  };
+  try {
+    submit();
+    page.window.location.hash = "pair=synthetic-new";
+    await vi.waitFor(() => expect(page.window.location.hash).toBe(""));
+    first.resolve(Response.json({ state: "pending", confirmation: "123456" }));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(page.form.hidden).toBe(false);
+    expect(page.window.sessionStorage.getItem("loop.pending-pairing")).toContain("synthetic-new");
+    submit();
+    await vi.waitFor(() =>
+      expect(page.document.querySelector("[data-code]")?.textContent).toBe("654321"),
+    );
+    expect(submitted).toEqual(["synthetic-invite", "synthetic-new"]);
+  } finally {
+    await page.close(dispose);
+  }
+});
+
+test("a missing fragment can be restored on the pairing page without navigating or submitting automatically", async () => {
+  const page = await setup("");
+  const fetcher = vi.fn(async (path: string, init?: RequestInit) =>
+    Response.json(
+      init?.method === "POST"
+        ? { state: "pending", confirmation: "123456" }
+        : path.endsWith("remote-session")
+          ? { mode: "remote", authorized: false }
+          : { state: "unpaired" },
+    ),
+  );
+  globalThis.fetch = fetcher as typeof fetch;
+  const loadChat = vi.fn(async () => {});
+  const dispose = mountRemoteBootstrap(loadChat);
+  try {
+    await vi.waitFor(() => expect(page.status.textContent).toContain("not paired"));
+    const recovery = page.document.querySelector<HTMLFormElement>("[data-invitation]")!;
+    expect(recovery.hidden).toBe(false);
+    const field = recovery.querySelector("input")!;
+    const token = "x".repeat(43);
+    const submit = () =>
+      recovery.dispatchEvent(new page.window.Event("submit", { cancelable: true }));
+    field.value = "https://other.test/#pair=" + token;
+    submit();
+    expect(page.form.hidden).toBe(true);
+    expect(page.document.querySelector<HTMLElement>("[data-invalid]")?.hidden).toBe(false);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    field.value = "https://example.test/#pair=" + token;
+    submit();
+    expect(recovery.hidden).toBe(true);
+    expect(field.value).toBe("");
+    expect(page.window.location.href).toBe("https://example.test/");
+    expect(page.form.hidden).toBe(false);
+    expect(fetcher.mock.calls.every(([, init]) => init?.method === "GET")).toBe(true);
+    page.input.value = "Example phone";
+    page.form.dispatchEvent(new page.window.Event("submit", { cancelable: true }));
+    await vi.waitFor(() => expect(page.status.textContent).toContain("Waiting"));
+    expect(fetcher).toHaveBeenCalledWith(
+      "/api/remote-pairing",
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({ token, name: "Example phone" }),
+      }),
+    );
+    expect(page.window.sessionStorage.getItem("loop.pending-pairing")).toBeNull();
+    expect(loadChat).not.toHaveBeenCalled();
+  } finally {
+    await page.close(dispose);
+  }
+});
+
+test("a server-expired invitation returns to the URL form and clears the old invitation", async () => {
+  const page = await setup();
+  globalThis.fetch = vi.fn(async (_path: string, init?: RequestInit) =>
+    init?.method === "POST"
+      ? Response.json({ code: "pairing_expired" }, { status: 403 })
+      : Response.json({ mode: "remote", authorized: false }),
+  ) as typeof fetch;
+  const dispose = mountRemoteBootstrap(async () => {});
+  try {
+    page.input.value = "Example phone";
+    page.form.dispatchEvent(new page.window.Event("submit", { cancelable: true }));
+    await vi.waitFor(() => expect(page.status.textContent).toContain("expired"));
+    expect(page.document.querySelector<HTMLElement>("[data-invitation]")?.hidden).toBe(false);
+    expect(page.window.sessionStorage.getItem("loop.pending-pairing")).toBeNull();
   } finally {
     await page.close(dispose);
   }

@@ -224,6 +224,20 @@ test("an over-budget run without an assistant reply shows recovery guidance afte
     renderToStaticMarkup(<SessionStatus snapshot={value} connected />);
   expect(render(current)).toContain("larger context window");
   expect(render(current)).not.toContain("Internal detail");
+  const failed = render({
+    ...current,
+    state: {
+      ...current.state,
+      contextBudget: { ...contextBudget, compactionFailure: "summary_failed" },
+    },
+  });
+  expect(failed).toContain("Automatic summarization failed");
+  expect(failed).toContain("1000 / 850");
+  expect(failed).not.toContain("Internal detail");
+  expect(render({ ...current, state: { ...current.state, compactionAvailable: true } })).toContain(
+    "/compact",
+  );
+  expect(render(current)).not.toContain("/compact");
   expect(render({ ...snapshot, state: { ...snapshot.state, contextBudget } })).toBe("");
   expect(render({ ...current, state: { ...current.state, canResume: true } })).toBe("");
 });

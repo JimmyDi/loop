@@ -21,7 +21,9 @@ export type RemoteAccessErrorCode =
   | "connection_state_failed"
   | "tunnel_failed";
 
-export type RemoteAccessStep = "install" | "login" | "start";
+export const remoteAccessSteps = ["install", "login", "start"] as const;
+
+export type RemoteAccessStep = (typeof remoteAccessSteps)[number];
 
 export type RemoteAccessStatus = {
   supported: boolean;
@@ -29,6 +31,7 @@ export type RemoteAccessStatus = {
   signedIn: boolean;
   phase: RemoteAccessPhase;
   failedSteps?: RemoteAccessStep[];
+  disconnectPending?: boolean;
   download?: {
     received: number;
     total?: number;

@@ -102,10 +102,7 @@ export const TimelineMessages = ({
               ref={turn.index === userMessageIndex ? userMessageRef : undefined}
             />
 
-            {snapshot.operation === "prompt" &&
-              turn.index === userMessageIndex &&
-              timing &&
-              timing.finishedAt === undefined && <PromptDuration timing={timing} />}
+            {timing && timing === projection.runningTiming && <PromptDuration timing={timing} />}
             {timing?.finishedAt !== undefined && turns[position + 1]?.type !== "assistant" && (
               <PromptDuration timing={timing} />
             )}

@@ -41,7 +41,9 @@ The [output reserve](context-budget.md) includes effective native reasoning adju
 
 The first pass uses the normal recent-turn retention budget below. After generating a summary, core reassembles and measures the complete candidate request. It accepts only a strict reduction, then atomically saves the checkpoint together with the live original history, prepared Skill snapshots and system checkpoints before dispatching the main request. Original message indexes and completed tool results stay unchanged.
 
-When the newest turn alone exceeds the available message budget or there is no older turn, automatic compaction can summarize completed tool batches within that turn. It keeps the original user request, its Skill context and as many recent complete batches as the retention budget allows. Calls and their results leave the main request together. This works on the first user request and can advance again within the same prompt.
+When the newest turn plus system instructions and tool declarations reaches the automatic threshold, compaction can include completed tool batches from that turn even if older turns exist. The same rule for completed batches applies when there is no older turn. Loop keeps the original user request, its Skill context and as many recent complete batches as the retention budget allows. Calls and their results leave the main request together.
+
+If Loop exits while generating the next reply, reopening the session uses the saved summary and retained messages to estimate context usage. Completed batches covered by the summary stay in the original history and no longer count toward the next request. A later request can still trigger compaction if its projected input reaches the threshold again.
 
 When input still exceeds the hard limit, one emergency pass lowers recent retention to zero. If a short older prefix produces no reduction during hard overflow, the emergency pass can instead include the completed batches. Each preflight can make at most two passes. No second pass runs when the first candidate fits.
 

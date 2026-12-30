@@ -95,6 +95,10 @@ export const useTimelineProjection = (snapshot: SessionSnapshot) => {
     }
     return turns.map(resolveTiming);
   }, [turns, completedTurns, completedTimings, appendDraft, resolveTiming]);
+  const latestTiming =
+    snapshot.operation === "prompt" && userMessageIndex >= 0
+      ? turnTimings[turns.findLastIndex((turn) => turn.index === userMessageIndex)]
+      : undefined;
   const skillsByIndex = useMemo(() => {
     const loads = new Map(
       (snapshot.state.skillLoads ?? []).map((row) => [row.userTurn, row.skills]),
@@ -119,6 +123,7 @@ export const useTimelineProjection = (snapshot: SessionSnapshot) => {
     checkpoint,
     turns,
     turnTimings,
+    runningTiming: latestTiming?.finishedAt === undefined ? latestTiming : undefined,
     skillsByIndex,
   };
 };

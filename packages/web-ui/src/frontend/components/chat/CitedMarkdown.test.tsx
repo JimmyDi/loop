@@ -26,7 +26,7 @@ test("task citations open the exact source line and reuse the panel for another 
     }),
   );
   vi.stubGlobal("fetch", fetch);
-  const { render, cleanup, fireEvent, waitFor } = await import("@testing-library/react/pure");
+  const { act, render, cleanup, fireEvent, waitFor } = await import("@testing-library/react/pure");
   const client = new QueryClient();
   const sources = [
     { id: "pdf", name: "book.pdf", originalPdf: true, pageStarts: [1, 4, 7], lines: 9 },
@@ -100,8 +100,18 @@ test("task citations open the exact source line and reuse the panel for another 
     expect(ui.queryByRole("tooltip")).toBeNull();
     expect(chip.hasAttribute("aria-describedby")).toBe(false);
     const next = ui.getByRole("button", { name: "guide.docx Line 9" });
-    fireEvent.focus(next);
-    const single = await ui.findByRole("tooltip");
+    // Flush the delayed render and its Escape listener before sending the key event.
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      fireEvent.focus(next);
+      expect(ui.queryByRole("tooltip")).toBeNull();
+      act(() => {
+        vi.advanceTimersByTime(180);
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+    const single = ui.getByRole("tooltip");
     expect(single.querySelector("header span")?.textContent).toBe("Line 9");
     expect(single.querySelector("mark")?.textContent).toBe("nine");
     expect(fetch).toHaveBeenCalledTimes(1);

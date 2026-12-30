@@ -11,7 +11,7 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ### Added
 
-- Coding-agent, local Web and Desktop record redacted knowledge import and voice diagnostics for up to seven days. Review failures, retry indexing, copy individual reports or export a filtered selection as JSON or text. Clearing diagnostics invalidates open reports.
+- Coding-agent, local Web and Desktop record redacted knowledge import and voice diagnostics in daily JSONL files for up to seven days. Review failures, retry indexing, copy individual reports or export a filtered selection as JSON or text. Clearing diagnostics invalidates open reports.
 - Coding-agent retries transient MCP connection failures twice and blocks duplicate uncertain operations across scripts for the same input. Codemode bounds status checks separately and SDK hosts can provide automatic verification. Web UI shows reconnect attempts. Web UI and interactive CLI show verification progress.
 - Desktop and local Web UI show a read-only pairing URL next to the Remote Access QR code with a button to copy the full invitation.
 

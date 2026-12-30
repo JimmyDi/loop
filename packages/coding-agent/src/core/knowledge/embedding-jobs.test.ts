@@ -14,6 +14,7 @@ vi.mock("../model-runtime", async (importOriginal) => ({
 
 let dir: string;
 let library: KnowledgeLibrary;
+let activeStore: DiagnosticStore | undefined;
 let manager: KnowledgeManager;
 const vector = (): Float32Array => new Float32Array([1, 0]);
 const embed = vi.fn(async (texts: string[], _signal: AbortSignal) => texts.map(vector));
@@ -28,6 +29,8 @@ beforeEach(async () => {
   vi.mocked(knowledgeModel).mockReturnValue(model);
 });
 afterEach(async () => {
+  activeStore?.close();
+  activeStore = undefined;
   vi.resetAllMocks();
   await rm(dir, { recursive: true, force: true });
 });
@@ -112,6 +115,7 @@ test("uninstall pauses indexing and retains the task grant and completed batches
 });
 test("keeps background embedding errors on their original trace and splits retries", async () => {
   const store = new DiagnosticStore(dir);
+  activeStore = store;
   const trace = store.start({ type: "txt" });
   embed.mockRejectedValueOnce(new Error("private-marker"));
   const id = await library.importFile(
@@ -137,6 +141,7 @@ test("keeps background embedding errors on their original trace and splits retri
 
 test("storage failure preserves imports and sanitized UTF-8 parse diagnostics", async () => {
   const store = new DiagnosticStore(join(dir, "blocked"));
+  activeStore = store;
   const { writeFileSync } = await import("node:fs");
   writeFileSync(join(dir, "blocked"), "fixture");
   const bytes = async function* (value: number) {
@@ -161,6 +166,7 @@ test("storage failure preserves imports and sanitized UTF-8 parse diagnostics", 
 
 test("same generation shares inference but mirrors live stages and errors to each retry", async () => {
   const store = new DiagnosticStore(dir);
+  activeStore = store;
   const started = Promise.withResolvers<void>();
   const result = Promise.withResolvers<Float32Array[]>();
   embed.mockImplementationOnce(() => {
@@ -190,6 +196,7 @@ test("same generation shares inference but mirrors live stages and errors to eac
 
 test.each(["txt", "ts"])("classifies %s from the import extension", async (type) => {
   const store = new DiagnosticStore(dir);
+  activeStore = store;
   const trace = store.start({ type: "text" });
   await library.importFile(
     "private-marker." + type.toUpperCase(),
@@ -206,6 +213,7 @@ test.each(["txt", "ts"])("classifies %s from the import extension", async (type)
 
 test("retrieves current attempts independently of page and matching metadata", async () => {
   const store = new DiagnosticStore(dir);
+  activeStore = store;
   const upload = async (name: string) => {
     const trace = store.start({});
     const id = await library.importFile(

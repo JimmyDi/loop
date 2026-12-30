@@ -62,10 +62,10 @@ test("OCR processes only the raster page and retains the native text, physical p
 test("missing OCR, inference failures and cancellation never commit a partial PDF", async () => {
   const dir = await mkdtemp(join(import.meta.dirname, ".ocr-"));
   const recognize = vi.mocked(recognizePage);
+  const store = new DiagnosticStore(dir);
   try {
     const library = new KnowledgeLibrary(dir);
     const controller = new AbortController();
-    const store = new DiagnosticStore(dir);
     const run = () =>
       library.importFile(
         "mixed.pdf",
@@ -103,6 +103,7 @@ test("missing OCR, inference failures and cancellation never commit a partial PD
       false,
     );
   } finally {
+    store.close();
     recognize.mockReset();
     await rm(dir, { recursive: true, force: true });
   }

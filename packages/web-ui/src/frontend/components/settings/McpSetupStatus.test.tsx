@@ -35,6 +35,10 @@ test("setup status distinguishes checking, ready and failure without losing save
       <McpSetupStatus server={{ ...server, status: "queued" }} />,
     );
     expect(queued).toContain("Waiting for a connection slot");
+    const retrying = renderToStaticMarkup(
+      <McpSetupStatus server={{ ...server, reconnectAttempt: 2 }} />,
+    );
+    expect(retrying).toContain("Reconnecting (2/2)");
     const refreshing = renderToStaticMarkup(
       <McpSetupStatus server={{ ...server, status: "refreshing" }} />,
     );

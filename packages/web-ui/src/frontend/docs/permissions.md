@@ -16,7 +16,7 @@ Approval cards have an orange rounded border and a tinted Waiting for approval h
 
 Full access normally resolves approvals for MCP and Loop Desktop browser operations. Existing MCP session grants also resolve automatically. These decisions resolve before any approval card or waiting indicator appears. Automatic decisions retain their core event records but never enter the pending approval list.
 
-MCP cards summarize the server and tool name and offer Allow this tool for this session when core advertises that option. It covers that exact tool with any arguments, stays in live-session memory, and expires on configuration/catalog changes or session disposal. The core rejects this decision for built-in file and shell requests. Recovery cards explain whether the previous call timed out, was interrupted or had an unknown outcome. Check whether the operation already took effect before approving. Only Deny and Allow once are available even in Full access. Manage trusted read-only tools in [Integrations](integrations.md).
+MCP cards summarize the server and tool name and offer Allow this tool for this session when core advertises that option. It covers that exact tool with any arguments, stays in live-session memory, and expires on configuration/catalog changes or session disposal. The core rejects this decision for built-in file and shell requests. Failed calls retain normal permissions. The agent should check whether a change took effect before trying again. See [Integrations](integrations.md).
 
 ## Connection lifecycle
 

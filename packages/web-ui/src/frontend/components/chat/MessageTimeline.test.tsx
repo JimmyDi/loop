@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 import type { SessionSnapshot } from "../../../shared/protocol";
 import type { Message } from "../../../shared/protocol";
-import { applyFrame } from "../../../shared/session-projection";
+import { applyEvent, applyFrame } from "../../../shared/session-projection";
 import { pageSnapshot } from "../../../shared/session-history";
 import { projectTools } from "../../../shared/tool-projection";
 import * as markdownRenderer from "../../lib/markdown";
@@ -897,3 +897,11 @@ test.each(["rail", "workspace"])(
     }
   },
 );
+
+test("projects MCP verification progress and clears it on settlement", () => {
+  const recovery = { id: 1, phase: "checking" as const, attempt: 2, maxChecks: 4 };
+  const checking = applyEvent(snapshot, { type: "mcp_recovery", recovery });
+  const html = renderToStaticMarkup(<MessageTimeline snapshot={checking} connected />);
+  expect(html).toContain("Checking MCP outcome 2/4");
+  expect(applyEvent(checking, { type: "agent_settled" }).state.mcpRecovery).toBeUndefined();
+});

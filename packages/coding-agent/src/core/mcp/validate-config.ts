@@ -1,6 +1,6 @@
 import { isAbsolute } from "node:path";
 
-import { MAX_MCP_TOOLS, MAX_MCP_TOOL_TIMEOUT_SECONDS, McpConfigError } from "./types";
+import { MAX_MCP_TOOL_TIMEOUT_SECONDS, McpConfigError } from "./types";
 import type { McpServerConfig, McpValue } from "./types";
 
 const invalid = (): never => {
@@ -56,16 +56,7 @@ export const validateMcpConfig = (input: unknown): McpServerConfig => {
       toolTimeoutSeconds > MAX_MCP_TOOL_TIMEOUT_SECONDS)
   )
     return invalid();
-  const { trustedReadOnlyTools: reads = [] } = value;
-  if (!Array.isArray(reads) || reads.length > MAX_MCP_TOOLS) return invalid();
-  const trustedReadOnlyTools = reads.map((item) => string(item, true));
-  if (
-    new Set(trustedReadOnlyTools).size !== trustedReadOnlyTools.length ||
-    trustedReadOnlyTools.some((name) => name.includes("*") || /[\r\n]/.test(name))
-  )
-    return invalid();
   const common = {
-    ...(trustedReadOnlyTools.length ? { trustedReadOnlyTools } : {}),
     id,
     name,
     enabled: value.enabled,

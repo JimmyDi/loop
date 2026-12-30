@@ -2,11 +2,7 @@ import type { VoiceComponentInstallState } from "./component-install-state";
 import type { VoiceReleaseManifest } from "./release-manifest-types";
 
 export type VoicePlatform =
-  | "darwin-arm64"
-  | "darwin-x64"
-  | "linux-arm64"
-  | "linux-x64"
-  | "win32-x64";
+  "darwin-arm64" | "darwin-x64" | "linux-arm64" | "linux-x64" | "win32-x64";
 
 export type VoiceResourceFile = {
   path: string;

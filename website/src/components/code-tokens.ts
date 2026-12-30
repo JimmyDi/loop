@@ -1,14 +1,7 @@
 export type CodeLanguage = "bash" | "typescript";
 
 type TokenKind =
-  | "plain"
-  | "comment"
-  | "string"
-  | "keyword"
-  | "function"
-  | "type"
-  | "property"
-  | "number";
+  "plain" | "comment" | "string" | "keyword" | "function" | "type" | "property" | "number";
 
 type CodeToken = { text: string; kind: TokenKind; offset: number };
 

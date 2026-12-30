@@ -10,6 +10,7 @@ import { browserUrl } from "../../lib/desktop-browser";
 import { showLinkedTab } from "../../state/panel-tabs-store";
 import { useWorkspace } from "../../state/workspace-store";
 import { ActionButton } from "../ui/ActionButton";
+import "../../i18n/browser-history";
 import "./BrowserHistory.css";
 
 export const BrowserHistory = ({ onOpen }: { onOpen(): void }) => {

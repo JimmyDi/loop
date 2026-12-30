@@ -18,7 +18,7 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 ### Changed
 
 - Coding-agent now asks the model to link product, website, organization and resource names inline in final answers when a reliable public URL is available.
-- Web UI loads Remote Access and MCP translations with their settings and approval views to reduce the initial chat download.
+- Web UI loads translations for Remote Access, MCP, browser search and browsing history with their respective views to reduce the initial chat download.
 - Web UI gives chats the full width in drawer mode and keeps the Settings and Feedback menu below the scrolling session list. Escape closes the menu before the drawer. Keyboard focus follows the drawer across window sizes and returns to the folder button on close. Closing Settings after narrowing the window leaves the drawer closed.
 
 ### Fixed

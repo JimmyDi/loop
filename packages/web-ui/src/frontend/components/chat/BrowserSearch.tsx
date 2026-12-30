@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 
 import { findBrowserHistory } from "../../lib/browser-history";
 import { panelSearchTarget } from "../../lib/panel-search";
+import "../../i18n/browser-search";
 import "./BrowserSearch.css";
 
 type Option = { text: string; detail?: string; icon: string; open(): void };

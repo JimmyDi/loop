@@ -54,6 +54,21 @@ const metadata = async (path: string): Promise<Metadata> => {
   return value;
 };
 
+export const readSessionHeader = async (path: string): Promise<SessionHeader> => {
+  if (path.endsWith(".jsonl")) {
+    const file = await open(path, "r");
+    try {
+      for await (const line of file.readLines()) {
+        if (line.trim()) return JSON.parse(line);
+      }
+      throw new Error("Invalid session metadata");
+    } finally {
+      await file.close();
+    }
+  }
+  return (await metadata(path)).header;
+};
+
 const readRange = async (path: string, start: number, length: number) => {
   const file = await open(path, "r");
   try {

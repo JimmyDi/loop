@@ -24,7 +24,7 @@ export const ProjectItem = ({
 }) => {
   const { t } = useTranslation();
   const [contextPoint, setContextPoint] = useState<{ x: number; y: number }>();
-  const expanded = useWorkspace((state) => state.expanded[project.id] ?? true);
+  const expanded = useWorkspace((state) => state.expanded[project.id] === true);
   const setExpanded = (value: boolean) => useWorkspace.getState().expand(project.id, value);
   const { sessions, create } = useProjectSessions(
     project.id,
@@ -104,7 +104,14 @@ export const ProjectItem = ({
         {project.accessible === false ? (
           <p>{t("unavailable")}</p>
         ) : (
-          <SessionList sessions={sessions.data ?? []} pending={pending} />
+          <>
+            {expanded && sessions.isPending && !pending?.length && <p>{t("loading")}</p>}
+            <SessionList
+              hidden={!expanded || (!sessions.data && !pending?.length)}
+              sessions={sessions.data ?? []}
+              pending={pending}
+            />
+          </>
         )}
         <ErrorNotice error={sessions.error} />
       </div>

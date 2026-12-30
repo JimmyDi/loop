@@ -42,9 +42,9 @@ test("header pins load across collapsed projects, exclude unavailable history an
   }));
   const calls: string[] = [];
   globalThis.fetch = (async (url) => {
-    const workspaceId = new URL(String(url), "http://localhost").searchParams.get("workspaceId");
-    calls.push(workspaceId ?? "");
-    return Response.json(sessions.filter((session) => session.workspaceId === workspaceId));
+    calls.push(String(url));
+    if (String(url) === "/api/sessions?scope=global") return Response.json([]);
+    return Response.json({ pinned: sessions, unread: [], partial: true });
   }) as typeof fetch;
   try {
     useWorkspace.setState({
@@ -56,21 +56,24 @@ test("header pins load across collapsed projects, exclude unavailable history an
       </QueryClientProvider>,
     );
     await waitFor(() => expect(ui.container.querySelectorAll(".session-item")).toHaveLength(5));
+    expect(ui.getByRole("alert").textContent).toContain("Some project chats could not be loaded");
     fireEvent.click(ui.getByRole("button", { name: "Show more" }));
     expect(ui.container.querySelectorAll(".session-item")).toHaveLength(7);
-    expect(calls.sort()).toEqual(["", "p", "q"]);
+    expect(calls.sort()).toEqual([
+      "/api/sessions?scope=global",
+      "/api/sessions?scope=project-sidebar",
+    ]);
     expect(
       Array.from(ui.container.querySelectorAll(".session-list-title"), (item) => item.textContent),
     ).toEqual([...sessions].reverse().map((session) => session.title ?? ""));
     expect(ui.queryByText("Show more")).toBeNull();
     // Archive/delete list changes remove rows; restoring archived history retains its pin.
     await act(async () => {
-      client.setQueryData(["sessions", "p"], []);
-      client.setQueryData(["sessions", "q"], []);
+      client.setQueryData(["project-sidebar"], { pinned: [], unread: [] });
     });
     await waitFor(() => expect(ui.queryByRole("region", { name: "Pinned" })).toBeNull());
     await act(async () => {
-      client.setQueryData(["sessions", "q"], [sessions[0]]);
+      client.setQueryData(["project-sidebar"], { pinned: [sessions[0]], unread: [] });
     });
     await waitFor(() => expect(ui.getByTitle("Chat 0")).toBeTruthy());
     ui.rerender(

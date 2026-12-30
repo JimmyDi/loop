@@ -3,6 +3,7 @@ export const projectsEn = {
   chats: "Chats",
   noProject: "No project",
   toggleChats: "Expand or collapse chats",
+  partialProjectChats: "Some project chats could not be loaded.",
   togglePinned: "Expand or collapse pinned chats",
   newTask: "New task",
   toggleProjects: "Expand or collapse projects",

@@ -13,6 +13,7 @@ Session lists include only the supported storage format. Files with other format
 | GET /api/sessions/:id/navigation | Return bounded plain-text turn previews with absolute message indexes and saved bookmark indexes |
 | PUT /api/sessions/:id/navigation | Accept streamId, messageIndex and boolean bookmarked; persist a saved user-message bookmark and return { bookmarks: number[] } |
 | GET /api/sessions?workspaceId=… | Return unarchived conversations containing user messages, including live first runs, without session file paths |
+| GET /api/sessions?scope=project-sidebar | Return `pinned` summaries across accessible projects. With `unread=true`, `unread` contains session and workspace ID pairs for the Dock badge. Otherwise it is empty. Archived chats and drafts are excluded. If a project fails to load, `partial: true` accompanies results from the other projects. |
 | POST /api/sessions | Accept a registered workspaceId or explicit null for an independent chat; return a draft snapshot with 201, without writing a history file |
 | GET /api/sessions/:id | Open or retrieve a session and return its complete snapshot |
 | GET /api/sessions/:id/artifacts | Return registered artifacts with session ID, artifact ID, filename, creation timestamp and size in bytes, newest first. Available to local clients. |

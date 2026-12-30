@@ -8,6 +8,7 @@ import type { Message } from "@earendil-works/pi-ai";
 import { getAgentDir, getSessionDir } from "../config";
 import {
   readSessionFiles,
+  readSessionHeader,
   writeSessionFiles,
   migrateSessionFiles,
   readHistoryPage,
@@ -201,6 +202,7 @@ export class SessionManager {
   static async list(
     cwd: string | undefined,
     sessionDir = cwd ? getSessionDir(cwd) : undefined,
+    filter?: "pinned" | "pinned-or-unread",
   ): Promise<SessionInfo[]> {
     if (!sessionDir) throw new Error("Session directory is required without cwd");
     let names: string[];
@@ -213,6 +215,8 @@ export class SessionManager {
       throw error;
     }
 
+    const matches = (header: SessionHeader) =>
+      !filter || !!header?.pinnedAt || (filter === "pinned-or-unread" && header?.unread === true);
     const sessions: SessionInfo[] = [];
 
     const paths = names
@@ -223,6 +227,7 @@ export class SessionManager {
     for (const path of paths) {
       let manager: SessionManager;
       try {
+        if (filter && !matches(await readSessionHeader(path))) continue;
         manager = await SessionManager.open(path, false);
       } catch (error) {
         if (
@@ -236,7 +241,7 @@ export class SessionManager {
       }
       const header = manager.getHeader();
 
-      if (cwd === undefined || realpathSync(header.cwd) === realpathSync(cwd))
+      if (matches(header) && (cwd === undefined || realpathSync(header.cwd) === realpathSync(cwd)))
         sessions.push({
           ...header,
           path: manager.sessionFile!,

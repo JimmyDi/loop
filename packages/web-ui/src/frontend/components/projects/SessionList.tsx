@@ -10,14 +10,17 @@ import "./SessionList.css";
 export const SessionList = ({
   sessions,
   pinned = false,
+  hidden = false,
   pending = [],
 }: {
   sessions: SessionSummary[];
   pinned?: boolean;
+  hidden?: boolean;
   pending?: PendingScheduleSession[];
 }) => {
   const { t } = useTranslation();
   const [visibleCount, setVisibleCount] = useState(5);
+  if (hidden) return null;
   const unpinned = sessions.filter((session) => pinned === Boolean(session.pinnedAt));
 
   const waiting = pending.filter(

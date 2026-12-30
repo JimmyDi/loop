@@ -1,4 +1,4 @@
-import { setTimeout as sleep } from "node:timers/promises";
+import { setImmediate, setTimeout as sleep } from "node:timers/promises";
 import { expect, test } from "vitest";
 import { Window } from "happy-dom";
 import { QueryClient, QueryClientProvider, QueryObserver } from "@tanstack/react-query";
@@ -48,10 +48,21 @@ const setup = async () => {
     useListEvents,
     page,
     finish: async () => {
-      testing.cleanup();
-      for (const client of clients) client.clear();
-      Object.assign(globalThis, previous);
-      await window.happyDOM.close();
+      try {
+        await testing.act(async () => {
+          testing.cleanup();
+          for (const client of clients) {
+            await client.cancelQueries();
+            client.clear();
+          }
+          // Let queued query notifications run while the browser globals still exist.
+          await sleep(0);
+        });
+        await window.happyDOM.close();
+        await setImmediate();
+      } finally {
+        Object.assign(globalThis, previous);
+      }
     },
   };
 };
@@ -279,7 +290,7 @@ test("a receipt saved in another browser clears unread through list refresh, inc
 test("server pin notifications update collapsed project pins on other pages and reconnect", async () => {
   const env = await setup();
   const previousFetch = globalThis.fetch;
-  const { wrapper } = env.page();
+  const { client, wrapper } = env.page();
   let pinnedAt: string | undefined;
   const summary: SessionSummary = {
     id: "shared-pin",
@@ -290,7 +301,12 @@ test("server pin notifications update collapsed project pins on other pages and 
     messageCount: 1,
     userMessageCount: 1,
   };
-  globalThis.fetch = (async (_url) => Response.json([{ ...summary, pinnedAt }])) as typeof fetch;
+  globalThis.fetch = (async (url) =>
+    Response.json(
+      String(url) === "/api/sessions?scope=project-sidebar"
+        ? { pinned: pinnedAt ? [{ ...summary, pinnedAt }] : [], unread: [] }
+        : [],
+    )) as typeof fetch;
   try {
     const { PinnedSessions } = await import("../components/projects/PinnedSessions");
     await import("../i18n/setup");
@@ -300,29 +316,23 @@ test("server pin notifications update collapsed project pins on other pages and 
     };
     const ui = env.render(<Page />, { wrapper });
     const source = LocalSource.connections[0]!;
-    await env.act(async () => {
-      source.send({ type: "lists.reset" }, 0);
-      await sleep(90);
-    });
+    const updates = () => client.getQueryState(["project-sidebar"])?.dataUpdateCount;
+    await env.waitFor(() => expect(updates()).toBe(1));
+    env.act(() => source.send({ type: "lists.reset" }, 0));
+    await env.waitFor(() => expect(updates()).toBe(2));
     expect(ui.queryByRole("region", { name: "Pinned" })).toBeNull();
-    await env.act(async () => {
-      pinnedAt = "2026-01-02T00:00:00.000Z";
-      source.send({ type: "sessions.changed", workspaceId: "p" }, 1);
-      await sleep(90);
-    });
-    expect(ui.getByRole("button", { name: "Unpin Example" })).toBeTruthy();
-    await env.act(async () => {
-      pinnedAt = undefined;
-      source.send({ type: "sessions.changed", workspaceId: "p" }, 2);
-      await sleep(90);
-    });
-    expect(ui.queryByRole("region", { name: "Pinned" })).toBeNull();
-    await env.act(async () => {
-      pinnedAt = "2026-01-03T00:00:00.000Z";
-      source.send({ type: "lists.reset" }, 0, "restarted");
-      await sleep(90);
-    });
-    expect(ui.getByRole("button", { name: "Unpin Example" })).toBeTruthy();
+
+    pinnedAt = "2026-01-02T00:00:00.000Z";
+    env.act(() => source.send({ type: "sessions.changed", workspaceId: "p" }, 1));
+    expect(await ui.findByRole("button", { name: "Unpin Example" })).toBeTruthy();
+
+    pinnedAt = undefined;
+    env.act(() => source.send({ type: "sessions.changed", workspaceId: "p" }, 2));
+    await env.waitFor(() => expect(ui.queryByRole("region", { name: "Pinned" })).toBeNull());
+
+    pinnedAt = "2026-01-03T00:00:00.000Z";
+    env.act(() => source.send({ type: "lists.reset" }, 0, "restarted"));
+    expect(await ui.findByRole("button", { name: "Unpin Example" })).toBeTruthy();
   } finally {
     globalThis.fetch = previousFetch;
     await env.finish();

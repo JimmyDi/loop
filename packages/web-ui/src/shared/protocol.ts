@@ -26,6 +26,12 @@ export type ModelSelection = Pick<ModelChoice, "provider" | "id"> & { effort?: M
 
 export type Project = { id: string; name: string; cwd: string; accessible?: boolean };
 
+export type ProjectSidebar = {
+  partial?: boolean;
+  pinned: SessionSummary[];
+  unread: { id: string; workspaceId: string }[];
+};
+
 export type SessionSummary = {
   id: string;
   workspaceId: string | null;

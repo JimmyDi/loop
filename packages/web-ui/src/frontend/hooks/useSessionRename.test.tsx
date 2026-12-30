@@ -71,6 +71,10 @@ test("rename acknowledgement only merges title fields into newer live state and 
       },
     });
     client.setQueryData(["session", snapshot.sessionId], live);
+    client.setQueryData(["project-sidebar"], {
+      pinned: [{ id: snapshot.sessionId, title: "Original" }],
+      unread: [],
+    });
     await act(async () => {
       finish(
         Response.json({
@@ -84,6 +88,9 @@ test("rename acknowledgement only merges title fields into newer live state and 
       expect(await work).toBe(true);
     });
     const view = useSessions.getState().views[snapshot.sessionId]!;
+    expect(client.getQueryData(["project-sidebar"])).toMatchObject({
+      pinned: [{ title: "Saved title" }],
+    });
     expect(view.cursor?.seq).toBe(20);
     expect(view.snapshot?.operation).toBe("prompt");
     expect(view.snapshot?.state.messages).toEqual(live.state.messages);

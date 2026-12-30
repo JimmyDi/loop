@@ -22,6 +22,8 @@ export const sessionRoutes =
     }
     if (url.pathname === "/api/sessions") {
       if (method === "GET") {
+        if (url.searchParams.get("scope") === "project-sidebar")
+          return Response.json(await registry.sidebar(url.searchParams.get("unread") === "true"));
         const id =
           url.searchParams.get("scope") === "global" ? null : url.searchParams.get("workspaceId");
         if (id === null && url.searchParams.get("scope") !== "global")

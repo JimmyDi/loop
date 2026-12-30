@@ -47,6 +47,7 @@ test("bulk deletion retains failed-project chats and unsent data while refreshin
     return Response.json(records.filter((session) => session.id === id));
   }) as typeof fetch;
   try {
+    client.setQueryData(["project-sidebar"], { pinned: [], unread: [] });
     useWorkspace.setState({
       active: { id: "b", workspaceId: "b" },
       drafts: { a: "A", b: "B" },
@@ -70,6 +71,7 @@ test("bulk deletion retains failed-project chats and unsent data while refreshin
     });
     await waitFor(() => expect(result.current.change.isError).toBe(true));
     expect(result.current.sessions.data?.map((session) => session.id)).toEqual(["b"]);
+    expect(client.getQueryState(["project-sidebar"])?.isInvalidated).toBe(true);
     expect(useWorkspace.getState().drafts).toEqual({ b: "B" });
     expect(Object.keys(useWorkspace.getState().files)).toEqual(["b"]);
     expect(Object.keys(useRequests.getState().pending)).toEqual(["b"]);

@@ -50,8 +50,8 @@
       <main class="remote-bootstrap">
         <div class="remote-bootstrap-card">
           <h1 data-label="title">Connect to Loop</h1>
-          <p data-label="guidance">Scan a new pairing code from Remote access on your computer, then request access.</p>
           <form>
+            <p data-label="guidance">Enter a device name to request access from your computer.</p>
             <label>
               <span data-label="deviceName">Device name</span>
               <input name="name" maxlength="80" required autocomplete="off" />
@@ -65,6 +65,15 @@
           </div>
           <p role="alert" hidden></p>
           <button type="button" data-retry data-label="retry" hidden>Retry</button>
+          <form data-invitation hidden autocomplete="off">
+            <p data-label="pasteUrl">Paste the full pairing URL from Step 4 in Remote access on your computer.</p>
+            <label>
+              <span data-label="url">Pairing URL</span>
+              <input type="password" required maxlength="2048" autocomplete="off" />
+            </label>
+            <p role="alert" data-invalid data-label="invalidUrl" hidden></p>
+            <button type="submit" data-label="useUrl">Use pairing URL</button>
+          </form>
         </div>
       </main>
     </div>

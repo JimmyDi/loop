@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test, vi } from "vitest";
 
 import { i18n } from "../../i18n/setup";
+import { resourceActionIcons } from "./resource-action-icons";
 import type { VoiceResourceActionsProps } from "./voice-resource-actions-types";
 import { VoiceResourceActions } from "./VoiceResourceActions";
 
@@ -11,7 +12,7 @@ test.each([
   [true, false, "Download"],
   [false, true, "Download"],
   [true, true, "Uninstall"],
-] as const)("installation %s and synthesis %s show only %s", (installed, ttsInstalled, label) => {
+] as const)("installation %s and synthesis %s show %s", (installed, ttsInstalled, label) => {
   const props = {
     status: {
       supported: true,
@@ -29,7 +30,9 @@ test.each([
     execute: vi.fn(async () => {}),
   };
   const html = renderToStaticMarkup(<VoiceResourceActions {...props} />);
-  expect(html.match(/<button/g)).toHaveLength(1);
+  const complete = installed && ttsInstalled;
+  expect(html.match(/<button/g)).toHaveLength(complete ? 2 : 1);
+  expect(html.includes('aria-label="' + i18n.t("voice.repair") + '"')).toBe(complete);
   expect(html).toContain('aria-label="' + label + '"');
   expect(html).not.toContain("disabled");
   expect(renderToStaticMarkup(<VoiceResourceActions {...props} active />)).toContain("disabled");
@@ -60,18 +63,34 @@ test("icon actions retain accessible names and titles and dispatch the selected 
   const { render, cleanup, fireEvent } = await import("@testing-library/react/pure");
   try {
     const view = render(<VoiceResourceActions {...props} />);
-    for (const [action, label] of [["uninstall", "uninstall"]] as const) {
+    for (const [label, action, profile] of [
+      ["repair", "install", "conversation"],
+      ["uninstall", "uninstall", "input"],
+    ] as const) {
       const name = i18n.t("voice." + label);
       const button = view.getByRole("button", { name });
       expect(button.title).toBe(name);
       expect(button.parentElement?.title).toBe(name);
       expect(button.textContent).toBe("");
       expect(button.classList.contains("icon")).toBe(true);
-      expect(button.querySelector('svg[aria-hidden="true"]')).toBeTruthy();
+      expect(button.querySelector('svg[aria-hidden="true"] path')?.getAttribute("d")).toBe(
+        resourceActionIcons[label],
+      );
       fireEvent.click(button);
-      expect(execute).toHaveBeenLastCalledWith({ action, profile: "input" });
+      expect(execute).toHaveBeenLastCalledWith({ action, profile });
     }
+    const repair = { name: i18n.t("voice.repair") };
+    view.rerender(<VoiceResourceActions {...props} pending />);
+    expect(view.getByRole("button", repair).hasAttribute("disabled")).toBe(true);
+    view.rerender(
+      <VoiceResourceActions {...props} status={{ ...props.status!, engineAvailable: false }} />,
+    );
+    expect(view.getByRole("button", repair).hasAttribute("disabled")).toBe(true);
+    expect(
+      view.getByRole("button", { name: i18n.t("voice.uninstall") }).hasAttribute("disabled"),
+    ).toBe(false);
     view.rerender(<VoiceResourceActions {...props} active />);
+    expect(view.queryByRole("button", repair)).toBeNull();
     const cancel = view.getByRole("button", { name: i18n.t("voice.cancel") });
     expect((cancel as HTMLButtonElement).disabled).toBe(false);
     fireEvent.click(cancel);
@@ -92,7 +111,8 @@ test("paused installation disables Download and exposes a separate Resume icon",
     <VoiceResourceActions
       status={{
         supported: true,
-        installed: false,
+        installed: true,
+        ttsInstalled: true,
         localManagement: true,
         engineAvailable: true,
         phase: "paused",
@@ -106,6 +126,7 @@ test("paused installation disables Download and exposes a separate Resume icon",
     />,
   );
   expect(html.match(/<button[^>]*aria-label="Download"[^>]*>/)?.[0]).toContain("disabled");
+  expect(html).not.toContain(i18n.t("voice.repair"));
   const resume = html.match(/<button[^>]*aria-label="Resume installation"[^>]*>/)?.[0];
   expect(resume).toBeDefined();
   expect(resume).not.toContain("disabled");

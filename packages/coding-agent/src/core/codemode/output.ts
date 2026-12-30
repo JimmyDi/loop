@@ -64,6 +64,7 @@ export const renderCodemodeOutput = (
   result: CodemodeResult,
   maxOutputTokens = 5000,
   strict = true,
+  receipts: readonly string[] = [],
 ): Awaited<ReturnType<AgentTool["execute"]>> => {
   maxOutputTokens = Math.min(5000, maxOutputTokens);
   const texts: string[] = [];
@@ -134,9 +135,14 @@ export const renderCodemodeOutput = (
         (result.calls.length > 64 ? "; additional calls omitted." : ""),
     });
   }
+  for (const text of receipts) content.push({ type: "text", text });
   if (overflow && strict && result.ok) {
+    const guidance = result.calls.length
+      ? ""
+      : "\nFor discovery, page with await searchTools(query, {limit: 3, offset: 0}). In a separate script, return only needed fields from await describeTool(name).";
     throw new Error(
       content.map((part) => (part.type === "text" ? part.text : "")).join("\n") +
+        guidance +
         "\nCompleted or dispatched tool calls are not rolled back. No automatic retry was performed.",
     );
   }

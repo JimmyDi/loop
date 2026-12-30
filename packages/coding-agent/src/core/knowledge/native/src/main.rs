@@ -1,3 +1,6 @@
+mod ocr;
+mod regions;
+
 use ort::{session::Session, value::Tensor};
 use serde::Deserialize;
 use std::{
@@ -110,6 +113,9 @@ fn main() -> Result<()> {
     let runtime = args.next().ok_or("Missing runtime")?;
     let directory = args.next().ok_or("Missing directory")?;
     ort::init_from(runtime.to_str().ok_or("Invalid path")?).commit()?;
+    if args.next().as_deref() == Some(std::ffi::OsStr::new("ocr")) {
+        return ocr::serve(Path::new(&directory));
+    }
     let mut embedding = Model::open(Path::new(&directory), "e5")?;
     let mut reranker = Model::open(Path::new(&directory), "rerank")?;
     let stdout = io::stdout();

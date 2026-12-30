@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 
 import type { McpToolDetails } from "../../../shared/mcp";
+import "../../i18n/mcp";
 import "./McpToolCount.css";
 
 export const McpToolCount = ({
@@ -133,11 +134,8 @@ export const McpToolCount = ({
             onFocus={show}
             onBlur={hide}
             onKeyDown={(event) => {
-              if (
-                event.key === "Tab" &&
-                event.shiftKey &&
-                event.target === panel.current?.querySelector("button")
-              ) {
+              const first = event.currentTarget.querySelector("button");
+              if (event.key === "Tab" && event.shiftKey && event.target === first) {
                 event.preventDefault();
                 trigger.current?.focus();
               }

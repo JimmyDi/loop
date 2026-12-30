@@ -43,7 +43,11 @@ export const VoiceSetupStep = ({
           {progress}
           {issue && (
             <p className="voice-setup-step-issue" role="alert">
-              {issue}
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="10" />
+                <path d="M12 7v6m0 4h.01" />
+              </svg>
+              <span>{issue}</span>
             </p>
           )}
         </div>

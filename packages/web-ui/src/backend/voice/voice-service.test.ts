@@ -242,11 +242,12 @@ test("revocation before or during startup never issues a ticket or retains resou
 test("device expiry during startup rejects before ticket publication", async () => {
   const acquired = Promise.withResolvers<void>();
   const fixture = await setup(acquired.promise);
+  vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
   try {
-    const expiring = { ...owner, expiresAt: Date.now() + 50 };
-    const opening = fixture.service.start(expiring, "tab", "test");
+    const expiresAt = Date.now() + 10_000;
+    const opening = fixture.service.start({ ...owner, expiresAt }, "tab", "test");
     const rejected = opening.catch((error: Error) => error.message);
-    await new Promise<void>((resolve) => setTimeout(resolve, 70));
+    vi.advanceTimersByTime(expiresAt - Date.now());
     acquired.resolve();
     expect(await rejected).toMatch(/voice_call_closed|device_unauthorized/);
     expect(fixture.runtime.isActive).toBe(false);
@@ -255,6 +256,7 @@ test("device expiry during startup rejects before ticket publication", async () 
       fixture.service.start({ ...owner, expiresAt: Date.now() - 1 }, "tab", "test"),
     ).rejects.toThrow("device_unauthorized");
   } finally {
+    vi.useRealTimers();
     acquired.resolve();
     await fixture.close();
   }
@@ -368,16 +370,19 @@ test("closing the service cancels resource startup and prevents a delayed sessio
   }
 });
 
-test("the real device expiry timer ends an established call and its native lease", async () => {
+test("device expiry ends an established call and its native lease", async () => {
   const fixture = await setup();
+  vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
   try {
-    const ticket = await fixture.service.start(
-      { ...owner, expiresAt: Date.now() + 200 },
-      "tab",
-      "test",
-    );
+    const expiresAt = Date.now() + 10_000;
+    const ticket = await fixture.service.start({ ...owner, expiresAt }, "tab", "test");
     const client = await fixture.connect(ticket);
     await ready(client);
+    vi.advanceTimersByTime(expiresAt - Date.now() - 1);
+    expect(fixture.service.busy).toBe(true);
+    expect(fixture.release).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(fixture.service.busy).toBe(false);
     await vi.waitFor(() => expect(client.socket.readyState).toBe(WebSocket.CLOSED));
     await vi.waitFor(() => {
       expect(fixture.runtime.isActive).toBe(false);
@@ -387,6 +392,7 @@ test("the real device expiry timer ends an established call and its native lease
       "voice_call_expired",
     );
   } finally {
+    vi.useRealTimers();
     await fixture.close();
   }
 });

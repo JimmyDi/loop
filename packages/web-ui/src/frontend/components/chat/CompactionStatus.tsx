@@ -4,12 +4,16 @@ import { useElapsedTime } from "../../hooks/useElapsedTime";
 import "./CompactionStatus.css";
 
 export const CompactionStatus = ({
+  local = false,
   running = false,
   connected = true,
+  showDuration = true,
   startedAt,
 }: {
+  local?: boolean;
   running?: boolean;
   connected?: boolean;
+  showDuration?: boolean;
   startedAt?: number;
 }) => {
   const { t } = useTranslation();
@@ -17,7 +21,7 @@ export const CompactionStatus = ({
 
   return (
     <div className="compaction-status" data-running={running}>
-      {running && connected && startedAt !== undefined && (
+      {showDuration && running && connected && startedAt !== undefined && (
         <div className="compaction-duration">{t("workingFor", { duration })}</div>
       )}
       <div className="compaction-status-row" role="status" aria-live="polite" aria-atomic="true">
@@ -35,7 +39,7 @@ export const CompactionStatus = ({
           <circle cx="19" cy="20" r="1" />
         </svg>
         <span>
-          {t(running ? "compaction.running" : "compaction.completed")}
+          {t(running ? "compaction.running" : local ? "compaction.local" : "compaction.completed")}
           {running && connected && seconds >= 15 && (
             <span className="compaction-wait-hint"> · {t("compaction.waitHint")}</span>
           )}

@@ -10,6 +10,7 @@ import { McpForm } from "./McpForm";
 import { PluginAddMenu } from "./PluginAddMenu";
 import { PluginSearch } from "./PluginSearch";
 import { McpServerList } from "./McpServerList";
+import "../../i18n/mcp";
 import "./McpSettings.css";
 
 const createDraft = (): McpServerConfig => ({

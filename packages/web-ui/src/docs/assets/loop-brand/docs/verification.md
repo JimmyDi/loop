@@ -2,7 +2,7 @@
 
 Verification covers local artwork, export integrity and application integration, not a production deployment.
 
-The [brand asset policy](../BRAND-ASSETS.md) separates the icon artwork from the software's MIT license and preserves the guide fonts' OFL terms. This delivery has not undergone trademark clearance or an ownership assessment; technical verification does not certify uniqueness, registrability or legal exclusivity.
+The [brand asset policy](../BRAND-ASSETS.md) separates the icon artwork from the software's Apache 2.0 license and preserves the guide fonts' OFL terms. This delivery has not undergone trademark clearance or an ownership assessment; technical verification does not certify uniqueness, registrability or legal exclusivity.
 
 - The primary SVG render matches the approved source pixel-for-pixel at 1024px.
 - The board and all four PDF pages were rendered and visually inspected.

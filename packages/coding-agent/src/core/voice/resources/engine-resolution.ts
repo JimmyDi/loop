@@ -1,6 +1,8 @@
 import { join } from "node:path";
+import { aborted } from "node:util";
 
 import { publishedVoiceEngines, voicePlatform } from "./catalog";
+import { voiceResourceError } from "./download";
 import { validateEngineManifest, engineComponent } from "./engine-manifest";
 import { readJson } from "./json-storage";
 import { loadReleaseManifest } from "./load-release-manifest";
@@ -9,7 +11,9 @@ import type { VoiceEngineSelection, VoiceResourceOperationState } from "./resour
 export const resolveVoiceEngine = async (
   directory: string,
   state: VoiceResourceOperationState,
+  signal?: AbortSignal,
 ): Promise<VoiceEngineSelection | undefined> => {
+  signal?.throwIfAborted();
   const manifest = await readJson(join(directory, "local-engine.json"));
   if (manifest) {
     try {
@@ -19,26 +23,40 @@ export const resolveVoiceEngine = async (
       state.error = "voice_engine_manifest_invalid";
     }
   }
+  signal?.throwIfAborted();
   const platform = voicePlatform();
+  const pending = state.releaseLoading;
   if (
     platform &&
     !publishedVoiceEngines[platform] &&
-    !state.releaseLoading &&
-    Date.now() - (state.releaseCheckedAt ?? 0) > 60_000
+    !pending &&
+    ((!state.release && signal) || Date.now() - (state.releaseCheckedAt ?? 0) > 60_000)
   ) {
     state.releaseCheckedAt = Date.now();
-    state.releaseLoading = loadReleaseManifest()
+    state.releaseLoading = loadReleaseManifest(signal)
       .then((release) => {
         state.release = release;
+        if (state.phase === "idle") state.error = undefined;
       })
-      .catch(() => {
-        // Failed discovery must not prevent use of already installed resources.
+      .catch((error) => {
+        if (signal?.aborted) {
+          state.releaseCheckedAt = undefined;
+          return;
+        }
+        // Discovery must not hide an existing release or prevent offline use.
+        if (state.release || state.phase === "paused") return;
+        const code = voiceResourceError(error);
+        if (code !== "voice_release_unavailable") state.error = code;
+        else if (state.phase === "idle") state.error = undefined;
       })
       .finally(() => {
         state.releaseLoading = undefined;
       });
   }
-  await state.releaseLoading;
+  // A paused install can leave a status check's shared discovery running.
+  if (pending && signal) await Promise.race([pending, aborted(signal, pending)]);
+  else await state.releaseLoading;
+  signal?.throwIfAborted();
   const component =
     platform && (state.release?.engines[platform] ?? publishedVoiceEngines[platform]);
   return component

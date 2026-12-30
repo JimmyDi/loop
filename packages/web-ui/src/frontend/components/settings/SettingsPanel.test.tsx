@@ -8,8 +8,16 @@ import { useTheme } from "../../state/theme-store";
 import { AppShell } from "../layout/AppShell";
 import { SettingsPanel } from "./SettingsPanel";
 
-test("Settings opens from its menu in a dialog and closes without losing workspace state", async () => {
-  const window = new Window({ width: 390 });
+const setupWorkspace = async (width: number) => {
+  const window = new Window({ width });
+  const mobile = width === 390;
+  // happy-dom does not match the comma-separated drawer query at this width.
+  const match = window.matchMedia.bind(window);
+  const media = Object.assign(new window.EventTarget(), { matches: mobile });
+  window.matchMedia = (query) =>
+    query.includes("max-width: 767px")
+      ? (media as unknown as ReturnType<typeof match>)
+      : match(query);
   const previous = {
     window: globalThis.window,
     document: globalThis.document,
@@ -32,19 +40,87 @@ test("Settings opens from its menu in a dialog and closes without losing workspa
   Object.assign(globalThis, { window, document: window.document, EventSource: LocalSource });
   const { render, fireEvent, act, cleanup } = await import("@testing-library/react/pure");
 
+  const dispose = async () => {
+    await act(async () => {
+      cleanup();
+      client.clear();
+      useWorkspace.setState(state, true);
+      useTheme.setState({ theme });
+      await i18n.changeLanguage(language);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    Object.assign(globalThis, previous);
+    await window.happyDOM.close();
+  };
+  await i18n.changeLanguage("en");
+  const mount = () =>
+    render(
+      <QueryClientProvider client={client}>
+        <AppShell />
+      </QueryClientProvider>,
+    );
+  return { window, mobile, media, mount, fireEvent, act, dispose };
+};
+
+test.each([
+  { clickFolder: false, dismiss: "close" },
+  { clickFolder: false, dismiss: "cancel" },
+  { clickFolder: true, dismiss: "close" },
+  { clickFolder: true, dismiss: "cancel" },
+])(
+  "Settings $dismiss after narrowing returns to chat (folder click: $clickFolder)",
+  async ({ clickFolder, dismiss }) => {
+    const { window, media, mount, fireEvent, act, dispose } = await setupWorkspace(1200);
+    try {
+      const view = mount();
+      const folder = view.container.querySelector<HTMLButtonElement>(".session-folder")!;
+      const trigger = view.getByRole("button", { name: "Settings" });
+      if (clickFolder) fireEvent.click(folder);
+      expect(useWorkspace.getState().sidebar).toBe(clickFolder);
+      trigger.focus();
+      fireEvent.click(trigger);
+      fireEvent.click(view.getByRole("menuitem", { name: "Settings" }));
+      const dialog = await view.findByRole("dialog", { name: "Settings" });
+      expect(useWorkspace.getState().sidebar).toBe(clickFolder);
+      await act(() => {
+        window.happyDOM.setInnerWidth(390);
+        media.matches = true;
+        media.dispatchEvent(new window.Event("change"));
+      });
+      expect(trigger.isConnected).toBe(false);
+      expect(dialog.contains(document.activeElement)).toBe(true);
+      if (dismiss === "cancel") {
+        fireEvent(dialog, new window.Event("cancel", { cancelable: true }) as unknown as Event);
+      } else {
+        fireEvent.click(view.getByRole("button", { name: "Close" }));
+      }
+      expect(dialog.isConnected).toBe(false);
+      expect(view.queryByRole("menu")).toBeNull();
+      expect(view.container.querySelector(".sidebar-scrim")).toBeNull();
+      expect(view.container.querySelector<HTMLElement>(".sidebar-container")?.inert).toBe(true);
+      expect(view.container.querySelector<HTMLElement>(".app-shell-content")?.inert).toBe(false);
+      expect(document.activeElement).toBe(folder);
+      expect(folder.closest("[inert]")).toBeNull();
+      fireEvent.click(folder);
+      expect(view.container.querySelector(".sidebar-scrim")).toBeTruthy();
+    } finally {
+      await dispose();
+    }
+  },
+);
+
+test.each([390, 1200])("Settings preserves workspace state at %ipx", async (width) => {
+  const { window, mobile, mount, fireEvent, act, dispose } = await setupWorkspace(width);
   try {
-    await i18n.changeLanguage("en");
     useWorkspace.setState({
       sidebar: true,
       active: undefined,
       drafts: { example: "Unsent draft" },
     });
-    const view = render(
-      <QueryClientProvider client={client}>
-        <AppShell />
-      </QueryClientProvider>,
-    );
+    const view = mount();
+    const folder = view.container.querySelector<HTMLButtonElement>(".session-folder")!;
     const trigger = view.getByRole("button", { name: "Settings" });
+    const home = view.container.querySelector<HTMLElement>(".app-shell-home")!;
 
     expect(view.queryByRole("button", { name: "Model settings" })).toBeNull();
     expect(view.queryByRole("combobox", { name: "Language" })).toBeNull();
@@ -53,10 +129,20 @@ test("Settings opens from its menu in a dialog and closes without losing workspa
     expect(view.getAllByRole("menuitem")).toHaveLength(2);
     fireEvent.click(view.getByRole("menuitem", { name: i18n.t("settings") }));
 
+    // Either viewport can be the first to load the lazy module.
+    const loading = home.nextElementSibling;
+    const pending = loading?.tagName !== "DIALOG";
+    if (pending) {
+      expect(loading?.getAttribute("role")).toBe("status");
+      expect(loading?.classList.contains("sr-only")).toBe(true);
+    }
+
     const panel = await view.findByRole("dialog", { name: "Settings" });
+    if (pending) expect(loading?.isConnected).toBe(false);
+    else expect(loading).toBe(panel);
     expect(panel.querySelector(".settings-feedback")).toBeNull();
     expect(view.queryByRole("link", { name: "Feedback" })).toBeNull();
-    const home = view.container.querySelector<HTMLElement>(".app-shell-home")!;
+    expect(view.container.querySelector(".app-shell-home")).toBe(home);
     expect(home.hidden).toBe(false);
     expect(home.hasAttribute("inert")).toBe(false);
 
@@ -69,6 +155,7 @@ test("Settings opens from its menu in a dialog and closes without losing workspa
       "Models",
       "Appearance",
       "Voice",
+      "Knowledge",
       "MCPs",
       "Skills",
       "Remote access",
@@ -101,11 +188,15 @@ test("Settings opens from its menu in a dialog and closes without losing workspa
     expect(document.activeElement).toBe(general);
     expect(view.getByRole("tabpanel", { name: "General" })).toBeTruthy();
     fireEvent.keyDown(general, { key: "End" });
+    const knowledge = view.getByRole("tab", { name: "Knowledge" });
+    expect(document.activeElement).toBe(knowledge);
+    expect(view.getByRole("tabpanel", { name: "Knowledge" })).toBeTruthy();
+    fireEvent.keyDown(knowledge, { key: "ArrowUp" });
     const voice = view.getByRole("tab", { name: "Voice" });
     expect(document.activeElement).toBe(voice);
     fireEvent.keyDown(voice, { key: "ArrowUp" });
     expect((view.getByRole("radio", { name: "Dark" }) as HTMLInputElement).checked).toBe(true);
-    fireEvent.keyDown(voice, { key: "ArrowDown" });
+    fireEvent.keyDown(knowledge, { key: "ArrowDown" });
     expect(document.activeElement).toBe(general);
     fireEvent.keyDown(general, { key: "ArrowDown" });
     expect(document.activeElement).toBe(models);
@@ -120,6 +211,7 @@ test("Settings opens from its menu in a dialog and closes without losing workspa
     expect(view.getByRole("heading", { name: "通用", level: 3 })).toBeTruthy();
     expect(view.getByRole("heading", { name: "通用", level: 4 })).toBeTruthy();
     expect(view.getByRole("tab", { name: "通用" }).getAttribute("aria-selected")).toBe("true");
+    expect(view.getByRole("tab", { name: "知识库" })).toBeTruthy();
     expect(view.getByRole("navigation", { name: "设置分类" })).toBeTruthy();
     expect(view.getByRole("tablist", { name: "归档" })).toBeTruthy();
     expect(view.getByRole("tab", { name: "已归档会话" })).toBeTruthy();
@@ -145,9 +237,10 @@ test("Settings opens from its menu in a dialog and closes without losing workspa
     expect(view.queryByRole("dialog", { name: "设置" })).toBeNull();
 
     expect(view.getByRole("button", { name: "设置" })).toBe(trigger);
-    expect(useWorkspace.getState().sidebar).toBe(true);
-    expect(document.activeElement).toBe(trigger);
+    expect(useWorkspace.getState().sidebar).toBe(!mobile);
+    expect(document.activeElement).toBe(mobile ? folder : trigger);
 
+    if (mobile) fireEvent.click(folder);
     fireEvent.click(trigger);
     expect(view.getAllByRole("menuitem")).toHaveLength(2);
     fireEvent.click(view.getByRole("menuitem", { name: i18n.t("settings") }));
@@ -156,8 +249,9 @@ test("Settings opens from its menu in a dialog and closes without losing workspa
     fireEvent.click(view.getByRole("button", { name: "关闭" }));
     expect(home.hidden).toBe(false);
 
-    expect(document.activeElement).toBe(trigger);
+    expect(document.activeElement).toBe(mobile ? folder : trigger);
 
+    if (mobile) fireEvent.click(folder);
     fireEvent.click(trigger);
     expect(view.getAllByRole("menuitem")).toHaveLength(2);
     fireEvent.click(view.getByRole("menuitem", { name: i18n.t("settings") }));
@@ -177,16 +271,7 @@ test("Settings opens from its menu in a dialog and closes without losing workspa
     fireEvent.click(view.getByRole("button", { name: "Close" }));
     expect(view.getByRole("button", { name: "Settings" })).toBe(trigger);
   } finally {
-    await act(async () => {
-      cleanup();
-      client.clear();
-      useWorkspace.setState(state, true);
-      useTheme.setState({ theme });
-      await i18n.changeLanguage(language);
-      await new Promise((resolve) => setTimeout(resolve, 0));
-    });
-    Object.assign(globalThis, previous);
-    await window.happyDOM.close();
+    await dispose();
   }
 });
 

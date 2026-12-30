@@ -1,4 +1,5 @@
 export const projectsZh = {
+  libraryTitle: "知识库",
   chats: "聊天",
   noProject: "无项目",
   toggleChats: "展开或折叠聊天",

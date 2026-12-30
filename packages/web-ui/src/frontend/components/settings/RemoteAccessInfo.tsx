@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 
 import { ActionButton } from "../ui/ActionButton";
+import "../../i18n/remote";
 import "./RemoteAccessInfo.css";
 
 export const RemoteAccessInfo = () => {

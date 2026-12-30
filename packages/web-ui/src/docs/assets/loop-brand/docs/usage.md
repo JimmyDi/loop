@@ -1,6 +1,6 @@
 # Usage and specifications
 
-These are technical instructions for authorized uses. The icon artwork is separately reserved under the [brand asset policy](../BRAND-ASSETS.md), including its reproductions in the PDF and presentation board. It is not licensed under MIT for reuse as another product's identity.
+These are technical instructions for authorized uses. The icon artwork is separately reserved under the [brand asset policy](../BRAND-ASSETS.md), including its reproductions in the PDF and presentation board. The software license does not authorize its reuse as another product's identity.
 
 ## Identity
 

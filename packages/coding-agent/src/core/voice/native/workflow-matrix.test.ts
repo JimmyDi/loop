@@ -68,6 +68,10 @@ test("manual workflow passes selected targets through validated prepare output a
   expect(workflow.on.push.paths).toContain(
     "!packages/coding-agent/src/core/voice/native/**/*.test.ts",
   );
+  expect(workflow.on.push.paths).toContain("packages/coding-agent/src/core/resources/download*.ts");
+  expect(workflow.on.push.paths).toContain(
+    "!packages/coding-agent/src/core/resources/download*.test.ts",
+  );
   const version = prepare.steps.find((item: { id?: string }) => item.id === "version");
   expect(version.run).toContain('tag="voice-v$version"');
   expect(version.run).toContain("Bump VOICE_RELEASE_VERSION");

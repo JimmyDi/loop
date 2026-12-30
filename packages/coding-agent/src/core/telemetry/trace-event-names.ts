@@ -20,6 +20,7 @@ export const sessionTraceEventNames = {
   queue_changed: "queue.changed",
   prompt_timing: "prompt.timing.updated",
   model_retry: undefined,
+  mcp_recovery: undefined,
   context_budget: "context.budget.updated",
   compaction_start: "compaction.started",
   compaction_end: "compaction.completed",

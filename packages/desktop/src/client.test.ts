@@ -11,6 +11,7 @@ const setup = async (development: boolean) => {
     parentElement: null as unknown,
     onclick: undefined as (() => void) | undefined,
     setAttribute: vi.fn(),
+    style: { setProperty: vi.fn(), removeProperty: vi.fn() },
     remove: vi.fn(),
   };
   const navigation = {
@@ -97,6 +98,28 @@ test("a versioned update error is visible after a page reload", async () => {
   expect(button.hidden).toBe(false);
 });
 
+test("an available version waits for a click and starts only once", async () => {
+  const { button, fetch, confirm } = await setup(false);
+  fetch.mockResolvedValue({
+    ok: true,
+    json: async () => ({ phase: "available", version: "2.0.0+1" }),
+  });
+  await vi.advanceTimersByTimeAsync(10000);
+  expect(fetch.mock.calls.every(([url]) => url === "/__desktop/state")).toBe(true);
+  expect(button.hidden).toBe(false);
+  expect(button.title).toContain("Download and install update");
+  expect(button.title).toContain("2.0.0+1");
+  expect(button.setAttribute).toHaveBeenCalledWith("aria-label", button.title);
+  button.onclick?.();
+  button.onclick?.();
+  await vi.advanceTimersByTimeAsync(0);
+  button.onclick?.();
+  expect(fetch.mock.calls.filter(([, options]) => options?.method === "POST")).toEqual([
+    ["/__desktop/update?version=2.0.0%2B1", { method: "POST" }],
+  ]);
+  expect(confirm).not.toHaveBeenCalled();
+});
+
 test("ready updates require confirmation before stopping tasks and prevent repeated requests", async () => {
   const { button, fetch, confirm } = await setup(false);
   expect(button.hidden).toBe(true);
@@ -121,9 +144,16 @@ test("download progress and errors remain available through the icon", async () 
   });
   await vi.advanceTimersByTimeAsync(2000);
   expect(button.title).toBe("Downloading update · 1.0.0 · 42%");
+  expect(button.style.setProperty).toHaveBeenCalledWith("--update-offset", "58");
   expect(button.setAttribute).toHaveBeenCalledWith("aria-disabled", "true");
   button.onclick?.();
   expect(confirm).not.toHaveBeenCalled();
+  button.style.removeProperty.mockClear();
+  fetch.mockResolvedValue({ ok: true, json: async () => ({ phase: "downloading" }) });
+  await vi.advanceTimersByTimeAsync(2000);
+  expect(button.style.removeProperty).toHaveBeenCalledWith("--update-offset");
+  expect(button.setAttribute).toHaveBeenCalledWith("data-indeterminate", "true");
+  expect(button.title).toBe("Downloading update");
   fetch.mockResolvedValue({
     ok: true,
     json: async () => ({ phase: "error", message: "Download failed" }),

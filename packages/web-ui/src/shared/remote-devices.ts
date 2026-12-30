@@ -1,3 +1,5 @@
+export const pairingLifetimeMs = 5 * 60_000;
+
 export type RemoteDevice = {
   id: string;
   name: string;

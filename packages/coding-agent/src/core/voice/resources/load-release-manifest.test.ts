@@ -51,10 +51,10 @@ const fixture = () => {
 };
 
 test("loads a predictable versioned manifest and validates pinned model identities", async () => {
-  const fetcher = vi.fn(async (_url: string) => new Response(JSON.stringify(fixture())));
+  const fetcher = vi.fn(async (_url: URL) => new Response(JSON.stringify(fixture())));
   vi.stubGlobal("fetch", fetcher);
   const manifest = await loadReleaseManifest();
-  expect(fetcher.mock.calls[0]?.[0]).toBe(voiceReleaseBase() + "manifest.json");
+  expect(fetcher.mock.calls[0]?.[0].href).toBe(voiceReleaseBase() + "manifest.json");
   expect(manifest.models[sourceVoiceModels[0]!.id]?.files[0]?.url).toBe("");
   expect(manifest.engines["darwin-arm64"]?.archive?.url).toBe(
     voiceReleaseBase() + "loop-voice-darwin-arm64.tar.gz",
@@ -116,4 +116,24 @@ test("resource discovery uses the manifest and caches repeated status resolution
   expect(state.release?.version).toBe(VOICE_RELEASE_VERSION);
   await resolveVoiceEngine("missing-synthetic-voice-directory", state);
   expect(fetcher).toHaveBeenCalledTimes(1);
+});
+
+test("reports a failed discovery as a download error and clears it after recovery", async () => {
+  const fetcher = vi
+    .fn<typeof fetch>()
+    .mockRejectedValueOnce(new DOMException("timeout", "TimeoutError"))
+    .mockRejectedValueOnce(new DOMException("timeout", "TimeoutError"))
+    .mockRejectedValueOnce(new DOMException("timeout", "TimeoutError"))
+    .mockResolvedValueOnce(Response.json(fixture()));
+  vi.stubGlobal("fetch", fetcher);
+  const state: VoiceResourceOperationState = { phase: "idle" };
+  const check = () => resolveVoiceEngine("missing-synthetic-voice-directory", state);
+  await check();
+  expect(state.error).toBe("voice_download_timeout");
+  await check();
+  expect(fetcher).toHaveBeenCalledTimes(3);
+  state.releaseCheckedAt = 0;
+  await check();
+  expect(state.error).toBeUndefined();
+  expect(state.release?.version).toBe(VOICE_RELEASE_VERSION);
 });

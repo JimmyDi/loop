@@ -5,6 +5,7 @@ import {
   ContextBudgetExceededError,
   estimateTextTokens,
   measureContextBudget,
+  textWithinBudget,
 } from "./context-budget";
 
 const model: Model<"openai-completions"> = {
@@ -146,4 +147,12 @@ test("request reserves can be smaller than model capacity without altering model
   for (const reserve of [0, -1, 1.5, NaN, 101]) {
     expect(() => measureContextBudget(model, context, reserve)).toThrow("Reserved output");
   }
+});
+
+test("budgeted fragments keep complete code points and use the same token estimate", () => {
+  const text = "abcd😀中tail";
+  expect(textWithinBudget(text, 2)).toBe("abcd");
+  expect(textWithinBudget(text, 3)).toBe("abcd😀");
+  expect(textWithinBudget(text, estimateTextTokens(text))).toBe(text);
+  expect(textWithinBudget(text, 0)).toBe("");
 });

@@ -19,6 +19,21 @@ export const useProjectFileFilter = (sessionId: string, visible: boolean) => {
   }, [client, sessionId, visible]);
   const [value, setValue] = useState("");
   const term = value.trim().toLowerCase();
+  const { query, debounced } = useProjectFileSearch(sessionId, term, visible);
+  return {
+    value,
+    setValue,
+    active: !!term,
+    pending: term !== debounced || query.isPending,
+    error: query.error,
+    retry: query.refetch,
+    truncated: query.data?.truncated,
+    term,
+    data: query.data,
+  };
+};
+
+export const useProjectFileSearch = (sessionId: string, term: string, visible: boolean) => {
   const [debounced, setDebounced] = useState("");
   useEffect(() => {
     const timer = setTimeout(() => setDebounced(term), 200);
@@ -32,15 +47,5 @@ export const useProjectFileFilter = (sessionId: string, visible: boolean) => {
     gcTime: 30_000,
     retry: false,
   });
-  return {
-    value,
-    setValue,
-    active: !!term,
-    pending: term !== debounced || query.isPending,
-    error: query.error,
-    retry: query.refetch,
-    truncated: query.data?.truncated,
-    term,
-    data: query.data,
-  };
+  return { query, debounced };
 };

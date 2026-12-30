@@ -97,6 +97,8 @@ export const voiceEn = {
     "The voice engine package has not been published for this platform. Downloads are unavailable until a verified package is provided.",
   notPublished: "Not published",
   integrityFailed: "Voice component verification failed. Download it again before use.",
+  downloadTimeout: "The download timed out. Check your connection and retry.",
+  noSpace: "Free up disk space and try again.",
   downloadFailed: "Voice components could not be downloaded. Check the connection and retry.",
   resourcesMissing: "The required voice components are missing. Install them in Settings → Voice.",
   resourcesBusy: "Voice components are in use. End the call before updating or uninstalling.",

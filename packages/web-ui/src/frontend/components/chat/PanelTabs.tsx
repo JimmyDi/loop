@@ -13,6 +13,7 @@ export const PanelTabs = <T,>({
   closeTabs,
   renderIcon,
   onNew,
+  view,
 }: {
   tabs: { id: string; title: string; content: T }[];
   active?: string;
@@ -20,6 +21,7 @@ export const PanelTabs = <T,>({
   closeTabs(ids: readonly string[]): void;
   renderIcon?(content: T): ReactNode;
   onNew?(): void;
+  view?: { full: boolean; toggle(): void };
 }) => {
   const { t } = useTranslation();
   const list = useRef<HTMLDivElement>(null);
@@ -149,6 +151,33 @@ export const PanelTabs = <T,>({
           onClick={onNew}
         >
           <span aria-hidden="true">+</span>
+        </button>
+      )}
+      {view && (
+        <button
+          type="button"
+          className="workspace-panel-tab-new workspace-panel-view"
+          aria-label={t(view.full ? "browser.splitView" : "browser.fullView")}
+          title={t(view.full ? "browser.splitView" : "browser.fullView")}
+          onClick={view.toggle}
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.7"
+            width="16"
+            height="16"
+            aria-hidden="true"
+          >
+            <path
+              d={
+                view.full
+                  ? "M4 10h6V4m4 0v6h6M4 14h6v6m4 0v-6h6"
+                  : "M4 10V4h6m4 0h6v6M4 14v6h6m4 0h6v-6"
+              }
+            />
+          </svg>
         </button>
       )}
     </>

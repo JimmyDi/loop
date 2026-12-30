@@ -101,6 +101,11 @@ test("a fresh bootstrap authorization opens chat without a duplicate check and r
     await vi.waitFor(() => expect(ui.queryByText("Private chats")).toBeNull());
     expect(fetcher).toHaveBeenCalled();
     expect(remoteCsrfHeaders("POST")).toEqual({});
+    await act(async () => {
+      window.location.hash = "pair=synthetic-new";
+    });
+    await vi.waitFor(() => expect(ui.getByRole("textbox")).toBeTruthy());
+    expect(window.location.hash).toBe("");
   } finally {
     await act(async () => {
       await client.cancelQueries();

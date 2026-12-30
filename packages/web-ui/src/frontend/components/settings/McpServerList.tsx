@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import type { McpServerView } from "../../../shared/mcp";
 import { McpServerRow } from "./McpServerRow";
 import type { McpServerActions } from "./McpServerRow";
+import "../../i18n/mcp";
 import "./McpServerList.css";
 
 export const McpServerList = ({

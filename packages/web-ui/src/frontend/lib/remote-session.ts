@@ -1,5 +1,7 @@
 import type { RemoteSession } from "../../shared/remote-devices";
 
+export const remotePollIntervalMs = 1500;
+
 let csrf: string | undefined;
 let bootstrap: { session: RemoteSession; checkedAt: number } | undefined;
 

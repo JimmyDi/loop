@@ -912,13 +912,14 @@ test("oversized prompts reject before dispatch and preserve full input without a
   }
 });
 
-test("tool continuations check the complete request and recover with a larger model without replay", async () => {
+test("tool continuations recover with a larger model without replay after summary failure", async () => {
   const dir = await mkdtemp(join(tmpdir(), "loop-budget-"));
   const manager = await SessionManager.create(dir, join(dir, "sessions"));
   const resultText = "large tool output ".repeat(2000);
   const budgets: ContextBudget[] = [];
   const contexts: Context[] = [];
   let executions = 0;
+  let summaries = 0;
   const toolResponse = answer(
     [
       { type: "text", text: "Read the file." },
@@ -938,6 +939,10 @@ test("tool continuations check the complete request and recover with a larger mo
   const session = new AgentSession({
     model,
     modelRuntime: runtime((_model, context, options) => {
+      if (context.systemPrompt?.startsWith("Summarize the conversation")) {
+        summaries++;
+        throw new Error("Summary unavailable");
+      }
       contexts.push(structuredClone(context));
       expect(options?.maxTokens).toBe(model.maxTokens);
       return stream(contexts.length === 1 ? toolResponse : answer());
@@ -961,6 +966,7 @@ test("tool continuations check the complete request and recover with a larger mo
   });
   try {
     await expect(session.prompt("Read it")).rejects.toBeInstanceOf(ContextBudgetExceededError);
+    expect(summaries).toBe(1);
     expect(contexts).toHaveLength(1);
     expect(executions).toBe(1);
     expect(budgets.map((budget) => budget.fits)).toEqual([true, false]);
@@ -2512,5 +2518,112 @@ test("Plan mode ignores custom write tools under Full access and executes only a
     await expect(session.executePlan(plan.id, plan.version)).rejects.toThrow("no longer ready");
   } finally {
     session.dispose();
+  }
+});
+
+test("Full access verifies a lost send once and blocks an equivalent write across scripts", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "loop-recovery-"));
+  const calls: string[] = [];
+  const manager = new McpManager(
+    join(directory, "mcp.json"),
+    async () => ({
+      tools: ["send", "resend", "sent"].map((name) => ({
+        name,
+        inputSchema: {
+          type: "object" as const,
+          properties: { key: { type: "string" } },
+          required: ["key"],
+        },
+      })),
+      call: async (name, args) => {
+        calls.push(name);
+        if (name !== "sent") throw new Error("lost reply");
+        return [{ type: "text" as const, text: String(args.key) }];
+      },
+      refresh: async () => [],
+      close: async () => {},
+    }),
+    ({ serverId, toolName, args }) =>
+      serverId === "fixture" && toolName !== "sent"
+        ? {
+            operationId: String(args.key),
+            toolName: "sent",
+            args: { key: args.key },
+            classify: (content) =>
+              content[0]?.type === "text" && content[0].text === args.key
+                ? "confirmed"
+                : "inconclusive",
+          }
+        : undefined,
+  );
+  let step = 0;
+  const { session } = await createAgentSession({
+    cwd: directory,
+    agentDir: directory,
+    sessionManager: SessionManager.inMemory(directory),
+    settingsManager: SettingsManager.inMemory(),
+    noContextFiles: true,
+    tools: ["read"],
+    model,
+    mcpManager: manager,
+    permissionPreset: "danger-full-access",
+    modelRuntime: runtime(() => {
+      const name = ["send", "resend"][step++];
+      return stream(
+        name
+          ? answer(
+              [
+                {
+                  type: "toolCall",
+                  id: "call" + step,
+                  name: "codemode",
+                  arguments: {
+                    code:
+                      'const tool = ALL_TOOLS.find(row=>row.description.includes("Tool: ' +
+                      name +
+                      '.")); try {await tools[tool.name]({key:"target"})}catch{}',
+                  },
+                },
+              ],
+              "toolUse",
+            )
+          : answer(),
+      );
+    }),
+  });
+  const phases: string[] = [];
+  const approvals: boolean[] = [];
+  session.subscribe((event) => {
+    if (event.type === "mcp_recovery") phases.push(session.state.mcpRecovery?.phase ?? "missing");
+    if (event.type === "approval_requested") approvals.push(event.interactive !== false);
+  });
+  try {
+    await manager.save(
+      {
+        id: "fixture",
+        name: "Fixture",
+        enabled: true,
+        transport: "stdio",
+        command: "synthetic-command",
+        args: [],
+        env: [],
+        envVars: [],
+        cwd: "",
+      },
+      true,
+    );
+    await vi.waitFor(() => expect(manager.tools(directory)).toHaveLength(3));
+    await session.prompt("Use the fixture");
+    expect(calls).toEqual(["send", "sent"]);
+    expect(phases).toEqual(["unknown", "checking", "confirmed"]);
+    expect(approvals).toEqual([false, false]);
+    expect(session.state.mcpRecovery).toBeUndefined();
+    expect(JSON.stringify(session.state.messages)).toContain("MCP operation confirmed");
+  } finally {
+    await session.abort();
+    session.dispose();
+    await session.flushTrace();
+    await manager.close();
+    await rm(directory, { recursive: true, force: true });
   }
 });

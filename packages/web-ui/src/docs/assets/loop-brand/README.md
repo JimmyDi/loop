@@ -2,7 +2,7 @@
 
 The approved Loop icon: a white L returns through a circular upper arch into an electric-blue inner tip on a charcoal tile. This is the single retained design. Monochrome and platform assets are adaptations of the same mark.
 
-The icon artwork is excluded from the repository's MIT license and reserved under the [brand asset policy](BRAND-ASSETS.md). Delivery formats and technical examples do not grant permission to adopt it as another product's identity. The guide fonts remain open-source under SIL OFL 1.1.
+The icon artwork is excluded from the repository's software license and reserved under the [brand asset policy](BRAND-ASSETS.md). Delivery formats and technical examples do not grant permission to adopt it as another product's identity. The guide fonts remain open-source under SIL OFL 1.1.
 
 ![Final Loop icon and specifications](docs/brand-board.png)
 

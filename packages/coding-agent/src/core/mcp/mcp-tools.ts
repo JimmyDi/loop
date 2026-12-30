@@ -4,8 +4,12 @@ import type { AgentTool } from "@loop/agent";
 import type { PermissionTool } from "../approvals/tool-approvals";
 import { classifyMcpCallFailure } from "./connection-errors";
 import type { McpConnection } from "./connection";
-import { describeMcpHints } from "./tool-details";
+import { declaresWrite, describeMcpHints } from "./tool-details";
 import { mcpToolTimeoutMs, type McpServerConfig } from "./types";
+
+export type McpTool = PermissionTool & {
+  mcp: { serverId: string; toolName: string; declaresWrite: boolean };
+};
 
 export const createMcpTools = (
   config: McpServerConfig,
@@ -16,7 +20,7 @@ export const createMcpTools = (
   replacement?: (
     tool: McpConnection["tools"][number],
   ) => { connection: McpConnection; lifetime: AbortSignal } | undefined,
-): PermissionTool[] => {
+): McpTool[] => {
   if (!config.enabled) return [];
 
   const timeoutMs = mcpToolTimeoutMs(config);
@@ -34,6 +38,7 @@ export const createMcpTools = (
       hash;
     return {
       name,
+      mcp: { serverId: config.id, toolName: tool.name, declaresWrite: declaresWrite(tool) },
       displayName: config.name + " · " + tool.name,
       description:
         "MCP server: " +

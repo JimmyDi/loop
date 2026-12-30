@@ -100,7 +100,7 @@ export const connectMcp: McpConnector = async (
   client.onerror = (error) => {
     // The SDK also reports per-request HTTP rejections here. Throttling does not invalidate the catalog.
     if (error instanceof StreamableHTTPError && error.code === 429) return;
-    if (!closing) changed("closed", mcpFailureCode(error));
+    if (!closing) changed("closed", mcpFailureCode(error, Boolean(transport.sessionId)));
   };
   client.setNotificationHandler(ToolListChangedNotificationSchema, () => changed("catalog"));
   try {

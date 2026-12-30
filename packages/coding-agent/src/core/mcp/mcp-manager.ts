@@ -7,6 +7,7 @@ import type { McpConnection, McpConnector } from "./connection";
 import { discoverMcp, MCP_SETUP_TIMEOUT_MS } from "./discovery";
 import { mcpFailureCode } from "./connection-errors";
 import { describeMcpTool } from "./tool-details";
+import type { McpRecoveryResolver } from "./mcp-recovery";
 import { createMcpTools } from "./mcp-tools";
 import { McpConfigError } from "./types";
 import type { McpFailureCode, McpServerConfig, McpServerView, McpStatus } from "./types";
@@ -50,6 +51,7 @@ export class McpManager {
   constructor(
     private readonly file: string,
     private readonly connector: McpConnector = connectMcp,
+    readonly recovery?: McpRecoveryResolver,
   ) {
     this.tail = readMcpConfigs(file)
       .then((configs) => {

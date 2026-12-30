@@ -55,6 +55,8 @@ export const applyEvent = (
     );
   } else if (event.type === "permission_changed") {
     next.state.permissionPreset = event.permissionPreset;
+  } else if (event.type === "mcp_recovery") {
+    next.state.mcpRecovery = event.recovery;
   } else if (event.type === "model_retry") {
     next.state.modelRetry = { attempt: event.attempt, maxRetries: event.maxRetries };
     if (snapshot.state.draft) {
@@ -68,6 +70,7 @@ export const applyEvent = (
     next.state.draft = undefined;
     next.draftIndex = undefined;
   } else if (event.type === "agent_settled") {
+    next.state.mcpRecovery = undefined;
     next.state.modelRetry = undefined;
   } else if (event.type === "context_budget") {
     next.state.contextBudget = event.budget;
@@ -104,6 +107,7 @@ export const applyEvent = (
     }
   } else if ("message" in event && event.message.role === "assistant") {
     next.state.modelRetry = undefined;
+    next.state.mcpRecovery = undefined;
     next.state.draft = event.message;
     next.draftIndex = messageIndex;
   }
@@ -131,6 +135,7 @@ export const applyFrame = (snapshot: SessionSnapshot | undefined, frame: Frame) 
         contextBudget: undefined,
         activeCompaction: undefined,
         modelRetry: undefined,
+        mcpRecovery: undefined,
         outcome: "idle" as const,
       },
     };

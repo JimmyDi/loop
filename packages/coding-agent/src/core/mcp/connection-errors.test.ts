@@ -134,3 +134,10 @@ test("actionable errors distinguish rejection from uncertain transport failure w
   );
   expect(authentication.message).toContain("authorization");
 });
+
+test("a 404 with an established MCP session triggers reinitialization without claiming non-execution", () => {
+  const error = new StreamableHTTPError(404, "synthetic");
+  expect(mcpFailureCode(error, true)).toBe("connection_closed");
+  expect(mcpFailureCode(error, false)).toBe("connection_failed");
+  expect(classifyMcpCallFailure(error, false).outcomeUnknown).toBe(true);
+});

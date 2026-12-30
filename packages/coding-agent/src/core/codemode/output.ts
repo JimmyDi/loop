@@ -64,7 +64,7 @@ export const renderCodemodeOutput = (
   result: CodemodeResult,
   maxOutputTokens = 5000,
   strict = true,
-  uncertainTools: readonly string[] = [],
+  receipts: readonly string[] = [],
 ): Awaited<ReturnType<AgentTool["execute"]>> => {
   maxOutputTokens = Math.min(5000, maxOutputTokens);
   const texts: string[] = [];
@@ -135,14 +135,7 @@ export const renderCodemodeOutput = (
         (result.calls.length > 64 ? "; additional calls omitted." : ""),
     });
   }
-  if (uncertainTools.length)
-    content.push({
-      type: "text",
-      text:
-        "Unknown MCP outcome for " +
-        [...new Set(uncertainTools)].join(", ") +
-        ". Check the external state with read-only tools before repeating any change.",
-    });
+  for (const text of receipts) content.push({ type: "text", text });
   if (overflow && strict && result.ok) {
     const guidance = result.calls.length
       ? ""

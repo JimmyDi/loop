@@ -82,6 +82,7 @@ export class AgentSession {
   private promptTiming?: PromptTiming;
   private contextBudget?: ContextBudget;
   private compactionAvailable = false;
+  private mcpRecovery?: SessionState["mcpRecovery"];
   private modelRetry?: SessionState["modelRetry"];
   private activeCompaction?: SessionState["activeCompaction"];
   private inputProjection?: ModelInputProjection;
@@ -392,6 +393,7 @@ export class AgentSession {
       listenerErrors: [...this.listenerErrors],
       contextBudget: this.contextBudget ? structuredClone(this.contextBudget) : undefined,
       compactionAvailable: this.compactionAvailable,
+      mcpRecovery: this.mcpRecovery ? { ...this.mcpRecovery } : undefined,
       modelRetry: this.modelRetry ? { ...this.modelRetry } : undefined,
       activeCompaction: this.activeCompaction ? { ...this.activeCompaction } : undefined,
       ...(checkpoint
@@ -884,6 +886,7 @@ export class AgentSession {
       event.message.role === "assistant"
     ) {
       this.modelRetry = undefined;
+      this.mcpRecovery = undefined;
       this.draft = structuredClone(event.message);
     }
 
@@ -954,6 +957,11 @@ export class AgentSession {
       const id = this.trace.begin("input.prepare", { skills, resume: input === undefined });
       try {
         const prepared = await prepareSessionInput({
+          onRecovery: (recovery) => {
+            if (signal.aborted || this.controller?.signal !== signal) return;
+            this.mcpRecovery = { ...recovery };
+            this.emit({ type: "mcp_recovery", recovery });
+          },
           options: this.options,
           model: this.selected,
           permissionPreset: this.permissionPreset,
@@ -1206,6 +1214,7 @@ export class AgentSession {
         this.draft = undefined;
         this.activeCompaction = undefined;
         this.modelRetry = undefined;
+        this.mcpRecovery = undefined;
         this.controller = undefined;
         this.promptTiming = undefined;
         this.busy = false;

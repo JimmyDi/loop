@@ -2,7 +2,7 @@ import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 
 import type { McpToolDetails } from "./types";
 
-const declaresWrite = ({ annotations }: Tool) =>
+export const declaresWrite = ({ annotations }: Tool) =>
   annotations?.destructiveHint === true || annotations?.readOnlyHint === false;
 
 export const describeMcpHints = ({ annotations }: Tool): string => {

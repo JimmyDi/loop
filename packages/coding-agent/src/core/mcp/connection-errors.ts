@@ -11,7 +11,9 @@ export class McpConnectionError extends Error {
   }
 }
 
-export const mcpFailureCode = (error: unknown): McpFailureCode => {
+export const mcpFailureCode = (error: unknown, hasSession = false): McpFailureCode => {
+  if (hasSession && error instanceof StreamableHTTPError && error.code === 404)
+    return "connection_closed";
   if (error instanceof McpConnectionError) return error.code;
   if (error instanceof UnauthorizedError) return "authentication_required";
   if (error instanceof StreamableHTTPError && (error.code === 401 || error.code === 403))
@@ -28,6 +30,7 @@ export class McpToolResultError extends Error {
   constructor(
     message: string,
     readonly outcomeUnknown = false,
+    readonly retryable = outcomeUnknown,
   ) {
     super(message);
   }
@@ -92,6 +95,8 @@ export class McpToolResultError extends Error {
           "Graph MCP reports that Microsoft Graph rejected the read request (HTTP " +
             error.status +
             ").",
+          false,
+          error.status === 429 || error.status >= 500,
         );
       }
       if (error.code === "graph_read_invalid_response" && error.stage === "response") {
@@ -123,7 +128,11 @@ export const classifyMcpCallFailure = (
       "MCP rejected the arguments. Check the tool schema and correct the input.",
     );
   if (error instanceof StreamableHTTPError && error.code === 429)
-    return new McpToolResultError("MCP rate limit reached. Wait before making more requests.");
+    return new McpToolResultError(
+      "MCP rate limit reached. Wait before making more requests.",
+      false,
+      true,
+    );
   return McpToolResultError.unknown(
     code === "connection_timeout"
       ? "MCP tool timed out. Shorten the wait or check status before retrying."

@@ -496,3 +496,53 @@ test("a script cannot hide a lost reply or repeat the same operation before the 
   expect(JSON.stringify(result)).toContain("independent");
   expect(JSON.stringify(result)).toContain("Check the external state");
 });
+
+test("lost replies survive scripts, verification uses the normal bridge and cannot unlock a write", async () => {
+  const send = vi.fn(async () => {
+    throw McpToolResultError.unknown("reply lost");
+  });
+  const sent = vi.fn(async () => [{ type: "text" as const, text: "pending" }]);
+  const tools = [
+    { name: "send", execute: send },
+    { name: "sent", execute: sent },
+  ].map((tool) => ({
+    ...tool,
+    description: "fixture",
+    parameters: {
+      type: "object" as const,
+      required: ["key"],
+      properties: { key: { type: "string" } },
+    },
+  }));
+  const events: string[] = [];
+  const bridge = new ToolApprovals(
+    async () => {
+      throw new Error("unexpected approval");
+    },
+    (event) => {
+      if (event.type === "nested_tool.started") events.push(event.toolName);
+    },
+  );
+  const script = bridge.bind([
+    createCodemodeTool(tools, [{ id: "fixture", name: "Fixture", toolNames: ["send", "sent"] }]),
+  ])[0]!;
+  const execute = (code: string) => {
+    bridge.onEvent({
+      type: "tool_execution_start",
+      toolName: "codemode",
+      toolCallId: "script",
+      args: { code },
+    });
+    return script.execute({ code }, new AbortController().signal);
+  };
+  const first = await execute('try{await tools.send({key:"one"})}catch{}');
+  expect(JSON.stringify(first)).toContain("verifyMcp(1,");
+  await expect(execute('await tools.send({key:"one"})')).rejects.toThrow("Duplicate MCP operation");
+  await expect(execute('await verifyMcp(1,"send",{key:"two"})')).rejects.toThrow("different");
+  await expect(execute('await verifyMcp(1,"sent",{})')).rejects.toThrow("Parameters for sent");
+  const checked = await execute('text(await verifyMcp(1,"sent",{key:"one"}))');
+  expect(JSON.stringify(checked)).toContain("pending");
+  await expect(execute('await tools.send({key:"one"})')).rejects.toThrow("Duplicate MCP operation");
+  expect(send).toHaveBeenCalledTimes(1);
+  expect(events).toEqual(["send", "sent"]);
+});

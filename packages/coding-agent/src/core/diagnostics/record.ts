@@ -1,7 +1,12 @@
 import { readFileSync } from "node:fs";
 import { release, totalmem } from "node:os";
 
-import { type Stage as KnowledgeStage, stages, codes, fileTypes } from "../knowledge/diagnostics";
+import {
+  type Stage as KnowledgeStage,
+  stages,
+  codes,
+  fileTypes,
+} from "../knowledge/diagnostics.ts";
 
 export const voiceStages = ["manifest", "download", "status", "activation"] as const;
 export type Stage = KnowledgeStage | (typeof voiceStages)[number];

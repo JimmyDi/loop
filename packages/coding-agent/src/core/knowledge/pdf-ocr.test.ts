@@ -103,7 +103,7 @@ test("missing OCR, inference failures and cancellation never commit a partial PD
       false,
     );
   } finally {
-    store.close();
+    await store.close();
     recognize.mockReset();
     await rm(dir, { recursive: true, force: true });
   }

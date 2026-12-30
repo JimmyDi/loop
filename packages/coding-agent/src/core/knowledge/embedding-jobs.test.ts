@@ -29,7 +29,7 @@ beforeEach(async () => {
   vi.mocked(knowledgeModel).mockReturnValue(model);
 });
 afterEach(async () => {
-  activeStore?.close();
+  await activeStore?.close();
   activeStore = undefined;
   vi.resetAllMocks();
   await rm(dir, { recursive: true, force: true });

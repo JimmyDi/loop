@@ -36,6 +36,12 @@ await writeFile(
     ')) throw Error("Resolution escaped desktop distribution"); return result; } });',
 );
 const args = ["--import", pathToFileURL(guard).href];
+const traceId = crypto.randomUUID();
+await mkdir(join(data, "diagnostics"));
+await writeFile(
+  join(data, "diagnostics/pending.json"),
+  JSON.stringify([{ traceId, created: Date.now(), module: "knowledge", stage: "parse" }]),
+);
 await mkdir(join(data, "web-ui"));
 await writeFile(
   join(data, "web-ui/provider.json"),
@@ -94,6 +100,10 @@ try {
   const providers = await (await fetch(ready.url + "/api/settings/providers", { headers })).json();
   assert.equal(providers.providers[0].id, "example");
   assert.equal(providers.providers[0].models[0].id, "example-model");
+  const reports = await (await fetch(ready.url + "/api/diagnostics", { headers })).json();
+  assert.equal(reports.length, 1);
+  assert.equal(reports[0].traceId, traceId);
+  assert.equal(reports[0].code, "interrupted");
   const browserSettingsUrl = ready.url + "/api/settings/browser";
   assert.equal((await fetch(browserSettingsUrl)).status, 401);
   const browserSettings = await (await fetch(browserSettingsUrl, { headers })).json();

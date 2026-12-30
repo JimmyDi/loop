@@ -141,7 +141,7 @@ export const startServer = async (port = 3080, options: ServerOptions = {}) => {
         closeSandboxDesktop?.();
         closeVoice();
         unsubscribeInvalidation();
-        business.closeVoiceRoutes();
+        await business.closeVoiceRoutes();
         await voice.close();
         try {
           await remoteAccess.close();
@@ -163,7 +163,7 @@ export const startServer = async (port = 3080, options: ServerOptions = {}) => {
     closeSandboxDesktop?.();
     closeVoice();
     unsubscribeInvalidation();
-    business.closeVoiceRoutes();
+    await business.closeVoiceRoutes();
     await voice.close();
     await remoteAccess.close();
     await mcp.close();

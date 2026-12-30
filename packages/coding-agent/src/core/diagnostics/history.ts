@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import { type Checkpoint, resumeCheckpoint } from "./checkpoint";
-import { capacity, type DiagnosticRecord, lifetime, project } from "./record";
+import { type Checkpoint, resumeCheckpoint } from "./checkpoint.ts";
+import { capacity, type DiagnosticRecord, lifetime, project } from "./record.ts";
 
 export type Snapshot = { day: string; row: DiagnosticRecord };
 type Association = { document: string; generation?: string };
@@ -11,19 +11,19 @@ const validDigest = (value: unknown) => typeof value === "string" && /^[a-f0-9]{
 
 export class History {
   readonly entries = new Map<string, Snapshot>();
-  private readonly owners = new Map<string, Owner>();
+  readonly owners = new Map<string, Owner>();
 
-  restoreCheckpoint(day: string, data: Checkpoint & { links?: Association[] }) {
-    const row = resumeCheckpoint(data);
+  restoreCheckpoint(now: number, day: string, data: Checkpoint & { links?: Association[] }) {
+    const row = resumeCheckpoint(data, now);
     const previous = this.entries.get(row.traceId)?.row;
     // Failure writes can finish just before a crash leaves the old checkpoint behind.
     if (previous && previous.created >= row.created) return;
-    this.restore(day, { ...row, links: data.links });
+    this.restore(now, day, { ...row, links: data.links });
   }
 
-  restore(day: string, data: DiagnosticRecord & { links?: Association[] }) {
+  restore(now: number, day: string, data: DiagnosticRecord & { links?: Association[] }) {
     const row = project(data);
-    if (row.created > Date.now()) throw new Error("future_diagnostic");
+    if (row.created > now) throw new Error("future_diagnostic");
     if (row.result === "success" || row.result === "cancelled") this.entries.delete(row.traceId);
     else this.entries.set(row.traceId, { day, row });
     // Replay owners even for expired rows. Pruning afterwards prevents fallback to an old retry.
@@ -43,7 +43,7 @@ export class History {
     }
   }
 
-  overlay(live: History) {
+  overlay(live: Pick<History, "entries" | "owners">) {
     for (const [id, entry] of live.entries) this.entries.set(id, entry);
     for (const [key, owner] of live.owners) this.owners.set(key, owner);
   }
@@ -94,11 +94,11 @@ export class History {
       .map(({ row }) => project(row));
   }
 
-  prune() {
+  prune(now = Date.now()) {
     const initial = this.entries.size;
     const oldestFirst = [...this.entries.values()].sort((a, b) => a.row.created - b.row.created);
     for (const { row } of oldestFirst) {
-      if (this.entries.size <= capacity && row.created > Date.now() - lifetime) break;
+      if (this.entries.size <= capacity && row.created > now - lifetime) break;
       this.entries.delete(row.traceId);
     }
     for (const [key, owner] of this.owners) {
@@ -124,27 +124,23 @@ export class History {
 
   checkpoints() {
     const running = [...this.entries.values()].filter(({ row }) => row.result === "running");
-    if (!running.length) return "";
+    if (!running.length) return [];
     const links = this.links();
-    return JSON.stringify(
-      running.map(({ row: { traceId, created, module, stage } }) => ({
-        traceId,
-        created,
-        module,
-        stage,
-        links: links.get(traceId),
-      })),
-    );
+    return running.map(({ row: { traceId, created, module, stage } }) => ({
+      traceId,
+      created,
+      module,
+      stage,
+      links: links.get(traceId),
+    }));
   }
 
-  serialize(entries: Iterable<Snapshot>) {
-    const byTrace = this.links();
-    const days = new Map<string, string>();
+  failures(entries: Iterable<Snapshot>) {
+    const links = this.links();
+    const rows: (Snapshot & { links?: Association[] })[] = [];
     for (const { day, row } of entries) {
-      if (row.result !== "failed") continue;
-      const line = JSON.stringify({ ...row, links: byTrace.get(row.traceId) });
-      days.set(day, (days.get(day) ?? "") + line + "\n");
+      if (row.result === "failed") rows.push({ day, row, links: links.get(row.traceId) });
     }
-    return days;
+    return rows;
   }
 }

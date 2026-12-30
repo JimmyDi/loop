@@ -1,73 +1,71 @@
 import type { Attempt } from "./attempt";
-import { DailyFiles, dayOf } from "./daily-files";
 import { History, type Snapshot } from "./history";
+import { PersistenceClient } from "./persistence-client";
 import { capacity, type DiagnosticRecord, uuid } from "./record";
 import { DiagnosticTrace } from "./trace";
 
 export class DiagnosticStore {
-  private readonly files?: DailyFiles;
+  private readonly storage?: PersistenceClient;
   private history = new History();
   private epoch = 0;
+  private clearedThrough = 0;
   private timer?: NodeJS.Timeout;
   private retry?: NodeJS.Timeout;
   private loaded = false;
   private readonly abandoned = new Set<string>();
   private readonly pending = new Map<string, Snapshot>();
-  private writing?: Map<string, string>;
-  private due = false;
   private lines = 0;
   private compact = false;
+  private queue = Promise.resolve();
+  private closing?: Promise<void>;
 
   constructor(root?: string) {
-    if (root) this.files = new DailyFiles(root);
-    this.load();
-  }
-
-  private load() {
-    if (this.loaded || !this.files) return;
-    const saved = new History();
-    let lines = 0;
-    try {
-      const repair = this.files.read((day, line) => {
-        lines++;
-        try {
-          const data = JSON.parse(line);
-          saved.restore(day, data);
-          if (data.result !== "failed") this.compact = true;
-        } catch {
-          // A truncated line cannot hide other reports or consume the next append.
-          this.compact = true;
-        }
-      });
-      if (repair) this.compact = true;
-      for (const checkpoint of this.files.readCheckpoints()) {
-        try {
-          saved.restoreCheckpoint(dayOf(Date.now()), checkpoint);
-        } catch {
-          // Skip only the malformed checkpoint.
-        }
-      }
-    } catch {
+    if (!root) {
+      this.loaded = true;
       return;
     }
-    for (const [id, { row }] of saved.entries) {
+    this.storage = new PersistenceClient(root);
+    this.enqueue(() => this.load());
+  }
+
+  // Callers can await startup or a timer batch without forcing a disk write.
+  ready() {
+    return this.queue;
+  }
+
+  private enqueue(work: () => Promise<void>) {
+    const epoch = this.epoch;
+    const task = this.queue.then(() => (epoch === this.epoch ? work() : undefined));
+    this.queue = task.catch(() => {});
+    return task;
+  }
+
+  private async load() {
+    if (this.loaded || !this.storage) return;
+    const epoch = this.epoch;
+    const saved = await this.storage
+      .request({ type: "load", now: Date.now() })
+      .catch(() => undefined);
+    if (!saved || epoch !== this.epoch) return;
+    const history = new History();
+    history.overlay(saved.history);
+    for (const [id, { row }] of history.entries) {
       if (row.result === "running" && !this.history.entries.has(id)) this.abandoned.add(id);
     }
-    if (lines && this.history.entries.size) this.compact = true;
-    saved.overlay(this.history);
-    this.history = saved;
-    if (saved.prune() || lines > saved.entries.size) this.compact = true;
-    this.lines = lines;
+    const overlap = saved.lines > 0 && this.history.entries.size > 0;
+    history.overlay(this.history);
+    this.history = history;
+    if (history.prune() || saved.compact || overlap) this.compact = true;
+    this.lines = saved.lines;
     this.loaded = true;
-    if (this.timer) this.recover();
   }
 
   private save(row: DiagnosticRecord) {
-    const entry = { day: dayOf(Date.now()), row };
+    const entry = { day: new Date(Date.now()).toISOString().slice(0, 10), row };
     const previous = this.history.entries.get(row.traceId)?.row;
     this.history.entries.set(row.traceId, entry);
     if (this.history.entries.size > capacity) this.history.prune();
-    if (!this.files) return;
+    if (!this.storage) return;
     if (row.result === "failed" && this.history.entries.has(row.traceId)) {
       this.pending.set(row.traceId, entry);
     } else if (previous?.result === "failed") {
@@ -82,78 +80,41 @@ export class DiagnosticStore {
   }
 
   private schedule() {
-    if (this.retry) return;
+    if (this.retry || this.closing) return;
     this.retry = setTimeout(() => {
       this.retry = undefined;
-      if (this.writing) this.due = true;
-      else this.flush(false);
+      this.enqueue(() => this.flush(false));
     }, 1000).unref();
   }
 
-  private flush(sync: boolean) {
-    this.due = false;
-    const files = this.files;
-    if (!files) return;
-    this.load();
+  private async flush(sweep: boolean) {
+    if (!this.storage) return;
+    const epoch = this.epoch;
+    if (!this.loaded) await this.load();
+    if (epoch !== this.epoch) return;
     if (!this.loaded) {
-      if (!sync) this.schedule();
+      if (this.pending.size || this.history.entries.size) this.schedule();
       return;
     }
-    try {
-      // Detach outstanding file descriptors by replacing their paths on shutdown or cleanup.
-      // A memory-only outcome can evict a stored failure without adding a replacement line.
-      const limit = sync ? this.history.failureCount() : capacity * 2;
-      if (this.writing || this.compact || this.lines + this.pending.size > limit) {
-        this.rewrite();
-        return;
-      }
-      const checkpoints = this.history.checkpoints();
-      if (!this.pending.size) {
-        files.saveCheckpoints(checkpoints);
-        return;
-      }
-      const batch = this.history.serialize(this.pending.values());
-      this.lines += this.pending.size;
-      this.pending.clear();
-      if (sync) {
-        for (const [day, text] of batch) files.appendSync(day, text);
-        files.saveCheckpoints(checkpoints);
-        return;
-      }
-      this.writing = batch;
-      let remaining = batch.size;
-      for (const [day, text] of batch)
-        files.append(day, text, (failed) => {
-          if (this.writing !== batch) return;
-          if (failed) this.compact = true;
-          if (--remaining === 0) {
-            this.writing = undefined;
-            if (!this.compact) {
-              try {
-                files.saveCheckpoints(checkpoints);
-              } catch {
-                this.schedule();
-              }
-            }
-            if (this.due) this.flush(false);
-            else if (this.compact || this.pending.size) this.schedule();
-          }
-        });
-    } catch {
-      this.writing = undefined;
-      this.compact = true;
-      if (!sync) this.schedule();
-    }
-  }
-
-  private rewrite() {
-    this.history.prune();
-    this.files?.replace(this.history.serialize(this.history.entries.values()));
-    this.files?.saveCheckpoints(this.history.checkpoints());
-    this.lines = this.history.failureCount();
+    if (this.timer) this.recover();
+    if (sweep) this.history.prune();
+    const limit = sweep ? this.history.failureCount() : capacity * 2;
+    const replace = this.compact || this.lines + this.pending.size > limit;
+    if (replace && !sweep) this.history.prune();
+    const failures = this.history.failures(
+      replace ? this.history.entries.values() : this.pending.values(),
+    );
+    const checkpoints = this.history.checkpoints();
     this.pending.clear();
-    this.writing = undefined;
     this.compact = false;
+    try {
+      await this.storage.request({ type: replace ? "replace" : "append", failures, checkpoints });
+      if (epoch === this.epoch) this.lines = (replace ? 0 : this.lines) + failures.length;
+    } catch {
+      if (epoch !== this.epoch) return;
+      this.compact = true;
+      this.schedule();
+    }
   }
 
   current(document: string, expected: { generation?: string; traceId?: string } = {}) {
@@ -165,14 +126,13 @@ export class DiagnosticStore {
   }
 
   start(input: Attempt) {
-    if (!this.loaded && this.timer) this.sweep();
     const epoch = this.epoch;
     return new DiagnosticTrace(
-      uuid(input.traceId) && this.history.get(input.traceId)
+      uuid(input.traceId) && (!this.loaded || this.history.get(input.traceId))
         ? { ...input, traceId: undefined }
         : input,
       (row) => this.save(row),
-      () => epoch === this.epoch,
+      () => epoch >= this.clearedThrough,
       (document, row, generation) => {
         if (this.history.associate(document, row, generation)) this.compact = true;
         this.save(row);
@@ -181,18 +141,36 @@ export class DiagnosticStore {
   }
 
   clear() {
-    this.files?.replace(new Map());
-    this.files?.saveCheckpoints("", true);
-    this.epoch++;
+    if (this.closing) return Promise.reject(new Error("diagnostics_closed"));
+    const previous = this.history;
+    const loaded = this.loaded;
+    const clearedThrough = this.clearedThrough;
+    this.clearedThrough = ++this.epoch;
     this.loaded = true;
     this.history = new History();
     this.abandoned.clear();
     this.pending.clear();
-    this.writing = undefined;
     this.lines = 0;
     this.compact = false;
     clearTimeout(this.retry);
     this.retry = undefined;
+    const epoch = this.epoch;
+    return this.enqueue(async () => {
+      try {
+        await this.storage?.request({ type: "clear" });
+      } catch (error) {
+        if (epoch === this.epoch) {
+          this.clearedThrough = clearedThrough;
+          previous.overlay(this.history);
+          previous.prune();
+          this.history = previous;
+          this.loaded = loaded;
+          this.compact = true;
+          this.schedule();
+        }
+        throw error;
+      }
+    });
   }
 
   private recover() {
@@ -207,26 +185,25 @@ export class DiagnosticStore {
     this.abandoned.clear();
   }
 
-  private sweep() {
-    this.load();
-    if (!this.loaded) return;
-    this.recover();
-    this.history.prune();
-    this.flush(true);
-  }
-
   maintain() {
-    if (!this.files) return;
+    if (!this.storage || this.closing) return this.ready();
     clearInterval(this.timer);
-    this.sweep();
-    this.timer = setInterval(() => this.sweep(), 3600000).unref();
+    const sweep = () => this.enqueue(() => this.flush(true));
+    this.timer = setInterval(sweep, 3600000).unref();
+    return sweep();
   }
 
   close() {
+    if (this.closing) return this.closing;
     clearInterval(this.timer);
-    this.timer = undefined;
-    this.flush(true);
     clearTimeout(this.retry);
-    this.retry = undefined;
+    this.closing = this.enqueue(async () => {
+      try {
+        await this.flush(true);
+      } finally {
+        await this.storage?.close();
+      }
+    });
+    return this.closing;
   }
 }

@@ -68,11 +68,13 @@ export const startAttempt = (
   }
 };
 
-export const diagnosticRoutes =
-  (store: DiagnosticStore) => async (request: Request, url: URL, context: BusinessContext) => {
+export const diagnosticRoutes = (store: DiagnosticStore) => {
+  const startup = store.ready();
+  return async (request: Request, url: URL, context: BusinessContext) => {
     const current = url.pathname === "/api/diagnostics/current";
     if (!current && url.pathname !== "/api/diagnostics") return;
     if (context.remote) throw new HttpError(403, "forbidden");
+    if (request.method !== "DELETE") await startup;
     const reply = (data: unknown) =>
       Response.json(data, { headers: { "Cache-Control": "no-store" } });
     const currentReply = (row: ReturnType<DiagnosticStore["current"]>) =>
@@ -101,7 +103,7 @@ export const diagnosticRoutes =
       return reply(rows.map((row) => ({ ...row, revision: revision(store) })));
     }
     if (request.method === "DELETE" && request.headers.get("x-loop-confirm") === "clear") {
-      store.clear();
+      await store.clear();
       revisions.delete(store);
       return reply({});
     }
@@ -112,3 +114,4 @@ export const diagnosticRoutes =
     trace?.fail(new Error(String(body.code)));
     return currentReply(trace?.summary());
   };
+};

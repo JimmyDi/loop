@@ -277,6 +277,7 @@ test.each(["read-only", "danger-full-access"])(
     } finally {
       emitDelta.resolve();
       finish.resolve();
+      await route.closeVoiceRoutes();
       await peer.close();
       await schedules.close();
       await peerRegistry.close();

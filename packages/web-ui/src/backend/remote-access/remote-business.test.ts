@@ -74,7 +74,8 @@ test("paired phone receives successive model deltas over HTTP before completion 
   const devices = new RemoteDevices(new DeviceStore(join(root, "devices.json")));
   const origin = "https://example.test";
   const requestAbort = new AbortController();
-  const ingress = await startRemoteIngress(devices, createBusinessRouter(registry), root);
+  const business = createBusinessRouter(registry);
+  const ingress = await startRemoteIngress(devices, business, root);
   try {
     await devices.load();
     ingress.connected(origin);
@@ -179,6 +180,7 @@ test("paired phone receives successive model deltas over HTTP before completion 
     devices.connect();
     native.push({ type: "done", reason: "stop", message: answer("Synthetic answer continues") });
     await ingress.close();
+    await business.closeVoiceRoutes();
     await registry.close();
     await rm(root, { recursive: true, force: true });
   }

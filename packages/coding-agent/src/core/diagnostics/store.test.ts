@@ -46,8 +46,9 @@ afterEach(() => {
 
 test.each(["validation", "upload", "parse", "ocr", "embedding", "index"] as const)(
   "isolates %s and drops arbitrary data",
-  (stage) => {
+  async (stage) => {
     const store = new DiagnosticStore(root);
+    await store.ready();
     const trace = store.start({
       traceId: "private-marker",
       type: "private-marker.pdf",
@@ -74,66 +75,76 @@ test.each(["validation", "upload", "parse", "ocr", "embedding", "index"] as cons
       },
       type: "unknown",
     });
-    store.close();
+    await store.close();
     expect(records()).toEqual([row]);
     expect(JSON.stringify(records())).not.toContain("private-marker");
   },
 );
 
-test("recovers interrupted work and expires at exactly 168 hours from creation", () => {
+test("recovers interrupted work and expires at exactly 168 hours from creation", async () => {
   vi.useFakeTimers();
   const store = new DiagnosticStore(root);
+  await store.ready();
   store.start({}).enter("parse");
   vi.advanceTimersByTime(1000);
-  store.close();
+  await store.ready();
+  await store.close();
   const next = new DiagnosticStore(root);
-  next.maintain();
+  await next.ready();
+  await next.maintain();
   expect(next.list()[0]).toMatchObject({ code: "interrupted", stage: "parse" });
   vi.advanceTimersByTime(168 * 3600000 - 1001);
   expect(next.list()).toHaveLength(1);
   vi.advanceTimersByTime(1);
   expect(next.list()).toEqual([]);
-  next.close();
+  await next.close();
 });
 
-test("clear prevents resurrection and failed persistence does not mask import errors", () => {
+test("clear prevents resurrection and failed persistence does not mask import errors", async () => {
   const store = new DiagnosticStore(root);
+  await store.ready();
   const trace = store.start({});
-  store.clear();
+  await store.clear();
   trace.fail(new Error());
   expect(store.list()).toEqual([]);
+  await store.close();
   const restore = block();
   const broken = new DiagnosticStore(root);
+  await broken.ready();
   try {
     expect(() => broken.start({}).fail(new Error())).not.toThrow();
   } finally {
-    broken.close();
+    await broken.close();
     restore();
   }
 });
 
-test("removes expired rows on offline restart and on the hourly timer", () => {
+test("removes expired rows on offline restart and on the hourly timer", async () => {
   vi.useFakeTimers();
   const store = new DiagnosticStore(root);
+  await store.ready();
   store.start({}).fail(new Error("ENOSPC"));
-  store.close();
+  await store.close();
   expect(records()).toHaveLength(1);
   vi.advanceTimersByTime(169 * 3600000);
   const next = new DiagnosticStore(root);
-  next.maintain();
+  await next.ready();
+  await next.maintain();
   expect(files()).toEqual([]);
 
   next.start({}).fail(new Error("ENOSPC"));
   vi.advanceTimersByTime(168 * 3600000);
+  await next.ready();
   expect(files()).toEqual([]);
-  next.close();
+  await next.close();
 });
 
-test("ignores hostile fields in persisted snapshots before returning any data", () => {
+test("ignores hostile fields in persisted snapshots before returning any data", async () => {
   const store = new DiagnosticStore(root);
+  await store.ready();
   store.start({ type: "pdf" }).fail(new Error("ENOSPC"));
   const original = store.list()[0]!;
-  store.close();
+  await store.close();
 
   const marker = "private-marker";
   const poisoned = {
@@ -151,16 +162,18 @@ test("ignores hostile fields in persisted snapshots before returning any data", 
   const file = join(directory, files()[0]!);
   writeFileSync(file, "invalid\n" + JSON.stringify(poisoned) + '\n{"traceId":');
   const next = new DiagnosticStore(root);
+  await next.ready();
   expect(next.list()).toHaveLength(1);
   expect(JSON.stringify(next.list())).not.toContain("private-marker");
   next.start({}).fail(new Error("ENOSPC"));
-  next.close();
+  await next.close();
   expect(records()).toHaveLength(2);
   expect(readFileSync(file, "utf8")).not.toContain(marker);
 });
 
-test("clear fences an initial write blocked by an unavailable directory", () => {
+test("clear fences an initial write blocked by an unavailable directory", async () => {
   const store = new DiagnosticStore(root);
+  await store.ready();
   store.start({}).finish();
   const restore = block();
 
@@ -169,16 +182,18 @@ test("clear fences an initial write blocked by an unavailable directory", () => 
   trace.associate(id);
   restore();
 
-  store.clear();
+  await store.clear();
   trace.fail(new Error("ENOSPC"));
   expect(store.current(id)).toBeUndefined();
   expect(store.list()).toEqual([]);
   expect(trace.summary()).toBeUndefined();
+  await store.close();
 });
 
-test("failed terminal writes remain visible and retry before startup recovery", () => {
+test("failed terminal writes remain visible and retry before startup recovery", async () => {
   vi.useFakeTimers();
   const store = new DiagnosticStore(root);
+  await store.ready();
   const trace = store.start({});
   trace.enter("embedding");
   const restore = block();
@@ -186,15 +201,17 @@ test("failed terminal writes remain visible and retry before startup recovery", 
   try {
     trace.fail(new Error("ENOSPC"));
     vi.advanceTimersByTime(1000);
+    await store.ready();
     expect(store.list()[0]).toMatchObject({ result: "failed", code: "ENOSPC" });
   } finally {
     restore();
-    store.close();
+    await store.close();
   }
   const next = new DiagnosticStore(root);
-  next.maintain();
+  await next.ready();
+  await next.maintain();
   expect(next.list()[0]?.code).toBe("ENOSPC");
-  next.close();
+  await next.close();
 });
 
 test.each([
@@ -203,8 +220,9 @@ test.each([
   "knowledge_inference_failed",
   "knowledge_invalid_ocr_output",
   "knowledge_invalid_page",
-])("keeps safe nested cause %s", (code) => {
+])("keeps safe nested cause %s", async (code) => {
   const store = new DiagnosticStore(root);
+  await store.ready();
   const trace = store.start({});
   trace.enter("ocr");
   trace.fail(
@@ -213,12 +231,13 @@ test.each([
     }),
   );
   expect(trace.summary()?.causes).toEqual(["knowledge_ocr_failed", code]);
-  store.close();
+  await store.close();
 });
 
-test("current attempt survives late completion and reload without exposing links", () => {
+test("current attempt survives late completion and reload without exposing links", async () => {
   vi.useFakeTimers();
   const store = new DiagnosticStore(root);
+  await store.ready();
   const id = crypto.randomUUID();
   const generation = crypto.randomUUID();
   const old = store.start({});
@@ -227,10 +246,11 @@ test("current attempt survives late completion and reload without exposing links
   current.associate(id, generation);
   current.fail(new Error("ENOSPC"));
   old.fail(new Error("ENOSPC"));
-  store.close();
+  await store.close();
   expect(JSON.stringify(records())).not.toContain(id);
   expect(JSON.stringify(records())).not.toContain(generation);
   const next = new DiagnosticStore(root);
+  await next.ready();
   expect(next.current(id, { generation })).toEqual(current.summary());
   expect(next.current(id, { traceId: old.summary()?.traceId })).toBeUndefined();
   expect(next.current(id, { generation: crypto.randomUUID() })).toBeUndefined();
@@ -241,12 +261,12 @@ test("current attempt survives late completion and reload without exposing links
   vi.advanceTimersByTime(1);
   expect(next.current(id)).toBeUndefined();
   expect(current.summary()).toBeUndefined();
-  next.maintain();
-  next.close();
+  await next.maintain();
+  await next.close();
   expect(files()).toEqual([]);
 });
 
-test("temporary links and summaries expire and cannot return after clear", () => {
+test("temporary links and summaries expire and cannot return after clear", async () => {
   vi.useFakeTimers();
   const store = new DiagnosticStore();
   const id = crypto.randomUUID();
@@ -260,7 +280,7 @@ test("temporary links and summaries expire and cannot return after clear", () =>
   expect(first.summary()).toBeUndefined();
   const next = store.start({});
   next.associate(id);
-  store.clear();
+  await store.clear();
   next.associate(id);
   next.fail(new Error("ENOMEM"));
   expect(store.current(id)).toBeUndefined();
@@ -270,9 +290,10 @@ test("temporary links and summaries expire and cannot return after clear", () =>
 
 test.each(["failed", "success"])(
   "recovers %s when the directory recovers just before close",
-  (result) => {
+  async (result) => {
     vi.useFakeTimers();
     const store = new DiagnosticStore(root);
+    await store.ready();
     const trace = store.start({});
     trace.enter("embedding");
     const restore = block();
@@ -281,28 +302,32 @@ test.each(["failed", "success"])(
       if (result === "failed") trace.fail(new Error("knowledge_integrity_failed"));
       else trace.finish();
       vi.advanceTimersByTime(1000);
+      await store.ready();
     } finally {
       restore();
-      store.close();
+      await store.close();
     }
     const next = new DiagnosticStore(root);
-    next.maintain();
+    await next.ready();
+    await next.maintain();
     try {
       expect(next.list()).toEqual(result === "failed" ? [trace.summary()] : []);
-      next.clear();
+      await next.clear();
     } finally {
-      next.close();
+      await next.close();
     }
     const reopened = new DiagnosticStore(root);
-    reopened.maintain();
+    await reopened.ready();
+    await reopened.maintain();
     expect(reopened.list()).toEqual([]);
-    reopened.close();
+    await reopened.close();
   },
 );
 
-test("reused client trace IDs cannot overwrite an earlier attempt", () => {
+test("reused client trace IDs cannot overwrite an earlier attempt", async () => {
   vi.useFakeTimers();
   const store = new DiagnosticStore(root);
+  await store.ready();
   const traceId = crypto.randomUUID();
   const first = store.start({ traceId });
   const second = store.start({ traceId });
@@ -311,13 +336,15 @@ test("reused client trace IDs cannot overwrite an earlier attempt", () => {
   expect(second.summary()?.traceId).not.toBe(traceId);
   expect(store.list()).toHaveLength(2);
   expect(store.list(traceId)[0]?.code).toBe("ENOMEM");
+  await store.close();
 });
 
 test.each(["same", "different", "late completion"])(
   "buffered ownership survives restart with %s generation",
-  (scenario) => {
+  async (scenario) => {
     vi.useFakeTimers();
     const store = new DiagnosticStore(root);
+    await store.ready();
     const document = crypto.randomUUID();
     const generation = crypto.randomUUID();
     const nextGeneration = scenario === "different" ? crypto.randomUUID() : generation;
@@ -337,10 +364,11 @@ test.each(["same", "different", "late completion"])(
       expect(store.current(document)).toEqual(second.summary());
     } finally {
       restore();
-      store.close();
+      await store.close();
     }
     const next = new DiagnosticStore(root);
-    next.maintain();
+    await next.ready();
+    await next.maintain();
     try {
       const records = next.list();
       expect(records).toHaveLength(2);
@@ -355,14 +383,15 @@ test.each(["same", "different", "late completion"])(
       for (const value of [document, generation, nextGeneration])
         expect(JSON.stringify(records)).not.toContain(value);
     } finally {
-      next.close();
+      await next.close();
     }
   },
 );
 
-test.each(["clear", "expiry"])("buffered ownership cannot return after %s", (action) => {
+test.each(["clear", "expiry"])("buffered ownership cannot return after %s", async (action) => {
   vi.useFakeTimers();
   const store = new DiagnosticStore(root);
+  await store.ready();
   store.start({}).finish();
   const document = crypto.randomUUID();
   const restore = block();
@@ -374,24 +403,29 @@ test.each(["clear", "expiry"])("buffered ownership cannot return after %s", (act
     expect(store.current(document)).toEqual(trace.summary());
   } finally {
     restore();
-    store.close();
+    await store.close();
   }
-  if (action === "clear") new DiagnosticStore(root).clear();
-  else vi.advanceTimersByTime(168 * 3600000);
+  if (action === "clear") {
+    const reset = new DiagnosticStore(root);
+    await reset.clear();
+    await reset.close();
+  } else vi.advanceTimersByTime(168 * 3600000);
   const next = new DiagnosticStore(root);
-  next.maintain();
+  await next.ready();
+  await next.maintain();
   try {
     expect(next.current(document)).toBeUndefined();
     expect(next.list()).toEqual([]);
     expect(files()).toEqual([]);
   } finally {
-    next.close();
+    await next.close();
   }
 });
 
-test("buffered ownership expiry cannot reveal a superseded attempt with a later client timestamp", () => {
+test("buffered ownership expiry cannot reveal a superseded attempt with a later client timestamp", async () => {
   vi.useFakeTimers();
   const store = new DiagnosticStore(root);
+  await store.ready();
   const document = crypto.randomUUID();
   const first = store.start({});
   first.associate(document);
@@ -405,26 +439,28 @@ test("buffered ownership expiry cannot reveal a superseded attempt with a later 
     expect(store.current(document)).toEqual(second.summary());
   } finally {
     restore();
-    store.close();
+    await store.close();
   }
   vi.advanceTimersByTime(168 * 3600000 - 1000);
   const next = new DiagnosticStore(root);
-  next.maintain();
+  await next.ready();
+  await next.maintain();
   try {
     expect(next.list()).toEqual([first.summary()]);
     expect(next.current(document)).toBeUndefined();
   } finally {
-    next.close();
+    await next.close();
   }
 });
 
-test("temporary directory failures cannot replay an older owner over a newer attempt", () => {
+test("temporary directory failures cannot replay an older owner over a newer attempt", async () => {
   vi.useFakeTimers();
   const document = crypto.randomUUID();
   const generation = crypto.randomUUID();
   const store = new DiagnosticStore(root);
+  await store.ready();
   store.start({}).finish();
-  store.clear();
+  await store.clear();
   const restore = block();
 
   const first = store.start({});
@@ -434,12 +470,13 @@ test("temporary directory failures cannot replay an older owner over a newer att
     first.fail(new Error("ETIMEDOUT"));
   } finally {
     restore();
-    store.close();
+    await store.close();
   }
   const restoreDirectory = block();
 
   const next = new DiagnosticStore(root);
-  next.maintain();
+  await next.ready();
+  await next.maintain();
   const second = next.start({ created: Date.now() - 1000 });
   try {
     second.associate(document, generation);
@@ -448,10 +485,11 @@ test("temporary directory failures cannot replay an older owner over a newer att
     expect(next.current(document)).toEqual(second.summary());
   } finally {
     restoreDirectory();
-    next.close();
+    await next.close();
   }
   const reopened = new DiagnosticStore(root);
-  reopened.maintain();
+  await reopened.ready();
+  await reopened.maintain();
   try {
     expect(reopened.list()).toHaveLength(2);
     expect(reopened.list()).toEqual(expect.arrayContaining([first.summary(), second.summary()]));
@@ -461,25 +499,27 @@ test("temporary directory failures cannot replay an older owner over a newer att
     );
     expect(reopened.current(document, { traceId: first.summary()!.traceId })).toBeUndefined();
   } finally {
-    reopened.close();
+    await reopened.close();
   }
 });
 
 test.each(["complete", "torn"])(
   "unavailable startup retries interrupted work without marking live attempts with a %s tail",
-  (schema) => {
+  async (schema) => {
     vi.useFakeTimers();
     const previous = new DiagnosticStore(root);
+    await previous.ready();
     const abandoned = previous.start({});
     abandoned.enter("embedding");
     if (schema === "torn") previous.start({}).fail(new Error("ENOSPC"));
-    previous.close();
+    await previous.close();
     if (schema === "torn") writeFileSync(join(directory, files()[0]!), "{", { flag: "a" });
     const restore = block();
 
     const current = new DiagnosticStore(root);
+    await current.ready();
     try {
-      current.maintain();
+      await current.maintain();
     } finally {
       restore();
     }
@@ -487,6 +527,7 @@ test.each(["complete", "torn"])(
       const active = current.start({ created: Date.now() - 60000 });
       active.enter("parse");
       vi.advanceTimersByTime(3600000);
+      await current.ready();
       expect(current.list(abandoned.summary()!.traceId)[0]).toMatchObject({
         result: "failed",
         code: "interrupted",
@@ -500,16 +541,17 @@ test.each(["complete", "torn"])(
       active.finish();
       expect(current.list(active.summary()!.traceId)[0]?.result).toBe("success");
     } finally {
-      current.close();
+      await current.close();
     }
   },
 );
 
 test.each(["before", "after"])(
   "expired ID reuse %s cleanup keeps only the new failure on restart",
-  (timing) => {
+  async (timing) => {
     vi.useFakeTimers();
     const store = new DiagnosticStore(root);
+    await store.ready();
     const traceId = crypto.randomUUID();
     const document = crypto.randomUUID();
     const old = store.start({ traceId });
@@ -517,7 +559,7 @@ test.each(["before", "after"])(
     old.fail(new Error("ETIMEDOUT"));
     vi.advanceTimersByTime(168 * 3600000);
     expect(old.summary()).toBeUndefined();
-    if (timing === "after") store.maintain();
+    if (timing === "after") await store.maintain();
     try {
       const trace = store.start({ traceId });
       trace.enter("embedding");
@@ -525,39 +567,42 @@ test.each(["before", "after"])(
       const fresh = trace.summary()!;
       expect(store.list(fresh.traceId)).toEqual([fresh]);
       expect(store.current(document)).toBeUndefined();
-      store.close();
+      await store.close();
       const next = new DiagnosticStore(root);
-      next.maintain();
+      await next.ready();
+      await next.maintain();
       try {
         expect(next.list()).toEqual([fresh]);
         expect(next.current(document)).toBeUndefined();
       } finally {
-        next.close();
+        await next.close();
       }
     } finally {
-      store.close();
+      await store.close();
     }
   },
 );
 
-test("cleanup removes expired snapshots from part of a day and preserves unrelated files", () => {
+test("cleanup removes expired snapshots from part of a day and preserves unrelated files", async () => {
   vi.useFakeTimers();
   const store = new DiagnosticStore(root);
+  await store.ready();
   const stale = store.start({ created: Date.now() - 3600000 });
   stale.fail(new Error("ENOSPC"));
   const latest = store.start({});
   latest.fail(new Error("ENOSPC"));
-  store.close();
+  await store.close();
   expect(records()).toHaveLength(2);
   writeFileSync(join(directory, "notes.txt"), "keep");
   writeFileSync(join(directory, "events.sqlite"), "legacy");
   vi.advanceTimersByTime(167 * 3600000);
   const next = new DiagnosticStore(root);
-  next.maintain();
+  await next.ready();
+  await next.maintain();
   expect(records()).toEqual([latest.summary()]);
-  next.clear();
+  await next.clear();
   expect(files()).toEqual(["events.sqlite", "notes.txt"]);
-  next.close();
+  await next.close();
 });
 
 const ownerProcess = `
@@ -565,6 +610,7 @@ const ownerProcess = `
 import { DiagnosticStore } from "./store.ts";
 const [root, phase, id, generation, nextGeneration, older, newer, time] = process.argv.slice(2);
 const store = new DiagnosticStore(root);
+await store.ready();
 
 const fail = (traceId, generation, created, code) => {
   const trace = store.start({ traceId, created });
@@ -573,25 +619,25 @@ const fail = (traceId, generation, created, code) => {
   trace.fail(new Error(code));
 };
 if (phase === "first") {
-  store.maintain();
+  await store.maintain();
   store.start({}).finish();
-  store.clear();
+  await store.clear();
 
   try {
     fail(older, generation, Number(time), "ETIMEDOUT");
   } finally {
-    store.close();
+    await store.close();
   }
 } else if (phase === "second") {
-  store.maintain();
+  await store.maintain();
 
   try {
     fail(newer, nextGeneration, Number(time) - 10000, "knowledge_inference_failed");
   } finally {
-    store.close();
+    await store.close();
   }
 } else {
-  store.maintain();
+  await store.maintain();
   try {
     console.log(
       JSON.stringify({
@@ -602,14 +648,14 @@ if (phase === "first") {
       }),
     );
   } finally {
-    store.close();
+    await store.close();
   }
 }
 `;
 
 test.each(["same", "different"])(
   "three processes preserve the new owner across restarts with %s generation",
-  (scenario) => {
+  async (scenario) => {
     const document = crypto.randomUUID();
     const older = crypto.randomUUID();
     const newer = crypto.randomUUID();
@@ -666,27 +712,30 @@ test.each(["same", "different"])(
 
 test.each(["during", "after"])(
   "hourly recovery after a startup read failure protects attempts started %s the outage",
-  (when) => {
+  async (when) => {
     vi.useFakeTimers();
     const previous = new DiagnosticStore(root);
+    await previous.ready();
     const parse = previous.start({});
     parse.enter("parse");
     const embedding = previous.start({});
     embedding.enter("embedding");
-    previous.close();
+    await previous.close();
     const restore = block();
     const store = new DiagnosticStore(root);
+    await store.ready();
     const startActive = () => {
       const trace = store.start({ created: Date.now() - 60000 });
       trace.enter("embedding");
       return trace.summary()!.traceId;
     };
     try {
-      store.maintain();
+      await store.maintain();
       const bufferedId = when === "during" ? startActive() : undefined;
       restore();
       const active = bufferedId ?? startActive();
       vi.advanceTimersByTime(3600000);
+      await store.ready();
       // Read files directly so no store query can flush a delayed update.
       const read = (id: string) => records().findLast((row) => row.traceId === id);
 
@@ -704,20 +753,21 @@ test.each(["during", "after"])(
         });
       }
     } finally {
-      store.close();
+      await store.close();
     }
   },
 );
 
-test("bounds retained records and preserves the newest failure", () => {
+test("bounds retained records and preserves the newest failure", async () => {
   const store = new DiagnosticStore();
   for (let i = 0; i < 513; i++) store.start({ bytes: i }).finish();
   expect(store.list()).toHaveLength(512);
   expect(store.list().some((row) => row.bytes === 512)).toBe(true);
 });
 
-test("captures safe PDF causes and separates cancellation from faults", () => {
+test("captures safe PDF causes and separates cancellation from faults", async () => {
   const store = new DiagnosticStore(root);
+  await store.ready();
   const trace = store.start({ type: "pdf" });
   trace.enter("parse");
   trace.page(4);
@@ -726,11 +776,12 @@ test("captures safe PDF causes and separates cancellation from faults", () => {
   const other = store.start({});
   other.fail(new DOMException("cancel", "AbortError"));
   expect(other.summary()?.result).toBe("cancelled");
-  store.close();
+  await store.close();
 });
 
-test("rollback supersedes index completion and never recreates a cleared report", () => {
+test("rollback supersedes index completion and never recreates a cleared report", async () => {
   const store = new DiagnosticStore(root);
+  await store.ready();
   const trace = store.start({});
   trace.enter("chunk");
   trace.finish();
@@ -741,32 +792,36 @@ test("rollback supersedes index completion and never recreates a cleared report"
     code: "rolled_back",
     stage: "chunk",
   });
-  store.clear();
+  await store.clear();
   trace.rollback();
   expect(store.list()).toEqual([]);
+  await store.close();
 });
 
-test("caps durable history after restart and keeps failures visible through transfer retries", () => {
+test("caps durable history after restart and keeps failures visible through transfer retries", async () => {
   const store = new DiagnosticStore(root);
+  await store.ready();
   for (let i = 0; i < 515; i++)
     store.start({ module: "voice", bytes: i }).fail(new Error("ENOSPC"));
-  store.close();
+  await store.close();
   expect(records()).toHaveLength(512);
   if (process.platform !== "win32")
     expect(statSync(join(directory, files()[0]!)).mode & 0o077).toBe(0);
 
   const next = new DiagnosticStore(root);
+  await next.ready();
   const trace = next.start({ module: "voice" });
   trace.enter("download");
   trace.fail(new Error("download_size_invalid"));
   expect(trace.summary()?.code).toBe("download_size_invalid");
-  next.close();
+  await next.close();
 });
 
 test("coalesces download progress into a minimal checkpoint and rotates failures at UTC midnight", async () => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date("2026-06-30T23:59:56Z"));
   const store = new DiagnosticStore(root);
+  await store.ready();
   const trace = store.start({ module: "voice" });
   trace.enter("download");
   const read = (date: string) => readFileSync(join(directory, date + ".jsonl"), "utf8");
@@ -774,6 +829,7 @@ test("coalesces download progress into a minimal checkpoint and rotates failures
   try {
     store.start({}).fail(new Error("ENOMEM"));
     vi.advanceTimersByTime(1000);
+    await store.ready();
     await vi.waitFor(() =>
       expect(JSON.parse(read("2026-06-30"))).toMatchObject({ code: "ENOMEM" }),
     );
@@ -785,6 +841,7 @@ test("coalesces download progress into a minimal checkpoint and rotates failures
     expect(read("2026-06-30")).toBe(prefix);
     store.start({}).fail(new Error("ENOSPC"));
     vi.advanceTimersByTime(1000);
+    await store.ready();
     await vi.waitFor(() => expect(read("2026-06-30").trim().split("\n")).toHaveLength(2));
     expect(read("2026-06-30").startsWith(prefix)).toBe(true);
     expect(statSync(checkpoint).ino).toBe(original.ino);
@@ -792,142 +849,163 @@ test("coalesces download progress into a minimal checkpoint and rotates failures
     vi.setSystemTime(new Date("2026-07-01T00:00:01Z"));
     trace.fail(new Error("private-marker"));
   } finally {
-    store.close();
+    await store.close();
   }
   expect(read("2026-07-01")).not.toContain("private-marker");
   expect(JSON.parse(read("2026-07-01"))).toEqual(trace.summary());
   expect(JSON.parse(read("2026-07-01")).transfer.received).toBe(50);
   expect(existsSync(checkpoint)).toBe(false);
   const next = new DiagnosticStore(root);
-  next.maintain();
+  await next.ready();
+  await next.maintain();
   expect(next.list(trace.summary()!.traceId)).toEqual([trace.summary()]);
   expect(next.list()).toHaveLength(3);
-  next.close();
+  await next.close();
 });
 
-test("removes fully expired days and abandoned temporary files even on an idle restart", () => {
+test("removes fully expired days and abandoned temporary files even on an idle restart", async () => {
   vi.useFakeTimers();
   const previous = new DiagnosticStore(root);
+  await previous.ready();
   previous.start({}).fail(new Error("ENOSPC"));
-  previous.close();
+  await previous.close();
   writeFileSync(join(directory, files()[0]! + ".tmp"), "torn");
   vi.advanceTimersByTime(10 * 24 * 3600000);
   const store = new DiagnosticStore(root);
-  store.maintain();
+  await store.ready();
+  await store.maintain();
   expect(files()).toEqual([]);
-  store.close();
+  await store.close();
 });
 
-test("a complete final record missing its newline cannot consume the next append", () => {
+test("a complete final record missing its newline cannot consume the next append", async () => {
   const previous = new DiagnosticStore(root);
+  await previous.ready();
   previous.start({}).fail(new Error("ENOSPC"));
-  previous.close();
+  await previous.close();
   const path = join(directory, files()[0]!);
   writeFileSync(path, readFileSync(path, "utf8").trimEnd());
   const store = new DiagnosticStore(root);
+  await store.ready();
   store.start({}).fail(new Error("ENOSPC"));
-  store.close();
+  await store.close();
   expect(records()).toHaveLength(2);
 });
 
 test("clear unlinks an in-flight append and cannot resurrect a cleared retry", async () => {
   vi.useFakeTimers();
   const store = new DiagnosticStore(root);
+  await store.ready();
   const document = crypto.randomUUID();
   const trace = store.start({});
   trace.associate(document);
   trace.fail(new Error("ENOMEM"));
   vi.advanceTimersByTime(1000);
-  store.clear();
+  await store.clear();
   trace.fail(new Error("ENOSPC"));
   const fresh = store.start({});
   fresh.fail(new Error("ENOSPC"));
-  store.close();
+  await store.close();
   await vi.advanceTimersByTimeAsync(2000);
   expect(records()).toEqual([fresh.summary()]);
   const next = new DiagnosticStore(root);
+  await next.ready();
   expect(next.current(document)).toBeUndefined();
-  next.close();
+  await next.close();
 });
 
 test("keeps appending at capacity until maintenance compacts evicted reports", async () => {
   vi.useFakeTimers();
   const previous = new DiagnosticStore(root);
+  await previous.ready();
   for (let i = 0; i < 512; i++) previous.start({ bytes: i }).fail(new Error("ENOSPC"));
-  previous.close();
+  await previous.close();
   const store = new DiagnosticStore(root);
+  await store.ready();
   try {
     store.start({ bytes: 512 }).fail(new Error("ENOSPC"));
     expect(store.list()).toHaveLength(512);
     expect(store.list()[0]?.bytes).toBe(512);
     vi.advanceTimersByTime(1000);
+    await store.ready();
     await vi.waitFor(() => expect(records()).toHaveLength(513));
-    store.maintain();
+    await store.maintain();
     expect(records()).toHaveLength(512);
     expect(records().some((row) => row.bytes === 0)).toBe(false);
   } finally {
-    store.close();
+    await store.close();
   }
 });
 
-test("writes only the failure day when a trace crosses midnight inside a batch", () => {
+test("writes only the failure day when a trace crosses midnight inside a batch", async () => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date("2026-04-30T23:59:59.900Z"));
   const store = new DiagnosticStore(root);
+  await store.ready();
   const trace = store.start({ type: "pdf" });
   trace.enter("parse");
   vi.advanceTimersByTime(200);
   trace.fail(new Error("ENOSPC"));
-  store.close();
+  await store.close();
   expect(files()).toEqual(["2026-05-01.jsonl"]);
   expect(records().map((row) => row.result)).toEqual(["failed"]);
   const next = new DiagnosticStore(root);
-  next.maintain();
+  await next.ready();
+  await next.maintain();
   expect(next.list()).toEqual([trace.summary()]);
-  next.close();
+  await next.close();
 });
 
-test("retries startup recovery on the first successful timer flush after a read outage", () => {
+test("retries startup recovery on the first successful timer flush after a read outage", async () => {
   vi.useFakeTimers();
   const previous = new DiagnosticStore(root);
+  await previous.ready();
   const abandoned = previous.start({});
   abandoned.enter("parse");
-  previous.close();
+  await previous.close();
   const restore = block();
   const store = new DiagnosticStore(root);
-  store.maintain();
+  await store.ready();
+  await store.maintain();
   const live = store.start({});
   live.enter("embedding");
   restore();
   vi.advanceTimersByTime(1000);
+  await store.ready();
   expect(store.list(abandoned.summary()!.traceId)[0]?.code).toBe("interrupted");
   expect(store.list(live.summary()!.traceId)[0]?.result).toBe("running");
-  store.close();
+  await store.close();
 });
 
 test.each(["success", "cancelled", "rollback"])(
   "keeps fast %s attempts in memory without creating files",
-  (outcome) => {
+  async (outcome) => {
     vi.useFakeTimers();
     const store = new DiagnosticStore(root);
-    store.maintain();
+    await store.ready();
+    await store.maintain();
     const trace = store.start({ type: "pdf" });
     if (outcome === "success") trace.finish();
     else if (outcome === "rollback") trace.rollback();
     else trace.fail(new DOMException("cancel", "AbortError"));
     vi.advanceTimersByTime(1000);
+    await store.ready();
     expect(store.list()).toEqual([trace.summary()]);
-    store.close();
+    await store.close();
     expect(files()).toEqual([]);
-    expect(new DiagnosticStore(root).list()).toEqual([]);
+    const restarted = new DiagnosticStore(root);
+    await restarted.ready();
+    expect(restarted.list()).toEqual([]);
+    await restarted.close();
   },
 );
 
 test.each(["success", "cancelled", "failed", "interrupted", "clear"])(
   "retires minimal checkpoints on %s",
-  (outcome) => {
+  async (outcome) => {
     vi.useFakeTimers();
     const store = new DiagnosticStore(root);
+    await store.ready();
     const document = crypto.randomUUID();
     const generation = crypto.randomUUID();
     const trace = store.start({ type: "pdf", bytes: 12345, client: "desktop" });
@@ -935,6 +1013,7 @@ test.each(["success", "cancelled", "failed", "interrupted", "clear"])(
     trace.page(3);
     trace.enter("ocr");
     vi.advanceTimersByTime(1000);
+    await store.ready();
     expect(files()).toEqual(["pending.json"]);
     const raw = readFileSync(join(directory, "pending.json"), "utf8");
     expect(raw).not.toContain(document);
@@ -957,12 +1036,13 @@ test.each(["success", "cancelled", "failed", "interrupted", "clear"])(
     if (outcome === "success") trace.finish();
     if (outcome === "cancelled") trace.fail(new DOMException("cancel", "AbortError"));
     if (outcome === "failed") trace.fail(new Error("ENOSPC"));
-    if (outcome === "clear") store.clear();
+    if (outcome === "clear") await store.clear();
     if (outcome !== "clear")
       expect(store.current(document, { generation })).toEqual(trace.summary());
-    store.close();
+    await store.close();
     const next = new DiagnosticStore(root);
-    next.maintain();
+    await next.ready();
+    await next.maintain();
     if (outcome === "failed" || outcome === "interrupted") {
       expect(next.current(document, { generation })).toMatchObject({
         traceId,
@@ -978,45 +1058,50 @@ test.each(["success", "cancelled", "failed", "interrupted", "clear"])(
       expect(next.list()).toEqual([]);
       expect(files()).toEqual([]);
     }
-    next.close();
+    await next.close();
   },
 );
 
-test("a successful retry retires the stored owner and keeps the older failure in history", () => {
+test("a successful retry retires the stored owner and keeps the older failure in history", async () => {
   vi.useFakeTimers();
   const store = new DiagnosticStore(root);
+  await store.ready();
   const document = crypto.randomUUID();
   const old = store.start({});
   old.associate(document);
   old.fail(new Error("ENOSPC"));
-  store.close();
+  await store.close();
   const next = new DiagnosticStore(root);
+  await next.ready();
   const retry = next.start({});
   retry.associate(document);
   retry.finish();
   expect(next.current(document)).toEqual(retry.summary());
-  next.close();
+  await next.close();
   const reopened = new DiagnosticStore(root);
-  reopened.maintain();
+  await reopened.ready();
+  await reopened.maintain();
   expect(reopened.current(document)).toBeUndefined();
   expect(reopened.list()).toEqual([old.summary()]);
   expect(records()).toEqual([old.summary()]);
-  reopened.close();
+  await reopened.close();
 });
 
-test("a persisted failure that is rolled back does not survive restart", () => {
+test("a persisted failure that is rolled back does not survive restart", async () => {
   vi.useFakeTimers();
   const store = new DiagnosticStore(root);
+  await store.ready();
   const trace = store.start({});
   trace.fail(new Error("ENOSPC"));
   vi.advanceTimersByTime(1000);
+  await store.ready();
   trace.rollback();
   expect(store.list()[0]?.result).toBe("cancelled");
-  store.close();
+  await store.close();
   expect(files()).toEqual([]);
 });
 
-test("drops legacy successes and cancellations while recovering old running snapshots", () => {
+test("drops legacy successes and cancellations while recovering old running snapshots", async () => {
   const old = new DiagnosticStore();
   const trace = old.start({});
   trace.finish();
@@ -1032,44 +1117,51 @@ test("drops legacy successes and cancellations while recovering old running snap
       .join("\n") + "\n",
   );
   const store = new DiagnosticStore(root);
-  store.maintain();
+  await store.ready();
+  await store.maintain();
   expect(
     store
       .list()
       .map((row) => row.code)
       .sort(),
   ).toEqual(["ENOMEM", "interrupted"]);
-  store.close();
+  await store.close();
   expect(records().map((row) => row.result)).toEqual(["failed", "failed"]);
 });
 
-test("keeps a saved failure over a stale checkpoint after a crash", () => {
+test("keeps a saved failure over a stale checkpoint after a crash", async () => {
   vi.useFakeTimers();
   const store = new DiagnosticStore(root);
+  await store.ready();
   const trace = store.start({ type: "pdf" });
   trace.enter("ocr");
   vi.advanceTimersByTime(1000);
+  await store.ready();
   const path = join(directory, "pending.json");
   const stale = readFileSync(path);
   trace.fail(new Error("ENOSPC"));
-  store.close();
+  await store.close();
   writeFileSync(path, stale);
   const next = new DiagnosticStore(root);
-  next.maintain();
+  await next.ready();
+  await next.maintain();
   expect(next.list()).toEqual([trace.summary()]);
   expect(existsSync(path)).toBe(false);
-  next.close();
+  await next.close();
 });
 
-test("removes finished checkpoints on the timer while leaving other attempts recoverable", () => {
+test("removes finished checkpoints on the timer while leaving other attempts recoverable", async () => {
   vi.useFakeTimers();
   const store = new DiagnosticStore(root);
+  await store.ready();
   const first = store.start({});
   const second = store.start({ module: "voice" });
   vi.advanceTimersByTime(1000);
+  await store.ready();
   first.finish();
   second.enter("download");
   vi.advanceTimersByTime(1000);
+  await store.ready();
   const pending = join(directory, "pending.json");
   expect(JSON.parse(readFileSync(pending, "utf8"))).toEqual([
     {
@@ -1081,27 +1173,110 @@ test("removes finished checkpoints on the timer while leaving other attempts rec
   ]);
   second.fail(new DOMException("cancel", "AbortError"));
   vi.advanceTimersByTime(1000);
+  await store.ready();
   expect(files()).toEqual([]);
   expect(store.list()).toHaveLength(2);
-  store.close();
+  await store.close();
 });
 
-test("memory-only evictions cannot restore a stale failure or document link after restart", () => {
+test("memory-only evictions cannot restore a stale failure or document link after restart", async () => {
   vi.useFakeTimers();
   const previous = new DiagnosticStore(root);
+  await previous.ready();
   const old = previous.start({});
   const document = crypto.randomUUID();
   old.associate(document);
   old.fail(new Error("ENOSPC"));
-  previous.close();
+  await previous.close();
   const store = new DiagnosticStore(root);
+  await store.ready();
   for (let i = 0; i < 512; i++) store.start({}).finish();
   expect(store.list(old.summary()!.traceId)).toEqual([]);
   expect(store.current(document)).toBeUndefined();
-  store.close();
+  await store.close();
   const next = new DiagnosticStore(root);
-  next.maintain();
+  await next.ready();
+  await next.maintain();
   expect(next.current(document)).toBeUndefined();
   expect(next.list()).toEqual([]);
-  next.close();
+  await next.close();
+});
+
+test("performs diagnostic file operations outside the calling thread", async () => {
+  const { DailyFiles } = await import("./daily-files");
+  const calls = (["read", "replace", "saveCheckpoints", "appendSync"] as const).map((key) =>
+    vi.spyOn(DailyFiles.prototype, key),
+  );
+  try {
+    const store = new DiagnosticStore(root);
+    await store.maintain();
+    const trace = store.start({});
+    trace.fail(new Error("ENOSPC"));
+    expect(store.list()).toEqual([trace.summary()]);
+    await store.close();
+    expect(records()).toEqual([trace.summary()]);
+    const next = new DiagnosticStore(root);
+    await next.maintain();
+    expect(next.list()).toEqual([trace.summary()]);
+    await next.clear();
+    await next.close();
+    expect(files()).toEqual([]);
+    for (const call of calls) expect(call).not.toHaveBeenCalled();
+  } finally {
+    vi.restoreAllMocks();
+  }
+});
+
+test("accepts attempts while the worker restores history and fences a concurrent clear", async () => {
+  const previous = new DiagnosticStore(root);
+  previous.start({}).fail(new Error("ENOMEM"));
+  await previous.close();
+  const store = new DiagnosticStore(root);
+  const recovery = store.maintain();
+  const live = store.start({});
+  live.enter("parse");
+  expect(store.list()).toEqual([live.summary()]);
+  await recovery;
+  expect(store.list()).toHaveLength(2);
+  expect(store.list(live.summary()!.traceId)[0]?.result).toBe("running");
+  await store.close();
+  const clearing = new DiagnosticStore(root);
+  const startup = clearing.maintain();
+  const removed = clearing.clear();
+  const fresh = clearing.start({});
+  fresh.fail(new Error("ENOSPC"));
+  await Promise.all([startup, removed]);
+  await clearing.close();
+  expect(records()).toEqual([fresh.summary()]);
+});
+
+test("reports a failed worker clear without losing the in-memory failure", async () => {
+  const store = new DiagnosticStore(root);
+  await store.maintain();
+  const trace = store.start({});
+  trace.fail(new Error("ENOSPC"));
+  const restore = block();
+  try {
+    await expect(store.clear()).rejects.toThrow();
+    expect(store.list()).toEqual([trace.summary()]);
+  } finally {
+    restore();
+    await store.close();
+  }
+  expect(records()).toEqual([trace.summary()]);
+});
+
+test("a client ID supplied before hydration cannot replace a saved failure", async () => {
+  const previous = new DiagnosticStore(root);
+  await previous.maintain();
+  const traceId = crypto.randomUUID();
+  previous.start({ traceId }).fail(new Error("ENOSPC"));
+  await previous.close();
+  const store = new DiagnosticStore(root);
+  const current = store.start({ traceId });
+  current.fail(new Error("ENOMEM"));
+  await store.maintain();
+  expect(store.list(traceId)[0]?.code).toBe("ENOSPC");
+  expect(store.list()).toHaveLength(2);
+  await store.close();
 });

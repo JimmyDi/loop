@@ -1,5 +1,5 @@
-import { stages, modelState } from "../knowledge/diagnostics";
-import { type DiagnosticRecord, voiceStages } from "./record";
+import { stages, modelState } from "../knowledge/diagnostics.ts";
+import { type DiagnosticRecord, voiceStages } from "./record.ts";
 
 export type Attempt = {
   module?: "knowledge" | "voice";

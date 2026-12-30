@@ -1,5 +1,4 @@
 import {
-  appendFile,
   appendFileSync,
   closeSync,
   constants,
@@ -14,7 +13,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-import { lifetime } from "./record";
+import { lifetime } from "./record.ts";
 
 export const dayOf = (time: number) => new Date(time).toISOString().slice(0, 10);
 
@@ -44,7 +43,7 @@ const readTail = (path: string) => {
 
 export class DailyFiles {
   private readonly directory: string;
-  private checkpoints = "";
+  private checkpoints?: string;
 
   constructor(root: string) {
     this.directory = join(root, "diagnostics");
@@ -72,9 +71,9 @@ export class DailyFiles {
     return join(this.directory, day + ".jsonl");
   }
 
-  read(visit: (day: string, line: string) => void) {
-    const oldest = dayOf(Date.now() - lifetime);
-    const today = dayOf(Date.now());
+  read(now: number, visit: (day: string, line: string) => void) {
+    const oldest = dayOf(now - lifetime);
+    const today = dayOf(now);
     let compact = false;
     for (const day of this.days()) {
       if (day > today) continue;
@@ -101,25 +100,6 @@ export class DailyFiles {
       constants.O_APPEND | constants.O_WRONLY | constants.O_CREAT | noFollow,
       0o600,
     );
-  }
-
-  append(day: string, text: string, done: (failed: boolean) => void) {
-    // Open before yielding. Clear can unlink the file without a delayed append recreating it.
-    const fd = this.open(day);
-    try {
-      appendFile(fd, text, (error) => {
-        try {
-          closeSync(fd);
-        } catch {
-          done(true);
-          return;
-        }
-        done(Boolean(error));
-      });
-    } catch (error) {
-      closeSync(fd);
-      throw error;
-    }
   }
 
   appendSync(day: string, text: string) {
@@ -159,7 +139,10 @@ export class DailyFiles {
   readCheckpoints() {
     const path = join(this.directory, "pending.json");
     const stat = lstatSync(path, { throwIfNoEntry: false });
-    if (!stat) return [];
+    if (!stat) {
+      this.checkpoints = "";
+      return [];
+    }
     if (!stat.isFile()) throw new Error("invalid_checkpoint_file");
     this.checkpoints = readTail(path);
     try {

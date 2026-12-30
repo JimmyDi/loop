@@ -23,7 +23,7 @@ test("default GET selected rows match the settings JSON preview byte for byte", 
     expect(web.every((row) => row.revision)).toBe(true);
     expect(await read("?revision=1&id=" + web[0]!.traceId)).toEqual([web[0]]);
   } finally {
-    store.close();
+    await store.close();
   }
 });
 
@@ -70,7 +70,7 @@ test("current lookup isolates retries and generations, rejects remote access and
     expect(await read(next)).toBeNull();
   } finally {
     clock.mockRestore();
-    store.close();
+    await store.close();
   }
 });
 

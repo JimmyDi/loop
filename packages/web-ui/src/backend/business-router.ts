@@ -33,7 +33,7 @@ export const createBusinessRouter = (
   schedules?: ReturnType<typeof createSchedules>,
 ) => {
   const store = new DiagnosticStore(registry.loop?.agentDir);
-  store.maintain();
+  const startup = store.maintain();
   const voiceRoute = voice && voiceRoutes(voice, store);
   const routes = [
     diagnosticRoutes(store),
@@ -54,6 +54,10 @@ export const createBusinessRouter = (
   const handle: BusinessHandler = async (request, context = localContext): Promise<Response> => {
     const url = new URL(request.url);
     if (!context.remote) {
+      // Check client trace IDs against restored history only for tracked imports and retries.
+      if (request.headers.has("x-loop-trace") && url.pathname.startsWith("/api/knowledge")) {
+        await startup;
+      }
       const response = await schedules?.route(request, url);
       if (response) return response;
     }
@@ -67,9 +71,9 @@ export const createBusinessRouter = (
   };
   return Object.assign(handle, {
     voiceBusy: () => voiceRoute?.busy() ?? false,
-    closeVoiceRoutes: () => {
-      store.close();
-      return voiceRoute?.close();
+    closeVoiceRoutes: async () => {
+      await voiceRoute?.close();
+      await store.close();
     },
   });
 };

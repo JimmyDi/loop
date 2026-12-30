@@ -13,12 +13,12 @@ import { createBusinessRouter } from "../business-router";
 
 test("library needs no project and rejects remote access to metadata and content", async () => {
   const root = await mkdtemp(join(import.meta.dirname, ".library-"));
+  const registry = new SessionRegistry(
+    new ProjectStore(join(root, "projects.json")),
+    createLoopBridge(root),
+  );
+  const route = createBusinessRouter(registry);
   try {
-    const registry = new SessionRegistry(
-      new ProjectStore(join(root, "projects.json")),
-      createLoopBridge(root),
-    );
-    const route = createBusinessRouter(registry);
     const call = (body?: unknown, remote = false) =>
       route(
         new Request(
@@ -189,6 +189,7 @@ test("library needs no project and rejects remote access to metadata and content
     await call({ action: "remove", ids: [id] });
     await expect(call({ action: "open", id })).rejects.toMatchObject({ status: 404 });
   } finally {
+    await route.closeVoiceRoutes();
     await rm(root, { recursive: true, force: true });
   }
 });
@@ -201,6 +202,7 @@ test("only local clients can link selected library documents to valid tasks and 
   const projects = new ProjectStore(join(root, "projects.json"));
   const make = () => new SessionRegistry(projects, createLoopBridge(data, settings));
   let registry = make();
+  let route = createBusinessRouter(registry);
   try {
     await settings.upsert(
       {
@@ -230,7 +232,7 @@ test("only local clients can link selected library documents to valid tasks and 
             }
           : {},
       );
-      const response = await createBusinessRouter(registry)(request, { remote, principal: "test" });
+      const response = await route(request, { remote, principal: "test" });
       return response.json();
     };
     const add = { action: "add", ids: [id] };
@@ -282,7 +284,7 @@ test("only local clients can link selected library documents to valid tasks and 
     expect(await call(session, { action: "remove", ids: [id] })).toEqual([]);
     restoreGrant(session);
     const send = (remote: boolean) =>
-      createBusinessRouter(registry)(
+      route(
         new Request("http://localhost/api/sessions/" + session + "/prompt", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -303,8 +305,10 @@ test("only local clients can link selected library documents to valid tasks and 
       { type: "text", text: "Example", knowledgeSources: [{ id, name: "guide.md" }] },
     ]);
     await target.session.sessionManager.commit([{ role: "user", content, timestamp: 1 }]);
+    await route.closeVoiceRoutes();
     await registry.close();
     registry = make();
+    route = createBusinessRouter(registry);
     expect(await call(session)).toEqual(sources);
     const saved = (await registry.get(session)).session.state.messages[0];
     if (saved?.role !== "user") throw new Error("Expected saved user message");
@@ -316,6 +320,7 @@ test("only local clients can link selected library documents to valid tasks and 
     expect(library.sources(session)).toEqual([]);
     expect(library.list()).toHaveLength(1);
   } finally {
+    await route.closeVoiceRoutes();
     await registry.close();
     await rm(root, { recursive: true, force: true });
   }
@@ -363,7 +368,7 @@ test("correlates concurrent uploads with local diagnostics before parsing", asyn
     ).rejects.toMatchObject({ status: 403 });
   } finally {
     status.mockRestore();
-    route.closeVoiceRoutes();
+    await route.closeVoiceRoutes();
     await rm(root, { recursive: true, force: true });
   }
 });
@@ -419,7 +424,7 @@ test("mixed attempts use actual traces without writable history", async () => {
       );
   } finally {
     status.mockRestore();
-    route.closeVoiceRoutes();
+    await route.closeVoiceRoutes();
     await rm(root, { recursive: true, force: true });
   }
 });

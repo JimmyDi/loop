@@ -1,7 +1,11 @@
 import { defineConfig } from "tsdown";
 
 export default defineConfig({
-  entry: ["bin.ts", "sdk.ts"],
+  entry: {
+    bin: "bin.ts",
+    sdk: "sdk.ts",
+    "diagnostics-worker": "packages/coding-agent/src/core/diagnostics/diagnostics-worker.ts",
+  },
   format: "esm",
   platform: "node",
   target: "node24",

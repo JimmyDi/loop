@@ -31,7 +31,7 @@ export const createBusinessService = async () => {
     voice,
     close: async () => {
       await schedules.close();
-      handle.closeVoiceRoutes();
+      await handle.closeVoiceRoutes();
       await voice.close();
       try {
         await registry.close();

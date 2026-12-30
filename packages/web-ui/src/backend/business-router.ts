@@ -32,7 +32,7 @@ export const createBusinessRouter = (
   voice?: VoiceService,
   schedules?: ReturnType<typeof createSchedules>,
 ) => {
-  const store = new DiagnosticStore(registry.loop.agentDir);
+  const store = new DiagnosticStore(registry.loop?.agentDir);
   store.maintain();
   const voiceRoute = voice && voiceRoutes(voice, store);
   const routes = [

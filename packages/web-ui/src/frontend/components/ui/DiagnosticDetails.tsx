@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { type Diagnostic, expires, plain, fresh } from "../../../shared/diagnostics";
 import { useDiagnosticCheck, wasCleared } from "../../lib/diagnosticCheck";
+import "../../i18n/diagnostics";
 import "./DiagnosticDetails.css";
 
 export const DiagnosticDetails = ({

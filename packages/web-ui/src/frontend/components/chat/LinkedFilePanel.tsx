@@ -33,6 +33,7 @@ export const LinkedFilePanel = ({
   const { path, line, link, error } = navigation;
   const [mode, setMode] = useState<{ jump?: string; enabled: boolean }>();
   const [selected, setSelected] = useState<{ jump?: string; page: number }>();
+  const available = link || content.project;
   const range = content.knowledge && link ? navigation.pdfRange : undefined;
   const page = range && selected?.jump === content.jump ? selected?.page : undefined;
   const showPage = (page: number) => setSelected({ jump: content.jump, page });
@@ -90,7 +91,7 @@ export const LinkedFilePanel = ({
             {page ? t("projectFiles.extractedText") : t("projectFiles.originalPage")}
           </ActionButton>
         )}
-        {link && markdown && !page && (
+        {available && markdown && !page && (
           <ActionButton
             className="linked-file-markdown-toggle icon ghost"
             title={t("projectFiles.markdownPreview")}
@@ -113,7 +114,7 @@ export const LinkedFilePanel = ({
             </svg>
           </ActionButton>
         )}
-        {link && !page && (
+        {available && !page && (
           <FileWrapToggle
             previewId={previewId}
             disabled={renderingMarkdown}
@@ -140,7 +141,7 @@ export const LinkedFilePanel = ({
             </nav>
             <KnowledgePageImage sessionId={sessionId} link={link!} page={page} visible={visible} />
           </>
-        ) : link ? (
+        ) : available ? (
           <ProjectFileView
             key={content.jump ?? link}
             sessionId={sessionId}

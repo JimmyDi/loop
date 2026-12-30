@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createAssistantMessageEventStream } from "@earendil-works/pi-ai";
@@ -183,6 +183,81 @@ test("tool continuations compact live results without repeating tools or moving 
     ).toEqual([4, 5, 6]);
   } finally {
     session.dispose();
+  }
+});
+
+test("restart during generation reuses the checkpoint for a large completed tool batch", async () => {
+  const root = await mkdtemp(join(tmpdir(), "loop-compact-restart-"));
+  const directory = join(root, "sessions");
+  const saved = join(root, "saved");
+  const manager = await SessionManager.create(root, directory);
+  await manager.commit([user(1000), answer()]);
+  const output = "x".repeat(111500);
+  let executions = 0;
+  let summaries = 0;
+  const options = {
+    model,
+    systemPrompt: "Rules",
+    tools: [
+      {
+        name: "inspect",
+        description: "Inspect",
+        parameters: { type: "object" },
+        execute: () => {
+          executions++;
+          return [{ type: "text" as const, text: output }];
+        },
+      },
+    ],
+  };
+  let calls = 0;
+  const session = new AgentSession({
+    ...options,
+    sessionManager: manager,
+    modelRuntime: runtime(async (_model, context) => {
+      if (isSummary(context)) return stream(answer("Progress " + ++summaries));
+      if (++calls === 1)
+        return stream(
+          answer("", [{ type: "toolCall", name: "inspect", id: "one", arguments: {} }]),
+        );
+      // Capture only what survived on disk before the response and final history save.
+      await cp(directory, saved, { recursive: true });
+      return stream();
+    }),
+  });
+  try {
+    await session.prompt("Inspect");
+    const reopened = await SessionManager.open(join(saved, manager.getSessionId(), "meta.json"));
+    const before = summaries;
+    expect(before).toBe(1);
+    const restored = new AgentSession({
+      ...options,
+      sessionManager: reopened,
+      modelRuntime: runtime((_model, context) => {
+        if (isSummary(context)) return stream(answer("Progress " + ++summaries));
+        expect(context.messages[0]?.content).toContain("Progress " + before);
+        expect(JSON.stringify(context.messages)).not.toContain(output);
+        return stream();
+      }),
+    });
+    try {
+      const budget = restored.state.contextBudget!;
+      expect(reopened.messages.at(-1)).toMatchObject({
+        role: "toolResult",
+        content: [{ type: "text", text: output }],
+      });
+      expect(restored.state.compaction?.toolBatchEndIndex).toBe(5);
+      expect(restored.state.compaction?.id).toBe(session.state.compaction?.id);
+      expect(budget.estimatedInputTokens).toBeLessThan(budget.inputLimit * 0.9);
+      await restored.prompt("Continue");
+      expect(summaries).toBe(before);
+      expect(executions).toBe(1);
+    } finally {
+      restored.dispose();
+    }
+  } finally {
+    session.dispose();
+    await rm(root, { recursive: true, force: true });
   }
 });
 
@@ -758,7 +833,8 @@ test("repeated pressure retains recent batches and merges only new progress", as
 
 test("a nonreducing prefix can give way to a completed batch on hard overflow", async () => {
   const manager = SessionManager.inMemory();
-  await manager.commit([user(4000), answer()]);
+  // The batch alone stays below the automatic threshold, but both turns exceed the hard limit.
+  await manager.commit([user(18000), answer()]);
   let summaries = 0;
   let calls = 0;
   const session = new AgentSession({
@@ -770,12 +846,12 @@ test("a nonreducing prefix can give way to a completed batch on hard overflow", 
         name: "inspect",
         description: "Inspect",
         parameters: { type: "object" },
-        execute: () => [{ type: "text", text: "x".repeat(112000) }],
+        execute: () => [{ type: "text", text: "x".repeat(98000) }],
       },
     ],
     modelRuntime: runtime((_model, context) => {
       if (isSummary(context))
-        return stream(answer(++summaries === 1 ? "s".repeat(5000) : "Completed"));
+        return stream(answer(++summaries === 1 ? "s".repeat(19000) : "Completed"));
       return ++calls === 1
         ? stream(answer("", [{ type: "toolCall", name: "inspect", id: "one", arguments: {} }]))
         : stream();

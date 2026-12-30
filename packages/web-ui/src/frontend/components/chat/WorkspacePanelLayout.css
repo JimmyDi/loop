@@ -5,3 +5,15 @@
 .chat-plan-layout[data-panel="true"] .workspace-panel-slot { opacity: 1; transform: translateX(0); visibility: visible; transition-property: transform, opacity; }
 @media (max-width: 767px) { .chat-plan-layout[data-panel="true"] { grid-template-columns: minmax(0, 100%) minmax(0, 0%); } .workspace-panel-slot { position: absolute; inset: 0; transform: translateX(100%); transition: transform 280ms cubic-bezier(.22,1,.36,1), opacity 180ms, visibility 280ms; } .chat-plan-layout[data-panel="true"] .workspace-panel-slot { transform: translateX(0); } }
 @media (prefers-reduced-motion: reduce) { .chat-plan-layout, .workspace-panel-slot { transition: none; } }
+
+.chat-panel-workspace[data-full="true"] { --panel-width: 100%; }
+.chat-panel-workspace[data-full="true"] .chat-workspace,
+.chat-panel-workspace[data-full="true"] .session-header-panel-divider {
+  visibility: hidden;
+}
+.chat-panel-workspace[data-full="true"] > .session-header > :is(.session-name, .session-name-placeholder, .session-folder, .session-header-trailing) {
+  display: none;
+}
+.chat-panel-workspace[data-full="true"] .session-header-actions {
+  padding-inline-start: var(--session-header-start, 12px);
+}

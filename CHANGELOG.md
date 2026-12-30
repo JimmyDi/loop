@@ -12,17 +12,20 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 ### Added
 
 - Coding-agent, local Web and Desktop record redacted knowledge import and voice diagnostics in daily JSONL files for up to seven days. Review failures, retry indexing, copy individual reports or export a filtered selection as JSON or text. Clearing diagnostics invalidates open reports.
+- Desktop and local Web UI let you open project files, enter URLs and search Google above the side panel cards. Desktop adds an editable address bar, local history suggestions and history controls in Settings → Browser, plus shortcuts for new tabs and switching views.
 - Coding-agent retries transient MCP connection failures twice and blocks duplicate uncertain operations across scripts for the same input. Codemode bounds status checks separately and SDK hosts can provide automatic verification. Web UI shows reconnect attempts. Web UI and interactive CLI show verification progress.
 - Desktop and local Web UI show a read-only pairing URL next to the Remote Access QR code with a button to copy the full invitation.
 
 ### Changed
 
 - Coding-agent now asks the model to link product, website, organization and resource names inline in final answers when a reliable public URL is available.
-- Web UI loads Remote Access and MCP translations with their settings and approval views to reduce the initial chat download.
+- Web UI loads translations for Remote Access, MCP, browser search and browsing history with their respective views to reduce the initial chat download.
 - Web UI gives chats the full width in drawer mode and keeps the Settings and Feedback menu below the scrolling session list. Escape closes the menu before the drawer. Keyboard focus follows the drawer across window sizes and returns to the folder button on close. Closing Settings after narrowing the window leaves the drawer closed.
 
 ### Fixed
 
+- Web UI shows a single **Working for** timer when a prompt triggers automatic context compaction.
+- Coding-agent includes large completed tool batches in automatic compaction when the latest turn reaches the threshold, avoiding repeat compaction after a restart.
 - Web UI preserves the reading position when scrolling during generation, even if a reply update arrives before the browser reports the scroll.
 - Desktop and Web UI show one disabled Connect Tunnel button while connecting. Disconnect Tunnel becomes available after connection.
 - Coding-agent splits large automatic and manual summaries, retries a provider OTHER stop with smaller fragments and lets manual compaction recover with labeled local excerpts after a timeout or a second OTHER stop. Each manual summary request gets two minutes within a ten-minute overall limit. Manual compaction can include completed tool batches in a single turn. Web UI shows the estimated input budget and recovery options.

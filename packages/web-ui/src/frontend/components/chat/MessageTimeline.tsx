@@ -173,6 +173,7 @@ export const MessageTimeline = ({
                     key={`${snapshot.sessionId}:${compactStartedAt}`}
                     running
                     connected={connected}
+                    showDuration={!projection.runningTiming}
                     startedAt={compactStartedAt}
                   />
                 )}

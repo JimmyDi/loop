@@ -36,6 +36,14 @@ test("browser initialization does not persist until the user selects a language"
       expect(i18n.exists("knowledgeSettings.models")).toBe(false);
       expect(i18n.exists("mcp.reviewCall")).toBe(false);
       expect(i18n.exists("remote.start")).toBe(false);
+      expect(i18n.exists("browser.address")).toBe(false);
+      expect(i18n.exists("panelSearch")).toBe(false);
+      await import("./browser-search.ts");
+      expect(i18n.t("browser.address")).toBe("搜索或输入网址");
+      expect(i18n.t("panelSearch")).toBe("搜索文件或输入网址");
+      expect(i18n.exists("browser.history")).toBe(false);
+      await import("./browser-history.ts");
+      expect(i18n.t("browser.history")).toBe("浏览历史记录");
       await import("./mcp.ts");
       expect(i18n.t("mcp.reviewCall")).toBe("确认 MCP 调用");
       expect(i18n.exists("remote.start")).toBe(false);
@@ -48,6 +56,9 @@ test("browser initialization does not persist until the user selects a language"
       expect(stored.size).toBe(0);
       await i18n.changeLanguage("en");
       expect(i18n.t("knowledgeSettings.models")).toBe("Search models");
+      expect(i18n.t("browser.address")).toBe("Search or enter a URL");
+      expect(i18n.t("panelSearch")).toBe("Search files or enter a URL");
+      expect(i18n.t("browser.history")).toBe("Browsing history");
       expect(i18n.t("mcp.reviewCall")).toBe("Review MCP call");
       expect(i18n.exists("mcp.trustedReads")).toBe(false);
       expect(i18n.t("remote.start")).toBe("Connect Tunnel");

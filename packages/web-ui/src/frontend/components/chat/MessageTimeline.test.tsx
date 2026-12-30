@@ -697,6 +697,36 @@ test.each([false, true])(
   },
 );
 
+test("automatic compaction keeps one prompt timer and delays its hint from compaction start", () => {
+  vi.spyOn(Date, "now").mockReturnValue(100_000);
+  const render = (startedAt: number) =>
+    renderToStaticMarkup(
+      <MessageTimeline
+        connected
+        snapshot={{
+          ...snapshot,
+          state: {
+            ...snapshot.state,
+            messages: [{ role: "user", content: "Current task", timestamp: 20_000 }],
+            promptTimings: [{ userMessageIndex: 0, startedAt: 20_000 }],
+            activeCompaction: { startedAt, historyMessageCount: 1 },
+          },
+        }}
+      />,
+    );
+
+  const immediate = render(20_000);
+  expect(immediate.match(/Working for/g)).toHaveLength(1);
+  expect(immediate).toContain("Working for 1m 20s");
+  expect(immediate).toContain("Compacting context");
+  expect(immediate).toContain("This can take a few minutes");
+
+  const later = render(95_000);
+  expect(later.match(/Working for/g)).toHaveLength(1);
+  expect(later).toContain("Working for 1m 20s");
+  expect(later).not.toContain("This can take a few minutes");
+});
+
 test("automatic compaction replaces looping status during a prompt and anchors its marker before continuation", async () => {
   const window = new Window();
   const previous = { window: globalThis.window, document: globalThis.document };
@@ -733,8 +763,10 @@ test("automatic compaction replaces looping status during a prompt and anchors i
     };
     const render = (value: SessionSnapshot) =>
       renderToStaticMarkup(<MessageTimeline snapshot={value} connected />);
-    expect(render(active)).toContain("Compacting context");
-    expect(render(active)).not.toContain("Looping...");
+    const running = render(active);
+    expect(running.match(/Working for/g)).toHaveLength(1);
+    expect(running).toContain("Compacting context");
+    expect(running).not.toContain("Looping...");
     const finished: SessionSnapshot = {
       ...active,
       state: {

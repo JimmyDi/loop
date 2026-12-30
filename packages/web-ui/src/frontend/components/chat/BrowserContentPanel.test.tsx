@@ -1,6 +1,7 @@
 import { Window } from "happy-dom";
 import { expect, test, vi } from "vitest";
 
+import { clearBrowserHistory, findBrowserHistory } from "../../lib/browser-history";
 import type { BrowserRequest } from "../../lib/desktop-browser";
 import { usePanelTabs } from "../../hooks/usePanelTabs";
 import { removeSessionPanels } from "../../state/panel-tabs-store";
@@ -14,8 +15,14 @@ test("retains the native tab across session switches and closes it when removed"
   let progress: number | null = 0.42;
   let pageUrl = "https://example.com/settings";
   let pageTitle = "Example settings";
+  let rejectNavigation = true;
   const invoke = vi.fn(
     async (_command: string, { request }: { id: string; request: BrowserRequest }) => {
+      if (request.action === "navigate") {
+        if (rejectNavigation) throw new Error("Page unavailable");
+        pageUrl = request.url;
+        pageTitle = "Local docs";
+      }
       if (request.action === "status")
         return JSON.stringify({
           url: pageUrl,
@@ -67,7 +74,7 @@ test("retains the native tab across session switches and closes it when removed"
                 id={tab.id}
                 url={tab.content.url}
                 visible={panel.open}
-                onTitleChange={(title) => panel.rename(tab.id, title)}
+                onTitleChange={(title, url) => panel.rename(tab.id, title, url)}
               />
             ),
         )}
@@ -84,7 +91,9 @@ test("retains the native tab across session switches and closes it when removed"
       timeout: 2000,
     });
     expect(view.getByRole("progressbar").getAttribute("aria-valuenow")).toBe("42");
-    expect(view.getByText("https://example.com/settings")).toBeTruthy();
+    expect(findBrowserHistory("")).toEqual([]);
+    const address = view.getByRole("combobox", { name: "Search or enter a URL" });
+    expect(view.getByDisplayValue("https://example.com/settings")).toBe(address);
     expect(
       invoke.mock.calls.some(([, args]) => ["title", "location"].includes(args.request.action)),
     ).toBe(false);
@@ -107,8 +116,23 @@ test("retains the native tab across session switches and closes it when removed"
     loading = false;
     await waitFor(() => expect(view.queryByRole("progressbar")).toBeNull());
     pageUrl = "https://example.com/next";
-    await waitFor(() => expect(view.getByText(pageUrl)).toBeTruthy());
+    await waitFor(() => expect(view.getByDisplayValue(pageUrl)).toBe(address));
     expect(view.getByRole("progressbar")).toBeTruthy();
+    address.focus();
+    fireEvent.change(address, { target: { value: "localhost:5173/docs" } });
+    fireEvent.keyDown(address, { key: "Enter" });
+    await waitFor(() => called({ action: "navigate", url: "http://localhost:5173/docs" }));
+    expect(view.getAllByRole("tab")).toHaveLength(1);
+    rejectNavigation = false;
+    fireEvent.click(await view.findByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(view.getByDisplayValue("http://localhost:5173/docs")).toBe(address));
+    await waitFor(() =>
+      expect(findBrowserHistory("local docs")[0]?.url).toBe("http://localhost:5173/docs"),
+    );
+    expect(invoke.mock.calls.filter(([, args]) => args.request.action === "navigate")).toHaveLength(
+      2,
+    );
+    expect(clearBrowserHistory(0)).toBe(true);
     width = 320;
     await waitFor(() => called(show()));
     expect(invoke).not.toHaveBeenCalledWith("browser_tab", { id, request: { action: "hide" } });
@@ -118,14 +142,16 @@ test("retains the native tab across session switches and closes it when removed"
     expect(view.queryByRole("button", { name: "Reload" })).toBeNull();
     expect(invoke).not.toHaveBeenCalledWith("browser_tab", { id, request: { action: "close" } });
     view.rerender(<View scope="first" />);
-    await waitFor(() => called(show()));
+    const restored = { ...show(), url: pageUrl };
+    await waitFor(() => called(restored));
+    expect(findBrowserHistory("")).toEqual([]);
     expect(invoke).not.toHaveBeenCalledWith("browser_tab", { id, request: { action: "close" } });
     invoke.mockClear();
     const tab = view.getByRole("tab");
     fireEvent.contextMenu(tab, { button: 2 });
     await waitFor(() => called({ action: "hide" }));
     fireEvent.pointerDown(view.getByRole("button", { name: "Open tab" }));
-    await waitFor(() => called(show()));
+    await waitFor(() => called(restored));
     fireEvent.contextMenu(tab, { button: 2 });
     fireEvent.click(view.getByRole("menuitem", { name: "Close" }));
     await waitFor(() => called({ action: "close" }));

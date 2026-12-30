@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef } from "react";
+import { Suspense, useCallback, useMemo, useRef } from "react";
 import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
 
@@ -17,7 +17,7 @@ import { JumpToLatestButton } from "./JumpToLatestButton";
 import { CompactionStatus } from "./CompactionStatus";
 import { useTimelineProjection } from "../../hooks/useTimelineProjection";
 import { TimelineDisclosures } from "../../lib/timeline-disclosures";
-import { MessageNavigation } from "./MessageNavigation";
+import { MessageNavigation } from "../../lib/lazy-chat-workspace";
 import { useTimelineWindow } from "../../hooks/useTimelineWindow";
 import { useWorkspaceMessageJump } from "../../hooks/useWorkspaceMessageJump";
 import { TimelineMessages } from "./TimelineMessages";
@@ -65,9 +65,7 @@ export const MessageTimeline = ({
     revision: snapshot,
     navigating: window.navigating,
   });
-  const automatic = snapshot.state.activeCompaction;
-  const recovery = snapshot.state.mcpRecovery;
-  const modelRetry = snapshot.state.modelRetry;
+  const { activeCompaction: automatic, mcpRecovery: recovery, modelRetry } = snapshot.state;
   const lastRetry = snapshot.state.promptTimings?.at(-1)?.modelRetries?.at(-1);
   const retryInTimeline =
     lastRetry?.messageIndex === projection.offset + snapshot.state.messages.length &&
@@ -108,13 +106,15 @@ export const MessageTimeline = ({
       <HistoryMediaContext value={history.loading}>
         <MessageImageContext value={snapshot.sessionId}>
           <div className="timeline-region">
-            <MessageNavigation
-              key={snapshot.sessionId + ":" + snapshot.streamId}
-              snapshot={live}
-              hasLaterMessages={window.detached}
-              viewport={scroll.ref}
-              onSelect={selectMessage}
-            />
+            <Suspense fallback={null}>
+              <MessageNavigation
+                key={snapshot.sessionId + ":" + snapshot.streamId}
+                snapshot={live}
+                hasLaterMessages={window.detached}
+                viewport={scroll.ref}
+                onSelect={selectMessage}
+              />
+            </Suspense>
             {(history.loading || window.loading) && (
               <div className="timeline-history-loading" role="status">
                 <span className="timeline-history-spinner" aria-hidden="true" />

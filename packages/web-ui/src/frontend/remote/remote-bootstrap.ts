@@ -1,48 +1,53 @@
+import { withRequestTimeout } from "../lib/request-timeout";
 import type { PairingStatus, RemoteSession } from "../../shared/remote-devices";
-import { setBootstrapSession } from "../lib/remote-session";
+import { remotePollIntervalMs, setBootstrapSession } from "../lib/remote-session";
 import { remoteBootstrapView } from "./remote-bootstrap-view";
-import { capturePairingInvitation, clearPairingInvitation } from "./pairing-invitation";
+import {
+  acceptPairingUrl,
+  capturePairingInvitation,
+  clearPairingInvitation,
+  watchPairingInvitation,
+} from "./pairing-invitation";
+
+const expiredInvitation = Symbol("expired invitation");
+
+const pairingTimeoutMs = 10_000;
+
+const chatLoadTimeoutMs = 30_000;
 
 export const mountRemoteBootstrap = (loadChat: () => Promise<unknown>): (() => void) => {
   const view = remoteBootstrapView(document);
   let token = capturePairingInvitation();
-  const abort = new AbortController();
+  let abort = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
   let disposed = false;
   let submitted = false;
   let opening = false;
   let revision = 0;
   let retry = () => {};
-  const bounded = async <T>(work: Promise<T>, milliseconds: number): Promise<T> => {
-    let timeout: ReturnType<typeof setTimeout> | undefined;
-    try {
-      return await Promise.race([
-        work,
-        new Promise<never>((_resolve, reject) => {
-          timeout = setTimeout(() => reject(new Error("Startup timed out")), milliseconds);
-        }),
-      ]);
-    } finally {
-      clearTimeout(timeout);
-    }
-  };
-  const request = async <T>(path: string, body?: unknown): Promise<T> => {
-    return bounded(
-      (async () => {
+  const request = <T>(path: string, body?: unknown): Promise<T> =>
+    withRequestTimeout<T>(
+      async (signal) => {
         const response = await fetch("/api/" + path, {
           method: body ? "POST" : "GET",
           headers: body ? { "Content-Type": "application/json" } : undefined,
           body: body ? JSON.stringify(body) : undefined,
-          signal: AbortSignal.any([abort.signal, AbortSignal.timeout(10_000)]),
+          signal,
           credentials: "same-origin",
           cache: "no-store",
         });
-        if (!response.ok) throw new Error("Pairing request failed");
+        if (!response.ok) {
+          if (body && response.status === 403) {
+            const failure = await response.json().catch(() => null);
+            if (failure?.code === "pairing_expired") throw expiredInvitation;
+          }
+          throw new Error("Pairing request failed");
+        }
         return response.json();
-      })(),
-      10_000,
+      },
+      pairingTimeoutMs,
+      abort.signal,
     );
-  };
   const open = async (session: RemoteSession) => {
     if (disposed || opening) return;
     opening = true;
@@ -52,7 +57,7 @@ export const mountRemoteBootstrap = (loadChat: () => Promise<unknown>): (() => v
     view.status("opening");
     try {
       setBootstrapSession(session);
-      await bounded(loadChat(), 30_000);
+      await withRequestTimeout(loadChat, chatLoadTimeoutMs);
       dispose();
     } catch {
       opening = false;
@@ -63,9 +68,10 @@ export const mountRemoteBootstrap = (loadChat: () => Promise<unknown>): (() => v
     }
   };
   const poll = async () => {
+    const started = revision;
     try {
       const pairing = await request<PairingStatus>("remote-pairing");
-      if (disposed || opening) return;
+      if (disposed || opening || started !== revision) return;
       if (pairing.state === "approved") {
         await check();
       } else {
@@ -73,10 +79,11 @@ export const mountRemoteBootstrap = (loadChat: () => Promise<unknown>): (() => v
           pairing.state === "pending" ? "waiting" : pairing.state,
           pairing.state === "pending" ? pairing.confirmation : undefined,
         );
-        if (pairing.state === "pending") timer = setTimeout(() => void poll(), 1500);
+        if (pairing.state === "pending")
+          timer = setTimeout(() => void poll(), remotePollIntervalMs);
       }
     } catch {
-      if (!disposed) {
+      if (!disposed && started === revision) {
         view.error("requestFailed");
         retry = () => void poll();
       }
@@ -102,22 +109,29 @@ export const mountRemoteBootstrap = (loadChat: () => Promise<unknown>): (() => v
     const name = view.input.value.trim();
     if (!name || !token || submitted || opening) return;
     submitted = true;
-    revision++;
+    const started = ++revision;
     view.busy(true);
     view.error();
     void request<PairingStatus>("remote-pairing", { token, name }).then(
       (pairing) => {
-        if (disposed) return;
+        if (disposed || started !== revision) return;
         token = "";
         clearPairingInvitation();
         submitted = false;
         view.status("waiting", pairing.confirmation);
-        timer = setTimeout(() => void poll(), 1500);
+        timer = setTimeout(() => void poll(), remotePollIntervalMs);
       },
-      () => {
+      (error) => {
+        if (started !== revision) return;
         submitted = false;
         if (!disposed) {
           view.busy(false);
+          if (error === expiredInvitation) {
+            clearPairingInvitation(token);
+            token = "";
+            view.status("expired");
+            return;
+          }
           view.error("requestFailed");
           retry = () => {
             view.error();
@@ -126,6 +140,30 @@ export const mountRemoteBootstrap = (loadChat: () => Promise<unknown>): (() => v
         }
       },
     );
+  };
+  const receive = (next: string) => {
+    if (opening) return;
+    revision++;
+    abort.abort();
+    abort = new AbortController();
+    clearTimeout(timer);
+    submitted = false;
+    token = next;
+    view.busy(false);
+    view.status();
+    void check();
+  };
+  const unwatch = watchPairingInvitation(receive);
+  const useInvitation = (event: Event) => {
+    event.preventDefault();
+    if (view.invitation.hidden || opening) return;
+    const next = acceptPairingUrl(view.url.value);
+    if (!next) {
+      view.invalid.hidden = false;
+      return;
+    }
+    receive(next);
+    view.input.focus();
   };
   const retryAction = () => {
     view.error();
@@ -136,12 +174,15 @@ export const mountRemoteBootstrap = (loadChat: () => Promise<unknown>): (() => v
   };
   const dispose = () => {
     disposed = true;
+    unwatch();
     abort.abort();
     clearTimeout(timer);
+    view.invitation.removeEventListener("submit", useInvitation);
     view.form.removeEventListener("submit", submit);
     view.retry.removeEventListener("click", retryAction);
     window.removeEventListener("pagehide", pagehide);
   };
+  view.invitation.addEventListener("submit", useInvitation);
   view.form.addEventListener("submit", submit);
   view.retry.addEventListener("click", retryAction);
   window.addEventListener("pagehide", pagehide);

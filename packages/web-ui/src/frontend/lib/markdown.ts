@@ -79,7 +79,13 @@ export const renderMarkdown = (
 
   for (const anchor of root.querySelectorAll("a")) {
     anchor.removeAttribute("data-session-file");
+    anchor.removeAttribute("data-citation");
     const href = anchor.getAttribute("href") ?? "";
+    if (sessionId && href.startsWith("#cite/")) {
+      anchor.setAttribute("data-citation", href);
+      anchor.removeAttribute("href");
+      continue;
+    }
     const filePrefix = sessionId
       ? "/api/sessions/" + encodeURIComponent(sessionId) + "/files?path="
       : undefined;

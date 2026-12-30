@@ -91,7 +91,7 @@ export const buildLlmsTxt = (origin, base, releases, blogPosts) => {
   const lines = [
     "# Loop",
     "",
-    "> Loop is an open-source (MIT), local-first AI coding agent built in TypeScript. Run it via Desktop (macOS/Windows), local Web UI (`npx @loop-harness/loop web`), CLI, or TypeScript SDK (`@loop-harness/loop`) with your chosen model provider, read-only single-action file write approvals, OS sandboxing, MCP with QuickJS CodeMode, and reusable Skills.",
+    "> Loop is an open-source (Apache 2.0), local-first AI coding agent built in TypeScript. Run it via Desktop (macOS/Windows), local Web UI (`npx @loop-harness/loop web`), CLI, or TypeScript SDK (`@loop-harness/loop`) with your chosen model provider, read-only single-action file write approvals, OS sandboxing, MCP with QuickJS CodeMode, and reusable Skills.",
     "",
     "## Links",
     "",

@@ -51,16 +51,13 @@ export class AutomaticCompaction {
 
   private async run({ model, context, metadata, request, signal }: Preparation) {
     let previous = this.options.manager.getCompactions().at(-1);
-    const pressured = request.budget.estimatedInputTokens >= request.budget.inputLimit * 0.9;
-    if (!pressured) {
+    const threshold = Math.ceil(request.budget.inputLimit * 0.9);
+    if (request.budget.estimatedInputTokens < threshold) {
       this.consecutive = 0;
       return previous;
     }
-    // Refilled contexts must not spend an unbounded number of requests on summaries.
-    if (this.consecutive >= 2) {
-      if (request.budget.fits) return previous;
-      throw new ContextBudgetExceededError(request.budget);
-    }
+    // Suppress optional retries, but a new tool batch can require reduction for dispatch.
+    if (this.consecutive >= 2 && request.budget.fits) return previous;
     this.consecutive++;
     const history = this.options.history();
     const projected = projectModelInput(context.messages, this.options.snapshots, metadata);
@@ -68,6 +65,8 @@ export class AutomaticCompaction {
     let started = false;
     let saved: CompactionCheckpoint | undefined;
     let failure: string | undefined;
+    let compactionFailure: typeof request.budget.compactionFailure;
+    let requireBatch = false;
     try {
       for (let attempt = 0; attempt < 2; attempt++) {
         signal.throwIfAborted();
@@ -78,6 +77,11 @@ export class AutomaticCompaction {
             projected,
             previous,
             attempt === 0 ? recentContextTokens(model) : 0,
+            {
+              requireBatch,
+              // A retained turn at the trigger would immediately force compaction on restart.
+              messageLimit: threshold - 1 - current.budget.systemTokens - current.budget.toolTokens,
+            },
           );
         } catch (error) {
           if (error instanceof NothingToCompactError) {
@@ -103,16 +107,19 @@ export class AutomaticCompaction {
             plan.messages,
             bounded,
             previous?.summary,
+            "automatic",
           );
           bounded.throwIfAborted();
         } catch (error) {
           signal.throwIfAborted();
+          compactionFailure = "summary_failed";
           failure = error instanceof Error ? error.message : String(error);
           break;
         }
         const candidate: CompactionCheckpoint = {
           id: crypto.randomUUID(),
           firstKeptMessageIndex: plan.firstKeptMessageIndex,
+          toolBatchEndIndex: plan.toolBatchEndIndex,
           historyMessageCount: history.length,
           timestamp: Date.now(),
           provider: model.provider,
@@ -128,6 +135,18 @@ export class AutomaticCompaction {
           request.budget.reservedOutputTokens,
         );
         if (next.budget.estimatedInputTokens >= current.budget.estimatedInputTokens) {
+          // A short older turn can cost less than its summary. Use the emergency
+          // pass for the live batch instead of retrying the same prefix.
+          if (
+            attempt === 0 &&
+            !current.budget.fits &&
+            history.at(-1)?.role === "toolResult" &&
+            plan.toolBatchEndIndex !== history.length
+          ) {
+            requireBatch = true;
+            continue;
+          }
+          compactionFailure = "no_reduction";
           failure = "Compaction did not reduce the model input";
           break;
         }
@@ -144,7 +163,9 @@ export class AutomaticCompaction {
         signal.throwIfAborted();
         if (current.budget.fits) break;
       }
-      if (!current.budget.fits) throw new ContextBudgetExceededError(current.budget);
+      if (!current.budget.fits) {
+        throw new ContextBudgetExceededError({ ...current.budget, compactionFailure });
+      }
       return previous;
     } catch (error) {
       failure = error instanceof Error ? error.message : String(error);
@@ -157,6 +178,7 @@ export class AutomaticCompaction {
             ? {
                 id: saved.id,
                 firstKeptMessageIndex: saved.firstKeptMessageIndex,
+                toolBatchEndIndex: saved.toolBatchEndIndex,
                 historyMessageCount: saved.historyMessageCount,
                 timestamp: saved.timestamp,
               }

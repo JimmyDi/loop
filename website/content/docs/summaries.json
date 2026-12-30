@@ -99,5 +99,29 @@
     "server/providers": "Store built-in and custom model provider settings, redact credentials, and discover models through Loop's HTTP API.",
     "server/sessions": "Create, restore, prompt, queue, compact, and cancel coding sessions using Loop's local HTTP session endpoints.",
     "server/user-input": "Deliver pending clarifying questions over interactive SSE connections and submit structured answers or skips over HTTP."
+  },
+  "0.14.0": {
+    "getting-started": "Install Loop, choose a model and start working in the terminal, local Web UI or TypeScript SDK.",
+    "web": "Navigate Loop Web, attach local knowledge to tasks and use project tools, chat and voice controls.",
+    "coding-agent": "Build coding sessions with the Loop SDK and configure models, permissions, local resources and tools.",
+    "development": "Set up Node.js and pnpm, run workspace checks and build the CLI, SDK and Web distribution.",
+    "web/library": "Import scanned PDFs with local OCR, monitor batches, attach documents to tasks and inspect cited pages.",
+    "web/messages": "Explore how chat renders Markdown, file previews, tool results and references to source passages.",
+    "web/preferences": "Adjust language, appearance and interface settings while keeping active conversations intact.",
+    "web/projects": "Navigate projects and chats, switch tasks and manage archived conversations from the sidebar.",
+    "web/voice": "Set up local speech models and use the microphone for dictation and voice conversations.",
+    "coding-agent/codemode": "Find available tools, run scripts in Codemode and handle output limits and execution errors.",
+    "coding-agent/compaction": "Understand how Loop summarizes older session messages and keeps recent tool exchanges available.",
+    "coding-agent/context-budget": "Inspect request size, output token reservations and recovery when a conversation exceeds model limits.",
+    "coding-agent/context-files": "Control which project instruction files Loop loads and how they contribute to session context.",
+    "coding-agent/knowledge": "Install local embedding, reranking and OCR models and query task documents with four Knowledge tools.",
+    "coding-agent/library": "Manage documents with the SDK, handle PDF imports and track local indexing and task access.",
+    "coding-agent/model-input-projection": "Trace how saved history, skill instructions and compaction checkpoints become model input.",
+    "coding-agent/models": "Choose model providers, register custom endpoints and configure model metadata and authentication.",
+    "coding-agent/tools": "Configure coding tools for file access, shell commands, workspace search and linked documents.",
+    "coding-agent/trace-events": "Interpret session trace events for model requests, tool execution and local knowledge search timings.",
+    "coding-agent/voice": "Manage local speech assets and understand shared ONNX Runtime installation and voice inference.",
+    "server/projects": "Use project endpoints to register workspace paths, inspect directories and manage chat archives.",
+    "server/sessions": "Use the HTTP API to create sessions, submit prompts, queue follow-ups and manage running tasks."
   }
 }

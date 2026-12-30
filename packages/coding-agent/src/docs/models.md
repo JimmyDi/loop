@@ -93,7 +93,9 @@ Web composes isolated runtimes and persists their configuration through its [pro
 
 ## Model request retries
 
-Across providers, Loop recognizes `ERR_NETWORK_CHANGED`, `ERR_CONNECTION_RESET`, `ERR_INTERNET_DISCONNECTED`, `ERR_CONNECTION_TIMED_OUT` and `ERR_NAME_NOT_RESOLVED` in transport errors, model error messages and raw stop reasons. For failed responses with a generic reason, Loop also checks text beginning with an error label or a network code. If output has already started, Loop recognizes an appended `Error:` diagnostic after a sentence or line break when it ends with `Error Code:` and a recognized network code. Successful replies and tool results never trigger this check.
+Loop checks model error messages, raw stop reasons and transport errors, including nested causes. It recognizes temporary connection, socket, DNS and timeout failures across Chromium, Node.js and Undici. Examples include `ERR_CONNECTION_CLOSED`, `ERR_CONNECTION_ABORTED`, `ECONNRESET`, `EAI_AGAIN` and `UND_ERR_SOCKET`. Explicit cancellation, access restrictions and certificate failures take precedence over generic network symptoms.
+
+Some providers return a generic failure reason and put the network diagnostic in text blocks. Loop joins the blocks and checks for a standalone network code or a labeled error. A complete stream interruption diagnostic such as `Error: Server error. Stream terminated` also triggers a retry without a machine code. After partial output, the `Error:` label must follow a sentence or line break. The diagnostic must end the response and either describe a recognized stream interruption or end with `Error Code:` and a recognized network code. This text check skips successful replies, responses with tool calls and tool results. An unknown `ERR_` code alone does not qualify for a retry.
 
 Session prompts retry a transient model request up to five times after the initial attempt. The policy covers connection failures, timeouts, interrupted streams, temporary throttling, and server failures. Authentication, quota exhaustion, and invalid requests surface immediately. Retries reuse the same request and completed tool results. The session clears the active draft and retains its visible text with the retry record. The retained text stays outside model history.
 
@@ -101,4 +103,4 @@ Retries use exponential backoff starting around 500 ms, with jitter. A valid pro
 
 ## Source
 
-[model-runtime.ts](../core/model-runtime.ts), [sdk.ts](../core/sdk.ts), and [model-runtime.test.ts](../core/model-runtime.test.ts). Retry policy lives in [model-retry.ts](../core/models/model-retry.ts) with [colocated tests](../core/models/model-retry.test.ts).
+[model-runtime.ts](../core/model-runtime.ts), [sdk.ts](../core/sdk.ts), and [model-runtime.test.ts](../core/model-runtime.test.ts). Retry policy lives in [model-retry.ts](../core/models/model-retry.ts) with [colocated tests](../core/models/model-retry.test.ts). See [network error classification](../core/models/model-network-error.ts) and its [tests](../core/models/model-network-error.test.ts).

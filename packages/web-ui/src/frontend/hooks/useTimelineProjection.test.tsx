@@ -56,6 +56,7 @@ test("paged metadata uses absolute history indexes and preserves reusable indexe
     expect(hook.result.current.skillsByIndex.get(0)).toBe(skills);
     expect(hook.result.current.turnTimings[1]?.userMessageIndex).toBe(0);
     expect(hook.result.current.turnTimings[1]?.messageStartIndex).toBe(1);
+    expect(hook.result.current.runningTiming).toBe(hook.result.current.turnTimings[0]);
     const index = hook.result.current.skillsByIndex;
     const completed = hook.result.current.turns;
     const timings = hook.result.current.turnTimings;
@@ -101,6 +102,7 @@ test("paged metadata uses absolute history indexes and preserves reusable indexe
     if (prior.type !== "assistant") throw new Error("Expected a completed assistant turn");
     const entries = projectAssistantTurn(prior.messages);
     expect(hook.result.current.turnTimings[2]?.startedAt).toBe(200);
+    expect(hook.result.current.runningTiming?.startedAt).toBe(200);
 
     const updated = { ...draft, content: [{ type: "text" as const, text: "Streaming" }] };
     hook.rerender({ snapshot: { ...separated, state: { ...separated.state, draft: updated } } });

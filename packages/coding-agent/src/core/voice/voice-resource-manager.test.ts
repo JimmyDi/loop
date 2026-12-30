@@ -257,7 +257,7 @@ test("cancelled installation keeps the previous activation available", async () 
   lease.release();
 });
 
-test("installs a published engine archive even though individual file URLs are empty", async () => {
+test("resumes a published engine archive after a short read and transient HTTP failure", async () => {
   const { source, manifest, manager } = await fixture();
   const tar = pack();
   const chunks: Buffer[] = [];
@@ -285,10 +285,23 @@ test("installs a published engine archive even though individual file URLs are e
     requiredBytes: manifest.files[0]!.bytes,
     installedBytes: 0,
   });
-  const fetcher = vi.fn(async () => new Response(bytes));
+  const fetcher = vi
+    .fn<typeof fetch>()
+    .mockResolvedValueOnce(new Response(bytes.subarray(0, 4)))
+    .mockResolvedValueOnce(new Response(null, { status: 429 }))
+    .mockResolvedValueOnce(
+      new Response(bytes.subarray(4), {
+        status: 206,
+        headers: { "content-range": "bytes 4-" + (bytes.length - 1) + "/" + bytes.length },
+      }),
+    );
   vi.stubGlobal("fetch", fetcher);
   await expect(manager.install()).rejects.toThrow("voice_resource_asset_unavailable");
-  expect(fetcher).toHaveBeenCalledOnce();
+  expect(fetcher.mock.calls.map(([, init]) => new Headers(init?.headers).get("range"))).toEqual([
+    null,
+    "bytes=4-",
+    "bytes=4-",
+  ]);
   expect((await manager.status()).components[0]).toMatchObject({ installed: true });
 });
 

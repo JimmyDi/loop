@@ -3,7 +3,7 @@ import type { MouseEvent } from "react";
 type Bounds = { x: number; y: number; width: number; height: number };
 export type BrowserRequest =
   | { action: "show"; url: string; bounds: Bounds; session?: string }
-  | { action: "openExternal"; url: string }
+  | { action: "openExternal" | "navigate"; url: string }
   | { action: "hide" | "close" | "back" | "forward" | "reload" | "location" | "title" | "status" };
 
 const bridge = () => {
@@ -20,7 +20,7 @@ const bridge = () => {
 
 export const hasDesktopBrowser = () => Boolean(bridge());
 
-const browserUrl = (value: string) => {
+export const browserUrl = (value: string) => {
   const url = URL.parse(value);
   if (
     url &&

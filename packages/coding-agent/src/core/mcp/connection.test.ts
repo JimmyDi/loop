@@ -116,6 +116,10 @@ test("Streamable HTTP sends configured headers, paginates discovery and preserve
       response.writeHead(202).end();
       return;
     }
+    if (message.method === "tools/call" && message.params.arguments?.limited) {
+      response.writeHead(429).end();
+      return;
+    }
     if (message.method === "tools/call" && message.params.name === "second") {
       response.writeHead(200, { "Content-Type": "application/json" }).end(
         JSON.stringify({
@@ -197,6 +201,10 @@ test("Streamable HTTP sends configured headers, paginates discovery and preserve
     await expect(connection.call("second", {}, signal)).rejects.toThrow(
       /^MCP tool reported output_unwritable [(]prepare[)].*No retry was performed[.]$/,
     );
+    await expect(connection.call("first", { limited: true }, signal)).rejects.toMatchObject({
+      code: 429,
+    });
+    expect(seen.filter((method) => method === "tools/call")).toHaveLength(3);
     expect(callTool.mock.calls[0]![2]).toMatchObject({ timeout: 60_000, maxTotalTimeout: 60_000 });
   } finally {
     initialize.mockRestore();

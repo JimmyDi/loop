@@ -58,10 +58,9 @@ for (const option of ["BINARY", "PORTAUDIO", "WEBSOCKET", "PYTHON", "TESTS", "SP
 for (const option of ["C_API", "TTS"]) args.push("-DSHERPA_ONNX_ENABLE_" + option + "=ON");
 await mkdir(join(output, "licenses"), { recursive: true });
 for (const dependency of sherpaSourceDependencies) {
-  const extension = dependency.url.endsWith(".zip") ? ".zip" : ".tar.gz";
   const archive = await verifiedSourceArchive(
     join(work, "archives"),
-    dependency.name + extension,
+    dependency.name + (dependency.extension ?? ".tar.gz"),
     dependency.url,
     dependency.sha256,
   );

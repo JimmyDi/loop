@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
-import { browserTab } from "../lib/desktop-browser";
+import { recordBrowserPage } from "../lib/browser-history";
+import { browserTab, browserUrl } from "../lib/desktop-browser";
 import type { BrowserRequest } from "../lib/desktop-browser";
 import { createBrowserProgress } from "./browser-progress";
 import type { BrowserProgress } from "./browser-progress";
@@ -16,13 +17,14 @@ export const useDesktopBrowserView = (
   id: string,
   url: string,
   visible: boolean,
-  onTitleChange?: (title: string) => void,
+  onTitleChange?: (title: string, url: string) => void,
   session?: string,
 ) => {
   const titleChange = useRef(onTitleChange);
   titleChange.current = onTitleChange;
   const surface = useRef<HTMLDivElement>(null);
   const [address, setAddress] = useState(url);
+  const initialUrl = useRef(url).current;
   // null denotes an active load without an estimate, undefined denotes idle.
   const [progress, setProgress] = useState<BrowserProgress>(null);
   const [indicator] = useState(() => createBrowserProgress(setProgress));
@@ -30,9 +32,10 @@ export const useDesktopBrowserView = (
   useEffect(() => {
     indicator.start();
     return indicator.cancel;
-  }, [indicator, id, url]);
+  }, [indicator, id]);
 
   const navigation = useRef(0);
+  const failedDestination = useRef<string | undefined>(undefined);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
@@ -42,11 +45,22 @@ export const useDesktopBrowserView = (
         const current = await browserTab(id, { action: "location" });
         return browserTab(id, { ...request, url: current ?? request.url });
       }
+      failedDestination.current = undefined;
+      setError(false);
+      if (request.action === "navigate") {
+        setAddress(request.url);
+      }
       navigation.current++;
       indicator.start();
       return browserTab(id, request);
     };
-    void run().catch(() => setError(true));
+    const pending = run();
+    const generation = navigation.current;
+    void pending.catch(() => {
+      if (navigation.current !== generation) return;
+      failedDestination.current = request.action === "navigate" ? request.url : undefined;
+      setError(true);
+    });
   };
 
   useEffect(() => {
@@ -59,6 +73,7 @@ export const useDesktopBrowserView = (
     let failed = false;
     let reading = false;
     let lastLabel = "";
+    let lastUrl = "";
     let lastAddress: string | undefined;
     let nextRead = 0;
     let generation = navigation.current;
@@ -77,16 +92,19 @@ export const useDesktopBrowserView = (
         }
         const status: BrowserStatus = JSON.parse(raw);
         let addressChanged = false;
-        if (status.url && /^https?:\/\//i.test(status.url)) {
-          const page = status.url.split("#", 1)[0];
+        const current = status.url && browserUrl(status.url);
+        if (current) {
+          const page = current.href.split("#", 1)[0];
           addressChanged = lastAddress !== undefined && lastAddress !== page;
           lastAddress = page;
-          setAddress(status.url);
-        }
-        const label = status.title?.trim() || new URL(status.url || url).host;
-        if (label && label !== lastLabel) {
-          lastLabel = label;
-          titleChange.current?.(label);
+          setAddress(current.href);
+          const label = status.title?.trim() || current.host;
+          if (label !== lastLabel || current.href !== lastUrl) {
+            lastLabel = label;
+            lastUrl = current.href;
+            titleChange.current?.(label, current.href);
+          }
+          if (!status.loading) recordBrowserPage(id, current.href, label);
         }
         if (status.loading) {
           delay = 100;
@@ -125,7 +143,7 @@ export const useDesktopBrowserView = (
       void browserTab(
         id,
         show
-          ? { action: "show", url, bounds, ...(session ? { session } : {}) }
+          ? { action: "show", url: initialUrl, bounds, ...(session ? { session } : {}) }
           : { action: "hide" },
       )
         .catch(() => {
@@ -146,7 +164,7 @@ export const useDesktopBrowserView = (
       clearInterval(locations);
       void browserTab(id, { action: "hide" }).catch(() => {});
     };
-  }, [id, url, visible, attempt, session, indicator]);
+  }, [id, initialUrl, visible, attempt, session, indicator]);
 
   return {
     address,
@@ -155,6 +173,10 @@ export const useDesktopBrowserView = (
     error,
     action,
     retry: () => {
+      if (failedDestination.current) {
+        action({ action: "navigate", url: failedDestination.current });
+        return;
+      }
       setError(false);
       indicator.start();
       setAttempt((value) => value + 1);

@@ -9,7 +9,6 @@ import type {
 /** Host-only execution context, passed separately from model-provided arguments. */
 export type ToolApprovalContext = {
   arguments: Record<string, unknown>;
-  markExternalOutcomeUnknown?: () => void;
   /** Host-only bridge; scripts receive results, never this context or tool executors. */
   executeNested?: (
     tool: AgentTool,
@@ -47,7 +46,6 @@ export type NestedToolEvent = {
 /** Associates sequential tool execution with its core-observed call ID, without changing Agent. */
 export class ToolApprovals {
   private call?: { id: string; name: string };
-  private readonly unknownOutcomes = new Set<string>();
 
   constructor(
     private readonly request: (
@@ -87,12 +85,10 @@ export class ToolApprovals {
     let active = true;
     let requested = false;
     let nested = 0;
-    let recovering = false;
     try {
       signal.throwIfAborted();
-      const result = await tool.execute(parameters, signal, {
+      return await tool.execute(parameters, signal, {
         arguments: structuredClone(parameters),
-        markExternalOutcomeUnknown: () => this.unknownOutcomes.add(tool.name),
         executeNested: async (child, childArgs, childSignal) => {
           signal.throwIfAborted();
           if (!active) throw new Error("Approval call context has expired");
@@ -122,15 +118,6 @@ export class ToolApprovals {
           signal.throwIfAborted();
           if (!active || requested) throw new Error("Approval call context has expired");
           requested = true;
-          recovering =
-            operation.kind === "mcp-tool" &&
-            Boolean(options?.mcp) &&
-            this.unknownOutcomes.has(tool.name);
-          if (recovering && options?.mcp) {
-            reason +=
-              ". A previous call to this tool may have changed external state. Check that a new call will not duplicate the effect before approving.";
-            options = { ...options, mcp: { ...options.mcp, requireFreshApproval: true } };
-          }
           return this.request(
             { toolCallId: id, toolName: tool.name, reason, operation },
             {
@@ -140,8 +127,6 @@ export class ToolApprovals {
           );
         },
       });
-      if (recovering) this.unknownOutcomes.delete(tool.name);
-      return result;
     } finally {
       active = false;
     }

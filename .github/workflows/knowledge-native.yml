@@ -146,6 +146,7 @@ jobs:
         run: |
           export RUSTFLAGS="--remap-path-prefix=$GITHUB_WORKSPACE=. --remap-path-prefix=$HOME=~"
           cargo fmt --manifest-path "$NATIVE/Cargo.toml" --check
+          cargo test --locked --manifest-path "$NATIVE/Cargo.toml"
           cargo build --release --locked --manifest-path "$NATIVE/Cargo.toml"
           binary="$NATIVE/target/release/loop-knowledge"
           if [[ "$RUNNER_OS" == Windows ]]; then binary+=".exe"; fi
@@ -199,7 +200,7 @@ jobs:
             options=(--target "$GITHUB_SHA")
             if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then options+=(--verify-tag); fi
             gh release create "$tag" "${options[@]}" --draft --title "$title" \
-              --notes "Local embedding and reranking models, tokenizers and CPU engines. Requires the matching shared ONNX Runtime. See the attached licenses and checksums."
+              --notes "Local embedding and reranking models, optional PP-OCRv5 Mobile models, tokenizers and CPU engines. Requires the matching shared ONNX Runtime. See the attached licenses and checksums."
           fi
           gh release upload "$tag" --clobber -- "${assets[@]}"
           gh release upload "$tag" --clobber -- SHA256SUMS

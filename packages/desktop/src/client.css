@@ -4,6 +4,35 @@
   color: var(--accent);
   background: transparent;
 }
+.navigation-bar .desktop-update.action-button.icon[data-phase="available"],
+.navigation-bar .desktop-update.action-button.icon[data-phase="available"]:hover:not(:disabled) {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  color: var(--surface-sidebar);
+  background: var(--ink);
+}
+.navigation-bar .desktop-update[data-phase="available"]:hover {
+  opacity: 0.85;
+}
+.desktop-update:not([data-phase="downloading"]) .update-ring,
+.desktop-update[data-phase="downloading"] svg:first-child {
+  display: none;
+}
+.desktop-update .update-ring circle:last-child {
+  stroke-dashoffset: var(--update-offset, 72);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .desktop-update[data-indeterminate="true"] .update-ring {
+    animation: desktop-update-spin 1s linear infinite;
+  }
+  .desktop-update .update-ring circle:last-child {
+    transition: stroke-dashoffset 250ms ease-out;
+  }
+}
+@keyframes desktop-update-spin {
+  to { transform: rotate(360deg); }
+}
 .desktop-update[hidden] { display: none; }
 .desktop-update[aria-disabled="true"] { cursor: default; }
 @media (min-width: 768px) and (hover: hover) and (pointer: fine), (min-width: 1025px) {

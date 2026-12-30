@@ -24,7 +24,7 @@ test.each(["unpaired", "unavailable"])(
     ) as typeof fetch;
     const client = new QueryClient();
     const approved = vi.fn();
-    const { render, cleanup, act } = await import("@testing-library/react/pure");
+    const { render, cleanup, act, fireEvent } = await import("@testing-library/react/pure");
     try {
       const view = render(
         <QueryClientProvider client={client}>
@@ -47,6 +47,24 @@ test.each(["unpaired", "unavailable"])(
       );
       expect(view.container.textContent).not.toContain("expired");
       expect(view.queryByRole("textbox")).toBeNull();
+      if (state === "unpaired") {
+        const input = view.getByLabelText("Pairing URL");
+        fireEvent.change(input, {
+          target: { value: "https://example.test/#pair=" + "x".repeat(43) },
+        });
+        fireEvent.click(view.getByRole("button", { name: "Use pairing URL" }));
+        expect(view.getByRole("textbox", { name: "Device name" })).toBeTruthy();
+        expect(globalThis.fetch).toHaveBeenCalledTimes(1);
+        vi.mocked(globalThis.fetch).mockResolvedValueOnce(
+          Response.json({ code: "pairing_expired" }, { status: 403 }),
+        );
+        fireEvent.change(view.getByRole("textbox", { name: "Device name" }), {
+          target: { value: "Example phone" },
+        });
+        fireEvent.submit(view.container.querySelector("form")!);
+        await vi.waitFor(() => expect(view.getByLabelText("Pairing URL")).toBeTruthy());
+        expect(window.sessionStorage.getItem("loop.pending-pairing")).toBeNull();
+      }
       expect(approved).not.toHaveBeenCalled();
     } finally {
       cleanup();

@@ -25,7 +25,7 @@ const lineRange = (code: HTMLElement, line: number) => {
   return started ? range : undefined;
 };
 
-export const trackLinkedLine = (pre: HTMLPreElement, line: number) => {
+export const trackLinkedLine = (pre: HTMLPreElement, line: number, endLine = line) => {
   const container = pre.parentElement;
   const marker = pre.querySelector<HTMLElement>(".linked-file-line");
   const code = pre.querySelector("code");
@@ -33,6 +33,10 @@ export const trackLinkedLine = (pre: HTMLPreElement, line: number) => {
   const range = lineRange(code, line);
   marker.hidden = !range;
   if (!range) return;
+  if (endLine > line) {
+    const last = lineRange(code, endLine);
+    if (last) range.setEnd(last.endContainer, last.endOffset);
+  }
   const measure = (center: boolean) => {
     const rect = range.getBoundingClientRect();
     const row = rect.height

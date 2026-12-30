@@ -40,7 +40,8 @@ const catalogInputs = (source: string) => {
   for (const statement of file.statements) {
     if (!ts.isVariableStatement(statement)) continue;
     for (const decl of statement.declarationList.declarations) {
-      if (decl.name.getText(file) === "components" && decl.initializer) visit(decl.initializer);
+      if (["components", "ocrComponents"].includes(decl.name.getText(file)) && decl.initializer)
+        visit(decl.initializer);
     }
   }
   return result + source.slice(offset);

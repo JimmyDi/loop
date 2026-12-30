@@ -78,6 +78,32 @@ test.each([
   },
 );
 
+test("the Desktop drawer provides an inline mount for the host update button", async () => {
+  const window = new Window();
+  Object.assign(window, { __LOOP_DESKTOP_BROWSER__: true, __TAURI_INTERNALS__: {} });
+  const previous = { window: globalThis.window, document: globalThis.document };
+  Object.assign(globalThis, { window, document: window.document });
+  const { render, cleanup, fireEvent } = await import("@testing-library/react/pure");
+  try {
+    const view = render(<SidebarMenu onOpenSettings={() => {}} closeDrawer={() => {}} />);
+    expect(view.container.querySelector(".sidebar-menu > .navigation-bar")).toBeTruthy();
+    expect(view.queryByRole("navigation")).toBeNull();
+    const update = document.createElement("button");
+    view.container.querySelector(".navigation-bar")!.append(update);
+    const trigger = view.getByRole("button", { name: "Settings" });
+    fireEvent.click(trigger);
+    expect(view.getByRole("menu")).toBeTruthy();
+    update.focus();
+    expect(fireEvent.keyDown(update, { key: "Escape" })).toBe(false);
+    expect(view.queryByRole("menu")).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+  } finally {
+    cleanup();
+    Object.assign(globalThis, previous);
+    await window.happyDOM.close();
+  }
+});
+
 test("remote application menu hides desktop settings", async () => {
   const window = new Window();
   window.document.head.innerHTML = '<meta name="loop-remote" content="1">';

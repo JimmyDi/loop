@@ -3,10 +3,13 @@ import { useQuery } from "@tanstack/react-query";
 import QRCode from "qrcode";
 
 import type { PairingInvite, RemoteDevicesStatus } from "../../shared/remote-devices";
-import { api, command } from "../lib/api";
+import { remoteApi } from "../lib/api";
+import { remotePollIntervalMs } from "../lib/remote-session";
 import { useAsyncAction } from "./useAsyncAction";
 
-export const useRemoteDevices = (connected = true) => {
+export type TunnelReadiness = boolean | "checking";
+
+export const useRemoteDevices = (connected: TunnelReadiness = true) => {
   const [invitation, setInvitation] = useState<
     PairingInvite & { connectionId: string; qr: string }
   >();
@@ -16,12 +19,16 @@ export const useRemoteDevices = (connected = true) => {
   const action = useAsyncAction();
   const query = useQuery({
     queryKey: ["remote-devices"],
-    queryFn: ({ signal }) => api<RemoteDevicesStatus>("/remote-access/devices", { signal }),
+    queryFn: ({ signal }) =>
+      remoteApi.request<RemoteDevicesStatus>("/remote-access/devices", { signal }),
     retry: false,
-    refetchInterval: 1500,
+    refetchInterval: remotePollIntervalMs,
   });
-  const connectionId =
-    connected && query.data?.connected && !query.isError ? query.data.connectionId : undefined;
+  const ready = connected === true && !query.isError;
+  // Keep a valid invitation through a failed poll, but wait for confirmation before issuing one.
+  const current =
+    connected !== false && query.data?.connected ? query.data.connectionId : undefined;
+  const connectionId = ready || invitation?.connectionId === current ? current : undefined;
   const waiting = !!query.data?.pending.length;
   useEffect(() => {
     setInvitation(undefined);
@@ -34,7 +41,7 @@ export const useRemoteDevices = (connected = true) => {
     setGenerating(true);
     void (async () => {
       try {
-        const next = await api<PairingInvite>("/remote-access/pairing", {
+        const next = await remoteApi.request<PairingInvite>("/remote-access/pairing", {
           method: "POST",
           signal: abort.signal,
         });
@@ -64,16 +71,17 @@ export const useRemoteDevices = (connected = true) => {
     );
     return () => clearTimeout(timer);
   }, [invitation, connectionId, waiting]);
-  const invite = !waiting && invitation?.connectionId === connectionId ? invitation : undefined;
+  const invite =
+    ready && !waiting && invitation?.connectionId === connectionId ? invitation : undefined;
   const createInvite = () => setRevision((value) => value + 1);
   const decide = (id: string, approve: boolean) =>
     action.run(async () => {
-      await command("/remote-access/pairing/" + id, { approve });
+      await remoteApi.command("/remote-access/pairing/" + id, { approve });
       await query.refetch();
     });
   const revoke = (id: string) =>
     action.run(async () => {
-      await command("/remote-access/devices/" + id, undefined, "DELETE");
+      await remoteApi.command("/remote-access/devices/" + id, undefined, "DELETE");
       await query.refetch();
     });
   return {
@@ -84,7 +92,7 @@ export const useRemoteDevices = (connected = true) => {
     decide,
     revoke,
     generating,
-    pending: action.pending || generating,
+    pending: action.pending,
     error: generationError ?? action.error ?? query.error,
   };
 };

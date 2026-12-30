@@ -67,11 +67,13 @@ test("MarkdownText renders safe markup and a copy control", async () => {
     expect(html).toContain("<strong>Hello</strong>");
     expect(html).toContain("markdown-code-copy");
     const { MessageImageContext } = await import("../../lib/message-image-context");
-    const image = renderToStaticMarkup(
+    const imageStream = await renderToReadableStream(
       <MessageImageContext value="example">
         <MarkdownText text="![Screenshot](shots/result.png)" />
       </MessageImageContext>,
     );
+    await imageStream.allReady;
+    const image = await new Response(imageStream).text();
     expect(image).toContain("/api/sessions/example/images?path=shots%2Fresult.png");
     const stream = await renderToReadableStream(
       <MessageImageContext value="example">

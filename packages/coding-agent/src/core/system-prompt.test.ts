@@ -33,6 +33,26 @@ test("default instructions require a text plan before every tool batch in the sa
   expect(prompt).not.toContain("display marker");
 });
 
+test("default final answers link useful names inline with their explanations", () => {
+  const prompt = buildSystemPrompt(".", undefined, []);
+
+  expect(prompt).toContain("In final answers, link the first useful mention");
+  expect(prompt).toContain("product, website, organization, project or resource");
+  expect(prompt).toContain("[Name](https://example.org) alongside the explanation");
+  expect(prompt).toContain("each item separately in lists and tables");
+  expect(prompt).toContain("official page or original source");
+});
+
+test("default links require reliable destinations and preserve requested output", () => {
+  const prompt = buildSystemPrompt(".", undefined, []);
+
+  expect(prompt).toContain("reliable public HTTP(S) URLs");
+  expect(prompt).toContain("Never guess URLs or expose secrets");
+  expect(prompt).toContain("plain text when uncertain");
+  expect(prompt).toContain("no links or an exact format");
+  expect(prompt).toContain("code, quotes and citations intact");
+});
+
 test("custom base instructions replace defaults while retaining cwd and context", () => {
   expect(
     buildSystemPrompt(".", "Custom instructions", [{ path: "AGENTS.md", content: "Context" }]),

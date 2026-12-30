@@ -5,6 +5,7 @@ import { estimateTextTokens } from "../context-budget";
 import { ToolApprovals } from "../approvals/tool-approvals";
 import { ApprovalService } from "../approvals/approval-service";
 import type { ApprovalRequest } from "../approvals/types";
+import { McpToolResultError } from "../mcp/connection-errors";
 import { createMcpTools } from "../mcp/mcp-tools";
 import { createCodemodeTool } from "./tool";
 
@@ -85,6 +86,54 @@ test.each(['describeNamespace("fixture")', 'searchTools("read", { namespace: "fi
     expect(execute).not.toHaveBeenCalled();
   },
 );
+
+test("a namespace preview fits alongside a large browser definition and short tool labels", async () => {
+  const execute = vi.fn(() => []);
+  const browser = {
+    name: "browser",
+    description: "b".repeat(8400),
+    parameters: { type: "object", description: "p".repeat(7300) },
+    execute,
+  };
+  const searches = Array.from({ length: 4 }, (_, index) => ({
+    name: "search_" + index,
+    description: "s".repeat(5200),
+    parameters: { type: "object" },
+    execute,
+  }));
+  const content = await run(
+    [browser, ...searches],
+    `const searchNs = (await describeNamespace("fixture")).filter(t => t.name.startsWith("search_"));
+    const browserDesc = await describeTool("browser");
+    const allNames = ALL_TOOLS.map(t => ({ name: t.name, desc: t.description.slice(0, 120) }));
+    return {searchNs, browserDesc, allNames};`,
+  );
+  const block = content[0];
+  if (block?.type !== "text") throw new Error("Missing discovery result");
+  expect(block.text).toMatch(/^Script completed\.\n/);
+  const result = JSON.parse(block.text.slice(block.text.indexOf("\n") + 1));
+  expect(result.searchNs).toHaveLength(4);
+  expect(result.browserDesc).toMatchObject({
+    description: browser.description,
+    parameters: browser.parameters,
+  });
+  expect(result.allNames).toHaveLength(5);
+  expect(execute).not.toHaveBeenCalled();
+});
+
+test("oversized discovery gives a concrete paging example without returning partial data", async () => {
+  const tool = {
+    name: "large",
+    description: "private-marker" + "x".repeat(22000),
+    parameters: {},
+    execute: () => [],
+  };
+  const result = run([tool], 'return await describeTool("large");');
+  await expect(result).rejects.toThrow(
+    /Script overflow[\s\S]*searchTools[\s\S]*offset[\s\S]*describeTool/,
+  );
+  await expect(result).rejects.not.toThrow("private-marker");
+});
 
 test("built-in visual results can be emitted as images while text still resolves to a string", async () => {
   const screenshot = { type: "image" as const, mimeType: "image/jpeg", data: "/9j/2Q==" };
@@ -292,25 +341,24 @@ test("nested MCP approval binds each tool, reuses only exact grants and rejects 
     expect(dispatch).toHaveBeenCalledTimes(3);
 
     dispatch.mockRejectedValueOnce(new Error("Synthetic transport interruption"));
-    await expect(
-      execute(
-        "recovery",
-        'const tool = tools[ALL_TOOLS.find(row => row.description.includes("Tool: read.")).name]; try { await tool({value: "interrupted"}); } catch {} await tool({value: "changed"});',
-      ),
-    ).rejects.toThrow("approval was not granted");
-    expect(received[2]).toMatchObject({
-      toolCallId: "recovery/2",
-      reason: expect.stringContaining("may have changed external state"),
-      operation: { arguments: { value: "changed" } },
-    });
-    expect(received[2]?.allowSession).toBeUndefined();
-    expect(dispatch).toHaveBeenCalledTimes(4);
+    const recovered = await execute(
+      "recovery",
+      'const tool = tools[ALL_TOOLS.find(row => row.description.includes("Tool: read.")).name]; try { await tool({value: "interrupted"}); } catch {} await tool({value: "changed"});',
+    );
+    expect(JSON.stringify(recovered)).toContain("Unknown MCP outcome");
+    expect(received).toHaveLength(2);
+    expect(dispatch).toHaveBeenLastCalledWith(
+      "read",
+      { value: "changed" },
+      expect.any(AbortSignal),
+    );
+    expect(dispatch).toHaveBeenCalledTimes(5);
 
     lifetime.abort();
     await expect(
       execute("revoked", 'await tools[ALL_TOOLS[0].name]({value: "stale"});'),
     ).rejects.toThrow();
-    expect(dispatch).toHaveBeenCalledTimes(4);
+    expect(dispatch).toHaveBeenCalledTimes(5);
   } finally {
     approvals.dispose();
   }
@@ -382,6 +430,8 @@ test("preserves empty arrays and offers namespace and typo guidance", async () =
   const result = await run(tools, 'return await searchTools("unrelated");');
   expect(result[0]).toMatchObject({ text: "Script completed.\n[]" });
   expect(result[1]).toMatchObject({ text: expect.stringContaining("Namespaces: fixture") });
+  const end = await run(tools, 'return await searchTools("", {offset: 4});');
+  expect(end).toEqual([{ type: "text", text: "Script completed.\n[]" }]);
   await expect(run(tools, "await tools.raedFile({});")).rejects.toThrow("Closest tools: readFile");
   await expect(run(tools, 'await describeTool("readFiel");')).rejects.toThrow(
     "Closest tools: readFile",
@@ -425,4 +475,74 @@ test("filtered multi-step scripts preserve fixture facts with under 20% of raw e
       0.2 * estimateTextTokens(raw.join("\n")),
     );
   }
+});
+
+test("a script cannot hide a lost reply or repeat the same operation before the model can check", async () => {
+  const dispatch = vi.fn(async ({ key }: Record<string, unknown>) => {
+    if (key === "one") throw McpToolResultError.unknown("Reply lost.");
+    return [{ type: "text" as const, text: "independent" }];
+  });
+  const tool: AgentTool = {
+    name: "fixture",
+    description: "Synthetic tool",
+    parameters: { type: "object" },
+    execute: dispatch,
+  };
+  const result = await run(
+    [tool],
+    'for(const args of [{key:"one",v:1},{v:1,key:"one"},{key:"two"}]){try{text(await tools.fixture(args))}catch{}}',
+  );
+  expect(dispatch).toHaveBeenCalledTimes(2);
+  expect(JSON.stringify(result)).toContain("independent");
+  expect(JSON.stringify(result)).toContain("Check the external state");
+});
+
+test("lost replies survive scripts, verification uses the normal bridge and cannot unlock a write", async () => {
+  const send = vi.fn(async () => {
+    throw McpToolResultError.unknown("reply lost");
+  });
+  const sent = vi.fn(async () => [{ type: "text" as const, text: "pending" }]);
+  const tools = [
+    { name: "send", execute: send },
+    { name: "sent", execute: sent },
+  ].map((tool) => ({
+    ...tool,
+    description: "fixture",
+    parameters: {
+      type: "object" as const,
+      required: ["key"],
+      properties: { key: { type: "string" } },
+    },
+  }));
+  const events: string[] = [];
+  const bridge = new ToolApprovals(
+    async () => {
+      throw new Error("unexpected approval");
+    },
+    (event) => {
+      if (event.type === "nested_tool.started") events.push(event.toolName);
+    },
+  );
+  const script = bridge.bind([
+    createCodemodeTool(tools, [{ id: "fixture", name: "Fixture", toolNames: ["send", "sent"] }]),
+  ])[0]!;
+  const execute = (code: string) => {
+    bridge.onEvent({
+      type: "tool_execution_start",
+      toolName: "codemode",
+      toolCallId: "script",
+      args: { code },
+    });
+    return script.execute({ code }, new AbortController().signal);
+  };
+  const first = await execute('try{await tools.send({key:"one"})}catch{}');
+  expect(JSON.stringify(first)).toContain("verifyMcp(1,");
+  await expect(execute('await tools.send({key:"one"})')).rejects.toThrow("Duplicate MCP operation");
+  await expect(execute('await verifyMcp(1,"send",{key:"two"})')).rejects.toThrow("different");
+  await expect(execute('await verifyMcp(1,"sent",{})')).rejects.toThrow("Parameters for sent");
+  const checked = await execute('text(await verifyMcp(1,"sent",{key:"one"}))');
+  expect(JSON.stringify(checked)).toContain("pending");
+  await expect(execute('await tools.send({key:"one"})')).rejects.toThrow("Duplicate MCP operation");
+  expect(send).toHaveBeenCalledTimes(1);
+  expect(events).toEqual(["send", "sent"]);
 });

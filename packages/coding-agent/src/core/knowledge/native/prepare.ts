@@ -2,7 +2,7 @@ import { copyFile, mkdir, stat, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { execFileSync } from "node:child_process";
 import { hashFile, matchesResource } from "../../resources/file-integrity";
-import { executable, modelFiles, version } from "../catalog";
+import { executable, modelFiles, ocrFiles, version } from "../catalog";
 
 const [mode, output, binary] = process.argv.slice(2);
 if (
@@ -24,7 +24,10 @@ if (mode === "engine" && binary) {
     }),
   );
 } else if (mode === "models") {
+  const ocr = "RapidAI/RapidOCR/resolve/64de4be82d6cf31eb19986353f09e977c361d8bd/onnx/PP-OCRv5/";
   const sources: Record<string, string> = {
+    "ocr-det.onnx": ocr + "det/ch_PP-OCRv5_det_mobile.onnx",
+    "ocr-rec.onnx": ocr + "rec/ch_PP-OCRv5_rec_mobile.onnx",
     "e5.onnx":
       "Xenova/multilingual-e5-small/resolve/252d0dcb679dda2c7b6fd5bbfed15df3c7feaebf/onnx/model_int8.onnx",
     "e5-tokenizer.json":
@@ -34,7 +37,7 @@ if (mode === "engine" && binary) {
     "rerank-tokenizer.json":
       "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1/resolve/3b5725bb68e4d802f88256c21011e17e5412de57/tokenizer.json",
   };
-  for (const file of modelFiles) {
+  for (const file of [...modelFiles, ...ocrFiles]) {
     const path = resolve(output, file.path);
     if (!(await matchesResource(path, file)))
       execFileSync("curl", [

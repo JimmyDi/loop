@@ -19,6 +19,8 @@ test("permission narration describes conditional approval without promising auth
   const full = buildPermissionContext("danger-full-access", ".");
   expect(full).toContain("Host user permissions still apply");
   expect(full).toContain("Approval policy: never");
+  expect(full).toContain("unknown outcome");
+  expect(full).not.toContain("one-time approval");
   expect(full).not.toContain("no network access");
   expect(full).not.toContain("File writes and edits are denied");
 });

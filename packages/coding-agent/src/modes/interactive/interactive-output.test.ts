@@ -182,3 +182,12 @@ test("streams literal text immediately without prefix buffering or duplicate fin
   expect(chunks.join("")).toContain("<!-- loop:commentary -->Hello world!");
   expect(chunks.join("")).toContain("<!-- loop:final -->Hello world!");
 });
+
+test("shows MCP verification progress separately from model retries", () => {
+  const lines: string[] = [];
+  const output = new InteractiveOutput((text) => lines.push(text));
+  for (const phase of ["checking", "paused"] as const)
+    output.handle({ type: "mcp_recovery", recovery: { id: 1, phase, attempt: 2, maxChecks: 4 } });
+  expect(lines.join("")).toContain("Checking MCP outcome 2/4");
+  expect(lines.join("")).toContain("MCP operation paused");
+});

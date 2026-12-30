@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import type { RemoteAccessStatus } from "../../../shared/remote-access";
 import { ActionButton } from "../ui/ActionButton";
+import "../../i18n/remote";
 import "./RemoteCliProgress.css";
 
 export const RemoteCliProgress = ({

@@ -16,6 +16,8 @@ export type ContextBudget = {
   inputLimit: number;
   remainingInputTokens: number;
   fits: boolean;
+  /** Safe diagnostic when automatic compaction could not restore the input budget. */
+  compactionFailure?: "summary_failed" | "no_reduction";
 };
 
 const MESSAGE_OVERHEAD = 16;
@@ -23,13 +25,24 @@ const IMAGE_TOKENS = 1200;
 
 // ASCII averages four characters per token. Other Unicode characters receive a
 // larger allowance, including CJK and supplementary-plane characters.
+const characterTokens = (character: string) =>
+  character.codePointAt(0)! <= 0x7f ? 0.25 : Math.ceil(Buffer.byteLength(character) / 2);
+
 export const estimateTextTokens = (text: string): number => {
   let tokens = 0;
-  for (const character of text) {
-    tokens +=
-      character.codePointAt(0)! <= 0x7f ? 0.25 : Math.ceil(Buffer.byteLength(character) / 2);
-  }
+  for (const character of text) tokens += characterTokens(character);
   return Math.ceil(tokens);
+};
+
+/** Return the largest prefix within the estimate without splitting a Unicode code point. */
+export const textWithinBudget = (text: string, tokens: number): string => {
+  let end = 0;
+  for (const character of text) {
+    tokens -= characterTokens(character);
+    if (tokens < 0) break;
+    end += character.length;
+  }
+  return text.slice(0, end);
 };
 
 export const estimateMessageTokens = (message: Message): number => {

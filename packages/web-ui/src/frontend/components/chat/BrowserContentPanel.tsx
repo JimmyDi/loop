@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 
 import { useDesktopBrowserView } from "../../hooks/useDesktopBrowserView";
 import { ActionButton } from "../ui/ActionButton";
+import { BrowserSearch } from "./BrowserSearch";
 import "./BrowserContentPanel.css";
 
 export const BrowserContentPanel = ({
@@ -15,7 +16,7 @@ export const BrowserContentPanel = ({
   url: string;
   visible: boolean;
   session?: string;
-  onTitleChange?(title: string): void;
+  onTitleChange?(title: string, url: string): void;
 }) => {
   const { t } = useTranslation();
   const browser = useDesktopBrowserView(id, url, visible, onTitleChange, session);
@@ -50,7 +51,12 @@ export const BrowserContentPanel = ({
         >
           ↻
         </ActionButton>
-        <div className="browser-address" title={browser.address} aria-busy={loading && !complete}>
+        <BrowserSearch
+          address={browser.address}
+          visible={visible}
+          busy={loading && !complete}
+          onNavigate={(target) => browser.action({ action: "navigate", url: target.href })}
+        >
           {loading && (
             <span
               className="browser-load"
@@ -61,8 +67,7 @@ export const BrowserContentPanel = ({
               style={progress == null ? undefined : { width: Math.max(3, progress) + "%" }}
             />
           )}
-          <span className="browser-url">{browser.address}</span>
-        </div>
+        </BrowserSearch>
         <ActionButton
           className="ghost"
           title={t("browser.external")}

@@ -38,15 +38,8 @@ export class RemoteAccessController {
   }
 
   restore(): void {
-    if (
-      this.closed ||
-      !this.state.supported ||
-      this.state.phase !== "off" ||
-      this.operation ||
-      this.stopping ||
-      this.checking
-    )
-      return;
+    if (this.closed || !this.state.supported || this.state.phase !== "off") return;
+    if (this.operation || this.stopping || this.checking) return;
     const abort = new AbortController();
     this.abort = abort;
     this.state.phase = "connecting";
@@ -97,6 +90,7 @@ export class RemoteAccessController {
       this.operation ||
       this.stopping ||
       this.checking ||
+      this.state.disconnectPending ||
       this.state.phase === "connected" ||
       this.state.phase === "connecting"
     )
@@ -122,7 +116,11 @@ export class RemoteAccessController {
 
   async close(): Promise<void> {
     this.closed = true;
-    await (this.stopping ?? this.stop(false, true));
+    if (this.stopping) {
+      await this.stopping;
+      if (!this.state.disconnectPending) return;
+    }
+    await this.stop(false, !this.state.disconnectPending);
   }
 
   private async check(signal: AbortSignal): Promise<void> {

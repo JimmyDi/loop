@@ -16,7 +16,10 @@ import type { ApprovalEvent, ApprovalRequest } from "../approvals/types";
 
 import type { PromptTiming } from "../prompt-timing";
 import type { ContextBudget } from "../context-budget";
+import type { McpRecoveryProgress } from "../mcp/mcp-recovery";
 import type { McpManager } from "../mcp/mcp-manager";
+import type { KnowledgeSearchMetrics } from "../knowledge/tools";
+import type { KnowledgeManager } from "../knowledge/manager";
 import type { SkillManager } from "../skills/skill-manager";
 import type { LoadedSkill } from "../skills/types";
 import type { CompactionCheckpoint } from "../context/compaction-checkpoint";
@@ -32,6 +35,7 @@ export type SessionEvent =
   | { type: "agent_settled" }
   | { type: "queue_changed" }
   | { type: "prompt_timing"; timing: PromptTiming }
+  | { type: "mcp_recovery"; recovery: McpRecoveryProgress }
   | ({ type: "model_retry"; timing?: PromptTiming } & ModelRetry)
   | { type: "context_budget"; budget: ContextBudget }
   | { type: "compaction_start"; startedAt: number; historyMessageCount: number }
@@ -39,7 +43,7 @@ export type SessionEvent =
       type: "compaction_end";
       checkpoint?: Pick<
         CompactionCheckpoint,
-        "id" | "firstKeptMessageIndex" | "historyMessageCount" | "timestamp"
+        "id" | "firstKeptMessageIndex" | "toolBatchEndIndex" | "historyMessageCount" | "timestamp"
       >;
       error?: string;
     }
@@ -56,6 +60,7 @@ export type SessionState = {
   canResume?: boolean;
   draft?: AssistantMessage;
   modelRetry?: ModelRetry;
+  mcpRecovery?: McpRecoveryProgress;
   isRunning: boolean;
   hasPendingSave: boolean;
   unread?: boolean;
@@ -66,13 +71,18 @@ export type SessionState = {
   titleError?: string;
   promptTimings?: PromptTiming[];
   contextBudget?: ContextBudget;
-  /** Whether the local retention planner has an older complete turn to summarize. */
+  /** Whether the local retention planner can summarize older turns or completed tool batches. */
   compactionAvailable?: boolean;
   /** Transient automatic-compaction activity; the prompt remains running. */
   activeCompaction?: { startedAt: number; historyMessageCount: number };
   compaction?: Pick<
     CompactionCheckpoint,
-    "id" | "firstKeptMessageIndex" | "historyMessageCount" | "timestamp"
+    | "id"
+    | "firstKeptMessageIndex"
+    | "toolBatchEndIndex"
+    | "historyMessageCount"
+    | "timestamp"
+    | "local"
   >;
   permissionPreset?: PermissionPreset;
   pendingApprovals?: ApprovalRequest[];
@@ -91,6 +101,8 @@ export type SessionOptions = {
   tools: AgentTool[];
   codemodeTools?: readonly AgentTool[];
   mcpManager?: McpManager;
+  knowledge?: KnowledgeManager;
+  onKnowledgeSearch?: (metrics: KnowledgeSearchMetrics) => void;
   skillManager?: SkillManager;
   ownsSkillManager?: boolean;
   maxTurns?: number;

@@ -34,6 +34,9 @@ test("registry shares one writable instance and guards removal against load/run 
       cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
     };
     const manager = SessionManager.inMemory(root);
+    const sibling = SessionManager.inMemory(root);
+    const siblingId = sibling.getSessionId();
+    const archivedStates: boolean[] = [];
     const stream = createAssistantMessageEventStream();
     const id = manager.getSessionId();
     const runtime: ModelRuntime = {
@@ -52,30 +55,33 @@ test("registry shares one writable instance and guards removal against load/run 
     const loop: LoopBridge = {
       models: async () => [],
       deleteSessions: async () => {},
-      archive: async () => {
+      archive: async (_, ids, archived) => {
+        if (ids.includes(siblingId)) {
+          archivedStates.push(archived);
+          return;
+        }
         archiving = true;
         await new Promise<void>((resolve) => {
           releaseArchive = resolve;
         });
       },
       setModel: async () => {},
-      list: async () => [
-        {
-          ...manager.getHeader(),
-          title: manager.getHeader().title?.text,
+      list: async () =>
+        [manager, sibling].map((entry) => ({
+          ...entry.getHeader(),
+          title: entry.getHeader().title?.text,
           workspaceId: project.id,
           messageCount: 0,
           userMessageCount: 0,
-        },
-      ],
-      load: async () => {
+        })),
+      load: async (_, sessionId) => {
         loads++;
         await wait;
 
         return new AgentSession({
           model,
           modelRuntime: runtime,
-          sessionManager: manager,
+          sessionManager: sessionId === siblingId ? sibling : manager,
           systemPrompt: "Test",
           tools: [],
         });
@@ -112,6 +118,16 @@ test("registry shares one writable instance and guards removal against load/run 
     expect((await registry.list(project.id))[0]?.isGenerating).toBe(true);
     await expect(registry.remove(project.id)).rejects.toThrow("project_busy");
     await expect(registry.archive(project.id, [id], true)).rejects.toThrow("project_busy");
+    await registry.archive(project.id, [siblingId], true);
+    await registry.get(siblingId);
+    await registry.archive(project.id, [siblingId], false);
+    await expect(registry.archive(project.id, [siblingId, id], true)).rejects.toThrow(
+      "project_busy",
+    );
+    await expect(registry.archive(project.id, [siblingId], "delete-session")).rejects.toThrow(
+      "project_busy",
+    );
+    expect(archivedStates).toEqual([true, false]);
     const beforeAbort = changes.length;
     await controller.abort();
     expect(changes.length).toBeGreaterThan(beforeAbort);

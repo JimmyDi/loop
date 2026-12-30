@@ -59,6 +59,42 @@ test("Markdown sanitizer rejects scripts and unsafe links, retaining tables and 
   }
 });
 
+test("keeps each linked name separate from adjacent Chinese prose in lists and tables", async () => {
+  const { window } = new JSDOM("<!doctype html><html><body></body></html>");
+  const previous = { window: globalThis.window, document: globalThis.document };
+  Object.assign(globalThis, { window, document: window.document });
+  try {
+    const { renderMarkdown } = await import("./markdown");
+    const { mathParser } = await import("./markdown-math");
+    const source = [
+      "- 学习平台",
+      "  - [甲课堂](https://example.org/a)、[乙学堂 Beta](https://example.org/b) 都提供试听。",
+      "",
+      "| 资源 | 用途 |",
+      "| --- | --- |",
+      "| [课程指南](https://example.org/guide#intro) | 选课 |",
+    ].join("\n");
+    const root = window.document.createElement("div");
+    for (const math of [undefined, mathParser]) {
+      root.innerHTML = renderMarkdown(source, "Copy", "Table", { math }, "session-one");
+      expect(root.querySelector("li li")?.textContent).toBe("甲课堂、乙学堂 Beta 都提供试听。");
+      const links = [...root.querySelectorAll<HTMLAnchorElement>("li li a, td a")];
+      expect(links.map((link) => [link.textContent, link.href])).toEqual([
+        ["甲课堂", "https://example.org/a"],
+        ["乙学堂 Beta", "https://example.org/b"],
+        ["课程指南", "https://example.org/guide#intro"],
+      ]);
+      for (const link of links) {
+        expect(link.target).toBe("_blank");
+        expect(link.rel).toBe("noopener noreferrer");
+      }
+    }
+  } finally {
+    Object.assign(globalThis, previous);
+    window.close();
+  }
+});
+
 test("renders CJK bold labels before adjacent text and preserves literal code and escapes", async () => {
   const { window } = new JSDOM("<!doctype html><html><body></body></html>");
   const previous = { window: globalThis.window, document: globalThis.document };

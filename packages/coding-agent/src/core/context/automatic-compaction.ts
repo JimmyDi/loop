@@ -51,8 +51,8 @@ export class AutomaticCompaction {
 
   private async run({ model, context, metadata, request, signal }: Preparation) {
     let previous = this.options.manager.getCompactions().at(-1);
-    const pressured = request.budget.estimatedInputTokens >= request.budget.inputLimit * 0.9;
-    if (!pressured) {
+    const threshold = Math.ceil(request.budget.inputLimit * 0.9);
+    if (request.budget.estimatedInputTokens < threshold) {
       this.consecutive = 0;
       return previous;
     }
@@ -79,8 +79,8 @@ export class AutomaticCompaction {
             attempt === 0 ? recentContextTokens(model) : 0,
             {
               requireBatch,
-              messageLimit:
-                current.budget.inputLimit - current.budget.systemTokens - current.budget.toolTokens,
+              // A retained turn at the trigger would immediately force compaction on restart.
+              messageLimit: threshold - 1 - current.budget.systemTokens - current.budget.toolTokens,
             },
           );
         } catch (error) {

@@ -15,7 +15,7 @@ const en = {
   downloadStarted: "Download requested. Check your browser for completion.",
   unavailable: "Diagnostics unavailable or expired.",
   privacy:
-    "Stored locally for up to 168 hours or 512 records. Includes system, file and model metadata. No names, paths or content. Review before sharing.",
+    "Loop keeps up to 512 records for 168 hours. Only failures and interruptions are saved locally. Successful and cancelled attempts stay in memory. Active attempts use temporary checkpoints. Reports include system, file and model metadata. Review before sharing.",
   details: "Details",
   copy: "Copy diagnostics",
   copied: "Copied",
@@ -76,7 +76,7 @@ const zh = {
   downloadStarted: "已请求下载，请在浏览器中查看下载结果。",
   unavailable: "诊断不可用或已过期。",
   privacy:
-    "仅在本地保留最近 512 条记录，最长 168 小时，不自动上报。包含系统、文件和模型元数据，不含文件名、路径或正文。分享前请核对。",
+    "最多保留 512 条记录，最长 168 小时。仅失败和中断报告保存在本地，成功和取消记录仅保留在内存中。进行中的任务会写入临时恢复信息。报告包含系统、文件和模型元数据，不自动上报。分享前请核对。",
   details: "展开详情",
   copy: "复制诊断信息",
   copied: "已复制",

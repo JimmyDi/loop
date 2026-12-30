@@ -9,6 +9,7 @@ test("starts with failures and no download", () => {
   const html = renderToStaticMarkup(<DiagnosticsSettings />);
   expect(html).toContain('value="failed" selected');
   expect(html).not.toContain("download=");
+  expect(html).toContain("Successful and cancelled attempts stay in memory");
 });
 
 test("previews only failures, surfaces save errors, and requires confirmation before deleting", async () => {

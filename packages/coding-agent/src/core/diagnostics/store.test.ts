@@ -115,7 +115,7 @@ test("clear prevents resurrection and failed persistence does not mask import er
 test("removes expired rows on offline restart and on the hourly timer", () => {
   vi.useFakeTimers();
   const store = new DiagnosticStore(root);
-  store.start({}).finish();
+  store.start({}).fail(new Error("ENOSPC"));
   store.close();
   expect(records()).toHaveLength(1);
   vi.advanceTimersByTime(169 * 3600000);
@@ -123,7 +123,7 @@ test("removes expired rows on offline restart and on the hourly timer", () => {
   next.maintain();
   expect(files()).toEqual([]);
 
-  next.start({}).finish();
+  next.start({}).fail(new Error("ENOSPC"));
   vi.advanceTimersByTime(168 * 3600000);
   expect(files()).toEqual([]);
   next.close();
@@ -131,7 +131,7 @@ test("removes expired rows on offline restart and on the hourly timer", () => {
 
 test("ignores hostile fields in persisted snapshots before returning any data", () => {
   const store = new DiagnosticStore(root);
-  store.start({ type: "pdf" }).finish();
+  store.start({ type: "pdf" }).fail(new Error("ENOSPC"));
   const original = store.list()[0]!;
   store.close();
 
@@ -153,7 +153,7 @@ test("ignores hostile fields in persisted snapshots before returning any data", 
   const next = new DiagnosticStore(root);
   expect(next.list()).toHaveLength(1);
   expect(JSON.stringify(next.list())).not.toContain("private-marker");
-  next.start({}).finish();
+  next.start({}).fail(new Error("ENOSPC"));
   next.close();
   expect(records()).toHaveLength(2);
   expect(readFileSync(file, "utf8")).not.toContain(marker);
@@ -225,7 +225,7 @@ test("current attempt survives late completion and reload without exposing links
   old.associate(id, generation);
   const current = store.start({});
   current.associate(id, generation);
-  current.finish();
+  current.fail(new Error("ENOSPC"));
   old.fail(new Error("ENOSPC"));
   store.close();
   expect(JSON.stringify(records())).not.toContain(id);
@@ -288,7 +288,7 @@ test.each(["failed", "success"])(
     const next = new DiagnosticStore(root);
     next.maintain();
     try {
-      expect(next.list()).toEqual([trace.summary()]);
+      expect(next.list()).toEqual(result === "failed" ? [trace.summary()] : []);
       next.clear();
     } finally {
       next.close();
@@ -370,7 +370,7 @@ test.each(["clear", "expiry"])("buffered ownership cannot return after %s", (act
   try {
     const trace = store.start({});
     trace.associate(document, crypto.randomUUID());
-    trace.finish();
+    trace.fail(new Error("ENOSPC"));
     expect(store.current(document)).toEqual(trace.summary());
   } finally {
     restore();
@@ -395,13 +395,13 @@ test("buffered ownership expiry cannot reveal a superseded attempt with a later 
   const document = crypto.randomUUID();
   const first = store.start({});
   first.associate(document);
-  first.finish();
+  first.fail(new Error("ENOSPC"));
   const restore = block();
 
   try {
     const second = store.start({ created: Date.now() - 1000 });
     second.associate(document);
-    second.finish();
+    second.fail(new Error("ENOSPC"));
     expect(store.current(document)).toEqual(second.summary());
   } finally {
     restore();
@@ -472,6 +472,7 @@ test.each(["complete", "torn"])(
     const previous = new DiagnosticStore(root);
     const abandoned = previous.start({});
     abandoned.enter("embedding");
+    if (schema === "torn") previous.start({}).fail(new Error("ENOSPC"));
     previous.close();
     if (schema === "torn") writeFileSync(join(directory, files()[0]!), "{", { flag: "a" });
     const restore = block();
@@ -543,9 +544,9 @@ test("cleanup removes expired snapshots from part of a day and preserves unrelat
   vi.useFakeTimers();
   const store = new DiagnosticStore(root);
   const stale = store.start({ created: Date.now() - 3600000 });
-  stale.finish();
+  stale.fail(new Error("ENOSPC"));
   const latest = store.start({});
-  latest.finish();
+  latest.fail(new Error("ENOSPC"));
   store.close();
   expect(records()).toHaveLength(2);
   writeFileSync(join(directory, "notes.txt"), "keep");
@@ -689,7 +690,10 @@ test.each(["during", "after"])(
       // Read files directly so no store query can flush a delayed update.
       const read = (id: string) => records().findLast((row) => row.traceId === id);
 
-      expect(read(active)).toMatchObject({ result: "running", stage: "embedding" });
+      expect(read(active)).toBeUndefined();
+      expect(JSON.parse(readFileSync(join(directory, "pending.json"), "utf8"))).toMatchObject([
+        { traceId: active, stage: "embedding" },
+      ]);
       for (const trace of [parse, embedding]) {
         const { traceId, stage } = trace.summary()!;
         expect.soft(read(traceId)).toMatchObject({
@@ -744,7 +748,8 @@ test("rollback supersedes index completion and never recreates a cleared report"
 
 test("caps durable history after restart and keeps failures visible through transfer retries", () => {
   const store = new DiagnosticStore(root);
-  for (let i = 0; i < 515; i++) store.start({ module: "voice", bytes: i }).finish();
+  for (let i = 0; i < 515; i++)
+    store.start({ module: "voice", bytes: i }).fail(new Error("ENOSPC"));
   store.close();
   expect(records()).toHaveLength(512);
   if (process.platform !== "win32")
@@ -758,28 +763,32 @@ test("caps durable history after restart and keeps failures visible through tran
   next.close();
 });
 
-test("appends redacted checkpoints and rotates at UTC midnight during a download", async () => {
+test("coalesces download progress into a minimal checkpoint and rotates failures at UTC midnight", async () => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date("2026-06-30T23:59:56Z"));
   const store = new DiagnosticStore(root);
   const trace = store.start({ module: "voice" });
   trace.enter("download");
-  const read = (date: string) => readFileSync(join(root, "diagnostics", date + ".jsonl"), "utf8");
+  const read = (date: string) => readFileSync(join(directory, date + ".jsonl"), "utf8");
+  const checkpoint = join(directory, "pending.json");
   try {
+    store.start({}).fail(new Error("ENOMEM"));
     vi.advanceTimersByTime(1000);
     await vi.waitFor(() =>
-      expect(JSON.parse(read("2026-06-30"))).toMatchObject({ stage: "download" }),
+      expect(JSON.parse(read("2026-06-30"))).toMatchObject({ code: "ENOMEM" }),
     );
     const prefix = read("2026-06-30");
+    await vi.waitFor(() => expect(existsSync(checkpoint)).toBe(true));
+    const original = statSync(checkpoint);
     trace.transfer({ component: "engine", received: 20, total: 100, retries: 0 }, true);
     trace.transfer({ component: "engine", received: 50, total: 100, retries: 0 }, true);
     expect(read("2026-06-30")).toBe(prefix);
+    store.start({}).fail(new Error("ENOSPC"));
     vi.advanceTimersByTime(1000);
     await vi.waitFor(() => expect(read("2026-06-30").trim().split("\n")).toHaveLength(2));
     expect(read("2026-06-30").startsWith(prefix)).toBe(true);
-    expect(JSON.parse(read("2026-06-30").trim().split("\n")[1]!)).toMatchObject({
-      transfer: { received: 50 },
-    });
+    expect(statSync(checkpoint).ino).toBe(original.ino);
+    expect(readFileSync(checkpoint, "utf8")).not.toContain("received");
     vi.setSystemTime(new Date("2026-07-01T00:00:01Z"));
     trace.fail(new Error("private-marker"));
   } finally {
@@ -787,16 +796,19 @@ test("appends redacted checkpoints and rotates at UTC midnight during a download
   }
   expect(read("2026-07-01")).not.toContain("private-marker");
   expect(JSON.parse(read("2026-07-01"))).toEqual(trace.summary());
+  expect(JSON.parse(read("2026-07-01")).transfer.received).toBe(50);
+  expect(existsSync(checkpoint)).toBe(false);
   const next = new DiagnosticStore(root);
   next.maintain();
-  expect(next.list()).toEqual([trace.summary()]);
+  expect(next.list(trace.summary()!.traceId)).toEqual([trace.summary()]);
+  expect(next.list()).toHaveLength(3);
   next.close();
 });
 
 test("removes fully expired days and abandoned temporary files even on an idle restart", () => {
   vi.useFakeTimers();
   const previous = new DiagnosticStore(root);
-  previous.start({}).finish();
+  previous.start({}).fail(new Error("ENOSPC"));
   previous.close();
   writeFileSync(join(directory, files()[0]! + ".tmp"), "torn");
   vi.advanceTimersByTime(10 * 24 * 3600000);
@@ -808,12 +820,12 @@ test("removes fully expired days and abandoned temporary files even on an idle r
 
 test("a complete final record missing its newline cannot consume the next append", () => {
   const previous = new DiagnosticStore(root);
-  previous.start({}).finish();
+  previous.start({}).fail(new Error("ENOSPC"));
   previous.close();
   const path = join(directory, files()[0]!);
   writeFileSync(path, readFileSync(path, "utf8").trimEnd());
   const store = new DiagnosticStore(root);
-  store.start({}).finish();
+  store.start({}).fail(new Error("ENOSPC"));
   store.close();
   expect(records()).toHaveLength(2);
 });
@@ -824,11 +836,12 @@ test("clear unlinks an in-flight append and cannot resurrect a cleared retry", a
   const document = crypto.randomUUID();
   const trace = store.start({});
   trace.associate(document);
+  trace.fail(new Error("ENOMEM"));
   vi.advanceTimersByTime(1000);
   store.clear();
   trace.fail(new Error("ENOSPC"));
   const fresh = store.start({});
-  fresh.finish();
+  fresh.fail(new Error("ENOSPC"));
   store.close();
   await vi.advanceTimersByTimeAsync(2000);
   expect(records()).toEqual([fresh.summary()]);
@@ -840,11 +853,11 @@ test("clear unlinks an in-flight append and cannot resurrect a cleared retry", a
 test("keeps appending at capacity until maintenance compacts evicted reports", async () => {
   vi.useFakeTimers();
   const previous = new DiagnosticStore(root);
-  for (let i = 0; i < 512; i++) previous.start({ bytes: i }).finish();
+  for (let i = 0; i < 512; i++) previous.start({ bytes: i }).fail(new Error("ENOSPC"));
   previous.close();
   const store = new DiagnosticStore(root);
   try {
-    store.start({ bytes: 512 }).finish();
+    store.start({ bytes: 512 }).fail(new Error("ENOSPC"));
     expect(store.list()).toHaveLength(512);
     expect(store.list()[0]?.bytes).toBe(512);
     vi.advanceTimersByTime(1000);
@@ -857,7 +870,7 @@ test("keeps appending at capacity until maintenance compacts evicted reports", a
   }
 });
 
-test("coalesces only within one UTC day when a trace crosses midnight inside a batch", () => {
+test("writes only the failure day when a trace crosses midnight inside a batch", () => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date("2026-04-30T23:59:59.900Z"));
   const store = new DiagnosticStore(root);
@@ -866,8 +879,8 @@ test("coalesces only within one UTC day when a trace crosses midnight inside a b
   vi.advanceTimersByTime(200);
   trace.fail(new Error("ENOSPC"));
   store.close();
-  expect(files()).toEqual(["2026-04-30.jsonl", "2026-05-01.jsonl"]);
-  expect(records().map((row) => row.result)).toEqual(["running", "failed"]);
+  expect(files()).toEqual(["2026-05-01.jsonl"]);
+  expect(records().map((row) => row.result)).toEqual(["failed"]);
   const next = new DiagnosticStore(root);
   next.maintain();
   expect(next.list()).toEqual([trace.summary()]);
@@ -890,4 +903,205 @@ test("retries startup recovery on the first successful timer flush after a read 
   expect(store.list(abandoned.summary()!.traceId)[0]?.code).toBe("interrupted");
   expect(store.list(live.summary()!.traceId)[0]?.result).toBe("running");
   store.close();
+});
+
+test.each(["success", "cancelled", "rollback"])(
+  "keeps fast %s attempts in memory without creating files",
+  (outcome) => {
+    vi.useFakeTimers();
+    const store = new DiagnosticStore(root);
+    store.maintain();
+    const trace = store.start({ type: "pdf" });
+    if (outcome === "success") trace.finish();
+    else if (outcome === "rollback") trace.rollback();
+    else trace.fail(new DOMException("cancel", "AbortError"));
+    vi.advanceTimersByTime(1000);
+    expect(store.list()).toEqual([trace.summary()]);
+    store.close();
+    expect(files()).toEqual([]);
+    expect(new DiagnosticStore(root).list()).toEqual([]);
+  },
+);
+
+test.each(["success", "cancelled", "failed", "interrupted", "clear"])(
+  "retires minimal checkpoints on %s",
+  (outcome) => {
+    vi.useFakeTimers();
+    const store = new DiagnosticStore(root);
+    const document = crypto.randomUUID();
+    const generation = crypto.randomUUID();
+    const trace = store.start({ type: "pdf", bytes: 12345, client: "desktop" });
+    trace.associate(document, generation);
+    trace.page(3);
+    trace.enter("ocr");
+    vi.advanceTimersByTime(1000);
+    expect(files()).toEqual(["pending.json"]);
+    const raw = readFileSync(join(directory, "pending.json"), "utf8");
+    expect(raw).not.toContain(document);
+    expect(raw).not.toContain(generation);
+    const { traceId, created } = trace.summary()!;
+    expect(JSON.parse(raw)).toEqual([
+      {
+        traceId,
+        created,
+        module: "knowledge",
+        stage: "ocr",
+        links: [
+          {
+            document: expect.stringMatching(/^[a-f0-9]{64}$/),
+            generation: expect.stringMatching(/^[a-f0-9]{64}$/),
+          },
+        ],
+      },
+    ]);
+    if (outcome === "success") trace.finish();
+    if (outcome === "cancelled") trace.fail(new DOMException("cancel", "AbortError"));
+    if (outcome === "failed") trace.fail(new Error("ENOSPC"));
+    if (outcome === "clear") store.clear();
+    if (outcome !== "clear")
+      expect(store.current(document, { generation })).toEqual(trace.summary());
+    store.close();
+    const next = new DiagnosticStore(root);
+    next.maintain();
+    if (outcome === "failed" || outcome === "interrupted") {
+      expect(next.current(document, { generation })).toMatchObject({
+        traceId,
+        stage: "ocr",
+        result: "failed",
+        code: outcome === "failed" ? "ENOSPC" : "interrupted",
+      });
+      if (outcome === "failed") expect(next.list()).toEqual([trace.summary()]);
+      expect(records()).toHaveLength(1);
+      expect(records()[0].result).toBe("failed");
+      expect(files()).toHaveLength(1);
+    } else {
+      expect(next.list()).toEqual([]);
+      expect(files()).toEqual([]);
+    }
+    next.close();
+  },
+);
+
+test("a successful retry retires the stored owner and keeps the older failure in history", () => {
+  vi.useFakeTimers();
+  const store = new DiagnosticStore(root);
+  const document = crypto.randomUUID();
+  const old = store.start({});
+  old.associate(document);
+  old.fail(new Error("ENOSPC"));
+  store.close();
+  const next = new DiagnosticStore(root);
+  const retry = next.start({});
+  retry.associate(document);
+  retry.finish();
+  expect(next.current(document)).toEqual(retry.summary());
+  next.close();
+  const reopened = new DiagnosticStore(root);
+  reopened.maintain();
+  expect(reopened.current(document)).toBeUndefined();
+  expect(reopened.list()).toEqual([old.summary()]);
+  expect(records()).toEqual([old.summary()]);
+  reopened.close();
+});
+
+test("a persisted failure that is rolled back does not survive restart", () => {
+  vi.useFakeTimers();
+  const store = new DiagnosticStore(root);
+  const trace = store.start({});
+  trace.fail(new Error("ENOSPC"));
+  vi.advanceTimersByTime(1000);
+  trace.rollback();
+  expect(store.list()[0]?.result).toBe("cancelled");
+  store.close();
+  expect(files()).toEqual([]);
+});
+
+test("drops legacy successes and cancellations while recovering old running snapshots", () => {
+  const old = new DiagnosticStore();
+  const trace = old.start({});
+  trace.finish();
+  old.start({}).rollback();
+  old.start({}).enter("parse");
+  old.start({}).fail(new Error("ENOMEM"));
+  mkdirSync(directory, { recursive: true });
+  writeFileSync(
+    join(directory, new Date().toISOString().slice(0, 10) + ".jsonl"),
+    old
+      .list()
+      .map((row) => JSON.stringify(row))
+      .join("\n") + "\n",
+  );
+  const store = new DiagnosticStore(root);
+  store.maintain();
+  expect(
+    store
+      .list()
+      .map((row) => row.code)
+      .sort(),
+  ).toEqual(["ENOMEM", "interrupted"]);
+  store.close();
+  expect(records().map((row) => row.result)).toEqual(["failed", "failed"]);
+});
+
+test("keeps a saved failure over a stale checkpoint after a crash", () => {
+  vi.useFakeTimers();
+  const store = new DiagnosticStore(root);
+  const trace = store.start({ type: "pdf" });
+  trace.enter("ocr");
+  vi.advanceTimersByTime(1000);
+  const path = join(directory, "pending.json");
+  const stale = readFileSync(path);
+  trace.fail(new Error("ENOSPC"));
+  store.close();
+  writeFileSync(path, stale);
+  const next = new DiagnosticStore(root);
+  next.maintain();
+  expect(next.list()).toEqual([trace.summary()]);
+  expect(existsSync(path)).toBe(false);
+  next.close();
+});
+
+test("removes finished checkpoints on the timer while leaving other attempts recoverable", () => {
+  vi.useFakeTimers();
+  const store = new DiagnosticStore(root);
+  const first = store.start({});
+  const second = store.start({ module: "voice" });
+  vi.advanceTimersByTime(1000);
+  first.finish();
+  second.enter("download");
+  vi.advanceTimersByTime(1000);
+  const pending = join(directory, "pending.json");
+  expect(JSON.parse(readFileSync(pending, "utf8"))).toEqual([
+    {
+      traceId: second.summary()!.traceId,
+      created: second.summary()!.created,
+      module: "voice",
+      stage: "download",
+    },
+  ]);
+  second.fail(new DOMException("cancel", "AbortError"));
+  vi.advanceTimersByTime(1000);
+  expect(files()).toEqual([]);
+  expect(store.list()).toHaveLength(2);
+  store.close();
+});
+
+test("memory-only evictions cannot restore a stale failure or document link after restart", () => {
+  vi.useFakeTimers();
+  const previous = new DiagnosticStore(root);
+  const old = previous.start({});
+  const document = crypto.randomUUID();
+  old.associate(document);
+  old.fail(new Error("ENOSPC"));
+  previous.close();
+  const store = new DiagnosticStore(root);
+  for (let i = 0; i < 512; i++) store.start({}).finish();
+  expect(store.list(old.summary()!.traceId)).toEqual([]);
+  expect(store.current(document)).toBeUndefined();
+  store.close();
+  const next = new DiagnosticStore(root);
+  next.maintain();
+  expect(next.current(document)).toBeUndefined();
+  expect(next.list()).toEqual([]);
+  next.close();
 });

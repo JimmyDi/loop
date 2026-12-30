@@ -44,6 +44,7 @@ const readTail = (path: string) => {
 
 export class DailyFiles {
   private readonly directory: string;
+  private checkpoints = "";
 
   constructor(root: string) {
     this.directory = join(root, "diagnostics");
@@ -57,7 +58,10 @@ export class DailyFiles {
     for (const entry of readdirSync(this.directory, { withFileTypes: true })) {
       if (!entry.isFile()) continue;
       if (filename.test(entry.name)) days.push(entry.name.slice(0, 10));
-      else if (entry.name.endsWith(".tmp") && filename.test(entry.name.slice(0, -4))) {
+      else if (
+        entry.name === "pending.json.tmp" ||
+        (entry.name.endsWith(".tmp") && filename.test(entry.name.slice(0, -4)))
+      ) {
         unlinkSync(join(this.directory, entry.name));
       }
     }
@@ -138,13 +142,43 @@ export class DailyFiles {
         unlinkSync(path);
         continue;
       }
-      const temp = path + ".tmp";
-      try {
-        writeFileSync(temp, body, { flag: "wx", mode: 0o600 });
-        renameSync(temp, path);
-      } finally {
-        if (lstatSync(temp, { throwIfNoEntry: false })?.isFile()) unlinkSync(temp);
-      }
+      this.replaceFile(path, body);
     }
+  }
+
+  private replaceFile(path: string, body: string) {
+    const temp = path + ".tmp";
+    try {
+      writeFileSync(temp, body, { flag: "wx", mode: 0o600 });
+      renameSync(temp, path);
+    } finally {
+      if (lstatSync(temp, { throwIfNoEntry: false })?.isFile()) unlinkSync(temp);
+    }
+  }
+
+  readCheckpoints() {
+    const path = join(this.directory, "pending.json");
+    const stat = lstatSync(path, { throwIfNoEntry: false });
+    if (!stat) return [];
+    if (!stat.isFile()) throw new Error("invalid_checkpoint_file");
+    this.checkpoints = readTail(path);
+    try {
+      const data = JSON.parse(this.checkpoints);
+      if (Array.isArray(data)) return data;
+    } catch {
+      // A damaged checkpoint must not hide previously saved failures.
+    }
+    this.checkpoints = "invalid";
+    return [];
+  }
+
+  saveCheckpoints(text: string, force = false) {
+    if (!force && this.checkpoints === text) return;
+    const path = join(this.directory, "pending.json");
+    if (text) {
+      this.prepare();
+      this.replaceFile(path, text);
+    } else if (lstatSync(path, { throwIfNoEntry: false })?.isFile()) unlinkSync(path);
+    this.checkpoints = text;
   }
 }

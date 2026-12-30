@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { type Checkpoint, resumeCheckpoint } from "./checkpoint";
 import { capacity, type DiagnosticRecord, lifetime, project } from "./record";
 
 export type Snapshot = { day: string; row: DiagnosticRecord };
@@ -12,11 +13,19 @@ export class History {
   readonly entries = new Map<string, Snapshot>();
   private readonly owners = new Map<string, Owner>();
 
-  restore(day: string, line: string) {
-    const data = JSON.parse(line);
+  restoreCheckpoint(day: string, data: Checkpoint & { links?: Association[] }) {
+    const row = resumeCheckpoint(data);
+    const previous = this.entries.get(row.traceId)?.row;
+    // Failure writes can finish just before a crash leaves the old checkpoint behind.
+    if (previous && previous.created >= row.created) return;
+    this.restore(day, { ...row, links: data.links });
+  }
+
+  restore(day: string, data: DiagnosticRecord & { links?: Association[] }) {
     const row = project(data);
     if (row.created > Date.now()) throw new Error("future_diagnostic");
-    this.entries.set(row.traceId, { day, row });
+    if (row.result === "success" || row.result === "cancelled") this.entries.delete(row.traceId);
+    else this.entries.set(row.traceId, { day, row });
     // Replay owners even for expired rows. Pruning afterwards prevents fallback to an old retry.
     if (Array.isArray(data.links)) {
       for (const link of data.links) {
@@ -40,12 +49,19 @@ export class History {
   }
 
   associate(document: string, row: DiagnosticRecord, generation?: string) {
-    this.owners.set(digest(document), {
+    const key = digest(document);
+    const previous = this.owners.get(key);
+    this.owners.set(key, {
       traceId: row.traceId,
       created: row.created,
       generation: generation && digest(generation),
     });
     if (this.owners.size > capacity) this.owners.delete(this.owners.keys().next().value!);
+    return (
+      previous !== undefined &&
+      previous.traceId !== row.traceId &&
+      this.get(previous.traceId)?.result === "failed"
+    );
   }
 
   current(document: string, expected: { generation?: string; traceId?: string }) {
@@ -91,7 +107,7 @@ export class History {
     return initial !== this.entries.size;
   }
 
-  serialize(entries: Iterable<Snapshot>) {
+  private links() {
     const byTrace = new Map<string, Association[]>();
     for (const [document, owner] of this.owners) {
       if (this.entries.get(owner.traceId)?.row.created !== owner.created) continue;
@@ -99,8 +115,33 @@ export class History {
       links.push({ document, generation: owner.generation });
       byTrace.set(owner.traceId, links);
     }
+    return byTrace;
+  }
+
+  failureCount() {
+    return [...this.entries.values()].filter(({ row }) => row.result === "failed").length;
+  }
+
+  checkpoints() {
+    const running = [...this.entries.values()].filter(({ row }) => row.result === "running");
+    if (!running.length) return "";
+    const links = this.links();
+    return JSON.stringify(
+      running.map(({ row: { traceId, created, module, stage } }) => ({
+        traceId,
+        created,
+        module,
+        stage,
+        links: links.get(traceId),
+      })),
+    );
+  }
+
+  serialize(entries: Iterable<Snapshot>) {
+    const byTrace = this.links();
     const days = new Map<string, string>();
     for (const { day, row } of entries) {
+      if (row.result !== "failed") continue;
       const line = JSON.stringify({ ...row, links: byTrace.get(row.traceId) });
       days.set(day, (days.get(day) ?? "") + line + "\n");
     }

@@ -2,6 +2,8 @@
 
 #[cfg(target_os = "macos")]
 mod artifact_download;
+#[cfg(target_os = "macos")]
+mod diagnostic_export;
 mod backend;
 mod browser;
 mod browser_availability;
@@ -73,7 +75,8 @@ fn main() {
     let builder = builder.invoke_handler(tauri::generate_handler![
         browser::browser_tab,
         terminal::terminal_tab,
-        artifact_download::open_artifact_downloads
+        artifact_download::open_artifact_downloads,
+        diagnostic_export::save_diagnostics
     ]);
     #[cfg(not(target_os = "macos"))]
     let builder = builder.invoke_handler(tauri::generate_handler![
@@ -138,7 +141,7 @@ fn main() {
                     "webviews": ["main"],
                     "local": false,
                     "remote": { "urls": [format!("{}/*", origin.ascii_serialization())] },
-                    "permissions": ["core:window:allow-start-dragging", "core:window:allow-set-badge-count", "allow-open-artifact-downloads"]
+                    "permissions": ["core:window:allow-start-dragging", "core:window:allow-set-badge-count", "allow-open-artifact-downloads", "allow-save-diagnostics"]
                 })
                 .to_string(),
             )?;
@@ -181,7 +184,7 @@ fn main() {
             let window = tauri::WebviewWindowBuilder::from_config(app, &config)?;
             #[cfg(target_os = "macos")]
             let window = window
-                .initialization_script("window.__LOOP_MACOS_TITLEBAR__ = true; window.__LOOP_ARTIFACT_DOWNLOAD_STATUS__ = true;")
+                .initialization_script("window.__LOOP_MACOS_TITLEBAR__ = true; window.__LOOP_ARTIFACT_DOWNLOAD_STATUS__ = true; window.__LOOP_DIAGNOSTIC_EXPORT__ = true;")
                 .on_download(move |view, event| artifact_download::handle(&view, &address, event));
             let _window = window
                 .initialization_script(browser::DISABLE_DEFAULT_CONTEXT_MENU)

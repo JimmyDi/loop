@@ -9,6 +9,7 @@ import { McpSettings } from "./McpSettings";
 import { SkillsSettings } from "./SkillsSettings";
 import { ArchivedChats } from "./ArchivedChats";
 import { RemoteAccessPanel } from "./RemoteAccessPanel";
+import { DiagnosticsSettings } from "./DiagnosticsSettings";
 import { DebugSettings } from "./DebugSettings";
 import { VoiceSettings } from "./VoiceSettings";
 import { KnowledgeSettings } from "./KnowledgeSettings";
@@ -71,6 +72,8 @@ export const SettingsPanel = ({
                   <KnowledgeSettings />
                 ) : item === "browser" ? (
                   <BrowserSettings onOpen={onClose} />
+                ) : item === "diagnostics" ? (
+                  <DiagnosticsSettings />
                 ) : item === "debug" ? (
                   <DebugSettings />
                 ) : item === "appearance" ? (

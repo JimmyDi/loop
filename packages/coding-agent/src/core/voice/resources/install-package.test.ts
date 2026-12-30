@@ -94,3 +94,35 @@ test("resume retains the previous byte count before new download data arrives", 
   });
   await installVoicePackage("voice", component, component, state, new AbortController().signal);
 });
+
+test("records failed transfers and retry causes without URLs or exception text", async () => {
+  const { DiagnosticStore } = await import("../../diagnostics/store");
+  const { retryDownload } = await import("../../resources/download-request");
+  const { releaseDownloads } = await import("../../resources/download-policy");
+  const { ResourceDownloadError } = await import("../../resources/download-error");
+  const store = new DiagnosticStore();
+  vi.mocked(installComponent).mockImplementationOnce(async (_, __, signal, progress) => {
+    progress(19, 100);
+    await retryDownload(signal, { ...releaseDownloads, retryDelaysMs: [0] }, async () => {
+      throw new ResourceDownloadError("download_failed", 503);
+    });
+  });
+  await expect(
+    installVoicePackage(
+      "voice",
+      component,
+      component,
+      { phase: "installing", packages: {} },
+      new AbortController().signal,
+      undefined,
+      store,
+    ),
+  ).rejects.toThrow("download_failed");
+  expect(store.list()[0]).toMatchObject({
+    module: "voice",
+    stage: "download",
+    result: "failed",
+    transfer: { component: "asr", received: 19, total: 100, retries: 1, httpStatus: 503 },
+  });
+  expect(JSON.stringify(store.list())).not.toContain("example.com");
+});

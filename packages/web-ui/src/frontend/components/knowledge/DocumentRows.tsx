@@ -105,9 +105,21 @@ export const DocumentRows = ({
               </td>
               <td>
                 {doc.embedding?.failed ? (
-                  <button type="button" onClick={() => retryIndex(doc.id)}>
-                    {t("library.vectorFailed")}
-                  </button>
+                  <div className="index-failure">
+                    <button
+                      type="button"
+                      disabled={library.loading || library.busy}
+                      onClick={(event) => {
+                        event.currentTarget.focus();
+                        void library.openDiagnostic(doc);
+                      }}
+                    >
+                      {t("diag.details")}
+                    </button>
+                    <button type="button" onClick={() => retryIndex(doc.id)}>
+                      {t("library.vectorFailed")}
+                    </button>
+                  </div>
                 ) : doc.embedding ? (
                   t("library.vectorProgress", doc.embedding)
                 ) : (

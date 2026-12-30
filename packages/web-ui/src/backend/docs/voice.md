@@ -14,7 +14,7 @@ The managed files live under the coding-agent data directory's `voice/` folder. 
 
 | Endpoint | Contract |
 | --- | --- |
-| `GET /api/voice/status` | Installation/resource status; remote devices cannot see the absolute resource directory. |
+| `GET /api/voice/status` | Installation and resource status. Local exceptions and waits of at least 30 seconds produce a [diagnostic report](../../../../coding-agent/src/docs/diagnostics.md). During installation, polling skips remote discovery. Paired devices cannot see the absolute resource directory. |
 | `POST /api/voice/install` | Local-only `{action, profile}`, with install/update/cancel/uninstall and input/conversation profiles. Installation runs asynchronously; poll status. |
 | `POST /api/voice/calls` | `{clientId, mode, sessionId?}` creates one call and returns `{callId, ticket, expiresAt}`. Mode is dictation, conversation or settings test. |
 | `POST /api/voice/calls/:id/connect` | The original owner/client requests a fresh single-use connection ticket. |

@@ -32,3 +32,6 @@
   border-radius: 6px;
   pointer-events: none;
 }
+
+.knowledge-table .index-failure { display: flex; flex-wrap: wrap; gap: 4px 10px; }
+.knowledge-table .index-failure button { white-space: normal; overflow-wrap: anywhere; min-width: 0; height: auto; text-decoration: underline; }

@@ -2,14 +2,24 @@ import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import type { DatabaseSync } from "node:sqlite";
 import { setImmediate } from "node:timers/promises";
+import type { DiagnosticTrace } from "../diagnostics/trace";
 import type { KnowledgeModel } from "./inference";
 import { knowledgeLimits } from "./limits";
 import { splitDocument } from "./documents";
 import { transaction, withLibrary } from "./store";
 
+type IndexStage = "index" | "embedding";
+
+type Progress = { stage: IndexStage; traces: Set<DiagnosticTrace> };
+
+const enter = (progress: Progress, stage: IndexStage) => {
+  progress.stage = stage;
+  for (const trace of progress.traces) trace.enter(stage);
+};
+
 const running = new Map<
   string,
-  { generation: string; stop: AbortController; work: Promise<void> }
+  { progress: Progress; generation: string; stop: AbortController; work: Promise<void> }
 >();
 const key = (file: string, id: string) => file + "\0" + id;
 
@@ -27,7 +37,13 @@ export const pauseLibraryEmbeddings = (file: string) => {
   }
 };
 
-export const prepareIndex = (db: DatabaseSync, id: string, model: string, retry: boolean) => {
+export const prepareIndex = (
+  db: DatabaseSync,
+  id: string,
+  model: string,
+  retry: boolean,
+  trace?: DiagnosticTrace,
+) => {
   const current = db.prepare("SELECT * FROM indexes WHERE document=?").get(id);
   if (current?.model === model) {
     if (retry && current.failed)
@@ -40,11 +56,13 @@ export const prepareIndex = (db: DatabaseSync, id: string, model: string, retry:
     )
     .get(id);
   if (!row) throw new Error("Unknown library document");
+  trace?.enter("chunk");
   const chunks = splitDocument(
     String(row.body),
     row.structure ? JSON.parse(String(row.structure)) : undefined,
   );
   if (!chunks.length) throw new Error("Invalid passage count");
+  trace?.enter("index");
   db.prepare("DELETE FROM passages WHERE document=?").run(id);
   const insert = db.prepare("INSERT INTO passages(id,document,line,last,body) VALUES(?,?,?,?,?)");
   for (const { line, last, body } of chunks) insert.run(randomUUID(), id, line, last, body);
@@ -62,6 +80,7 @@ const run = async (
   generation: string,
   provider: KnowledgeModel,
   signal: AbortSignal,
+  progress: Progress,
 ) => {
   await setImmediate();
   while (existsSync(file)) {
@@ -74,6 +93,7 @@ const run = async (
         .all(id, generation, knowledgeLimits.batchSize),
     );
     if (!rows.length) return;
+    enter(progress, "embedding");
     const vectors = await provider.embed(
       rows.map((row) => String(row.body)),
       signal,
@@ -84,6 +104,7 @@ const run = async (
       vectors.some((v) => !v.length || !v.every(Number.isFinite))
     )
       throw new Error("Invalid embeddings");
+    enter(progress, "index");
     if (!existsSync(file)) return;
     withLibrary(file, (db) =>
       transaction(db, () => {
@@ -107,14 +128,26 @@ export const resumeIndex = (
   id: string,
   generation: string,
   provider: KnowledgeModel,
+  trace?: DiagnosticTrace,
 ) => {
   const task = key(file, id);
   const current = running.get(task);
-  if (current?.generation === generation) return current.work;
+  if (current?.generation === generation) {
+    if (trace) {
+      current.progress.traces.add(trace);
+      trace.enter(current.progress.stage);
+    }
+    return current.work;
+  }
   pauseEmbedding(file, id);
   const stop = new AbortController();
-  const work = run(file, id, generation, provider, stop.signal)
+  const progress: Progress = { stage: "index", traces: new Set(trace ? [trace] : []) };
+  const work = run(file, id, generation, provider, stop.signal, progress)
+    .then(() => {
+      for (const attempt of progress.traces) attempt.finish();
+    })
     .catch((error) => {
+      for (const attempt of progress.traces) attempt.fail(error);
       if (!stop.signal.aborted && existsSync(file))
         withLibrary(file, (db) =>
           db
@@ -126,7 +159,7 @@ export const resumeIndex = (
     .finally(() => {
       if (running.get(task)?.stop === stop) running.delete(task);
     });
-  running.set(task, { generation, stop, work });
+  running.set(task, { generation, stop, work, progress });
   // A failed background job keeps its committed batches for an explicit retry.
   void work.catch(() => {});
   return work;

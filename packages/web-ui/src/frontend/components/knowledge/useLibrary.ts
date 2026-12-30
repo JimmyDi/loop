@@ -9,6 +9,7 @@ import {
 import type { Project } from "../../../shared/protocol";
 import type { PromptFile } from "../../../shared/prompt-files";
 import { openNewTask } from "../../lib/create-project-draft";
+import { useIndexDiagnostics } from "./useIndexDiagnostics";
 import { ApiError, command } from "../../lib/api";
 import { updateSources } from "../../lib/task-sources";
 import { uploadFiles, type UploadBatch } from "./upload";
@@ -63,14 +64,12 @@ export const useLibrary = () => {
         throw error;
       }
     });
-  const retryIndex = (id: string) =>
-    run(async () => {
-      const status = await command<Omit<LibraryIndexStatus, "id">>(path, {
-        action: "retryIndex",
-        id,
-      });
-      page.updateStatus({ id, ...status });
-    });
+  const retryIndex = (id: string) => run(() => restart(id, page.updateStatus));
+  const {
+    remember,
+    open: openDiagnostic,
+    restart,
+  } = useIndexDiagnostics(page.rows, batch, setBatch, retryIndex);
   const close = () => {
     setEditor(undefined);
     work.clearError();
@@ -128,12 +127,12 @@ export const useLibrary = () => {
       close();
       await reload();
     });
-  const addFiles = (files: File[]) => {
-    if (!canAdd || !limits) return;
+  const addFiles = (files: File[], retry = false) => {
+    if ((!canAdd && !retry) || !limits) return;
     void work.run(async () => {
       setQuery("");
       try {
-        await uploadFiles(files, limits.uploadBytes, setBatch);
+        await uploadFiles(files, limits.uploadBytes, setBatch, remember);
       } finally {
         await reload();
       }
@@ -141,6 +140,7 @@ export const useLibrary = () => {
   };
   const errorMessage = (error: unknown) => {
     if (!error) return "";
+    if (error instanceof Error && error.message === "expired") return t("diag.unavailable");
     if (error instanceof ApiError && error.code === "knowledge_ocr_required")
       return t("library.ocrRequired");
     if (error instanceof ApiError && error.code === "knowledge_ocr_failed")
@@ -166,6 +166,7 @@ export const useLibrary = () => {
     canAdd,
     canAddToTask,
     retryIndex,
+    openDiagnostic,
     format: limits ? t("library.format", { maxMiB, maxGiB }) : "",
     start,
     submit,
@@ -176,6 +177,7 @@ export const useLibrary = () => {
     addToNewTask,
     batch,
     describe: errorMessage,
+    retryFile: (file: File) => addFiles([file], true),
     dismissBatch: () => setBatch(undefined),
     busy: work.pending,
   };

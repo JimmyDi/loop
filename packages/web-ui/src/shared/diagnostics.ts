@@ -1,0 +1,143 @@
+import type { DiagnosticRecord } from "@loop/coding-agent";
+
+export type AttemptKey = { traceId: string; generation?: string };
+
+export type Diagnostic = Pick<
+  DiagnosticRecord,
+  "created" | "traceId" | "stage" | "module" | "result" | "code" | "client" | "type" | "bytes"
+> &
+  Partial<DiagnosticRecord> & { revision?: string };
+export const expires = (row: Diagnostic) => row.created + 168 * 3600000;
+
+export const fresh = (row: Diagnostic) => expires(row) > Date.now();
+
+export const plain = (input: Diagnostic) => {
+  const row = report(input);
+  const env = row.environment;
+  const lines = [
+    "Trace ID  " + row.traceId,
+    "Created  " + new Date(row.created).toISOString(),
+    "Module  " + row.module,
+    "Result  " + row.result,
+    "Stage  " + row.stage,
+    "Code  " + (row.code ?? "—"),
+    "Causes  " + (row.causes?.join(" → ") || "—"),
+    "Client  " + row.client,
+    "File type  " + row.type,
+  ];
+  if (env)
+    lines.push(
+      "Loop  " + env.version,
+      "Node  " + env.node,
+      "System  " + [env.system, env.release, env.arch].join(" "),
+      "Memory (MiB)  " + env.memoryMiB,
+    );
+  if (row.updated !== undefined) lines.push("Updated  " + new Date(row.updated).toISOString());
+  for (const [label, value] of Object.entries({
+    Schema: row.schemaVersion,
+    Page: row.page,
+    "PDF.js": row.parserVersion,
+    Component: row.transfer?.component,
+    Version: row.transfer?.version,
+    Received: row.transfer?.received,
+    Total: row.transfer?.total,
+    Retries: row.transfer?.retries,
+    "Last progress (ms)": row.transfer?.lastProgress,
+    "HTTP status": row.transfer?.httpStatus,
+    Reason: row.transfer?.reason,
+    Bytes: row.bytes,
+    Pages: row.pages,
+    Encrypted: row.encrypted,
+    Models: row.models,
+    OCR: row.ocr,
+    Backend: row.backend,
+    "Elapsed (ms)": row.elapsedMs,
+  }))
+    if (value !== undefined) lines.push(label + "  " + value);
+  for (const [stage, step] of Object.entries(row.stages ?? {}))
+    lines.push(
+      [
+        stage,
+        step.status,
+        step.elapsedMs + " ms",
+        step.started === undefined ? "" : new Date(step.started).toISOString(),
+      ]
+        .join("  ")
+        .trim(),
+    );
+  return lines.join("\n");
+};
+
+// Keep the server's field order while excluding lookup and transport metadata.
+const fields = new Set<string>([
+  "schemaVersion",
+  "page",
+  "parserVersion",
+  "transfer",
+  "traceId",
+  "module",
+  "created",
+  "updated",
+  "elapsedMs",
+  "client",
+  "environment",
+  "type",
+  "bytes",
+  "pages",
+  "encrypted",
+  "models",
+  "ocr",
+  "backend",
+  "stage",
+  "result",
+  "code",
+  "causes",
+  "stages",
+] satisfies (keyof Diagnostic)[]);
+
+const pick = (value: object, keys: string[]) =>
+  Object.fromEntries(Object.entries(value).filter(([key]) => keys.includes(key)));
+const steps = [
+  "validation",
+  "upload",
+  "parse",
+  "ocr",
+  "storage",
+  "chunk",
+  "index",
+  "embedding",
+  "manifest",
+  "download",
+  "activation",
+  "status",
+];
+export const report = (row: Diagnostic) => {
+  const projected = pick(row, [...fields]);
+  if (row.environment)
+    projected.environment = pick(row.environment, [
+      "system",
+      "release",
+      "arch",
+      "memoryMiB",
+      "version",
+      "node",
+    ]);
+  if (row.transfer)
+    projected.transfer = pick(row.transfer, [
+      "component",
+      "version",
+      "received",
+      "total",
+      "retries",
+      "lastProgress",
+      "httpStatus",
+      "reason",
+    ]);
+  if (row.stages)
+    projected.stages = Object.fromEntries(
+      Object.entries(row.stages)
+        .filter(([key]) => steps.includes(key))
+        .map(([key, step]) => [key, pick(step, ["started", "elapsedMs", "status"])]),
+    );
+  return projected as Diagnostic;
+};

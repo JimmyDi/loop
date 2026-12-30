@@ -1,3 +1,4 @@
+import type { DiagnosticStore } from "../../diagnostics/store";
 import type { VoiceComponentInstallState } from "./component-install-state";
 import type { VoiceReleaseManifest } from "./release-manifest-types";
 
@@ -85,5 +86,6 @@ export type VoiceResourceOperationState = {
 };
 
 export type VoiceResourceInstallOptions = {
+  diagnostics?: DiagnosticStore;
   tts?: boolean;
 };

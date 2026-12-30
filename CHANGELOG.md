@@ -10,6 +10,7 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ### Added
 
+- Coding-agent, local Web and Desktop record redacted knowledge import and voice diagnostics for up to seven days. Review failures, retry indexing, copy individual reports or export a filtered selection as JSON or text. Clearing diagnostics invalidates open reports.
 - Coding-agent and Web UI let users mark verified read-only MCP tools per server. Failed reads retain normal session permissions. One-time approvals for uncertain operations explain whether the previous call timed out, was interrupted or had an unknown outcome. Codemode tool descriptions include the configured call deadline.
 - Desktop and local Web UI show a read-only pairing URL next to the Remote Access QR code with a button to copy the full invitation.
 

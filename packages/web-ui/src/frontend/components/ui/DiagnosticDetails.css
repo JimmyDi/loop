@@ -1,0 +1,4 @@
+.diagnostic-details { font-size: 13px; color: var(--ink-muted); overflow-wrap: anywhere; }
+.diagnostic-details summary { cursor: pointer; margin-block: 8px; }
+.diagnostic-details pre, .diagnostic-details textarea { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 28vh; overflow: auto; user-select: text; width: 100%; box-sizing: border-box; }
+.diagnostic-details button { margin-inline-end: 8px; white-space: normal; }

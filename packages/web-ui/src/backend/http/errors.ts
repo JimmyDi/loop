@@ -1,6 +1,8 @@
+import type { Diagnostic } from "../../shared/diagnostics";
 import { NothingToCompactError } from "@loop/coding-agent";
 
 export class HttpError extends Error {
+  diagnostic?: Diagnostic;
   constructor(
     readonly status: number,
     readonly code: string,
@@ -23,6 +25,7 @@ export const errorResponse = (error: unknown): Response =>
             ? "nothing_to_compact"
             : "operation_failed",
       message: errorText(error),
+      diagnostic: error instanceof HttpError ? error.diagnostic : undefined,
     },
     {
       status:

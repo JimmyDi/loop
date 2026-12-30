@@ -74,3 +74,72 @@ test("limits the viewport to five rows and windows large batches through the fin
     await window.happyDOM.close();
   }
 });
+
+test("opens the clicked failure by trace and restores keyboard focus", async () => {
+  const win = new Window();
+  vi.stubGlobal("window", win);
+  vi.stubGlobal("document", win.document);
+  const { render, fireEvent, cleanup } = await import("@testing-library/react/pure");
+  try {
+    const trigger = document.createElement("button");
+    document.body.append(trigger);
+    trigger.focus();
+    const entries = [1, 2].map(() => ({
+      name: "same.txt",
+      state: "failed" as const,
+      diagnostic: {
+        created: Date.now(),
+        traceId: crypto.randomUUID(),
+        stage: "parse" as const,
+        module: "knowledge" as const,
+        client: "web",
+        result: "failed" as const,
+        type: "txt",
+      },
+    }));
+    const ui = render(
+      <UploadDialog
+        batch={{ phase: "done", cancel: vi.fn(), entries }}
+        describe={String}
+        close={vi.fn()}
+      />,
+    );
+    fireEvent.click(ui.container.querySelectorAll("li button")[1]!);
+    expect(ui.container.querySelector("pre")?.textContent).toContain(
+      entries[1]!.diagnostic.traceId,
+    );
+    ui.unmount();
+    expect(document.activeElement).toBe(trigger);
+  } finally {
+    cleanup();
+    await win.happyDOM.close();
+    vi.unstubAllGlobals();
+  }
+});
+
+test("saved documents with failed indexing do not count as failed uploads", async () => {
+  const win = new Window();
+  vi.stubGlobal("window", win);
+  vi.stubGlobal("document", win.document);
+  const { render, cleanup } = await import("@testing-library/react/pure");
+  try {
+    const entry = {
+      id: "synthetic",
+      name: "item.txt",
+      state: "failed" as const,
+      retryIndex: vi.fn(),
+    };
+    const ui = render(
+      <UploadDialog
+        batch={{ phase: "done", cancel: vi.fn(), entries: [entry] }}
+        describe={String}
+        close={vi.fn()}
+      />,
+    );
+    expect(ui.getByRole("status").textContent).toContain("1 indexing failure");
+  } finally {
+    cleanup();
+    vi.unstubAllGlobals();
+    await win.happyDOM.close();
+  }
+});

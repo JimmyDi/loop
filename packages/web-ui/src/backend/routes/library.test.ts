@@ -1,5 +1,6 @@
 import { mkdir, mkdtemp, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { errorResponse } from "../http/errors";
 import { KnowledgeLibrary, KnowledgeManager, KnowledgeResources } from "@loop/coding-agent";
 import { ProviderSettings } from "../providers/provider-settings";
 import { DatabaseSync } from "node:sqlite";
@@ -53,6 +54,14 @@ test("library needs no project and rejects remote access to metadata and content
       required,
     );
     expect((await (await call()).json()).total).toBe(0);
+    const history = await (await route(new Request("http://localhost/api/diagnostics"))).json();
+    expect(history).toContainEqual(
+      expect.objectContaining({
+        type: "docx",
+        stage: "validation",
+        code: "knowledge_models_required",
+      }),
+    );
     const statusCheck = vi.spyOn(KnowledgeResources.prototype, "status");
     let id: string;
     try {
@@ -308,6 +317,109 @@ test("only local clients can link selected library documents to valid tasks and 
     expect(library.list()).toHaveLength(1);
   } finally {
     await registry.close();
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("correlates concurrent uploads with local diagnostics before parsing", async () => {
+  const root = await mkdtemp(join(import.meta.dirname, ".library-"));
+  const route = createBusinessRouter(
+    new SessionRegistry(new ProjectStore(join(root, "projects.json")), createLoopBridge(root)),
+  );
+  const status = vi.spyOn(KnowledgeResources.prototype, "status").mockReturnValue({
+    installed: true,
+    phase: "idle",
+    components: [],
+    progress: undefined,
+    error: undefined,
+  });
+  try {
+    const base = "http://localhost/api/";
+    const ids = [crypto.randomUUID(), crypto.randomUUID()];
+    await Promise.all(
+      ids.map(async (id, i) => {
+        const result = route(
+          new Request(base + "knowledge/upload?name=private-marker.txt", {
+            method: "POST",
+            headers: { "x-loop-trace": id, "content-type": "application/octet-stream" },
+            body: i ? new Uint8Array([255]) : "private-marker",
+          }),
+        );
+        if (i) await expect(result).rejects.toMatchObject({ code: "invalid_document" });
+        else await result;
+      }),
+    );
+    const records = await (await route(new Request(base + "diagnostics"))).json();
+    expect(records).toHaveLength(2);
+    expect(JSON.stringify(records)).not.toContain("private-marker");
+    expect(records).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ traceId: ids[0], result: "success" }),
+        expect.objectContaining({ traceId: ids[1], stage: "parse", result: "failed" }),
+      ]),
+    );
+    await expect(
+      route(new Request(base + "diagnostics"), { principal: "test", remote: true }),
+    ).rejects.toMatchObject({ status: 403 });
+  } finally {
+    status.mockRestore();
+    route.closeVoiceRoutes();
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("mixed attempts use actual traces without writable history", async () => {
+  const root = await mkdtemp(join(import.meta.dirname, ".library-"));
+  await writeFile(join(root, "diagnostics"), "blocked");
+  const route = createBusinessRouter(
+    new SessionRegistry(new ProjectStore(join(root, "projects.json")), createLoopBridge(root)),
+  );
+  const status = vi.spyOn(KnowledgeResources.prototype, "status").mockReturnValue({
+    installed: true,
+    phase: "idle",
+    components: [],
+    progress: undefined,
+    error: undefined,
+  });
+  try {
+    const base = "http://localhost/api/";
+    const requested = crypto.randomUUID();
+    const upload = async (name: string, body: BodyInit) =>
+      (
+        await route(
+          new Request(base + "knowledge/upload?name=" + name, {
+            method: "POST",
+            headers: { "x-loop-trace": requested, "content-type": "application/octet-stream" },
+            body,
+          }),
+        ).catch(errorResponse)
+      ).json();
+    const first = await upload("a.TXT", "a");
+    const middle = await upload("b.txt", new Uint8Array([255]));
+    const last = await upload("c.TS", "c");
+    expect(middle.diagnostic).toMatchObject({
+      stage: "parse",
+      code: "ERR_ENCODING_INVALID_ENCODED_DATA",
+      causes: ["ERR_ENCODING_INVALID_ENCODED_DATA"],
+      environment: { node: expect.any(String) },
+      type: "txt",
+    });
+    const rows = await (await route(new Request(base + "diagnostics?revision=1"))).json();
+    expect(middle.diagnostic.revision).toEqual(expect.any(String));
+    expect(rows).toContainEqual(middle.diagnostic);
+    expect(
+      new Set([first.attempt.traceId, middle.diagnostic.traceId, last.attempt.traceId]).size,
+    ).toBe(3);
+    for (const [item, type] of [
+      [first, "txt"],
+      [last, "ts"],
+    ])
+      expect(rows).toContainEqual(
+        expect.objectContaining({ traceId: item.attempt.traceId, result: "success", type }),
+      );
+  } finally {
+    status.mockRestore();
+    route.closeVoiceRoutes();
     await rm(root, { recursive: true, force: true });
   }
 });

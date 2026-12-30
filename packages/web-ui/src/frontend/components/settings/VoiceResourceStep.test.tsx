@@ -249,3 +249,27 @@ test("explains a discovery timeout instead of claiming that the engine is unpubl
   expect(html).toContain(i18n.t("voice.downloadTimeout"));
   expect(html).not.toContain(i18n.t("voice.engineUnavailable"));
 });
+
+test("local cancellation stays available after a status poll fails", async () => {
+  const win = new Window();
+  try {
+    const settings = settingsFor({
+      supported: true,
+      installed: false,
+      ttsInstalled: false,
+      localManagement: true,
+      engineAvailable: true,
+      phase: "installing",
+    });
+    Object.assign(settings.query, { isError: true, isSuccess: false });
+    win.document.body.innerHTML = renderToStaticMarkup(
+      <VoiceResourceStep settings={settings} profile="conversation" />,
+    );
+    const cancel = win.document.querySelector<TestButton>(
+      'button[aria-label="' + i18n.t("voice.cancel") + '"]',
+    );
+    expect(cancel?.disabled).toBe(false);
+  } finally {
+    await win.happyDOM.close();
+  }
+});

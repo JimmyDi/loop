@@ -176,6 +176,18 @@ Use updated sandbox API and desktop images with the new Loop build. If resizing 
 
 When a browser task settles, Loop starts a five-minute idle countdown for its Sandbox Desktop session. Taking manual control suspends the countdown. Returning control restarts it when no browser work is waiting. After the countdown, Loop removes the session from its active list and releases any control lease it holds. Loop also removes stale entries when the sandbox is unavailable and clears idle entries when the browser mode or sandbox server changes.
 
+## Local diagnostic export on macOS
+
+The focused local main window exposes `window.__LOOP_DIAGNOSTIC_EXPORT__ === true`. After a user reviews the selected [diagnostics](../coding-agent/src/docs/diagnostics.md) and clicks Save, call `await window.__TAURI_INTERNALS__.invoke("save_diagnostics", { preview: { format, text } })` once. The Web caller must handle the result. The native command does not intercept Blob downloads. Clients without this capability keep their existing behavior.
+
+Pass only `json` or `txt` and the exact displayed UTF-8 text, up to 1 MiB. Use a nonempty selection in server order, formatted with `JSON.stringify(rows, null, 2)` or `rows.map(plain).join("\n\n")`. Omit paths, URLs and filenames. [Desktop verification](src/diagnostic-export.ts) checks the preview against current local records before and after native confirmation. Refresh and review again if a record changes or expires.
+
+The [native command](src-tauri/src/diagnostic_export.rs) defaults to Cancel. Save creates a new `loop-diagnostics-<uuid>.json` or `.txt` file with mode `0600` in the system Downloads directory. Symlinked directories and existing files are rejected. Saved copies remain outside automatic retention.
+
+Desktop checks that the system temporary file is an empty, unlinked regular file with mode `0600` on the same volume as Downloads before writing any report bytes. The volume must support macOS file cloning, as on APFS. A different volume or unsupported cloning causes the save to fail. Closing the descriptor releases the anonymous file without deleting anything by name.
+
+Only `saved` confirms that Desktop wrote and synced the preview and atomically published a new copy. Write, sync and clone failures leave no new report or staging entry in Downloads. Treat `cancelled` as a user decision and `failed`, rejected calls or unknown replies as unconfirmed. Never retry automatically or log report content.
+
 ## Runtime
 
 On macOS 26 or later, Loop requires a field to declare one-time code support before macOS offers to fill codes from Mail or Messages. The chat composer is a regular text editor.

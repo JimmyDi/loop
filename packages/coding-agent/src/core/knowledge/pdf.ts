@@ -89,11 +89,27 @@ export const renderPdfPage = (path: string, number: number, signal: AbortSignal)
 
 export const readPdf = (path: string, signal: AbortSignal, options: PdfOptions) =>
   withPdf(path, signal, async (pdf) => {
+    if (options.trace) {
+      let encrypted: boolean | undefined;
+      try {
+        const { info } = await pdf.getMetadata();
+        if (info && typeof info === "object" && "EncryptFilterName" in info)
+          encrypted = info.EncryptFilterName !== null;
+      } catch {
+        /* Some documents have unreadable metadata. */
+      }
+      options.trace.pdf(
+        pdf.numPages,
+        encrypted,
+        (await import("pdfjs-dist/legacy/build/pdf.mjs")).version,
+      );
+    }
     const output = extractedText();
     const structure: Structure = { kind: "page", sections: [], blocks: [] };
     let hasContent = false;
     for (let number = 1; number <= pdf.numPages; number++) {
       signal.throwIfAborted();
+      options.trace?.page(number);
       const page = await pdf.getPage(number);
       const reader = page.streamTextContent().getReader();
       const title = "Page " + number;
@@ -127,6 +143,7 @@ export const readPdf = (path: string, signal: AbortSignal, options: PdfOptions) 
           }
         }
         const lines = fragments.length ? fragments : await scanPage(pdf, page, options, signal);
+        if (!fragments.length) options.trace?.enter("parse");
         for (const { lines: rows, ...geometry } of pageBlocks(lines)) {
           structure.blocks!.push({ line: output.nextLine(), ...geometry });
           for (const row of rows) output.append(row);
@@ -137,6 +154,7 @@ export const readPdf = (path: string, signal: AbortSignal, options: PdfOptions) 
         page.cleanup();
       }
     }
+    options.trace?.page();
     structure.bookmarks = await bookmarks(pdf, structure.sections, signal);
     return { text: hasContent ? output.text() : "", structure };
   });

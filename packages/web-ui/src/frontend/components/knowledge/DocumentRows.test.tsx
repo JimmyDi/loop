@@ -116,3 +116,99 @@ test("renders a window of rows, selects a page and returns after deleting the la
     await window.happyDOM.close();
   }
 });
+
+test("opens the exact failed row after a page turn and replaces the report on retry", async () => {
+  const win = new Window({ url: "http://localhost/" });
+  vi.stubGlobal("window", win);
+  vi.stubGlobal("document", win.document);
+  const { render, cleanup, fireEvent, waitFor } = await import("@testing-library/react/pure");
+  const client = new QueryClient();
+  const make = () => ({
+    created: Date.now(),
+    traceId: crypto.randomUUID(),
+    module: "knowledge",
+    result: "failed",
+    revision: "current",
+    stage: "embedding",
+    type: "txt",
+    client: "web",
+    code: "invalid_embeddings",
+  });
+  const first = make(),
+    second = make(),
+    retry = make(),
+    immediate = make();
+  let retried = false;
+  const embedding = { done: 0, total: 1, failed: true };
+  const generation = crypto.randomUUID();
+  const calls: unknown[] = [];
+  try {
+    vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+      if (url.endsWith("/diagnostics/current")) {
+        const query = JSON.parse(String(init.body));
+        calls.push(query);
+        return Response.json(query.expected ? retry : query.documentId === "b" ? second : first);
+      }
+      if (init.body) {
+        if (retried)
+          return Response.json(
+            { code: "operation_failed", diagnostic: immediate },
+            { status: 500 },
+          );
+        retried = true;
+        return Response.json({
+          ready: false,
+          embedding,
+          attempt: { traceId: retry.traceId, generation },
+        });
+      }
+      const next = url.includes("cursor=");
+      return Response.json({
+        documents: [
+          { id: next ? "b" : "a", name: "same.txt", size: 1, created: 1, ready: false, embedding },
+        ],
+        models: { installed: true, components: [], phase: "idle" },
+        limits: { uploadBytes: 100, documentBytes: 100, documents: 10, nameCharacters: 50 },
+        total: 2,
+        pageSize: 1,
+        nextCursor: next ? undefined : "page",
+      });
+    });
+    const ui = render(
+      <QueryClientProvider client={client}>
+        <KnowledgePage />
+      </QueryClientProvider>,
+    );
+    fireEvent.click(await ui.findByRole("button", { name: "Next page" }));
+    await ui.findByText("Page 2 of 2");
+    await waitFor(() => expect(ui.container.querySelector("[data-row-key=b]")).toBeTruthy());
+    const trigger = ui.getByRole("button", { name: "Details" });
+    fireEvent.click(trigger);
+    const report = () => ui.container.querySelector("dialog pre")?.textContent;
+    await waitFor(() => expect(report()).toContain(second.traceId));
+    expect(report()).not.toContain(first.traceId);
+    fireEvent.click(ui.getByRole("button", { name: "Confirm" }));
+    expect(document.activeElement).toBe(trigger);
+    fireEvent.click(trigger);
+    await waitFor(() => expect(report()).toContain(second.traceId));
+    fireEvent.click(ui.getByRole("button", { name: i18n.t("retry") }));
+    await waitFor(() => expect(report()).toContain(retry.traceId));
+    expect(calls.at(-1)).toEqual({
+      documentId: "b",
+      expected: { traceId: retry.traceId, generation },
+    });
+    expect(report()).not.toContain(generation);
+    fireEvent.click(ui.getByRole("button", { name: i18n.t("retry") }));
+    await waitFor(() => expect(report()).toContain(immediate.traceId));
+    fireEvent.click(ui.getByRole("button", { name: i18n.t("diag.copy") }));
+    await ui.findByText(i18n.t("diag.expired"));
+    expect(calls.at(-1)).toEqual({ documentId: "b", expected: { traceId: immediate.traceId } });
+    expect(report()).toBeUndefined();
+  } finally {
+    cleanup();
+    client.clear();
+    await setImmediate();
+    await win.happyDOM.close();
+    vi.unstubAllGlobals();
+  }
+});

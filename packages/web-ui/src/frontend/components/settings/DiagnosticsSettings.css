@@ -1,0 +1,11 @@
+.diagnostics-settings { font-size: 14px; overflow-wrap: anywhere; }
+.diagnostics-settings > div { display: flex; gap: 10px; flex-wrap: wrap; margin-block: 12px; align-items: center; }
+.diagnostics-settings label { display: grid; gap: 5px; min-width: 0; }
+.diagnostics-settings select { color: inherit; background: var(--surface); padding: 6px; border: 1px solid var(--line); border-radius: 6px; max-width: 100%; }
+.diagnostics-settings > details { border-top: 1px solid var(--line); padding-block: 12px; }
+.diagnostics-settings summary { cursor: pointer; }
+.diagnostics-settings pre { max-height: 32vh; overflow: auto; white-space: pre-wrap; user-select: text; }
+.diagnostics-settings button { white-space: normal; height: auto; min-height: 32px; }
+
+.diagnostics-settings, .diagnostics-settings :is(section, details, select, label, pre, button) { min-width: 0; max-width: 100%; box-sizing: border-box; }
+.diagnostics-settings :is(p, summary, pre, button) { white-space: pre-wrap; overflow-wrap: anywhere; }

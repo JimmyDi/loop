@@ -1,6 +1,7 @@
 import { mkdtemp, rm, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test, vi } from "vitest";
+import { DiagnosticStore } from "../diagnostics/store";
 import { KnowledgeLibrary } from "./library";
 import { recognizePage } from "../model-runtime";
 
@@ -64,7 +65,15 @@ test("missing OCR, inference failures and cancellation never commit a partial PD
   try {
     const library = new KnowledgeLibrary(dir);
     const controller = new AbortController();
-    const run = () => library.importFile("mixed.pdf", mixed(), controller.signal);
+    const store = new DiagnosticStore(dir);
+    const run = () =>
+      library.importFile(
+        "mixed.pdf",
+        mixed(),
+        controller.signal,
+        undefined,
+        store.start({ type: "pdf" }),
+      );
     recognize
       .mockRejectedValueOnce(new Error("knowledge_ocr_required"))
       .mockRejectedValueOnce(new Error("engine error"))
@@ -73,7 +82,21 @@ test("missing OCR, inference failures and cancellation never commit a partial PD
         return [];
       });
     await expect(run()).rejects.toThrow("knowledge_ocr_required");
+    expect(store.list()[0]).toMatchObject({
+      stage: "ocr",
+      pages: 3,
+      encrypted: false,
+      bytes: expect.any(Number),
+      code: "knowledge_ocr_required",
+    });
     await expect(run()).rejects.toThrow("knowledge_ocr_failed");
+    expect(store.list()[0]).toMatchObject({
+      stage: "ocr",
+      pages: 3,
+      encrypted: false,
+      bytes: expect.any(Number),
+      code: "knowledge_ocr_failed",
+    });
     await expect(run()).rejects.toMatchObject({ name: "AbortError" });
     expect(library.list()).toEqual([]);
     expect((await readdir(join(dir, "knowledge"))).some((n) => n.startsWith("import-"))).toBe(

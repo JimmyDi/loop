@@ -1,11 +1,20 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { setTimeout as delay } from "node:timers/promises";
 
 import { httpDownloadError, ResourceDownloadError } from "./download-error";
 import { type DownloadPolicy, retryDelay } from "./download-policy";
 import { withResourceTimeout } from "./download-timeout";
 
+// Observers are scoped to a single transfer, including concurrent model downloads.
+export const transferEvents = new AsyncLocalStorage<
+  (event: { reason?: string; status?: number; retry?: boolean }) => void
+>();
+
 const networkFailure = (error: unknown, signal: AbortSignal): never => {
   signal.throwIfAborted();
+  const cause = error instanceof Error ? error.cause : undefined;
+  if (cause instanceof Error && "code" in cause && typeof cause.code === "string")
+    transferEvents.getStore()?.({ reason: cause.code });
   if (error instanceof Error && error.name === "TimeoutError")
     throw new ResourceDownloadError("download_timeout");
   throw new ResourceDownloadError("download_failed");
@@ -79,9 +88,12 @@ export const retryDownload = async <T>(
       return await withResourceTimeout(signal, attempt, policy.timeoutMs);
     } catch (error) {
       signal?.throwIfAborted();
-      if (!(error instanceof ResourceDownloadError) || !error.retryable) throw error;
+      if (!(error instanceof ResourceDownloadError)) throw error;
+      transferEvents.getStore()?.({ reason: error.code, status: error.status });
+      if (!error.retryable) throw error;
       const wait = retryDelay(policy, retries, error.retryAfterMs);
       if (wait === undefined) throw error;
+      transferEvents.getStore()?.({ retry: true });
       await delay(wait, undefined, { signal });
     }
   }

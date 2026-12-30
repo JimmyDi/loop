@@ -1,9 +1,10 @@
 import type { PDFDocumentProxy, PDFPageProxy } from "pdfjs-dist/types/src/display/api";
+import type { DiagnosticTrace } from "../diagnostics/trace";
 import { pdfLines } from "./ocr-layout";
 import { recognizePage } from "../model-runtime";
 
 export type PdfProgress = (page: number, total: number) => void;
-export type PdfOptions = { agentDir: string; onProgress?: PdfProgress };
+export type PdfOptions = { agentDir: string; trace?: DiagnosticTrace; onProgress?: PdfProgress };
 
 // Keep the longest side near the detector input while preserving higher resolution for line crops.
 const detectorStride = 32;
@@ -80,6 +81,7 @@ export const scanPage = async (
           }
         }
         if (!ink) return [];
+        options.trace?.enter("ocr");
         options.onProgress?.(page.pageNumber, pdf.numPages);
         const lines = await recognizePage(options.agentDir, { width, height, rgba }, signal);
         // Limit extra inference to one page of pixels and a small number of requests.

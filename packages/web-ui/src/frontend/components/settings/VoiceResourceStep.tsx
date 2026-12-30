@@ -16,7 +16,11 @@ export const VoiceResourceStep = ({ settings, profile }: VoiceResourceStepProps)
   const activity = voiceSetupActivity(status, requested);
   const active = !!activity;
   const disabled =
-    pending || query.isPending || query.isError || !status?.supported || !status.localManagement;
+    pending ||
+    query.isPending ||
+    (query.isError && !active) ||
+    !status?.supported ||
+    !status.localManagement;
   const failure = status?.phase === "paused" ? undefined : error || status?.error;
   const errorKey = voiceErrorKey(failure);
   const issue = query.isError

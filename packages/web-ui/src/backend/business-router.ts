@@ -1,5 +1,6 @@
+import { DiagnosticStore, type McpManager, type SkillManager } from "@loop/coding-agent";
+import { diagnosticRoutes } from "./routes/diagnostics";
 import type { createSchedules } from "./schedules";
-import type { McpManager, SkillManager } from "@loop/coding-agent";
 
 import { mcpRoutes } from "./routes/mcp";
 import { skillRoutes } from "./routes/skills";
@@ -31,13 +32,16 @@ export const createBusinessRouter = (
   voice?: VoiceService,
   schedules?: ReturnType<typeof createSchedules>,
 ) => {
-  const voiceRoute = voice && voiceRoutes(voice);
+  const store = new DiagnosticStore(registry.loop.agentDir);
+  store.maintain();
+  const voiceRoute = voice && voiceRoutes(voice, store);
   const routes = [
+    diagnosticRoutes(store),
     mcp && mcpRoutes(mcp),
     skills && skillRoutes(skills, registry),
     webSettings && generalSettingsRoutes(webSettings),
     providers && providerRoutes(registry, providers),
-    libraryRoutes(registry),
+    libraryRoutes(registry, store),
     projectRoutes(registry),
     sessionImageRoutes(registry),
     sessionFileRoutes(registry),
@@ -63,6 +67,9 @@ export const createBusinessRouter = (
   };
   return Object.assign(handle, {
     voiceBusy: () => voiceRoute?.busy() ?? false,
-    closeVoiceRoutes: () => voiceRoute?.close(),
+    closeVoiceRoutes: () => {
+      store.close();
+      return voiceRoute?.close();
+    },
   });
 };

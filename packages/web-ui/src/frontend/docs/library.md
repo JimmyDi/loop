@@ -61,3 +61,19 @@ Loop resolves [structured citations](../../../../coding-agent/src/docs/knowledge
 - `POST /api/knowledge` actions `create` and `word` require `models.installed` to be true and `models.phase` to be `idle`. Otherwise the server returns HTTP 409 (`knowledge_models_required`) without adding the document.
 
 See the [library routes](../../backend/routes/library.ts) and [SDK](../../../../coding-agent/src/docs/library.md).
+
+## Diagnostics and logs
+
+In the local Web or Desktop import dialog, choose a failed file, review the suggested action and expand **Details**. **Copy diagnostics** copies one plain-text report. If clipboard access fails, copy the selected text manually. Retrying an upload starts a new import. After a lost response, check the library first to avoid duplicates. Click a failed filename to select its report. In the library, choose **Details** beside a failed index to reopen its current report, even after changing pages or leaving the view. Retrying indexing reuses the stored document and starts a separate trace. A missing, superseded or expired report is unavailable.
+
+Local uploads and retries return the actual trace ID and, when assigned, the index generation in `attempt`. Errors can include a redacted `diagnostic` summary even when storage is unavailable. Send `POST /api/diagnostics/current` with `documentId` and an optional `expected` object containing `traceId` and the known `generation`. The [local route](../../backend/routes/diagnostics.ts) returns the matching record or `null`. Remote requests receive HTTP 403. Document IDs and generations stay out of reports.
+
+An indexing failure counts as a saved document with a separate indexing failure. Retry indexing to process the stored copy. Imports that fail before a document is saved have a history entry in Settings without a filename.
+
+Open **Settings → Diagnostics and logs** to see the newest failures first. Use **Refresh** to reload records. Choose the time range, module and result. The usage figure counts serialized record bytes and excludes database overhead. Choose JSON or TXT, then **Preview export** to check the count, byte size and full content. **Save** sends the exact preview in server order, up to 1 MiB of UTF-8 text. On supported macOS Desktop windows, wait for confirmation of a completed save, cancellation or failure. A failed native save never starts a browser download. In a browser, check the download status for completion. **Clear all** requires confirmation and includes records hidden by filters.
+
+By default, `GET /api/diagnostics` returns report fields in export order. Web requests `GET /api/diagnostics?revision=1` to include the current revision on each row. Add `&id=<traceId>` to check one record.
+
+Before copying, offering manual text or saving a preview, the page checks the selected records against the local service. Index failure details also check the document’s current attempt. A server-issued `revision` changes after clearing or restarting and stays out of copied and exported reports. A changed, cleared or unverifiable record shows **Expired**. Refresh to load available records. Open manual text and export previews listen for clear notifications and recheck periodically. If disk writes fail, the running service can still verify its in-memory reports.
+
+[Local records](../../../../coding-agent/src/docs/diagnostics.md) expire 168 hours after creation or earlier when the 512-record limit is exceeded. Clearing history also invalidates details and export previews open in other windows. If any selected report expires while saving, refresh the list and preview a new selection. No report is sent automatically. Review system and file metadata before sharing. Clipboard copies and saved files are outside this retention policy. If the local service is unavailable the dialog may have only the client-side error and file metadata.

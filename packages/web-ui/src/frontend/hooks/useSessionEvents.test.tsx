@@ -70,6 +70,10 @@ test.each([false, true])(
       useSessions.setState({ views: {} });
       useWorkspace.getState().open({ id: "first", workspaceId: "project" });
       client.setQueryData(["sessions", "project"], summaries);
+      client.setQueryData(["project-sidebar"], {
+        pinned: [{ ...summaries[0], pinnedAt: "2026-01-01" }],
+        unread: [],
+      });
       const ui = render(
         <QueryClientProvider client={client}>
           <Page />
@@ -134,6 +138,9 @@ test.each([false, true])(
       expect(within(first).getByRole("img", { name: indicator })).toBeTruthy();
       fireEvent.click(ui.getByTitle("second"));
       expect(source.closed).toBe(true);
+      expect(client.getQueryData(["project-sidebar"])).toMatchObject({
+        pinned: [{ id: "first", isGenerating: true, isWaitingForApproval: waiting, unread: true }],
+      });
       expect(
         client.getQueryData<SessionSummary[]>(["sessions", "project"])?.[0]?.isWaitingForApproval,
       ).toBe(waiting);

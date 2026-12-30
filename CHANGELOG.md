@@ -18,12 +18,15 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ### Changed
 
+- Web UI loads the conversation navigation rail separately so chat messages can appear before navigation finishes loading.
+- Web UI and Desktop start project folders collapsed and load chat lists on expansion. Reloading restores saved folder choices and keeps pins and the macOS Dock unread count available. Coding-agent adds optional `pinned` and `pinned-or-unread` filters to `SessionManager.list`.
 - Coding-agent now asks the model to link product, website, organization and resource names inline in final answers when a reliable public URL is available.
 - Web UI loads translations for Remote Access, MCP, browser search and browsing history with their respective views to reduce the initial chat download.
 - Web UI gives chats the full width in drawer mode and keeps the Settings and Feedback menu below the scrolling session list. Escape closes the menu before the drawer. Keyboard focus follows the drawer across window sizes and returns to the folder button on close. Closing Settings after narrowing the window leaves the drawer closed.
 
 ### Fixed
 
+- Desktop browser tabs fit wide pages to the side panel as it resizes, preserving responsive layouts and explicit page zoom.
 - Web UI shows a single **Working for** timer when a prompt triggers automatic context compaction.
 - Coding-agent includes large completed tool batches in automatic compaction when the latest turn reaches the threshold, avoiding repeat compaction after a restart.
 - Web UI preserves the reading position when scrolling during generation, even if a reply update arrives before the browser reports the scroll.

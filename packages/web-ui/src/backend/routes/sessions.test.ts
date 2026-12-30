@@ -6,7 +6,12 @@ import { expect, test, vi } from "vitest";
 import { createAssistantMessageEventStream } from "@earendil-works/pi-ai";
 import type { AssistantMessage } from "@earendil-works/pi-ai";
 
-import { createAgentSession, SessionManager, SettingsManager } from "@loop/coding-agent";
+import {
+  createAgentSession,
+  getSessionDir,
+  SessionManager,
+  SettingsManager,
+} from "@loop/coding-agent";
 import { ProjectStore } from "../projects/project-store";
 import { SessionRegistry } from "../session-registry";
 import { createRouter } from "../router";
@@ -493,4 +498,46 @@ test("a restart between checking and submitting rejects an obsolete stream befor
   expect(controller.prompt).not.toHaveBeenCalled();
   expect((await call("new-stream"))?.status).toBe(202);
   expect((await call())?.status).toBe(202);
+});
+
+test("project sidebar returns pins and optional unread IDs without opening ordinary histories", async () => {
+  const root = await mkdtemp(join(import.meta.dirname, ".sidebar-http-"));
+  const projects = new ProjectStore(join(root, "projects.json"));
+  const registry = new SessionRegistry(projects, createLoopBridge(root));
+  try {
+    const { id: workspaceId } = await projects.add(root);
+    const create = async () => {
+      const session = await SessionManager.create(root, getSessionDir(root, root));
+      await session.commit([{ role: "user", content: "Example", timestamp: 1 }]);
+      return session;
+    };
+    const pinned = await create();
+    const pinnedAt = await pinned.setPinned(true);
+    const unread = await create();
+    await unread.markUnread();
+    const archived = await create();
+    await archived.setPinned(true);
+    await registry.archive(workspaceId, [archived.getSessionId()], true);
+    const ordinary = await create();
+    await rm(join(getSessionDir(root, root), ordinary.getSessionId(), "messages.jsonl"));
+    const route = createRouter(registry);
+    const sidebar = async (suffix = "") =>
+      (
+        await route(new Request("http://localhost/api/sessions?scope=project-sidebar" + suffix))
+      ).json();
+    const pins = [expect.objectContaining({ id: pinned.getSessionId(), workspaceId, pinnedAt })];
+    expect(await sidebar()).toEqual({ pinned: pins, unread: [] });
+    expect(await sidebar("&unread=true")).toEqual({
+      pinned: pins,
+      unread: [{ id: unread.getSessionId(), workspaceId }],
+    });
+    const other = await projects.add(await mkdtemp(join(root, "other-")));
+    const broken = await SessionManager.create(other.cwd, getSessionDir(other.cwd, root));
+    await broken.setPinned(true);
+    await rm(join(getSessionDir(other.cwd, root), broken.getSessionId(), "messages.jsonl"));
+    expect(await sidebar()).toEqual({ pinned: pins, unread: [], partial: true });
+  } finally {
+    await registry.close();
+    await rm(root, { recursive: true, force: true });
+  }
 });

@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
+import { sessionLists } from "../lib/session-lists";
 import { command } from "../lib/api";
 import { useWorkspace } from "../state/workspace-store";
 
@@ -13,7 +14,7 @@ export const useProjectArchive = (workspaceId: string) => {
       if (archived && active?.workspaceId === workspaceId && ids.includes(active.id))
         useWorkspace.setState({ active: undefined });
       await Promise.all([
-        query.invalidateQueries({ queryKey: ["sessions", workspaceId] }),
+        sessionLists(query, workspaceId).refresh(),
         query.invalidateQueries({ queryKey: ["archived-chats"] }),
       ]);
     },

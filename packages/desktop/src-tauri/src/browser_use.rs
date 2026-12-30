@@ -84,6 +84,8 @@ pub async fn execute(app: &AppHandle, input: Value) -> Result<Value, String> {
             .filter(|scale| (0.5..=2.0).contains(scale))
             .ok_or("Browser page zoom must be between 50% and 200%")?;
         view.set_zoom(scale).map_err(|error| error.to_string())?;
+        // An explicit zoom takes precedence over fitting the current document.
+        let _ = view.eval("window.dispatchEvent(new Event('loop-browser-zoom'))");
         return Ok(json!({"performed": "zoom", "scale": scale}));
     }
     if request.operation == "reload" {

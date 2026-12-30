@@ -69,14 +69,14 @@ All persistent browser keys use the `loop.web.` prefix and belong to the browser
 | theme | Restore `light`, `dark`, or `system`; default to `system` |
 | sidebarWidth | Restore a sidebar width within the allowed range |
 | activeSession | Restore the selected session ID and its project ID; no title or open-session list is stored |
-| expanded | Restore project expansion |
+| expanded | Restore each project folder’s saved expansion state. Folders without a saved state start collapsed. |
 | projectOrder | Restore the custom sidebar project order |
 | drafts, draftProjects | Store unsent text and its project by session; retained when switching sessions |
 | requests | Store unconfirmed text, images, requestId and streamId for manual retry |
 | Unsent images | Memory only per session; retained across session switches, discarded on refresh |
 | Session display snapshots | Memory only; reload from the backend after refresh |
 
-Pins are optional pinnedAt timestamps in the session header and are shared across browsers using the same server; the UI derives pin state and order from project summaries, with no browser pin cache.
+Pins are optional pinnedAt timestamps in the session header and are shared across browsers using the same server; the UI combines pinned project summaries with pinned independent chats. Pins have no browser storage.
 
 Unread is a boolean in the server's session header. The page renders that flag directly from session snapshots or list summaries. A read request carries the displayed message count to guard against stale requests; there is no read-position cache, separate receipt file or browser persistence. See [unread indicators](projects.md).
 

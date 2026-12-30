@@ -891,11 +891,11 @@ test.each(["rail", "workspace"])(
           },
         },
       });
-      await act(async () => {});
+      const turn = await ui.findByRole("button", { name: "Turn 5: Request 4" });
       await act(async () => {
         if (source === "workspace")
           useWorkspace.getState().open({ id: "test", workspaceId: "project" }, 4);
-        else fireEvent.click(ui.getByRole("button", { name: "Turn 5: Request 4" }));
+        else fireEvent.click(turn);
       });
       expect(requests).toHaveLength(1);
       expect(requests[0]).toContain("target=4");

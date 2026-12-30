@@ -69,7 +69,7 @@ jobs:
           LOOP_SENSITIVE_GITLEAKS_DOCKER: '1'
         run: pnpm check:sensitive --artifacts website/dist
       - if: github.event_name != 'pull_request'
-        uses: actions/upload-pages-artifact@v5.0.0
+        uses: actions/upload-pages-artifact@v5.0.1
         with:
           path: website/dist
       - if: github.event_name != 'pull_request' && vars.INDEXNOW_KEY != ''

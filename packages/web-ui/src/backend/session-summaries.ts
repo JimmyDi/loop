@@ -1,4 +1,5 @@
-import type { SessionSummary } from "../shared/protocol";
+import type { ProjectSidebar, SessionSummary } from "../shared/protocol";
+import type { SessionRegistry } from "./session-registry";
 import type { SessionController } from "./session-controller";
 
 export const sessionSummaries = (
@@ -49,4 +50,48 @@ export const sessionSummaries = (
   return [...summaries.values()].sort(
     (a, b) => b.updatedAt.localeCompare(a.updatedAt) || b.id.localeCompare(a.id),
   );
+};
+
+export const projectSidebar = async (
+  registry: SessionRegistry,
+  owners: Map<string, string | null>,
+  includeUnread: boolean,
+  live?: SessionSummary | null,
+): Promise<ProjectSidebar> => {
+  const projects = await registry.projects.list();
+  const groups = await Promise.allSettled(
+    projects
+      .filter((project) => project.accessible !== false)
+      .map(async (project) => {
+        const records = await registry.loop.list(
+          project,
+          includeUnread ? "pinned-or-unread" : "pinned",
+        );
+        const rows = sessionSummaries(records, registry.activeSessions(), project.id);
+        return rows.filter(
+          (row) => row.workspaceId === project.id && !row.archived && row.userMessageCount > 0,
+        );
+      }),
+  );
+  const result: ProjectSidebar = { pinned: [], unread: [] };
+  for (const group of groups) {
+    if (group.status === "rejected") {
+      result.partial = true;
+      continue;
+    }
+    for (const row of group.value) {
+      const { id, workspaceId } = row;
+      if (workspaceId === null) continue;
+      const session =
+        live?.workspaceId === workspaceId && live.id === id
+          ? { ...live, pinnedAt: row.pinnedAt ?? live.pinnedAt }
+          : row;
+      if (session.pinnedAt) {
+        owners.set(id, workspaceId);
+        result.pinned.push(session);
+      }
+      if (includeUnread && session.unread) result.unread.push({ id, workspaceId });
+    }
+  }
+  return result;
 };

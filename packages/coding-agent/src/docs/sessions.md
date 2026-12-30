@@ -22,7 +22,7 @@ SDK consumers supply one of these managers to `createAgentSession({ sessionManag
 | `SessionManager.draft(cwd, sessionDir?)` | Draft with a stable ID and target path; no file until a commit contains a user message. |
 | `SessionManager.open(path)` | Restore and validate a Loop JSONL file. |
 | `SessionManager.continueRecent(cwd, sessionDir?)` | Resume most recent or create. |
-| `SessionManager.list(cwd, sessionDir?)` | List supported session metadata for the canonical workspace, newest first; unsupported formats are excluded without changing files. |
+| `SessionManager.list(cwd, sessionDir?, filter?)` | List supported sessions for the canonical workspace, newest first. The optional `"pinned"` or `"pinned-or-unread"` filter checks headers before opening matching histories. Unsupported formats are excluded without changing files. |
 | `manager.markRead(messageCount)` | Persist unread: false only when the viewed message count matches saved history; return false for stale counts. |
 | `manager.markUnread()` | Persist unread: true for nonempty saved history; return false for empty history. |
 | manager.setPinned(pinned) | Persist optional header pinnedAt, preserving history and activity; return its timestamp or undefined after unpinning. |

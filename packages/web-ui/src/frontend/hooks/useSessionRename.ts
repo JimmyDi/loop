@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 
-import type { SessionSnapshot, SessionSummary } from "../../shared/protocol";
+import { sessionLists } from "../lib/session-lists";
+import type { SessionSnapshot } from "../../shared/protocol";
 import { command } from "../lib/api";
 import { useSessions } from "../state/session-store";
 import { useAsyncAction } from "./useAsyncAction";
@@ -50,12 +51,13 @@ export const useSessionRename = (snapshot: SessionSnapshot | string) => {
       query.setQueryData<SessionSnapshot>(["session", next.sessionId], (current) =>
         merge(current ?? next),
       );
-      query.setQueryData<SessionSummary[]>(["sessions", next.workspaceId], (current) =>
-        current?.map((session) =>
+      const lists = sessionLists(query, next.workspaceId);
+      lists.update((current) =>
+        current.map((session) =>
           session.id === next.sessionId ? { ...session, title: title.text } : session,
         ),
       );
-      void query.invalidateQueries({ queryKey: ["sessions", next.workspaceId] });
+      void lists.refresh();
       saved = true;
     });
     return saved;

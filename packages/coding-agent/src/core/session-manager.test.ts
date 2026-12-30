@@ -711,3 +711,27 @@ test("prompt timings retain the original snapshot through save retry and validat
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test("filtered discovery skips unrelated message files and includes matching legacy sessions", async () => {
+  const root = await mkdtemp(join(import.meta.dirname, ".session-filter-test-"));
+  try {
+    const ordinary = await SessionManager.create(root, root);
+    await rm(join(dirname(ordinary.sessionFile!), "messages.jsonl"));
+    const unread = await SessionManager.create(root, root);
+    await unread.commit([{ role: "user", content: "Example", timestamp: 1 }]);
+    await unread.markUnread();
+    const pinned = await SessionManager.create(root, root);
+    await pinned.setPinned(true);
+    const legacy = { ...pinned.getHeader(), id: crypto.randomUUID() };
+    await writeFile(join(root, legacy.id + ".jsonl"), JSON.stringify(legacy) + "\n");
+    const ids = async (filter: "pinned" | "pinned-or-unread") =>
+      (await SessionManager.list(root, root, filter)).map((item) => item.id).sort();
+    expect(await ids("pinned")).toEqual([pinned.getSessionId(), legacy.id].sort());
+    expect(await ids("pinned-or-unread")).toEqual(
+      [pinned.getSessionId(), legacy.id, unread.getSessionId()].sort(),
+    );
+    await expect(SessionManager.list(root, root)).rejects.toMatchObject({ code: "ENOENT" });
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});

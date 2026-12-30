@@ -36,12 +36,13 @@ export const createLoopBridge = (
 ): LoopBridge => {
   let runtime: Promise<ModelRuntime> | undefined;
   const archives = new Map<string, SessionArchive>();
+  const cwdFor = (project: Project) => (project.id === "global" ? undefined : project.cwd);
   const directoryFor = (project: Project) =>
     project.id === "global"
       ? join(agentDir, "sessions", "global")
       : getSessionDir(project.cwd, agentDir);
-  const listFor = (project: Project) =>
-    SessionManager.list(project.id === "global" ? undefined : project.cwd, directoryFor(project));
+  const listFor = (project: Project, filter?: "pinned" | "pinned-or-unread") =>
+    SessionManager.list(cwdFor(project), directoryFor(project), filter);
   const standaloneRoot = join(dirname(agentDir), basename(agentDir) + "-workspaces");
   const archiveFor = (project: Project): SessionArchive => {
     const directory = directoryFor(project);
@@ -68,9 +69,7 @@ export const createLoopBridge = (
     standaloneProject: async () => ({ id: "global", name: "Chats", cwd: standaloneRoot }),
     models: () => providers.models(),
     deleteSessions: async (project, ids, archivedOnly) => {
-      await archiveFor(project).delete(project.id === "global" ? undefined : project.cwd, ids, {
-        archivedOnly,
-      });
+      await archiveFor(project).delete(cwdFor(project), ids, { archivedOnly });
       const library = new KnowledgeLibrary(agentDir);
       for (const id of ids) library.removeSources(id);
       if (browserHost) await Promise.all(ids.map((id) => browserHost.closeSession(id, true)));
@@ -81,9 +80,9 @@ export const createLoopBridge = (
         throw new HttpError(404, "session_not_found");
       await archiveFor(project).set(ids, archived);
     },
-    list: async (project) => {
+    list: async (project, filter) => {
       const archived = await archiveFor(project).list();
-      return (await listFor(project)).map(
+      return (await listFor(project, filter)).map(
         ({
           id,
           createdAt,

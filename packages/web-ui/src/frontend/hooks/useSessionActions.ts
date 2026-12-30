@@ -1,5 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 
+import { sessionLists } from "../lib/session-lists";
 import type { SessionSnapshot, SessionSummary } from "../../shared/protocol";
 import { command } from "../lib/api";
 import { useWorkspace } from "../state/workspace-store";
@@ -10,8 +11,8 @@ import { useAsyncAction } from "./useAsyncAction";
 export const useSessionActions = (session: SessionSummary) => {
   const query = useQueryClient();
   const action = useAsyncAction();
+  const lists = sessionLists(query, session.workspaceId);
   const setPinned = async (pinned: boolean): Promise<void> => {
-    const queryKey = ["sessions", session.workspaceId];
     await action.run(async () => {
       try {
         const result = await command<{ pinnedAt: string | null }>(
@@ -19,15 +20,11 @@ export const useSessionActions = (session: SessionSummary) => {
           { workspaceId: session.workspaceId, pinned },
           "PUT",
         );
-        await query.cancelQueries({ queryKey });
-        query.setQueryData<SessionSummary[]>(queryKey, (current) =>
-          current?.map((item) =>
-            item.id === session.id ? { ...item, pinnedAt: result.pinnedAt ?? undefined } : item,
-          ),
-        );
+        await lists.cancel();
+        lists.pin(session, result.pinnedAt ?? undefined);
       } finally {
         // Reconcile uncertain deliveries and changes made by other browser pages.
-        await query.invalidateQueries({ queryKey });
+        await lists.refresh();
       }
     });
   };
@@ -67,7 +64,7 @@ export const useSessionActions = (session: SessionSummary) => {
         ) {
           useWorkspace.setState({ readReceiptPausedFor });
         }
-        await query.invalidateQueries({ queryKey: ["sessions", session.workspaceId] });
+        await lists.refresh();
       }
     });
   const change = async (kind: "archive" | "delete"): Promise<boolean> => {
@@ -94,12 +91,10 @@ export const useSessionActions = (session: SessionSummary) => {
           return { views };
         });
       }
-      query.setQueryData<SessionSummary[]>(["sessions", session.workspaceId], (current) =>
-        current?.filter((item) => item.id !== session.id),
-      );
+      lists.update((current) => current.filter((item) => item.id !== session.id));
       saved = true;
       await Promise.all([
-        query.invalidateQueries({ queryKey: ["sessions", session.workspaceId] }),
+        lists.refresh(),
         query.invalidateQueries({ queryKey: ["archived-chats"] }),
       ]);
     });

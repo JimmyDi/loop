@@ -1,4 +1,4 @@
-import { setTimeout as sleep } from "node:timers/promises";
+import { setImmediate, setTimeout as sleep } from "node:timers/promises";
 import { expect, test, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -315,10 +315,12 @@ test("pin actions move sessions above Projects without selecting them and work w
       sessions = sessions.map((item) => (item.id === session.id ? { ...item, pinnedAt } : item));
       return Response.json({ pinnedAt: pinnedAt ?? null });
     }
+    if (String(url) === "/api/sessions?scope=project-sidebar")
+      return Response.json({ pinned: sessions.filter((session) => session.pinnedAt), unread: [] });
     return Response.json(sessions);
   }) as typeof fetch;
   try {
-    useWorkspace.setState({ expanded: {}, active: { id: "other", workspaceId: "p" } });
+    useWorkspace.setState({ expanded: { p: true }, active: { id: "other", workspaceId: "p" } });
     const ui = render(
       <QueryClientProvider client={client}>
         <Sidebar />
@@ -363,16 +365,12 @@ test("pin actions move sessions above Projects without selecting them and work w
       expect(within(pinned.getByTitle("Chat 1")).queryByRole("img", { name: "Unread" })).toBeNull(),
     );
     expect(useWorkspace.getState().active?.id).toBe("other");
-    // Shared project queries supply live titles while the Projects section is collapsed.
+    // Refresh the pins independently of the folder history.
     await act(async () => {
-      client.setQueryData(
-        ["sessions", "p"],
-        sessions.map((session) =>
-          session.id === "s0"
-            ? { ...session, title: "Updated title", isGenerating: true }
-            : session,
-        ),
+      sessions = sessions.map((session) =>
+        session.id === "s0" ? { ...session, title: "Updated title", isGenerating: true } : session,
       );
+      await client.invalidateQueries({ queryKey: ["project-sidebar"] });
     });
     await waitFor(() => expect(pinned.getByTitle("Updated title")).toBeTruthy());
     expect(pinned.getByRole("img", { name: "Looping..." })).toBeTruthy();
@@ -388,7 +386,7 @@ test("pin actions move sessions above Projects without selecting them and work w
     });
     expect(ui.queryByRole("region", { name: "Pinned" })).toBeNull();
     fireEvent.click(ui.getByRole("button", { name: "Expand or collapse projects" }));
-    expect(ui.getByTitle("Chat 0")).toBeTruthy();
+    expect(ui.getByTitle("Updated title")).toBeTruthy();
     expect(requests).toBe(4);
   } finally {
     cleanup();
@@ -426,6 +424,8 @@ test("chat and project pagination remain distinct and reveal only their own item
     }));
     client.setQueryData(["sessions", project.id], sessions);
   }
+  const state = useWorkspace.getState();
+  useWorkspace.setState({ expanded: { "project-0": true, "project-4": true } });
   try {
     const ui = render(
       <QueryClientProvider client={client}>
@@ -486,8 +486,85 @@ test("chat and project pagination remain distinct and reveal only their own item
     expect(ui.container.querySelectorAll(".session-item")).toHaveLength(16);
   } finally {
     cleanup();
+    useWorkspace.setState(state, true);
     client.clear();
     Object.assign(globalThis, previous);
     await window.happyDOM.close();
+  }
+});
+
+test("folders load history only when opened and restore saved choices on reload", async () => {
+  const window = new Window({ url: "https://example.test" });
+  vi.stubGlobal("window", window);
+  vi.stubGlobal("document", window.document);
+  vi.stubGlobal("localStorage", window.localStorage);
+  const state = useWorkspace.getState();
+  const { render, fireEvent, cleanup, waitFor, act } = await import("@testing-library/react/pure");
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, staleTime: Infinity } },
+  });
+  const calls: string[] = [];
+  const projects = ["First", "Second"].map((name) => ({ id: name, name, cwd: "/example/" + name }));
+  vi.stubGlobal("fetch", async (url: string) => {
+    if (url === "/api/sessions?scope=project-sidebar")
+      return Response.json({ pinned: [], unread: [] });
+    const id = new URL(url, "https://example.test").searchParams.get("workspaceId");
+    if (!id) return Response.json([]);
+    calls.push(id);
+    return Response.json([
+      { id: "chat-" + id, workspaceId: id, title: id + " chat", userMessageCount: 1 },
+    ]);
+  });
+  const mount = () => {
+    client.setQueryData(["projects"], projects);
+    return render(
+      <QueryClientProvider client={client}>
+        <Sidebar />
+      </QueryClientProvider>,
+    );
+  };
+  try {
+    useWorkspace.setState({ expanded: {} });
+    const ui = mount();
+    const first = ui.getByRole("button", { name: "First" });
+    expect(first.getAttribute("aria-expanded")).toBe("false");
+    expect(calls).toEqual([]);
+    expect(ui.container.querySelector(".project-item .session-list")).toBeNull();
+    fireEvent.click(first);
+    await waitFor(() => expect(ui.getByTitle("First chat")).toBeTruthy());
+    expect(calls).toEqual(["First"]);
+    fireEvent.click(first);
+    await act(async () => client.invalidateQueries({ queryKey: ["sessions", "First"] }));
+    expect(calls).toEqual(["First"]);
+    fireEvent.click(ui.getByRole("button", { name: "Second" }));
+    await waitFor(() => expect(ui.getByTitle("Second chat")).toBeTruthy());
+    ui.unmount();
+    client.clear();
+    const expanded = JSON.parse(window.localStorage.getItem("loop.web.expanded")!);
+    expect(expanded).toEqual({ First: false, Second: true });
+    useWorkspace.setState({ expanded });
+    const restored = mount();
+    expect(restored.getByRole("button", { name: "First" }).getAttribute("aria-expanded")).toBe(
+      "false",
+    );
+    expect(restored.getByRole("button", { name: "Second" }).getAttribute("aria-expanded")).toBe(
+      "true",
+    );
+    await waitFor(() => expect(restored.getByTitle("Second chat")).toBeTruthy());
+    expect(calls).toEqual(["First", "Second", "Second"]);
+  } finally {
+    try {
+      await act(async () => {
+        cleanup();
+        await client.cancelQueries();
+        client.clear();
+      });
+      await window.happyDOM.close();
+      // React can still read window.event in a passive effect queued before unmount.
+      await setImmediate();
+    } finally {
+      useWorkspace.setState(state, true);
+      vi.unstubAllGlobals();
+    }
   }
 });

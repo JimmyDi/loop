@@ -81,4 +81,6 @@ Legacy migration retains a backup and replacement generations retain old bytes, 
 
 ## Collections across working directories
 
+The optional third argument to `SessionManager.list` accepts `"pinned"` or `"pinned-or-unread"`. Filtered discovery checks the metadata header or the first legacy JSONL record before opening a history. Only matching histories undergo message validation and counting. Omitting the filter keeps full discovery and validation.
+
 SessionManager.list(undefined, sessionDir) lists supported sessions in an explicit collection without filtering by cwd. The directory argument is required in this mode. Passing a cwd retains the existing canonical-directory filter. SessionArchive.delete accepts undefined cwd with its configured collection for the same purpose. Web independent chats use a global collection while preserving each session's saved working directory; this adds no storage version or database requirement.

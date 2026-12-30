@@ -183,6 +183,9 @@ test("MCP services need a codemode discovery entry", () => {
   });
   expect(prompt).toContain("Discover and call undeclared MCP tools through codemode");
   expect(prompt).toContain("- fixture (Fixture; codemode)");
+  expect(prompt).toContain("up to three retries");
+  expect(prompt).toContain("absence alone");
+  expect(prompt).toContain("continue independent work");
   expect(buildCapabilityPrompt({ ...options, tools: [] })).not.toContain("<mcp_servers>");
 });
 

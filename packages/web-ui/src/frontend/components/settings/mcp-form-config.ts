@@ -4,14 +4,12 @@ export const mcpFormConfig = (
   value: McpServerConfig,
   name: string,
   timeout: string,
-  reads: string[],
 ): McpServerConfig => {
   const filledRows = (rows: McpValue[]) => rows.filter((row) => row.key || row.value || row.saved);
   const common = {
     id: value.id,
     name: name.trim(),
     enabled: value.enabled,
-    ...(reads.length ? { trustedReadOnlyTools: reads } : {}),
     ...(timeout ? { toolTimeoutSeconds: Number(timeout) } : {}),
   };
   return value.transport === "stdio"

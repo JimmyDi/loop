@@ -229,40 +229,54 @@ test.each(["stdio", "http"] as const)(
   },
 );
 
-test("only explicitly checked tool names are saved and editing the connection clears trust", async () => {
-  const window = new Window();
-  const previous = { window: globalThis.window, document: globalThis.document };
-  Object.assign(globalThis, { window, document: window.document });
-  const { render, fireEvent, cleanup, act } = await import("@testing-library/react/pure");
-  const save = vi.fn(async (_value: McpServerConfig) => {});
-  const initial = {
-    id: "fixture",
-    name: "Fixture",
-    transport: "stdio" as const,
-    command: "node",
-    enabled: true,
-    cwd: "",
-    args: [],
-    env: [],
-    envVars: [],
-    toolNames: ["inspect", "update"],
-  };
-  try {
-    const view = render(
-      <McpForm initial={initial} existing save={save} onBack={() => {}} remove={async () => {}} />,
-    );
-    fireEvent.click(view.getByText("Trusted read-only tools"));
-    const inspect = view.getByRole("checkbox", { name: "inspect" }) as HTMLInputElement;
-    expect(inspect.checked).toBe(false);
-    fireEvent.click(inspect);
-    await act(async () => fireEvent.submit(view.container.querySelector("form")!));
-    expect(save.mock.calls[0]?.[0].trustedReadOnlyTools).toEqual(["inspect"]);
-    fireEvent.change(view.getByLabelText("Command to launch"), { target: { value: "different" } });
-    await act(async () => fireEvent.submit(view.container.querySelector("form")!));
-    expect(save.mock.calls[1]?.[0].trustedReadOnlyTools).toBeUndefined();
-  } finally {
-    cleanup();
-    Object.assign(globalThis, previous);
-    await window.happyDOM.close();
-  }
-});
+test.each([false, true])(
+  "server settings discard legacy reads including explicit writes (offline %s)",
+  async (offline) => {
+    const window = new Window();
+    const previous = { window: globalThis.window, document: globalThis.document };
+    Object.assign(globalThis, { window, document: window.document });
+    const { render, fireEvent, cleanup, act } = await import("@testing-library/react/pure");
+    const save = vi.fn(async (_value: McpServerConfig) => {});
+    const initial = {
+      id: "fixture",
+      name: "Fixture",
+      transport: "stdio" as const,
+      command: "node",
+      enabled: true,
+      cwd: "",
+      args: [],
+      env: [],
+      envVars: [],
+      toolNames: offline ? [] : ["inspect", "update"],
+      toolDetails: offline
+        ? []
+        : [{ name: "update", parameters: [], declaresWrite: true as const }],
+      trustedReadOnlyTools: ["inspect", "update"],
+    };
+    try {
+      const view = render(
+        <McpForm
+          initial={initial}
+          existing
+          save={save}
+          onBack={() => {}}
+          remove={async () => {}}
+        />,
+      );
+      expect(view.queryByText("Trusted read-only tools")).toBeNull();
+      expect(view.queryByRole("checkbox", { name: "inspect" })).toBeNull();
+      expect(view.queryByRole("checkbox", { name: "update" })).toBeNull();
+      await act(async () => fireEvent.submit(view.container.querySelector("form")!));
+      expect(save.mock.calls[0]?.[0]).not.toHaveProperty("trustedReadOnlyTools");
+      fireEvent.change(view.getByLabelText("Command to launch"), {
+        target: { value: "different" },
+      });
+      await act(async () => fireEvent.submit(view.container.querySelector("form")!));
+      expect(save.mock.calls[1]?.[0]).not.toHaveProperty("trustedReadOnlyTools");
+    } finally {
+      cleanup();
+      Object.assign(globalThis, previous);
+      await window.happyDOM.close();
+    }
+  },
+);

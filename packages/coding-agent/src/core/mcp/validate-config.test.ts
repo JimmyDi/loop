@@ -67,11 +67,7 @@ test("validates optional tool timeouts while keeping existing configurations com
   }
 });
 
-test("trusted read-only tools are explicit exact names with no wildcard or duplicate entries", () => {
-  const config = { ...http, trustedReadOnlyTools: ["inspect", "lookup"] };
-  expect(validateMcpConfig(config)).toEqual(config);
-  for (const trustedReadOnlyTools of [true, [""], ["*"], ["inspect", "inspect"], [42], ["a\nb"]])
-    expect(() => validateMcpConfig({ ...http, trustedReadOnlyTools })).toThrow(
-      "invalid_mcp_config",
-    );
+test("discards obsolete read-only tool lists without granting permissions", () => {
+  for (const trustedReadOnlyTools of [["inspect"], true, [""], ["*"], ["inspect", "inspect"], [42]])
+    expect(validateMcpConfig({ ...http, trustedReadOnlyTools })).toEqual(http);
 });

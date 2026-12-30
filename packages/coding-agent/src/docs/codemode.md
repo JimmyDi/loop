@@ -56,7 +56,11 @@ Each invocation starts a fresh QuickJS WebAssembly VM in a separate Node worker 
 
 Nested calls use the model runtime's argument validation and the same host approval bridge as ordinary tools. Child approvals identify the actual tool and captured arguments with IDs derived from the parent call and a counter. File and shell checks remain authoritative. MCP Full access, Allow once and exact tool/session grants retain their behavior. Each child has an independent approval context; scripts never receive approval handles or host executors.
 
-Calls execute sequentially even with `Promise.all`. Script lifetime and cancellation combine with tool signals. Disabling, reconnecting or refreshing a server invalidates captured tools and grants. New catalogs enter the next user prompt. Failures become failed tool results, preserving partial text and identifying calls that ran. Earlier effects are not rolled back; no automatic retries occur. Unawaited calls are cancelled when the script settles, but cancellation cannot guarantee rollback of dispatched external work.
+Calls execute sequentially even with `Promise.all`. Script lifetime and cancellation combine with tool signals. Disabling, manually reconnecting or refreshing a server invalidates captured tools and grants. Automatic reconnection revokes grants and allows new calls only for unchanged tools. New catalogs enter the next user prompt. Failures become failed tool results, preserving partial text and identifying calls that ran. Earlier effects are never rolled back or automatically replayed. Unawaited calls are cancelled when the script settles, but cancellation cannot guarantee rollback of dispatched external work.
+
+An uncertain MCP result creates a numbered receipt even if the script catches the error. Identical operations stay blocked across scripts for that user input. Use `await verifyMcp(operationNumber, name, args)` with the receipt number and a separate read-only MCP tool. It returns `{ content }` through the same sequential bridge. Emit the relevant evidence. A check counts toward the script limit and the operation's separate verification budget, including when the query succeeds but the evidence remains inconclusive. See [MCP recovery](mcp.md#recovering-from-failures) for time limits, automatic host checks and duplicate protection.
+
+For eligible explicit retries of a failed business call, the minimum waits are 1, 2 and 4 seconds from each failure. A fourth retry is refused. Success clears that failure count. The budget stores only fingerprints, counts and times.
 
 ## Limits
 

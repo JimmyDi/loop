@@ -430,17 +430,117 @@ test("rename preserves a catalog lifetime; connection edits, refresh and disabli
   }
 });
 
-test("trusted tool names survive renaming and are cleared on a connection change", async () => {
+test("legacy trusted tool lists disappear on save and never appear in snapshots", async () => {
   const directory = await mkdtemp(join(tmpdir(), "loop-mcp-read-"));
   const manager = new McpManager(join(directory, "mcp.json"));
   const initial = { ...config("fixture"), enabled: false, trustedReadOnlyTools: ["inspect"] };
   try {
     await manager.save(initial, true);
     await manager.save({ ...initial, name: "Renamed", toolTimeoutSeconds: 90 });
-    expect((await manager.list())[0]?.trustedReadOnlyTools).toEqual(["inspect"]);
+    expect((await manager.list())[0]).not.toHaveProperty("trustedReadOnlyTools");
     await manager.save({ ...initial, args: ["changed"] });
-    expect((await manager.list())[0]?.trustedReadOnlyTools).toBeUndefined();
+    expect(await readFile(join(directory, "mcp.json"), "utf8")).not.toContain(
+      "trustedReadOnlyTools",
+    );
   } finally {
+    await manager.close();
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("dropped HTTP connections recover with bounded retries and no business call replay", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "loop-mcp-reconnect-"));
+  const changes: Parameters<McpConnector>[2][] = [];
+  const dispatch = vi.fn(async () => []);
+  const manager = new McpManager(join(directory, "mcp.json"), async (_config, _signal, changed) => {
+    changes.push(changed);
+    if (changes.length === 2) throw new Error("transient disconnect");
+    return {
+      tools: [{ name: "fetch", inputSchema: { type: "object" } }],
+      call: dispatch,
+      refresh: async () => [],
+      close: async () => {},
+    };
+  });
+  try {
+    await manager.save(
+      {
+        id: "fixture",
+        name: "Fixture",
+        transport: "http",
+        enabled: true,
+        url: "https://example.com/mcp",
+        bearerTokenEnv: "",
+        headers: [],
+        envHeaders: [],
+      },
+      true,
+    );
+    await vi.waitFor(() => expect(manager.tools(directory)).toHaveLength(1));
+    const captured = manager.tools(directory)[0] as PermissionTool;
+    changes[0]!("closed");
+    expect((await manager.list())[0]).toMatchObject({ status: "queued", reconnectAttempt: 1 });
+    await vi.waitFor(() => expect(changes).toHaveLength(3), { timeout: 3500 });
+    expect(manager.tools(directory)).toHaveLength(1);
+    expect(dispatch).not.toHaveBeenCalled();
+    expect((await manager.list())[0]).not.toHaveProperty("reconnectAttempt");
+    const request = vi.fn(async () => {
+      throw new Error("fresh permission check");
+    });
+    await expect(
+      captured.execute({}, new AbortController().signal, { arguments: {}, request }),
+    ).rejects.toThrow("fresh permission check");
+    expect(request).toHaveBeenCalledOnce();
+    expect(dispatch).not.toHaveBeenCalled();
+    changes[0]!("closed");
+    changes[2]!("closed", "authentication_required");
+    expect((await manager.list())[0]).toMatchObject({
+      status: "error",
+      error: "authentication_required",
+    });
+    expect(changes).toHaveLength(3);
+  } finally {
+    await manager.close();
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("HTTP discovery retries stop after two attempts and disabling cancels a pending retry", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "loop-mcp-offline-"));
+  const connect = vi.fn<McpConnector>(async () => {
+    throw new Error("unavailable");
+  });
+  const manager = new McpManager(join(directory, "mcp.json"), connect);
+  try {
+    vi.useFakeTimers();
+    await manager.save(
+      {
+        id: "fixture",
+        name: "Fixture",
+        transport: "http",
+        enabled: true,
+        url: "https://example.com/mcp",
+        bearerTokenEnv: "",
+        headers: [],
+        envHeaders: [],
+      },
+      true,
+    );
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(connect).toHaveBeenCalledTimes(3);
+    expect((await manager.list())[0]).toMatchObject({
+      status: "error",
+      error: "connection_failed",
+    });
+    manager.retry("fixture");
+    await vi.advanceTimersByTimeAsync(10);
+    expect((await manager.list())[0]).toMatchObject({ reconnectAttempt: 1 });
+    await manager.setEnabled("fixture", false);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(connect).toHaveBeenCalledTimes(4);
+    expect((await manager.list())[0]).toMatchObject({ status: "disabled" });
+  } finally {
+    vi.useRealTimers();
     await manager.close();
     await rm(directory, { recursive: true, force: true });
   }

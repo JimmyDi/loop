@@ -1,5 +1,0 @@
-.mcp-trusted-reads summary { cursor: pointer; font-weight: 500; }
-.mcp-trusted-reads p { color: var(--ink-muted); margin-block: 6px; }
-.mcp-trusted-reads > div { max-height: 180px; overflow-y: auto; }
-.mcp-trusted-reads label { display: flex; align-items: center; gap: 8px; padding-block: 4px; cursor: pointer; }
-.mcp-trusted-reads bdi { overflow-wrap: anywhere; }

@@ -16,6 +16,7 @@ import type { ApprovalEvent, ApprovalRequest } from "../approvals/types";
 
 import type { PromptTiming } from "../prompt-timing";
 import type { ContextBudget } from "../context-budget";
+import type { McpRecoveryProgress } from "../mcp/mcp-recovery";
 import type { McpManager } from "../mcp/mcp-manager";
 import type { KnowledgeSearchMetrics } from "../knowledge/tools";
 import type { KnowledgeManager } from "../knowledge/manager";
@@ -34,6 +35,7 @@ export type SessionEvent =
   | { type: "agent_settled" }
   | { type: "queue_changed" }
   | { type: "prompt_timing"; timing: PromptTiming }
+  | { type: "mcp_recovery"; recovery: McpRecoveryProgress }
   | ({ type: "model_retry"; timing?: PromptTiming } & ModelRetry)
   | { type: "context_budget"; budget: ContextBudget }
   | { type: "compaction_start"; startedAt: number; historyMessageCount: number }
@@ -58,6 +60,7 @@ export type SessionState = {
   canResume?: boolean;
   draft?: AssistantMessage;
   modelRetry?: ModelRetry;
+  mcpRecovery?: McpRecoveryProgress;
   isRunning: boolean;
   hasPendingSave: boolean;
   unread?: boolean;

@@ -84,6 +84,7 @@ try {
   );
   assert.equal(match.trim(), "1:bundled search marker");
   const ready = await next();
+  assert.doesNotMatch(diagnostic, /^Loop Web:/m, "Desktop started the standalone Web server");
   assert.equal(ready.event, "ready", diagnostic);
   const response = await fetch(ready.url + "/__desktop/bootstrap?token=synthetic-smoke-token", {
     redirect: "manual",

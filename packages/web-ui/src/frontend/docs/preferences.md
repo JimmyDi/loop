@@ -16,6 +16,8 @@ Click the sidebar Settings button to open the Settings and Feedback menu. Choose
 
 Settings starts on **General**. Its navigation groups personal preferences, integrations, remote access and archived chats. Use Tab between navigation groups and Up/Down or Home/End within a group. All headings and controls follow the selected interface language. The menu supports arrow keys and Home/End. Escape, clicking outside or moving focus outside dismisses it. On wide screens, Tab also dismisses the menu. Escape returns focus to the gear. Remote clients retain Feedback without local configuration access.
 
+On Desktop, **Settings → Browser → Browsing history** searches saved page titles and addresses. Choose a result to reopen it in the active chat or remove individual entries. **Clear browsing history** applies to the selected time range across all chats, including entries outside the current search. The options cover the last hour, 24 hours, 7 days, 4 weeks or all time. Clearing history requires confirmation and leaves cookies and site data intact.
+
 The General panel starts with a General page heading and a General section heading. Rounded settings cards contain Permission, Language, and a send-shortcut switch. Permission selects Read only, Workspace write, or Full access for future Web sessions across all projects; existing sessions keep their saved permissions. Full access requires confirmation. The backend persists this preference independently of browser language and theme; see [permissions](permissions.md). In Chinese the headings read 通用, and the Language description reads 应用界面使用的语言.
 
 **Archived → Archived chats** displays directly inside Settings, replacing the General → Manage dialog. All Settings sections fill the dialog content area. The right-hand content column is centered with an 800px maximum outer width and 32px side padding on desktop; narrow screens reduce that padding to preserve usable content space. Switching sections, including MCPs, Skills and configuration forms, keeps the panel size, position and navigation width stable. All section titles use the same horizontal inset, top position, typography and minimum heading height, including sections with adjacent actions. Chats are grouped by project with timestamps, counts, filters, Unarchive and confirmed delete actions. No search input is displayed. Open a chat to view it and close Settings. See [project actions](projects.md) for archive and removal behavior.
@@ -60,6 +62,7 @@ All persistent browser keys use the `loop.web.` prefix and belong to the browser
 
 | State | Storage and restoration |
 | --- | --- |
+| browserHistory | Desktop stores the title, URL and last visit time for up to 500 distinct pages. Search terms may appear in saved URLs. |
 | language | Restore a manually selected `en` or `zh`; missing, corrupt, or unsupported values use browser language matching |
 | ctrlEnterToSend | Use Command + Return on macOS or Ctrl + Enter on other platforms to send from the editor when enabled. |
 | openUiDevtools | Enable the floating OpenUI inspector by default in local development unless explicitly switched off |

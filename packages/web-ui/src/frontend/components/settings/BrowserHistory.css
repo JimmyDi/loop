@@ -1,0 +1,37 @@
+.browser-history-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.browser-history-actions :is(input, select) {
+  min-height: 34px;
+  padding-inline: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--ink);
+  background: var(--surface);
+  font: inherit;
+}
+.browser-history-actions input { flex: 1 1 160px; min-width: 0; }
+.browser-history ul {
+  list-style: none;
+  margin: 0;
+  padding: 4px;
+  overflow: auto;
+  max-height: min(38vh, 350px);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.browser-history li { display: flex; align-items: center; gap: 8px; }
+.browser-history .browser-history-open {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: 2px;
+  text-align: start;
+}
+.browser-history-open > * { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+@container (max-width: 460px) {
+  .browser-history li > small { display: none; }
+}

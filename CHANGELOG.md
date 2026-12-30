@@ -10,6 +10,7 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ### Added
 
+- Desktop and local Web UI let you open project files, enter URLs and search Google above the side panel cards. Desktop adds an editable address bar, local history suggestions and history controls in Settings → Browser, plus shortcuts for new tabs and switching views.
 - Coding-agent and Web UI let users mark verified read-only MCP tools per server. Failed reads retain normal session permissions. One-time approvals for uncertain operations explain whether the previous call timed out, was interrupted or had an unknown outcome. Codemode tool descriptions include the configured call deadline.
 - Desktop and local Web UI show a read-only pairing URL next to the Remote Access QR code with a button to copy the full invitation.
 

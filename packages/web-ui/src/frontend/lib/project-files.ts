@@ -33,7 +33,7 @@ export const projectFilePreview = (
     api<ProjectFilePreview>(projectFilesUrl(sessionId, "/preview", path, offset, link), { signal }),
 });
 
-export const readProjectFileText = async (sessionId: string, path: string, link: string) => {
+export const readProjectFileText = async (sessionId: string, path: string, link?: string) => {
   const parts: string[] = [];
   let offset = 0;
   while (true) {

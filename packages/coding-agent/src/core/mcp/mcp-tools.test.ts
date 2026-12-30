@@ -294,7 +294,7 @@ test("automatic grants do not bypass cancellation, stale connections or server f
 });
 
 test.each([false, true])(
-  "unknown MCP outcomes require fresh approval across catalogs (Full access: %s)",
+  "unknown outcomes retain normal permissions until catalog revocation (Full access: %s)",
   async (fullAccess) => {
     const config: McpServerConfig = {
       id: "example",
@@ -321,14 +321,10 @@ test.each([false, true])(
       () => fullAccess,
     );
     const approvals = new ToolApprovals((input, options) => service.request(input, options));
-    let allowRecovery = false;
     const handler = vi.fn<import("../approvals/types").ApprovalHandler>((request) => {
-      if (request.allowSession) {
-        service.respond({ ...request, decision: "allowed-session" });
-        return;
-      }
-      expect(service.respond({ ...request, decision: "allowed-session" })).toBe(false);
-      service.respond({ ...request, decision: allowRecovery ? "allowed-once" : "rejected" });
+      expect(request.allowSession).toBe(true);
+      expect(request).not.toHaveProperty("mcpRecovery");
+      service.respond({ ...request, decision: "allowed-session" });
     });
     service.registerHandler(handler);
     const signal = new AbortController().signal;
@@ -351,28 +347,16 @@ test.each([false, true])(
       call.mockRejectedValueOnce(McpToolResultError.fromStructuredContent(undefined));
       await expect(execute(0, 1)).rejects.toThrow("Check the external state with read-only tools");
       await execute(1, 2);
-      await expect(execute(0, 3)).rejects.toThrow("approval was not granted");
       expect(call).toHaveBeenCalledTimes(2);
-      expect(handler.mock.lastCall?.[0]).toMatchObject({
-        mcpRecovery: "unknown",
-        reason: expect.stringContaining("may have changed external state"),
-        operation: { kind: "mcp-tool", toolName: "write", arguments: { value: 3 } },
-      });
-      expect(handler.mock.lastCall?.[0].allowSession).toBeUndefined();
-
+      await execute(0, 3);
+      expect(handler).toHaveBeenCalledTimes(fullAccess ? 0 : 2);
+      expect(call).toHaveBeenLastCalledWith("write", { value: 3 }, expect.any(AbortSignal));
       lifetime.abort();
       lifetime = new AbortController();
-      await expect(execute(0, 4)).rejects.toThrow("approval was not granted");
-      expect(call).toHaveBeenCalledTimes(2);
-
-      allowRecovery = true;
+      await execute(0, 4);
       await execute(0, 5);
-      expect(call).toHaveBeenCalledTimes(3);
-      expect(handler.mock.lastCall?.[0].allowSession).toBeUndefined();
-
-      await execute(0, 6);
-      expect(call).toHaveBeenCalledTimes(4);
-      expect(handler.mock.lastCall?.[0].allowSession).toBe(fullAccess ? undefined : true);
+      expect(call).toHaveBeenCalledTimes(5);
+      expect(handler).toHaveBeenCalledTimes(fullAccess ? 0 : 3);
 
       call.mockImplementationOnce(async () => {
         lifetime.abort();
@@ -381,7 +365,8 @@ test.each([false, true])(
       await expect(execute(0, 7)).rejects.toThrow("interrupted");
       lifetime = new AbortController();
       await execute(0, 8);
-      expect(handler.mock.lastCall?.[0].mcpRecovery).toBe("interrupted");
+      expect(handler).toHaveBeenCalledTimes(fullAccess ? 0 : 4);
+      expect(call).toHaveBeenCalledTimes(7);
     } finally {
       service.dispose();
     }
@@ -389,7 +374,7 @@ test.each([false, true])(
 );
 
 test.each([true, false])(
-  "only host-confirmed reads avoid a recovery prompt after timeout (full access %s)",
+  "timeouts do not request extra permission or silently repeat tools (full access %s)",
   async (full) => {
     const config: McpServerConfig = {
       id: "example",
@@ -402,7 +387,6 @@ test.each([true, false])(
       envVars: [],
       cwd: "",
       toolTimeoutSeconds: 93,
-      trustedReadOnlyTools: ["inspect", "conflict"],
     };
     const call = vi.fn<McpConnection["call"]>(async () => []);
     const connection: McpConnection = {
@@ -442,25 +426,18 @@ test.each([true, false])(
       return tool.execute({}, signal);
     };
     try {
-      for (const [index, needsConfirmation] of [
-        [0, false],
-        [1, true],
-        [2, true],
-      ] as const) {
+      for (const index of [0, 1, 2]) {
         handler.mockClear();
         call.mockRejectedValueOnce(
           new McpError(ErrorCode.RequestTimeout, "synthetic private diagnostic"),
         );
-        await expect(execute(index)).rejects.toThrow(/timed out/);
+        await expect(execute(index)).rejects.toThrow(/timed out.*Check the external state/);
+        expect(JSON.stringify(handler.mock.calls)).not.toContain("synthetic private diagnostic");
         expect(handler).toHaveBeenCalledTimes(full ? 0 : 1);
         handler.mockClear();
         await execute(index);
-        expect(handler).toHaveBeenCalledTimes(needsConfirmation ? 1 : 0);
-        if (needsConfirmation) {
-          expect(handler.mock.calls[0]?.[0].mcpRecovery).toBe("timeout");
-          expect(handler.mock.calls[0]?.[0].allowSession).toBeUndefined();
-          expect(JSON.stringify(handler.mock.calls)).not.toContain("synthetic private diagnostic");
-        }
+        expect(handler).not.toHaveBeenCalled();
+        expect(call).toHaveBeenCalledTimes(2 * (index + 1));
       }
       expect(call).toHaveBeenCalledTimes(6);
       expect(tools[0]!.description).toContain("93000 ms");

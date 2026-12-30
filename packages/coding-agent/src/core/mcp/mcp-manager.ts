@@ -7,18 +7,11 @@ import type { McpConnection, McpConnector } from "./connection";
 import { discoverMcp, MCP_SETUP_TIMEOUT_MS } from "./discovery";
 import { mcpFailureCode } from "./connection-errors";
 import { describeMcpTool } from "./tool-details";
+import type { McpRecoveryResolver } from "./mcp-recovery";
 import { createMcpTools } from "./mcp-tools";
 import { McpConfigError } from "./types";
 import type { McpFailureCode, McpServerConfig, McpServerView, McpStatus } from "./types";
 import { validateMcpConfig } from "./validate-config";
-
-const connectionSettings = ({
-  name,
-  enabled,
-  toolTimeoutSeconds,
-  trustedReadOnlyTools,
-  ...settings
-}: McpServerConfig) => settings;
 
 type Entry = {
   config: McpServerConfig;
@@ -29,6 +22,9 @@ type Entry = {
   error?: McpFailureCode;
   dirty?: boolean;
   setup?: boolean;
+  generation: symbol;
+  retries?: number;
+  retryTimer?: ReturnType<typeof setTimeout>;
 };
 
 export type McpPromptServer = {
@@ -55,6 +51,7 @@ export class McpManager {
   constructor(
     private readonly file: string,
     private readonly connector: McpConnector = connectMcp,
+    readonly recovery?: McpRecoveryResolver,
   ) {
     this.tail = readMcpConfigs(file)
       .then((configs) => {
@@ -68,11 +65,14 @@ export class McpManager {
   async list(): Promise<McpServerView[]> {
     await this.tail;
     if (this.failure) throw new McpConfigError(this.failure);
-    return [...this.entries.values()].map(({ config, status, connection, error }) => {
+    return [...this.entries.values()].map(({ config, status, connection, error, retries }) => {
       const tools = status === "ready" ? (connection?.tools ?? []) : [];
       return {
         ...redactMcpConfig(config),
         status,
+        ...(retries && (status === "queued" || status === "connecting")
+          ? { reconnectAttempt: retries }
+          : {}),
         toolCount: tools.length,
         toolNames: tools.map((tool) => tool.name),
         toolDetails: tools.map(describeMcpTool),
@@ -88,12 +88,6 @@ export class McpManager {
       if (create && previous) throw new McpConfigError("mcp_exists");
       if (!create && !previous) throw new McpConfigError("mcp_not_found");
       const config = mergeMcpSecrets(value, previous);
-      if (
-        previous &&
-        config.trustedReadOnlyTools &&
-        !isDeepStrictEqual(connectionSettings(previous), connectionSettings(config))
-      )
-        delete config.trustedReadOnlyTools;
       return previous
         ? configs.map((item) => (item.id === value.id ? config : item))
         : [...configs, config];
@@ -133,6 +127,7 @@ export class McpManager {
     const snapshot: McpToolSnapshot = { tools: [], servers: [] };
     for (const entry of this.entries.values()) {
       if (entry.status !== "ready" || !entry.connection) continue;
+      const generation = entry.generation;
       const tools = createMcpTools(
         entry.config,
         entry.connection,
@@ -140,6 +135,16 @@ export class McpManager {
         () =>
           this.entries.get(entry.config.id) === entry && entry.status === "ready" && !this.disposed,
         workspaceRoot,
+        (tool) => {
+          const next = this.entries.get(entry.config.id);
+          if (!next || next.generation !== generation || next === entry) return;
+          if (next.status !== "ready" || !next.connection)
+            throw new Error(
+              "MCP reconnect pending or failed. This call did not run. Check the server before retrying.",
+            );
+          if (!next.connection.tools.some((item) => isDeepStrictEqual(tool, item))) return;
+          return { connection: next.connection, lifetime: next.catalog.signal };
+        },
       );
       if (!tools.length) continue;
       snapshot.tools.push(...tools);
@@ -179,6 +184,7 @@ export class McpManager {
   private entry(config: McpServerConfig, setup = false): Entry {
     return {
       config,
+      generation: Symbol(),
       controller: new AbortController(),
       catalog: new AbortController(),
       status: config.enabled ? "queued" : "disabled",
@@ -210,6 +216,7 @@ export class McpManager {
   }
 
   private retire(entry: Entry): void {
+    clearTimeout(entry.retryTimer);
     entry.controller.abort();
     entry.catalog.abort();
     if (entry.connection) {
@@ -232,7 +239,7 @@ export class McpManager {
       if (this.active >= 3) break;
       if (entry.status !== "queued" || entry.connection || entry.controller.signal.aborted)
         continue;
-      if (this.started.has(entry)) continue;
+      if (entry.retryTimer || this.started.has(entry)) continue;
       this.started.add(entry);
       entry.status = "connecting";
       this.active++;
@@ -250,14 +257,42 @@ export class McpManager {
     );
   }
 
+  private disconnected(entry: Entry, error: McpFailureCode): void {
+    const retries = entry.retries ?? 0;
+    const transient =
+      error === "connection_closed" ||
+      error === "connection_failed" ||
+      error === "connection_timeout";
+    const reconnect =
+      transient &&
+      retries < 2 &&
+      (entry.config.transport === "http" || !!entry.connection || retries > 0);
+    entry.status = "error";
+    entry.error = error;
+    this.retire(entry);
+    if (!reconnect) return;
+    const next = this.entry(entry.config);
+    // Only automatic reconnects may reuse unchanged tool declarations. Grants always expire.
+    next.generation = entry.generation;
+    next.retries = retries + 1;
+    this.entries.set(entry.config.id, next);
+    next.retryTimer = setTimeout(
+      () => {
+        next.retryTimer = undefined;
+        if (this.current(next)) this.pump();
+      },
+      retries === 0 ? 250 : 1000,
+    );
+    next.retryTimer.unref();
+  }
+
   private changed(entry: Entry, event: "catalog" | "closed", error?: McpFailureCode): void {
     if (!this.current(entry)) return;
     if (event === "closed") {
-      entry.status = "error";
-      entry.error = error ?? "connection_closed";
-      this.retire(entry);
+      this.disconnected(entry, error ?? "connection_closed");
       return;
     }
+    entry.generation = Symbol();
     entry.dirty = true;
     entry.catalog.abort();
     if (entry.status === "ready") void this.refresh(entry);
@@ -309,11 +344,7 @@ export class McpManager {
         if (entry.dirty) void this.refresh(entry);
       } else this.trackClose(connection);
     } catch (error) {
-      if (this.current(entry)) {
-        entry.status = "error";
-        entry.error = mcpFailureCode(error);
-        this.retire(entry);
-      }
+      if (this.current(entry)) this.disconnected(entry, mcpFailureCode(error));
     } finally {
       this.active--;
       this.pump();

@@ -25,6 +25,7 @@ type InputOptions = {
   systemPromptCheckpoints: SystemPromptCheckpoint[];
   input?: PromptContent;
   skills: string[];
+  onRecovery?: Parameters<typeof buildSessionModelContext>[3];
   signal: AbortSignal;
 };
 
@@ -38,6 +39,7 @@ export const prepareSessionInput = async ({
   systemPromptCheckpoints,
   input,
   skills,
+  onRecovery,
   signal,
 }: InputOptions) => {
   const cwd = options.sessionManager.getCwd();
@@ -66,7 +68,12 @@ export const prepareSessionInput = async ({
         "user",
       )
     : runtimeContexts;
-  const { systemPrompt, tools } = buildSessionModelContext(options, model, permissionPreset);
+  const { systemPrompt, tools } = buildSessionModelContext(
+    options,
+    model,
+    permissionPreset,
+    onRecovery,
+  );
   return {
     selection,
     loaded,

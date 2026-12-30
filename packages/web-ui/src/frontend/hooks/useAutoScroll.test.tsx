@@ -232,6 +232,31 @@ test("new user turns align at the top without following response growth or manua
     ui.rerender(<Harness {...props} sessionId="active" />);
     expect(scrollTop).toBe(2900);
     expect(scroll!.contentRef.current?.style.minHeight).toBe("3450px");
+
+    // A stream update or content resize can run before the browser dispatches scroll.
+    contentHeight = 4200;
+    for (const first of ["snapshot", "resize", "scroll"]) {
+      const active = { ...props, sessionId: first };
+      ui.rerender(<Harness {...active} />);
+      expect(scrollTop).toBe(2900);
+      scrollTop = first === "scroll" ? 2901 : 3100;
+      const readingTop = scrollTop;
+      contentHeight += 100;
+      if (first === "resize") {
+        act(() => {
+          for (const callback of resizeCallbacks) callback();
+        });
+      } else if (first === "scroll") {
+        act(() => scroll!.onScroll());
+      }
+      ui.rerender(<Harness {...active} revision={11} />);
+      expect(scrollTop).toBe(readingTop);
+      act(() => scroll!.onScroll());
+      contentHeight += 100;
+      ui.rerender(<Harness {...active} revision={12} />);
+      expect(scrollTop).toBe(readingTop);
+    }
+
     expect(resizeCallbacks.size).toBe(1);
     ui.unmount();
     expect(resizeCallbacks.size).toBe(0);

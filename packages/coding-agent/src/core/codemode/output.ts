@@ -64,6 +64,7 @@ export const renderCodemodeOutput = (
   result: CodemodeResult,
   maxOutputTokens = 5000,
   strict = true,
+  receipts: readonly string[] = [],
 ): Awaited<ReturnType<AgentTool["execute"]>> => {
   maxOutputTokens = Math.min(5000, maxOutputTokens);
   const texts: string[] = [];
@@ -134,6 +135,7 @@ export const renderCodemodeOutput = (
         (result.calls.length > 64 ? "; additional calls omitted." : ""),
     });
   }
+  for (const text of receipts) content.push({ type: "text", text });
   if (overflow && strict && result.ok) {
     const guidance = result.calls.length
       ? ""

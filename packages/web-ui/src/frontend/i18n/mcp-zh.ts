@@ -1,15 +1,5 @@
 export const mcpZh = {
-  recovery: {
-    timeout: "上一次调用超时，结果无法确认。",
-    interrupted: "上一次调用中断，结果无法确认。",
-    unknown: "上一次调用的结果未知。",
-  },
-  confirmRetry:
-    "请先核实操作是否已生效，避免重复执行。即使是完全访问模式，本次调用也需要单独确认。",
-  declaresWrite: "此工具可能改变外部状态，只读设置不生效。",
-  trustedReads: "已确认的只读工具",
-  trustedReadsHint:
-    "仅勾选你已核实不会改变外部状态的工具。调用失败后，这些工具仍遵循会话权限，无需额外确认。此设置对所有项目生效。",
+  reconnecting: "正在重新连接（{{attempt}}/2）…",
   reviewCall: "确认 MCP 调用",
   allowSession: "本会话允许此工具",
   sessionScope: "本会话授权适用于此工具的任意参数，会话结束或服务连接、配置、工具列表变更后失效。",

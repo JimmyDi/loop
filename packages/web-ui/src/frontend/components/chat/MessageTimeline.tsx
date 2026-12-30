@@ -66,6 +66,7 @@ export const MessageTimeline = ({
     navigating: window.navigating,
   });
   const automatic = snapshot.state.activeCompaction;
+  const recovery = snapshot.state.mcpRecovery;
   const modelRetry = snapshot.state.modelRetry;
   const lastRetry = snapshot.state.promptTimings?.at(-1)?.modelRetries?.at(-1);
   const retryInTimeline =
@@ -163,7 +164,9 @@ export const MessageTimeline = ({
                   (modelRetry ? (
                     !retryInTimeline && <ModelRetryStatus {...modelRetry} />
                   ) : (
-                    <LoopingIndicator />
+                    <LoopingIndicator
+                      label={recovery ? t(`mcpRecovery_${recovery.phase}`, recovery) : undefined}
+                    />
                   ))}
                 {compacting && (
                   <CompactionStatus

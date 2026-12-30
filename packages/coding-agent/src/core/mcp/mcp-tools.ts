@@ -2,24 +2,29 @@ import { createHash } from "node:crypto";
 import type { AgentTool } from "@loop/agent";
 
 import type { PermissionTool } from "../approvals/tool-approvals";
-import { mcpFailureCode, McpToolResultError } from "./connection-errors";
+import { classifyMcpCallFailure } from "./connection-errors";
 import type { McpConnection } from "./connection";
-import { declaresWrite } from "./tool-details";
+import { declaresWrite, describeMcpHints } from "./tool-details";
 import { mcpToolTimeoutMs, type McpServerConfig } from "./types";
+
+export type McpTool = PermissionTool & {
+  mcp: { serverId: string; toolName: string; declaresWrite: boolean };
+};
 
 export const createMcpTools = (
   config: McpServerConfig,
-  connection: McpConnection,
-  lifetime: AbortSignal,
+  initial: McpConnection,
+  catalog: AbortSignal,
   current: () => boolean,
   workspaceRoot: string,
-): PermissionTool[] => {
+  replacement?: (
+    tool: McpConnection["tools"][number],
+  ) => { connection: McpConnection; lifetime: AbortSignal } | undefined,
+): McpTool[] => {
   if (!config.enabled) return [];
 
   const timeoutMs = mcpToolTimeoutMs(config);
-  const trustedReads = new Set(config.trustedReadOnlyTools);
-  return connection.tools.map((tool) => {
-    const readOnly = trustedReads.has(tool.name) && !declaresWrite(tool);
+  return initial.tools.map((tool) => {
     const hash = createHash("sha256")
       .update(config.id + "/" + tool.name)
       .digest("hex")
@@ -33,6 +38,7 @@ export const createMcpTools = (
       hash;
     return {
       name,
+      mcp: { serverId: config.id, toolName: tool.name, declaresWrite: declaresWrite(tool) },
       displayName: config.name + " · " + tool.name,
       description:
         "MCP server: " +
@@ -42,12 +48,18 @@ export const createMcpTools = (
         ". Call deadline: " +
         timeoutMs +
         " ms. Leave time for transport when polling. " +
+        describeMcpHints(tool) +
         (tool.description ?? ""),
       parameters: structuredClone(tool.inputSchema) as AgentTool["parameters"],
       execute: async (args, signal, approval) => {
+        signal.throwIfAborted();
+        const recovered = catalog.aborted ? replacement?.(tool) : undefined;
+        const lifetime = recovered?.lifetime ?? catalog;
+        const connection = recovered?.connection ?? initial;
         const combined = AbortSignal.any([signal, lifetime]);
         combined.throwIfAborted();
-        if (!current() || !approval) throw new Error("MCP tool is no longer available");
+        if ((!recovered && !current()) || !approval)
+          throw new Error("MCP tool is no longer available");
         const decision = await approval.request(
           {
             kind: "mcp-tool",
@@ -69,31 +81,12 @@ export const createMcpTools = (
         combined.throwIfAborted();
         if (decision.outcome !== "allowed-once" && decision.outcome !== "allowed-session")
           throw new Error("MCP tool approval was not granted");
-        if (!current()) throw new Error("MCP configuration changed; call was not dispatched");
+        if (!recovered && !current())
+          throw new Error("MCP configuration changed; call was not dispatched");
         try {
           return await connection.call(tool.name, structuredClone(args), combined);
         } catch (error) {
-          const recovery = combined.aborted
-            ? "interrupted"
-            : mcpFailureCode(error) === "connection_timeout"
-              ? "timeout"
-              : "unknown";
-          const message =
-            recovery === "timeout"
-              ? "MCP tool timed out. Shorten the wait or check status before retrying."
-              : "MCP tool failed or was interrupted.";
-          const failure =
-            error instanceof McpToolResultError
-              ? error
-              : McpToolResultError.unknown(
-                  recovery === "timeout"
-                    ? message
-                    : "MCP tool failed or was interrupted; its external outcome may be unknown.",
-                );
-          if (!failure.outcomeUnknown) throw failure;
-          if (readOnly) throw new McpToolResultError(message + " No retry was performed.");
-          approval.markExternalOutcomeUnknown?.(recovery);
-          throw failure;
+          throw classifyMcpCallFailure(error, combined.aborted);
         }
       },
     };

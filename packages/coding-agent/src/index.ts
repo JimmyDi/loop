@@ -86,6 +86,7 @@ export type {
   TraceEvent,
   TraceStatus,
 } from "@loop/telemetry";
+export type { McpRecoveryResolver, McpRecoveryProgress } from "./core/mcp/mcp-recovery";
 export { McpManager } from "./core/mcp/mcp-manager";
 export type { McpPromptServer, McpToolSnapshot } from "./core/mcp/mcp-manager";
 export type { OcrPage, OcrLine } from "./core/knowledge/ocr";

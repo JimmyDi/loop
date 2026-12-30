@@ -5,6 +5,13 @@ import type { McpToolDetails } from "./types";
 export const declaresWrite = ({ annotations }: Tool) =>
   annotations?.destructiveHint === true || annotations?.readOnlyHint === false;
 
+export const describeMcpHints = ({ annotations }: Tool): string => {
+  const hints = (["readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint"] as const)
+    .filter((key) => typeof annotations?.[key] === "boolean")
+    .map((key) => key + "=" + annotations?.[key]);
+  return hints.length ? "Server hints (unverified): " + hints.join(", ") + ". " : "";
+};
+
 export const describeMcpTool = (tool: Tool): McpToolDetails => {
   const { name, description, inputSchema } = tool;
   const properties = new Map(Object.entries(inputSchema.properties ?? {}));

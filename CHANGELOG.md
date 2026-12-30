@@ -22,6 +22,7 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ### Fixed
 
+- Web UI shows a single **Working for** timer when a prompt triggers automatic context compaction.
 - Web UI preserves the reading position when scrolling during generation, even if a reply update arrives before the browser reports the scroll.
 - Desktop and Web UI show one disabled Connect Tunnel button while connecting. Disconnect Tunnel becomes available after connection.
 - Coding-agent splits large automatic and manual summaries, retries a provider OTHER stop with smaller fragments and lets manual compaction recover with labeled local excerpts after a timeout or a second OTHER stop. Each manual summary request gets two minutes within a ten-minute overall limit. Manual compaction can include completed tool batches in a single turn. Web UI shows the estimated input budget and recovery options.

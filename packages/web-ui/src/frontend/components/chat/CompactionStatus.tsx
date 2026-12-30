@@ -7,11 +7,13 @@ export const CompactionStatus = ({
   local = false,
   running = false,
   connected = true,
+  showDuration = true,
   startedAt,
 }: {
   local?: boolean;
   running?: boolean;
   connected?: boolean;
+  showDuration?: boolean;
   startedAt?: number;
 }) => {
   const { t } = useTranslation();
@@ -19,7 +21,7 @@ export const CompactionStatus = ({
 
   return (
     <div className="compaction-status" data-running={running}>
-      {running && connected && startedAt !== undefined && (
+      {showDuration && running && connected && startedAt !== undefined && (
         <div className="compaction-duration">{t("workingFor", { duration })}</div>
       )}
       <div className="compaction-status-row" role="status" aria-live="polite" aria-atomic="true">

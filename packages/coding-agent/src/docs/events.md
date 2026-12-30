@@ -1,6 +1,6 @@
 # Session Events
 
-Coding sessions forward the five [Agent events](../../../agent/src/docs/events.md) and add queue_changed, context_budget, compaction_start, compaction_end, prompt_timing, agent_settled, session_title, permission_changed, approval_requested and approval_resolved. Consumers send commands through instance methods and receive results through subscriptions.
+Coding sessions forward the five [Agent events](../../../agent/src/docs/events.md) and add mcp_recovery, queue_changed, context_budget, compaction_start, compaction_end, prompt_timing, agent_settled, session_title, permission_changed, approval_requested and approval_resolved. Consumers send commands through instance methods and receive results through subscriptions.
 
 ## Subscribe
 
@@ -35,6 +35,7 @@ See the full [SDK sample](../sdk.sample.ts) for construction and cleanup. It onl
 | `message_end` | Display a completed message; this is not a disk-save acknowledgement. |
 | `tool_execution_start` | Show the tool name/call ID and pending execution. |
 | `tool_execution_end` | Show the matching result and `isError`. |
+| `mcp_recovery` | Carries `recovery` with an input-local operation ID, phase, check attempt and maximum check count. SessionState.mcpRecovery exposes the latest update until the next assistant draft or settlement. See [MCP recovery](mcp.md#recovering-from-failures). |
 | prompt_timing | Carries timing: PromptTiming at prompt start and generation end; upsert by id when present, otherwise by userMessageIndex for legacy records. Resume starts a new attempt with its own ID and message range. Completion precedes saving and does not imply success or a durable save. |
 | `context_budget` | Carries the complete estimated input and response reserve before every main request, including rejected requests and tool continuations. See [context budget](context-budget.md). |
 | `compaction_start` | Automatic summarization started within a prompt; carries `startedAt` and live `historyMessageCount`. |

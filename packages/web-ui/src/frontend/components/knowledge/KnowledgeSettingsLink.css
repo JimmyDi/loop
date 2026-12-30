@@ -1,0 +1,26 @@
+.knowledge-settings-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  vertical-align: middle;
+  color: var(--ink);
+  font: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+button.knowledge-settings-link svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  fill: none;
+  stroke: light-dark(#dc2626, #ff6b6b);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+.knowledge-settings-link span {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.knowledge-settings-link:hover { color: var(--accent); }

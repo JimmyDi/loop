@@ -1,28 +1,16 @@
 import { useTranslation } from "react-i18next";
 
-import type { Project, SessionSnapshot } from "../../../shared/protocol";
+import type { Project } from "../../../shared/protocol";
 import { useAsyncAction } from "../../hooks/useAsyncAction";
-import { command } from "../../lib/api";
-import { useWorkspace } from "../../state/workspace-store";
+import { openNewTask } from "../../lib/create-project-draft";
 import { ActionButton } from "../ui/ActionButton";
 import { ErrorNotice } from "../ui/ErrorNotice";
 import "./NewTaskButton.css";
 
 export const NewTaskButton = ({ projects }: { projects: Project[] }) => {
   const { t } = useTranslation();
-  const workspaceId = useWorkspace((state) => state.active?.workspaceId);
   const action = useAsyncAction();
-  const project = projects.find(
-    (project) => project.id === workspaceId && project.accessible !== false,
-  );
-
-  const create = () =>
-    action.run(async () => {
-      const snapshot = await command<SessionSnapshot>("/sessions", {
-        workspaceId: project?.id ?? null,
-      });
-      useWorkspace.getState().open({ id: snapshot.sessionId, workspaceId: project?.id ?? null });
-    });
+  const create = () => action.run(() => openNewTask(projects));
 
   return (
     <div className="sidebar-new-task">

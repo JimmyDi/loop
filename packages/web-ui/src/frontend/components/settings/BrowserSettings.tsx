@@ -7,6 +7,7 @@ import { useWorkspace } from "../../state/workspace-store";
 import { ActionButton } from "../ui/ActionButton";
 import { ErrorNotice } from "../ui/ErrorNotice";
 import { BrowserControl } from "./BrowserControl";
+import { BrowserHistory } from "./BrowserHistory";
 import { BrowserSessionsGrid } from "./BrowserSessionsGrid";
 import { SettingsSelect } from "./SettingsSelect";
 import "./BrowserSettings.css";
@@ -164,6 +165,7 @@ export const BrowserSettings = ({ onOpen }: { onOpen(): void }) => {
           !error && <p>{t("loading")}</p>
         )}
       </section>
+      <BrowserHistory onOpen={onOpen} />
     </div>
   );
 };

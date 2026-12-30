@@ -19,11 +19,14 @@ the documentation, then run from the repository root:
 pnpm release:content "Concise release highlights"
 ```
 
-This writes releases/X.Y.Z.json with notes and release Markdown pages. Regenerate the
-candidate after further documentation changes; published release notes must remain unchanged.
-Only the latest published release retains documentation; older entries retain notes with empty pages.
-The release validator requires the snapshot to match the final source exactly. This command
-does not change versions, commit, tag, publish, or deploy.
+This writes releases/X.Y.Z.json with notes and release Markdown pages, then checks whether any new
+or modified pages need entries in `website/content/docs/summaries.json`. Unchanged pages inherit
+summaries from earlier published snapshots automatically; add concise 40–150 character English
+summaries under `X.Y.Z` for any reported pages before releasing. Regenerate the candidate after
+further documentation changes; published release notes must remain unchanged. Only the latest
+published release retains documentation; older entries retain notes with empty pages. The release
+validator requires both the snapshot and its documentation summaries to match the final source
+before publication. This command does not change versions, commit, tag, publish, or deploy.
 
 Snapshots preserve original English documentation. Navigation supports Chinese and English
 and identifies English-only documents. Source Markdown images and raw HTML are omitted;

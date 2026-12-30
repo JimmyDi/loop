@@ -20,6 +20,7 @@ export type PendingRequest = {
   artifacts?: ArtifactRef[];
   form?: PromptForm;
   skills?: string[];
+  draftSources?: string[];
   steering?: boolean;
   preserveDraft?: boolean;
 };
@@ -47,6 +48,9 @@ const pending = Object.fromEntries(
       (value.files === undefined || validTextFiles(value.files)) &&
       (value.artifacts === undefined || validArtifactRefs(value.artifacts)) &&
       (value.form === undefined || validPromptForm(value.form)) &&
+      (value.draftSources === undefined ||
+        (Array.isArray(value.draftSources) &&
+          value.draftSources.every((id) => typeof id === "string"))) &&
       (value.skills === undefined ||
         (Array.isArray(value.skills) &&
           value.skills.length <= 8 &&

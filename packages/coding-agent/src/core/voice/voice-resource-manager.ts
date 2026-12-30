@@ -2,6 +2,7 @@ import { join } from "node:path";
 
 import { activationPresent, activationResources, validActivation } from "./resources/activation";
 import { sourceVoiceModels } from "./resources/catalog";
+import { voiceResourceError } from "./resources/download";
 import { engineComponent, validateEngineManifest } from "./resources/engine-manifest";
 import { importEngineFiles, removeManagedTree } from "./resources/install";
 import { installVoiceResources } from "./resources/install-resources";
@@ -142,10 +143,7 @@ export class VoiceResourceManager {
             throw new Error("voice_install_paused");
           }
           this.state.phase = "error";
-          this.state.error =
-            error instanceof Error && /^voice_[a-z_]+$/.test(error.message)
-              ? error.message
-              : "voice_resource_operation_failed";
+          this.state.error = voiceResourceError(error);
           throw new Error(this.state.error);
         },
       )

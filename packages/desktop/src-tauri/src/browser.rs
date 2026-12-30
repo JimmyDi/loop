@@ -58,6 +58,9 @@ pub enum Request {
     Back,
     Forward,
     Reload,
+    Navigate {
+        url: Url,
+    },
     OpenExternal {
         url: Url,
     },
@@ -71,6 +74,10 @@ pub(crate) fn web_url(url: &Url) -> bool {
         && url.host().is_some()
         && url.username().is_empty()
         && url.password().is_none()
+}
+
+fn allowed_destination(url: &Url, interface: &Url) -> bool {
+    web_url(url) && url.origin() != interface.origin()
 }
 
 pub fn open_external(url: &Url) -> Result<(), String> {
@@ -130,8 +137,8 @@ pub async fn browser_tab(
             bounds,
             session,
         } => {
-            let app_origin = webview.url().map_err(|error| error.to_string())?.origin();
-            let allowed = move |url: &Url| web_url(url) && url.origin() != app_origin;
+            let interface = webview.url().map_err(native)?;
+            let allowed = move |url: &Url| allowed_destination(url, &interface);
             if !allowed(&url) {
                 return Err("This address cannot open in the browser pane".into());
             }
@@ -198,6 +205,14 @@ pub async fn browser_tab(
             if let Some(session) = session {
                 app.state::<BrowserTargets>().show(&label, session);
             }
+        }
+        Request::Navigate { url } => {
+            if !allowed_destination(&url, &webview.url().map_err(native)?) {
+                return Err("This address cannot open in the browser pane".into());
+            }
+            tab.ok_or("Browser tab is no longer available")?
+                .navigate(url)
+                .map_err(native)?;
         }
         Request::OpenExternal { url } => open_external(&url)?,
         request => {
@@ -285,6 +300,27 @@ async fn webkit_status(tab: &Webview) -> Result<(Option<String>, bool, Option<f6
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn address_bar_navigation_checks_the_same_origin_boundary_as_new_tabs() {
+        let interface = Url::parse("https://loop.example/").unwrap();
+        for (value, allowed) in [
+            ("https://example.org/docs", true),
+            ("http://localhost:3000/", true),
+            ("https://loop.example/path", false),
+            ("https://user@example.org/", false),
+            ("file:///sample", false),
+        ] {
+            let request: Request = serde_json::from_value(serde_json::json!({
+                "action": "navigate", "url": value
+            }))
+            .unwrap();
+            let Request::Navigate { url } = request else {
+                panic!("expected navigation")
+            };
+            assert_eq!(allowed_destination(&url, &interface), allowed);
+        }
+    }
 
     #[test]
     fn accepts_development_and_public_urls_but_only_without_credentials() {

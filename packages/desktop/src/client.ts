@@ -8,8 +8,12 @@ button.type = "button";
 button.className = "desktop-update action-button icon ghost";
 button.hidden = true;
 button.innerHTML =
-  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4"/></svg>';
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4"/></svg>' +
+  '<svg class="update-ring" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">' +
+  '<circle cx="12" cy="12" r="10" opacity="0.2"/>' +
+  '<circle cx="12" cy="12" r="10" pathLength="100" stroke-dasharray="100" transform="rotate(-90 12 12)"/></svg>';
 const messages: Record<string, string> = {
+  available: label("下载并安装更新，空闲时重启", "Download and install update, restart when idle"),
   downloading: label("正在下载更新", "Downloading update"),
   waiting: label("停止任务并更新", "Stop tasks and update"),
   stopping: label("正在停止任务", "Stopping tasks"),
@@ -17,8 +21,20 @@ const messages: Record<string, string> = {
   error: label("更新失败", "Update failed"),
 };
 let phase = "";
+let version = "";
 let pending = false;
 let disposed = false;
+const setPhase = (next: string, progress?: number) => {
+  phase = next;
+  button.setAttribute("data-phase", phase);
+  if (phase === "downloading" && typeof progress === "number" && Number.isFinite(progress)) {
+    button.setAttribute("data-indeterminate", "false");
+    button.style.setProperty("--update-offset", String(100 - Math.min(100, Math.max(0, progress))));
+  } else {
+    button.setAttribute("data-indeterminate", String(phase === "downloading"));
+    button.style.removeProperty("--update-offset");
+  }
+};
 const setDescription = (description: string) => {
   button.title = description;
   button.setAttribute("aria-label", description);
@@ -30,24 +46,32 @@ const mount = () => {
 const observer = new MutationObserver(mount);
 observer.observe(document.body, { childList: true, subtree: true });
 mount();
-const stopTasks = async () => {
+const requestUpdate = async (stop: boolean) => {
+  const next = stop ? "stopping" : "downloading";
+  const path = stop
+    ? "/__desktop/stop"
+    : "/__desktop/update?version=" + encodeURIComponent(version);
   pending = true;
   button.setAttribute("aria-disabled", "true");
-  setDescription(messages.stopping);
+  setPhase(next);
+  setDescription(messages[next]);
   try {
-    const response = await fetch("/__desktop/stop", { method: "POST" });
+    const response = await fetch(path, { method: "POST" });
     if (!response.ok) throw new Error();
-    phase = "stopping";
   } catch {
-    phase = "error";
+    setPhase("error");
     setDescription(label("更新服务连接失败", "Update service unavailable"));
   } finally {
     pending = false;
-    button.setAttribute("aria-disabled", String(phase === "stopping"));
+    button.setAttribute("aria-disabled", String(phase === next));
   }
 };
 button.onclick = () => {
   if (pending) return;
+  if (phase === "available" && version) {
+    void requestUpdate(false);
+    return;
+  }
   if (phase === "error") {
     window.alert(button.title);
     return;
@@ -61,7 +85,7 @@ button.onclick = () => {
       ),
     )
   ) {
-    void stopTasks();
+    void requestUpdate(true);
   }
 };
 const refresh = async () => {
@@ -71,11 +95,15 @@ const refresh = async () => {
     if (!response.ok) throw new Error();
     const value = await response.json();
     if (disposed || pending) return;
-    phase = value.phase;
+    setPhase(value.phase, value.progress);
+    version = value.version ?? "";
     button.hidden =
       !messages[phase] ||
       (phase === "error" && button.hidden && !(typeof value.version === "string" && value.version));
-    button.setAttribute("aria-disabled", String(phase !== "waiting" && phase !== "error"));
+    button.setAttribute(
+      "aria-disabled",
+      String(phase !== "available" && phase !== "waiting" && phase !== "error"),
+    );
     setDescription(
       [
         messages[phase] ?? "",
@@ -88,7 +116,7 @@ const refresh = async () => {
     );
   } catch {
     if (disposed || pending) return;
-    phase = "error";
+    setPhase("error");
     button.setAttribute("aria-disabled", "false");
     setDescription(label("更新服务连接失败", "Update service unavailable"));
   }

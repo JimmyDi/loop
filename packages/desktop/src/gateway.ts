@@ -14,7 +14,7 @@ export const createGateway = async (options: {
   port: number;
   assets?: string;
   state: () => UpdateState;
-  action?: (action: "stop") => void;
+  action?: (action: "stop" | `update:${string}`) => void;
   development?: {
     nativeAction: (mode: "now" | "idle" | "dismiss", revision: number, tasks: number) => boolean;
     updateNow: (revision: number, tasks: number) => boolean;
@@ -99,6 +99,22 @@ export const createGateway = async (options: {
           response.writeHead(accepted ? 202 : 409).end();
         } else if (
           options.action &&
+          url.pathname === "/__desktop/update" &&
+          incoming.method === "POST"
+        ) {
+          const state = options.state();
+          if (
+            state.phase !== "available" ||
+            !state.version ||
+            state.version !== url.searchParams.get("version")
+          ) {
+            response.writeHead(409).end();
+            return;
+          }
+          options.action(`update:${state.version}`);
+          response.writeHead(202).end();
+        } else if (
+          options.action &&
           url.pathname === "/__desktop/stop" &&
           incoming.method === "POST"
         ) {
@@ -132,6 +148,17 @@ export const createGateway = async (options: {
         "x-loop-desktop": options.token,
       };
       delete headers.cookie;
+      if (
+        incoming.headers.origin === origin &&
+        (incoming.method === "POST" || incoming.method === "DELETE") &&
+        (url.pathname === "/api/remote-access" || url.pathname.startsWith("/api/remote-access/"))
+      ) {
+        const controls = (incoming.headers.cookie ?? "")
+          .split(";")
+          .map((item) => item.trim())
+          .filter((item) => item.startsWith("loop_remote_control="));
+        if (controls.length === 1) headers.cookie = controls[0]!;
+      }
       const upstream = httpRequest(
         new URL(url.pathname + url.search, backend.origin),
         {

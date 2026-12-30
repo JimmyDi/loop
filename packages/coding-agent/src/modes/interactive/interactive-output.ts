@@ -13,7 +13,20 @@ export class InteractiveOutput {
   }
 
   handle(event: SessionEvent): void {
-    if (event.type === "model_retry") {
+    if (event.type === "mcp_recovery") {
+      const { phase, attempt, maxChecks } = event.recovery;
+      const count = attempt + "/" + maxChecks;
+      this.showStatus(
+        {
+          unknown: "MCP outcome unknown",
+          checking: "Checking MCP outcome " + count + "… (/abort to cancel)",
+          inconclusive: "MCP check inconclusive " + count,
+          confirmed: "MCP operation confirmed",
+          not_applied: "MCP operation verified as not applied",
+          paused: "MCP operation paused · outcome unknown",
+        }[phase],
+      );
+    } else if (event.type === "model_retry") {
       this.streamed.clear();
       this.showStatus(
         "Reconnecting " + event.attempt + "/" + event.maxRetries + "… (/abort to cancel)",

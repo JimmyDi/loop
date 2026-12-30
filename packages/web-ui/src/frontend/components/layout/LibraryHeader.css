@@ -1,0 +1,15 @@
+.session-header.library-header {
+  flex: none;
+  gap: 8px;
+  min-height: var(--desktop-titlebar-height, 44px);
+  padding-block: max(4px, env(safe-area-inset-top)) 4px;
+  border-bottom-color: var(--line);
+}
+.library-header h1 { margin: 0; font-size: 13px; font-weight: 500; line-height: 22px; white-space: nowrap; }
+.library-header .session-header-trailing { flex-shrink: 1; font-size: 13px; }
+.library-header button.library-back { width: 34px; height: 34px; padding: 0; }
+@media (pointer: coarse) { .library-header button.library-back { width: 44px; height: 44px; } }
+@media (max-width: 767px) {
+  .chat-panel-workspace[data-panel="true"] > .library-header .session-header-panel-tabs { left: 52px; }
+  .app-shell[data-sidebar-collapsed="true"] .chat-panel-workspace[data-panel="true"] > .library-header .session-header-panel-tabs { left: 92px; }
+}

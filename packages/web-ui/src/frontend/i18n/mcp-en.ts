@@ -1,4 +1,5 @@
 export const mcpEn = {
+  reconnecting: "Reconnecting ({{attempt}}/2)…",
   reviewCall: "Review MCP call",
   allowSession: "Allow this tool for this session",
   sessionScope:

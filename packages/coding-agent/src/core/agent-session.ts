@@ -29,7 +29,7 @@ import type {
 } from "./types/session";
 
 import type { PromptTiming } from "./prompt-timing";
-import type { ContextBudget } from "./context-budget";
+import { type ContextBudget, ContextBudgetExceededError } from "./context-budget";
 import type { ModelInputProjection } from "./model-input-projection";
 import { withToolDisplayName } from "./tool-display";
 import type { PermissionTool } from "./approvals/tool-approvals";
@@ -82,6 +82,7 @@ export class AgentSession {
   private promptTiming?: PromptTiming;
   private contextBudget?: ContextBudget;
   private compactionAvailable = false;
+  private mcpRecovery?: SessionState["mcpRecovery"];
   private modelRetry?: SessionState["modelRetry"];
   private activeCompaction?: SessionState["activeCompaction"];
   private inputProjection?: ModelInputProjection;
@@ -100,6 +101,10 @@ export class AgentSession {
     this.options = {
       ...options,
       userInputService: this.userInput,
+      onKnowledgeSearch: (metrics) => {
+        this.trace.record("knowledge.search.completed", metrics, undefined, this.trace.runId);
+        options.onKnowledgeSearch?.(metrics);
+      },
       planner: this.planner,
       modelRuntime: traceModelRuntime(options.modelRuntime, this.trace),
     };
@@ -388,13 +393,16 @@ export class AgentSession {
       listenerErrors: [...this.listenerErrors],
       contextBudget: this.contextBudget ? structuredClone(this.contextBudget) : undefined,
       compactionAvailable: this.compactionAvailable,
+      mcpRecovery: this.mcpRecovery ? { ...this.mcpRecovery } : undefined,
       modelRetry: this.modelRetry ? { ...this.modelRetry } : undefined,
       activeCompaction: this.activeCompaction ? { ...this.activeCompaction } : undefined,
       ...(checkpoint
         ? {
             compaction: {
               id: checkpoint.id,
+              local: checkpoint.local,
               firstKeptMessageIndex: checkpoint.firstKeptMessageIndex,
+              toolBatchEndIndex: checkpoint.toolBatchEndIndex,
               historyMessageCount: checkpoint.historyMessageCount,
               timestamp: checkpoint.timestamp,
             },
@@ -878,6 +886,7 @@ export class AgentSession {
       event.message.role === "assistant"
     ) {
       this.modelRetry = undefined;
+      this.mcpRecovery = undefined;
       this.draft = structuredClone(event.message);
     }
 
@@ -948,6 +957,11 @@ export class AgentSession {
       const id = this.trace.begin("input.prepare", { skills, resume: input === undefined });
       try {
         const prepared = await prepareSessionInput({
+          onRecovery: (recovery) => {
+            if (signal.aborted || this.controller?.signal !== signal) return;
+            this.mcpRecovery = { ...recovery };
+            this.emit({ type: "mcp_recovery", recovery });
+          },
           options: this.options,
           model: this.selected,
           permissionPreset: this.permissionPreset,
@@ -1153,6 +1167,9 @@ export class AgentSession {
       else await this.agent.prompt(content);
       signal.throwIfAborted();
     } catch (error) {
+      if (error instanceof ContextBudgetExceededError && error.budget.compactionFailure) {
+        this.contextBudget = structuredClone(error.budget);
+      }
       failures.push(error);
     } finally {
       this.acceptingRunApprovals = false;
@@ -1197,6 +1214,7 @@ export class AgentSession {
         this.draft = undefined;
         this.activeCompaction = undefined;
         this.modelRetry = undefined;
+        this.mcpRecovery = undefined;
         this.controller = undefined;
         this.promptTiming = undefined;
         this.busy = false;

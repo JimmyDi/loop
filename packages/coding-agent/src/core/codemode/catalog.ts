@@ -2,11 +2,21 @@ import { toCodemodeIdentifier } from "@earendil-works/pi-codemode";
 import type { CodemodeTool } from "@earendil-works/pi-codemode";
 import type { AgentTool } from "@loop/agent";
 
+import { textWithinBudget } from "../context-budget";
 import type { McpPromptServer } from "../mcp/mcp-manager";
 
 export type ParameterSchema = { properties?: Record<string, unknown>; required?: string[] };
 
-type ToolSummary = { name: string; description: string; namespace: string };
+const DESCRIPTION_PREVIEW_TOKENS = 64;
+
+type SearchOptions = { limit?: unknown; offset?: unknown; namespace?: unknown };
+
+type ToolSummary = {
+  name: string;
+  description: string;
+  descriptionTruncated?: true;
+  namespace: string;
+};
 
 const termsOf = (text: string) =>
   new Set(
@@ -71,17 +81,17 @@ export const createCodemodeCatalog = (
     for (const word of words) frequencies.set(word, (frequencies.get(word) ?? 0) + 1);
     return { row, keys, words, text: text.toLowerCase() };
   });
-  const summary = (row: (typeof records)[number]): ToolSummary => ({
-    name: row.name,
-    description: row.tool.description,
-    namespace: row.namespace,
-  });
+  const summary = ({ name, tool, namespace }: (typeof records)[number]): ToolSummary => {
+    const description = textWithinBudget(tool.description, DESCRIPTION_PREVIEW_TOKENS);
+    if (description.length === tool.description.length) return { name, description, namespace };
+    return { name, description: description + "…", descriptionTruncated: true, namespace };
+  };
   return [
     {
       name: "searchTools",
       spread: true,
       execute: (args) => {
-        const [query, options] = args as [unknown, { limit?: unknown; namespace?: unknown }?];
+        const [query, options] = args as [unknown, SearchOptions?];
         if (typeof query !== "string" || query.length > 1000)
           throw new Error("searchTools expects a query of at most 1000 characters");
         if (
@@ -90,8 +100,11 @@ export const createCodemodeCatalog = (
         )
           throw new Error("searchTools options must be an object");
         const limit = options?.limit ?? 10;
-        if (!Number.isSafeInteger(limit) || Number(limit) < 1 || Number(limit) > 50)
+        if (typeof limit !== "number" || !Number.isSafeInteger(limit) || limit < 1 || limit > 50)
           throw new Error("searchTools limit must be between 1 and 50");
+        const { offset = 0 } = options ?? {};
+        if (typeof offset !== "number" || !Number.isSafeInteger(offset) || offset < 0)
+          throw new Error("searchTools offset must be a non-negative safe integer");
         if (options?.namespace !== undefined && typeof options.namespace !== "string")
           throw new Error("searchTools namespace must be a server ID");
         const normalized = query.trim().toLowerCase();
@@ -112,12 +125,12 @@ export const createCodemodeCatalog = (
           })
           .filter(({ score }) => !normalized || score > 0)
           .sort((a, b) => b.score - a.score || a.row.name.localeCompare(b.row.name))
-          .slice(0, Number(limit))
+          .slice(offset, offset + limit)
           .map(({ row }) => summary(row));
         hint?.(
-          matches.length
+          matches.length || offset > 0
             ? ""
-            : "No matches. Try describeNamespace(serverId). Namespaces: " +
+            : 'No matches. Try searchTools("", {namespace: serverId, limit: 3}). Namespaces: ' +
                 (ids.join(", ").slice(0, 500) || "none"),
         );
         return matches;
@@ -132,14 +145,19 @@ export const createCodemodeCatalog = (
             "Unknown tool; use searchTools or ALL_TOOLS." +
               suggestTools(typeof name === "string" ? name : "", tools),
           );
-        return { ...summary(row), parameters: structuredClone(row.tool.parameters) };
+        return {
+          name: row.name,
+          description: row.tool.description,
+          namespace: row.namespace,
+          parameters: structuredClone(row.tool.parameters),
+        };
       },
     },
     {
       name: "describeNamespace",
       execute: (namespace) => {
         if (typeof namespace !== "string") throw new Error("Expected a server ID");
-        return records.filter((row) => row.namespace === namespace).map((row) => summary(row));
+        return records.filter((row) => row.namespace === namespace).map(summary);
       },
     },
   ];

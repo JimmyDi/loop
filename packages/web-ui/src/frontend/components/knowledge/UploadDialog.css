@@ -1,0 +1,38 @@
+.modal.library-dialog.knowledge-processing {
+  --import-danger: light-dark(#b91c1c, #ff9999);
+  width: min(500px, calc(100vw - 32px));
+  padding: 20px 22px;
+}
+.knowledge-processing h2 { margin-bottom: 12px; font-size: 17px; }
+.knowledge-processing .import-track { height: 4px; background: var(--line); border-radius: 4px; overflow: hidden; }
+.knowledge-processing .import-track::before { content: ""; display: block; height: 100%; width: 36%; background: var(--accent); border-radius: inherit; animation: knowledge-import 1.3s ease-in-out infinite; }
+@keyframes knowledge-import { from { transform: translateX(-100%); } to { transform: translateX(280%); } }
+@media (prefers-reduced-motion: reduce) { .knowledge-processing .import-track::before { animation: none; width: 100%; } }
+.knowledge-processing .import-files { margin-top: 12px; overflow-y: auto; overflow-anchor: none; overscroll-behavior: contain; }
+.knowledge-processing ul { list-style: none; margin: 0; padding: 0; }
+.knowledge-processing bdi { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.knowledge-processing li { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+.knowledge-processing .setup-step-marker { flex: none; }
+.knowledge-processing .import-progress { flex: none; margin-inline-start: auto; color: var(--ink-muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.knowledge-processing .import-error { margin-inline-start: auto; text-align: end; color: var(--import-danger); font-size: 13px; line-height: 16px; max-height: 100%; overflow: auto; overflow-wrap: anywhere; }
+.knowledge-processing li[data-state="failed"] bdi { flex: none; max-width: 38%; }
+.knowledge-processing li[data-state="waiting"] { color: var(--ink-muted); }
+.knowledge-processing.library-dialog footer {
+  align-items: center;
+  margin-top: 12px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line-subtle);
+}
+.knowledge-processing.library-dialog footer button { height: 34px; padding-inline: 14px; font-size: 13px; }
+.knowledge-processing .import-summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin-inline-end: auto;
+  color: var(--ink-muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.knowledge-processing .import-failures { color: var(--import-danger); }
+.knowledge-processing .import-failures::before { content: "·"; margin-inline-end: 10px; color: var(--ink-muted); }

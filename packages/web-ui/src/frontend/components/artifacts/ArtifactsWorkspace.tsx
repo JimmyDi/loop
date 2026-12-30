@@ -1,11 +1,13 @@
 import { useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 
 import type { usePanelTabs } from "../../hooks/usePanelTabs";
+import { useWorkspace } from "../../state/workspace-store";
 import { PanelResizer } from "../chat/PanelResizer";
 import { WorkspacePanel } from "../chat/WorkspacePanel";
+import { LibraryHeader } from "../layout/LibraryHeader";
 import { ArtifactPreview } from "./ArtifactPreview";
-import { ArtifactsHeader } from "./ArtifactsHeader";
 import "../chat/WorkspacePanelLayout.css";
 import "./ArtifactsWorkspace.css";
 
@@ -18,6 +20,7 @@ export const ArtifactsWorkspace = ({
   panel: ReturnType<typeof usePanelTabs>;
   selecting: boolean;
 }) => {
+  const { t } = useTranslation();
   const [ratio, setRatio] = useState(0.5);
   const [resizing, setResizing] = useState(false);
   const open = panel.open && panel.tabs.length > 0;
@@ -29,7 +32,11 @@ export const ArtifactsWorkspace = ({
       data-resizing={resizing}
       style={{ "--panel-ratio": ratio * 100 + "%" } as CSSProperties}
     >
-      <ArtifactsHeader panel={panel} />
+      <LibraryHeader
+        title={t("artifacts.title")}
+        onBack={() => useWorkspace.getState().hideArtifacts()}
+        panel={panel}
+      />
       <div className="chat-plan-layout" data-panel={open} data-resizing={resizing}>
         {open && <PanelResizer ratio={ratio} change={setRatio} dragging={setResizing} />}
         {children}

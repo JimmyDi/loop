@@ -52,6 +52,7 @@ export type SessionPort = Pick<
   >;
 
 export type LoopBridge = {
+  agentDir?: string;
   standaloneProject?(): Promise<Project>;
   models(): Promise<ModelChoice[]>;
   list(project: Project): Promise<SessionSummary[]>;

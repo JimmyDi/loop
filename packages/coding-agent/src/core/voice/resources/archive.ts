@@ -7,12 +7,12 @@ import { extract } from "tar-stream";
 
 import { matchesResource } from "./download";
 import { safeResourcePath } from "./resource-paths";
-import type { VoiceComponent } from "./resource-types";
+import type { VoiceResourceFile } from "./resource-types";
 
 export const extractComponent = async (
   archive: string,
   destination: string,
-  component: VoiceComponent,
+  component: { files: readonly Omit<VoiceResourceFile, "url">[] },
   signal?: AbortSignal,
 ): Promise<void> => {
   signal?.throwIfAborted();

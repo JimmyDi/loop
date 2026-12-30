@@ -63,8 +63,12 @@ export const ChatWorkspacePanel = ({
               const visible = open && panel.active === tabId;
               switch (content.kind) {
                 case "launcher":
+                  if (!sessionId) return null;
                   return (
                     <PanelLauncher
+                      key={sessionId}
+                      sessionId={sessionId}
+                      visible={visible}
                       onOpen={(tab) => {
                         panel.add(tab);
                         panel.close(tabId);
@@ -94,7 +98,7 @@ export const ChatWorkspacePanel = ({
                       session={sessionId}
                       url={content.url}
                       visible={visible}
-                      onTitleChange={(title) => panel.rename(tabId, title)}
+                      onTitleChange={(title, url) => panel.rename(tabId, title, url)}
                     />
                   );
                 case "map":

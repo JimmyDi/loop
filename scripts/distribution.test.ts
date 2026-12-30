@@ -38,7 +38,7 @@ test.each([
   ["dist/web/assets/main.js", '/*! @license MIT */ const words = "#region";'],
   ["dist/web/assets/main.css", "body{margin:0}"],
   ["dist/web/THIRD_PARTY_LICENSES.md", "License notices"],
-  ["LICENSE", "MIT License"],
+  ["LICENSE", "Apache License, Version 2.0"],
 ])("allows runtime assets, public declarations and licenses: %s", (path, text) => {
   expect(inspectDistributionFile(path, text)).toEqual([]);
 });

@@ -106,7 +106,7 @@ export class ApprovalService {
       requestId: crypto.randomUUID(),
       sessionId: this.sessionId,
       policy: input.operation?.kind === "mcp-tool" ? "ask" : this.policy(),
-      ...(mcp && !mcp.requireFreshApproval ? { allowSession: true } : {}),
+      ...(mcp ? { allowSession: true } : {}),
       createdAt,
       expiresAt: timeoutMs === null ? null : createdAt + timeoutMs,
     });

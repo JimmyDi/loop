@@ -1,13 +1,32 @@
-import type { RemoteAccessCommand, RemoteAccessStatus } from "../../../shared/remote-access";
+import type {
+  RemoteAccessCommand,
+  RemoteAccessPhase,
+  RemoteAccessStatus,
+  RemoteAccessStep,
+} from "../../../shared/remote-access";
+
+const phaseSteps: Record<RemoteAccessPhase, RemoteAccessStep | undefined> = {
+  off: undefined,
+  installing: "install",
+  uninstalling: "install",
+  "signing-in": "login",
+  "signing-out": "login",
+  connecting: "start",
+  connected: "start",
+  stopping: "start",
+  error: undefined,
+};
 
 export const remoteAccessProgress = (
   status: RemoteAccessStatus | undefined,
   requested: RemoteAccessCommand | undefined,
-  requestStep: number,
+  requestStep: RemoteAccessStep | undefined,
 ) => {
   const phase = status?.phase;
-  const active = !!phase && !["off", "error"].includes(phase);
+  const current = phase && phaseSteps[phase];
+  const active = current !== undefined;
   const connected = phase === "connected";
+  const retryDisconnect = phase === "error" && !!status?.disconnectPending;
   const uninstalling = phase === "uninstalling" || requested === "uninstall";
   const accountActivity =
     phase === "signing-out" || (requested === "logout" && !active)
@@ -15,21 +34,13 @@ export const remoteAccessProgress = (
       : phase === "signing-in" || requested === "login"
         ? ("signing-in" as const)
         : undefined;
-  const current =
-    phase === "installing" || phase === "uninstalling"
-      ? 0
-      : phase === "signing-in" || phase === "signing-out"
-        ? 1
-        : 2;
   const busyStep = requested
-    ? requested === "logout"
-      ? accountActivity
-        ? 1
-        : current
-      : requestStep
-    : active && !connected && !status?.download?.paused
+    ? requested === "logout" && !accountActivity
       ? current
-      : -1;
+      : requestStep
+    : !connected && !status?.download?.paused
+      ? current
+      : undefined;
   const tunnelActivity =
     phase === "stopping" || (connected && (requested === "stop" || requested === "logout"))
       ? ("stopping" as const)
@@ -41,15 +52,16 @@ export const remoteAccessProgress = (
     phase,
     active,
     connected,
-    canDisconnect: phase === "connected" || phase === "connecting" || phase === "stopping",
+    retryDisconnect,
+    canDisconnect: retryDisconnect || connected || phase === "stopping",
     current,
     busyStep,
     accountActivity,
-    activities: [
-      uninstalling ? "uninstalling" : undefined,
-      accountActivity,
-      tunnelActivity,
-    ] as const,
+    activities: {
+      install: uninstalling ? "uninstalling" : undefined,
+      login: accountActivity,
+      start: tunnelActivity,
+    } as const,
     installing: phase === "installing" || requested === "install",
   };
 };

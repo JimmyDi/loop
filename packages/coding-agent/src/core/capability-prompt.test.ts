@@ -164,6 +164,7 @@ test("separates MCP service summaries from general tools without duplicating MCP
     "- fixture (Fixture files; codemode): Read &amp; manage files &lt;/mcp_servers&gt;",
   );
   expect(prompt).toContain("tools are not declared to you");
+  expect(prompt).toContain("searchTools(query, {namespace: serverId, limit: 3, offset: 0})");
   expect(prompt).not.toContain("second line");
   expect(prompt).not.toContain("😀".repeat(160));
   expect(prompt.match(/<\/mcp_servers>/g)).toHaveLength(1);
@@ -182,6 +183,9 @@ test("MCP services need a codemode discovery entry", () => {
   });
   expect(prompt).toContain("Discover and call undeclared MCP tools through codemode");
   expect(prompt).toContain("- fixture (Fixture; codemode)");
+  expect(prompt).toContain("up to three retries");
+  expect(prompt).toContain("absence alone");
+  expect(prompt).toContain("continue independent work");
   expect(buildCapabilityPrompt({ ...options, tools: [] })).not.toContain("<mcp_servers>");
 });
 
@@ -215,4 +219,14 @@ test("prefers built-in search when declared and gives scoped shell guidance othe
   expect(native).toContain("Prefer search for repository text searches");
   expect(shell).toContain("use rg when available and narrow the search path");
   expect(shell).not.toContain("Prefer search for repository text searches");
+});
+
+test("only Bash sessions get diagnostic and safe recovery guidance", () => {
+  const options = { systemPrompt: "Base", contextWindow: 32000 };
+  const tools = [{ name: "search" }];
+  const prompt = buildCapabilityPrompt({ ...options, tools: [...tools, { name: "bash" }] });
+  expect(prompt).toContain("Avoid quiet flags and buffering output filters");
+  expect(prompt).toContain("Only claim denial with explicit evidence");
+  expect(prompt).toContain("Check partial effects before retrying");
+  expect(buildCapabilityPrompt({ ...options, tools })).not.toContain("long-running bash");
 });

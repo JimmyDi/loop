@@ -1,10 +1,11 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { Window } from "happy-dom";
 import { renderToStaticMarkup } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import type { SessionSnapshot } from "../../../shared/protocol";
 import "../../i18n/setup";
+import { taskSources } from "../../lib/task-sources";
 import { useSessions } from "../../state/session-store";
 import { useWorkspace } from "../../state/workspace-store";
 import { useRequests } from "../../state/request-store";
@@ -76,7 +77,10 @@ test("composer voice actions follow connection and session changes without heade
     },
   }));
   for (const snapshot of snapshots) client.setQueryData(["session", snapshot.sessionId], snapshot);
-  for (const snapshot of snapshots) client.setQueryData(["artifacts", snapshot.sessionId], []);
+  for (const snapshot of snapshots) {
+    client.setQueryData(["artifacts", snapshot.sessionId], []);
+    client.setQueryData(taskSources(snapshot.sessionId).queryKey, []);
+  }
   client.setQueryData(["projects"], [{ id: "project", name: "Example", cwd: "/example" }]);
   client.setQueryData(["models"], [snapshots[0]!.model]);
   const voiceStatus: VoiceStatus = {
@@ -132,6 +136,7 @@ test("composer voice actions follow connection and session changes without heade
       ),
     });
     const ui = render(page("first"));
+    await act(async () => vi.dynamicImportSettled());
     const header = ui.container.querySelector<HTMLElement>(".session-header")!;
     const composer = () => ui.container.querySelector<HTMLElement>(".chat-composer")!;
     await waitFor(() =>

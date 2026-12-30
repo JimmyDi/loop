@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Window } from "happy-dom";
 import { expect, test, vi } from "vitest";
 
@@ -10,8 +11,14 @@ test("the new tab opens Files from the launcher card", async () => {
   Object.assign(globalThis, { window, document: window.document });
   const { cleanup, fireEvent, render } = await import("@testing-library/react/pure");
   const onOpen = vi.fn();
+  const client = new QueryClient();
+  const launcher = () => (
+    <QueryClientProvider client={client}>
+      <PanelLauncher sessionId="example" visible onOpen={onOpen} />
+    </QueryClientProvider>
+  );
   try {
-    const ui = render(<PanelLauncher onOpen={onOpen} />);
+    const ui = render(launcher());
     expect(ui.getByRole("heading", { name: "Open" })).toBeTruthy();
     expect(ui.queryByRole("button", { name: "Terminal" })).toBeNull();
     fireEvent.click(ui.getByRole("button", { name: "Files" }));
@@ -30,7 +37,7 @@ test("the new tab opens Files from the launcher card", async () => {
       __LOOP_DESKTOP_TERMINAL__: true,
       __TAURI_INTERNALS__: { invoke: vi.fn() },
     });
-    ui.rerender(<PanelLauncher onOpen={onOpen} />);
+    ui.rerender(launcher());
     fireEvent.click(ui.getByRole("button", { name: "Terminal" }));
     expect(onOpen).toHaveBeenLastCalledWith({
       id: expect.any(String),
@@ -40,10 +47,11 @@ test("the new tab opens Files from the launcher card", async () => {
     const remote = window.document.createElement("meta");
     remote.name = "loop-remote";
     window.document.head.append(remote);
-    ui.rerender(<PanelLauncher onOpen={onOpen} />);
+    ui.rerender(launcher());
     expect(ui.queryByRole("button", { name: "Terminal" })).toBeNull();
   } finally {
     cleanup();
+    client.clear();
     Object.assign(globalThis, previous);
     await window.happyDOM.close();
   }

@@ -54,6 +54,7 @@ export const ChatWorkspace = ({ id }: { id?: string }) => {
       <div
         className="chat-panel-workspace"
         data-panel={panel.open}
+        data-full={panel.open && launcher.view?.full}
         data-resizing={resizing}
         style={{ "--panel-ratio": panelRatio * 100 + "%" } as CSSProperties}
       >
@@ -92,19 +93,21 @@ export const ChatWorkspace = ({ id }: { id?: string }) => {
                 select={panel.select}
                 closeTabs={panel.closeTabs}
                 onNew={launcher.openLauncher}
+                view={launcher.view}
                 renderIcon={(content) => (content.kind === "plan" ? <PlanIcon /> : null)}
               />
             </Suspense>
           }
         />
         <div className="chat-plan-layout" data-panel={panel.open} data-resizing={resizing}>
-          {panel.open && (
+          {panel.open && !launcher.view?.full && (
             <Suspense fallback={null}>
               <PanelResizer ratio={panelRatio} change={setPanelRatio} dragging={setResizing} />
             </Suspense>
           )}
           <main
             className="chat-workspace"
+            inert={panel.open && launcher.view?.full}
             onClick={(event) => {
               const url = browserLink(event);
               if (url)

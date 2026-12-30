@@ -1,9 +1,7 @@
 import { pairingEn } from "./pairing-en";
 import { projectsEn } from "./projects-en";
 import { permissionsEn } from "./permissions-en";
-import { mcpEn } from "./mcp-en";
 import { skillsEn } from "./skills-en";
-import { remoteEn } from "./remote-en";
 import { pwaEn } from "./pwa-en";
 import { voiceEn } from "./voice-en";
 
@@ -195,12 +193,8 @@ export const en = {
   },
   workspacePanel: "Workspace panel",
   "browser.approvalScope": "This approval applies only to this browser operation.",
-  "browser.navigation": "Browser navigation",
-  "browser.back": "Back",
-  "browser.forward": "Forward",
-  "browser.reload": "Reload",
-  "browser.external": "Open in system browser",
-  "browser.error": "Unable to open the browser view.",
+  "browser.fullView": "Enter full view",
+  "browser.splitView": "Enter split view",
   panelTabs: "Panel tabs",
   panelLauncherOpen: "Open",
   newPanelTab: "New tab",
@@ -249,6 +243,7 @@ export const en = {
     failed: "Bookmark could not be saved. Try again after this turn is saved.",
   },
   voice: voiceEn,
+  knowledgeSources: "Knowledge sources",
   terminal: {
     title: "Terminal",
     starting: "Starting terminal…",
@@ -264,6 +259,9 @@ export const en = {
     title: "Files",
   },
   filePreview: {
+    citationLine: "Line {{start}}",
+    citationLines: "Lines {{start}}-{{end}}",
+    citationUnavailable: "This passage is unavailable.",
     launch: "Open",
     openWith: "Open with",
     preferred: "Default",
@@ -290,7 +288,6 @@ export const en = {
   pairing: pairingEn,
   connectivity: "Connectivity",
   remoteAccess: "Remote access",
-  remote: remoteEn,
   queuePaused: "Paused — queued messages are retained",
   resume: "Resume",
   queueTitle: "Queue ({{count}})",
@@ -304,6 +301,13 @@ export const en = {
   queueSteering: "Waiting for next step",
   queueDelete: "Delete",
   compaction: {
+    summary_failed: "Automatic summarization failed. ",
+    no_reduction: "The summary did not reduce input size. ",
+    local: "Context compacted using partial local excerpts. Check prior actions before continuing.",
+    tryManual:
+      "Try /compact before continuing. If summarization times out or the provider repeatedly returns OTHER, manual compaction uses partial local excerpts. ",
+    overBudget:
+      "{{reason}}Estimated input exceeds the available budget ({{used}} / {{limit}} tokens). The task stopped and history was preserved. {{recovery}}Choose a model with a larger context window or start a new chat with a shorter input.",
     running: "Compacting context",
     completed: "Context compacted",
     waitHint: "This can take a few minutes",
@@ -315,7 +319,6 @@ export const en = {
   },
   integrations: "Integrations",
   mcps: "MCPs",
-  mcp: mcpEn,
   skills: skillsEn,
   ...projectsEn,
   permissions: permissionsEn,
@@ -416,6 +419,12 @@ export const en = {
   result: "Result",
   waiting: "Waiting",
   running: "Running",
+  mcpRecovery_unknown: "MCP outcome unknown",
+  mcpRecovery_checking: "Checking MCP outcome {{attempt}}/{{maxChecks}}",
+  mcpRecovery_inconclusive: "MCP check inconclusive {{attempt}}/{{maxChecks}}",
+  mcpRecovery_confirmed: "MCP operation confirmed",
+  mcpRecovery_not_applied: "MCP operation verified as not applied",
+  mcpRecovery_paused: "MCP operation paused · outcome unknown",
   modelReconnecting: "Reconnecting {{attempt}}/{{maxRetries}}",
   looping: "Looping...",
   workingFor: "Working for {{duration}}",

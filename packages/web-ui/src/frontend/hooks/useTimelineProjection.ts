@@ -3,12 +3,25 @@ import { useMemo } from "react";
 import type { SessionSnapshot } from "../../shared/protocol";
 import { appendTimelineDraft, groupTimelineTurns } from "../components/chat/timeline-turns";
 import type { TimelineTurn } from "../components/chat/timeline-turns";
+import { withoutRetryDetails } from "../components/chat/timeline-retries";
 import { timingForTurn } from "../components/chat/timeline-timing";
 
 export const useTimelineProjection = (snapshot: SessionSnapshot) => {
   const offset = snapshot.history?.start ?? 0;
-  const completed = snapshot.state.messages;
-  const draft = snapshot.state.draft;
+  const completed = useMemo(
+    () =>
+      snapshot.state.messages.map((message) =>
+        message.role === "assistant" &&
+        (message.stopReason === "error" || message.stopReason === "aborted")
+          ? withoutRetryDetails(message)
+          : message,
+      ),
+    [snapshot.state.messages],
+  );
+  const draft = useMemo(
+    () => snapshot.state.draft && withoutRetryDetails(snapshot.state.draft),
+    [snapshot.state.draft],
+  );
   const userMessageIndex = useMemo(
     () => completed.findLastIndex((message) => message.role === "user"),
     [completed],
@@ -82,6 +95,10 @@ export const useTimelineProjection = (snapshot: SessionSnapshot) => {
     }
     return turns.map(resolveTiming);
   }, [turns, completedTurns, completedTimings, appendDraft, resolveTiming]);
+  const latestTiming =
+    snapshot.operation === "prompt" && userMessageIndex >= 0
+      ? turnTimings[turns.findLastIndex((turn) => turn.index === userMessageIndex)]
+      : undefined;
   const skillsByIndex = useMemo(() => {
     const loads = new Map(
       (snapshot.state.skillLoads ?? []).map((row) => [row.userTurn, row.skills]),
@@ -106,6 +123,7 @@ export const useTimelineProjection = (snapshot: SessionSnapshot) => {
     checkpoint,
     turns,
     turnTimings,
+    runningTiming: latestTiming?.finishedAt === undefined ? latestTiming : undefined,
     skillsByIndex,
   };
 };

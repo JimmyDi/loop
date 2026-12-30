@@ -54,3 +54,7 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
+@media (max-width: 560px) {
+  .settings-navigation-item.action-button { padding-inline: 4px; gap: 4px; }
+  .settings-navigation-item svg { width: 14px; height: 14px; }
+}

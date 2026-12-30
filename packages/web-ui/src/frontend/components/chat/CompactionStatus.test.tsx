@@ -41,6 +41,9 @@ test("compaction shows elapsed work, delayed guidance and a theme-neutral comple
     view.rerender(<CompactionStatus />);
     expect(view.getByRole("status").textContent).toBe("Context compacted");
     expect(view.queryByText(/Working for/)).toBeNull();
+    view.rerender(<CompactionStatus local />);
+    expect(view.getByRole("status").textContent).toContain("local excerpts");
+    view.rerender(<CompactionStatus />);
     await act(() => i18n.changeLanguage("zh"));
     expect(view.getByRole("status").textContent).toBe("上下文已压缩");
   } finally {

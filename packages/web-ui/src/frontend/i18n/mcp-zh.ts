@@ -1,4 +1,5 @@
 export const mcpZh = {
+  reconnecting: "正在重新连接（{{attempt}}/2）…",
   reviewCall: "确认 MCP 调用",
   allowSession: "本会话允许此工具",
   sessionScope: "本会话授权适用于此工具的任意参数，会话结束或服务连接、配置、工具列表变更后失效。",

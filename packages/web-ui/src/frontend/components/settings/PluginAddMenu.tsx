@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { ActionButton } from "../ui/ActionButton";
+import "../../i18n/mcp";
 import "./PluginAddMenu.css";
 
 type PluginAddAction = "mcp" | "created" | "github" | "local";

@@ -12,7 +12,12 @@ export type WorkspaceTabContent =
       kind: "linked-file";
       path: string;
       link?: string;
+      project?: true;
+      knowledge?: boolean;
+      pdfRange?: { first: number; last: number };
+      evidence?: { line: number; endLine: number; pdfRange?: { first: number; last: number } }[];
       line?: number;
+      endLine?: number;
       jump?: string;
       error?: unknown;
     }

@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import type { McpValue } from "../../../shared/mcp";
 import { ActionButton } from "../ui/ActionButton";
 import { PasswordInput } from "../ui/PasswordInput";
+import "../../i18n/mcp";
 import "./McpRows.css";
 
 export const McpRows = ({

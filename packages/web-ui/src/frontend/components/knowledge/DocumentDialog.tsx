@@ -1,0 +1,104 @@
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import { KnowledgeSettingsLink } from "./KnowledgeSettingsLink";
+import { Modal } from "../ui/Modal";
+import type { useLibrary, Editor } from "./useLibrary";
+import "./DocumentDialog.css";
+
+export const DocumentDialog = ({
+  library: lib,
+  editor,
+}: {
+  library: ReturnType<typeof useLibrary>;
+  editor: Editor;
+}) => {
+  const { t } = useTranslation();
+  const { action, ids } = editor;
+  const [name, setName] = useState(editor.name ?? "");
+  const [text, setText] = useState("");
+  const editing = action === "create" || action === "rename";
+  return (
+    <Modal
+      className="library-dialog"
+      title={action === "open" ? name : t("library." + action)}
+      closeLabel={t("close")}
+      closeDisabled={lib.busy}
+      onClose={lib.close}
+    >
+      {lib.message && <p role="alert">{lib.message}</p>}
+      {action === "open" && (
+        <>
+          <pre>{editor.text}</pre>
+          <KnowledgeSettingsLink status={lib.models} />
+          <footer>
+            <button
+              type="button"
+              className="primary"
+              disabled={!lib.canAddToTask(ids)}
+              onClick={() => lib.addToNewTask(ids)}
+            >
+              {t("library.addToNewTask")}
+            </button>
+          </footer>
+        </>
+      )}
+      {editing && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            lib.submit(name.trim(), text);
+          }}
+        >
+          <label>
+            {t("library.title")}
+            <input
+              required
+              maxLength={lib.limits?.nameCharacters}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
+          </label>
+          {action === "create" && (
+            <label>
+              {t("library.content")}
+              <textarea required rows={9} value={text} onChange={(e) => setText(e.target.value)} />
+            </label>
+          )}
+          {action === "create" && <KnowledgeSettingsLink status={lib.models} />}
+          <footer>
+            <button type="button" onClick={lib.close} disabled={lib.busy}>
+              {t("cancel")}
+            </button>
+            <button
+              type="submit"
+              className="primary"
+              disabled={
+                lib.busy || !name.trim() || (action === "create" && (!lib.canAdd || !text.trim()))
+              }
+            >
+              {t("library.save")}
+            </button>
+          </footer>
+        </form>
+      )}
+      {action === "remove" && (
+        <>
+          <p>{t("library.confirm", { count: ids.length })}</p>
+          <footer>
+            <button type="button" onClick={lib.close} disabled={lib.busy}>
+              {t("cancel")}
+            </button>
+            <button
+              type="button"
+              disabled={lib.busy}
+              className="primary"
+              onClick={() => lib.submit()}
+            >
+              {t("library.remove")}
+            </button>
+          </footer>
+        </>
+      )}
+    </Modal>
+  );
+};

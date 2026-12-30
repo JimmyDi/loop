@@ -5,7 +5,7 @@ export const useVirtualRows = (
   keys: readonly string[],
   viewport: RefObject<HTMLDivElement | null>,
   pinned: readonly number[],
-  list: RefObject<HTMLDivElement | null>,
+  list: RefObject<HTMLElement | null>,
   { estimate = 160, overscan = 800 } = {},
 ) => {
   const indicesByKey = useMemo(() => new Map(keys.map((key, index) => [key, index])), [keys]);
@@ -113,7 +113,7 @@ export const useVirtualRows = (
   if (keys.length <= 20 && !viewport.current?.clientHeight)
     keys.forEach((_, index) => selected.add(index));
   const indices = [...selected].filter((index) => index >= 0).sort((a, b) => a - b);
-  const measure = (key: string, node: HTMLDivElement | null) => {
+  const measure = (key: string, node: HTMLElement | null) => {
     if (node) nodes.current.set(key, node);
     else nodes.current.delete(key);
   };

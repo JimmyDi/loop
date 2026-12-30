@@ -191,7 +191,7 @@ Maintain theme variables, layout rules, responsive behavior, and component CSS w
 | Composer card | Max 860px, horizontal padding, 18px bottom gap, 16px radius; grows with content |
 | Input | Enter sends, Shift+Enter adds a newline, IME composition does not send, failure retains retryable text |
 | Scrolling | Follow new content near the bottom; do not pull users back after scrolling up; composer resizing must not obscure the last message |
-| Mobile | Drawer at 767px and below; 100dvh, safe areas, 16px input text, and touch buttons |
+| Mobile | Full-width chat with a drawer up to 767px or 1024px with a coarse pointer, a fixed menu below the scrolling list, safe areas, 16px input text, and touch buttons |
 
 Use component-named CSS instead of global input/button rules that affect unrelated areas.
 

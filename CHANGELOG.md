@@ -4,15 +4,51 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ## [Unreleased]
 
+### Breaking Changes
+
+- Coding-agent and Web UI apply normal session permissions after uncertain MCP results, including Full access. Remove `trustedReadOnlyTools` from server settings and stop relying on a second approval to prevent duplicate changes. Check the [MCP recovery guidance](packages/coding-agent/src/docs/mcp.md#recovering-from-failures) before repeating an operation.
+- Coding-agent Codemode now returns short description previews from `searchTools` and `describeNamespace` to reduce output overflows. When `descriptionTruncated` is true, use `(await describeTool(name)).description` for the full text. Search still matches full descriptions and now accepts `offset` for pagination.
+
 ### Added
 
+- Desktop and local Web UI let you open project files, enter URLs and search Google above the side panel cards. Desktop adds an editable address bar, local history suggestions and history controls in Settings → Browser, plus shortcuts for new tabs and switching views.
+- Coding-agent retries transient MCP connection failures twice and blocks duplicate uncertain operations across scripts for the same input. Codemode bounds status checks separately and SDK hosts can provide automatic verification. Web UI shows reconnect attempts. Web UI and interactive CLI show verification progress.
+- Desktop and local Web UI show a read-only pairing URL next to the Remote Access QR code with a button to copy the full invitation.
+
+### Changed
+
+- Coding-agent now asks the model to link product, website, organization and resource names inline in final answers when a reliable public URL is available.
+- Web UI loads translations for Remote Access, MCP, browser search and browsing history with their respective views to reduce the initial chat download.
+- Web UI gives chats the full width in drawer mode and keeps the Settings and Feedback menu below the scrolling session list. Escape closes the menu before the drawer. Keyboard focus follows the drawer across window sizes and returns to the folder button on close. Closing Settings after narrowing the window leaves the drawer closed.
+
+### Fixed
+
+- Web UI shows a single **Working for** timer when a prompt triggers automatic context compaction.
+- Coding-agent includes large completed tool batches in automatic compaction when the latest turn reaches the threshold, avoiding repeat compaction after a restart.
+- Web UI preserves the reading position when scrolling during generation, even if a reply update arrives before the browser reports the scroll.
+- Desktop and Web UI show one disabled Connect Tunnel button while connecting. Disconnect Tunnel becomes available after connection.
+- Coding-agent splits large automatic and manual summaries, retries a provider OTHER stop with smaller fragments and lets manual compaction recover with labeled local excerpts after a timeout or a second OTHER stop. Each manual summary request gets two minutes within a ten-minute overall limit. Manual compaction can include completed tool batches in a single turn. Web UI shows the estimated input budget and recovery options.
+- Desktop and Web UI keep valid pairing links through brief status failures and use the latest invitation opened in the same tab. If sign-in loses the invitation, the phone can accept a full pairing URL for the current tunnel without another redirect. Device removal stays available during QR generation, and stalled management requests time out after 30 seconds.
+- Desktop and Web UI offer **Retry disconnect** when saving the reconnect preference fails. Loop retries a pending disconnect on shutdown.
+- Desktop restores Remote Access controls for disconnecting tunnels, pairing devices and removing expired devices.
+- Web UI hides network error details during model retries and after interruptions. Each attempt gets its own Wi-Fi row, with a left-to-right highlight on the active retry.
+
+## [0.14.0] - 2026-12-25
+
+### Added
+
+- Coding-agent SDK and local Web UI: Knowledge 1.1.0 adds optional local Chinese and English OCR through `KnowledgeOcr`. Install optional OCR in Step 2 of Settings → Knowledge to recognize scanned PDF pages during import, scroll through per-file results five rows at a time in the Processing dialog and see OCR page progress or errors beside each filename. The results summarize successful and failed imports. Cancelling an active import removes all documents added by that batch. Engine upgrades reuse verified search models and preserve existing vectors. New PDF imports retain a local original, group text by layout and index each page separately. Reimport older PDFs to preview original pages locally in the citation panel. Knowledge tools use extracted text and local OCR results for PDF questions.
+- Coding-agent and local Web UI: import PDF, DOCX, XLSX and PPTX files up to 1 GiB into Knowledge. Extracted text, notes and UTF-8 uploads support up to 20 MiB each. Search by name and sort by creation time. In the Web UI, New and Upload stay disabled until both local search models are ready. When setup is required, the empty library centers a book icon and setup instructions below the table header. Hovering anywhere on either disabled button points to **Set up** in the top right. Existing documents remain available to manage. Add requires all selected documents to be ready, then opens a new task with those sources and uses the active project when accessible. Knowledge shows file type icons beside document names. The virtualized table shows 50 documents per page, with bottom-right navigation and progress updates for pending documents on the current page. On wide layouts, drag the Knowledge header dividers to resize columns. Loop remembers these widths separately from Artifacts. The SDK adds cursor pagination and batch status queries. Copy local links silently. Knowledge chips show a book icon before the filename and move from the composer to a read-only row above the sent message and remain visible when reopening the chat. The task retains search access for follow-up questions. Agents can list task sources, inspect PDF bookmarks and document outlines, scope searches to one document, and read inclusive page, slide or line ranges. Knowledge tools supply structured citations with stable document IDs and inclusive ranges. Chat loads citation controls on demand. PDF citation chips show physical page numbers when available. Adjacent citations to the same document share one chip and one copied source link per claim. Disjoint passages remain separately selectable in the side panel. Local session traces report search timings, candidate and hit counts and result size. Hover or focus a chip to preview the highlighted excerpt with a localized line number or range. Click a citation in a local reply to highlight the cited lines or Word paragraphs in the side panel, even after a rename or when filenames match. Choose **Set up** to inspect and install both search models in Settings → Knowledge. A red exclamation mark beside the setup link indicates missing models or a failed installation. Step 1 shows a red icon and error message beside the controls only on failure. The model rings show download progress. Loop verifies the models and reuses the shared ONNX Runtime. Repair checks files and tests both models locally so a network outage leaves a working installation usable. Settings and the SDK can remove all local Knowledge model versions and partial downloads while keeping documents, task access, indexes and the shared runtime. Semantic search resumes interrupted indexing, uses sqlite-vec for local cosine distance calculations on existing vectors and returns source locations.
 - Local Web UI and Desktop: standalone document and media links show file cards with default and alternate apps, Show in folder and Download a copy. Click an Office, OpenDocument, Apple productivity, RTF or PDF link or its card filename to open it in the system default app.
 - Coding-agent: fail overflowing Codemode scripts by default (`strict_output: true`, omitting partial text; set `strict_output: false` in `@options` for a truncated preview) and inspect nested response sizes, retained ratios and consecutive script failures in local traces.
 
 ### Changed
 
+- Loop software and documentation now use the [Apache License 2.0](LICENSE).
+
+- Desktop: packaged builds check for updates in the background and show a download button beside Settings. Click it to download the offered version, track progress on the ring and install when idle.
 - Agent and Coding-agent: update `pi-ai` and `pi-codemode` to 1.10.0, refreshing the model catalog and rejecting Codemode option headers after the first line.
-- Coding-agent and Web UI: Voice reuses a verified, platform-specific ONNX Runtime across installations. The engine download size excludes cached runtime files. Uninstalling Voice leaves the shared runtime available.
+- Coding-agent and Web UI: Voice reuses a verified, platform-specific ONNX Runtime across installations. The engine download size excludes cached runtime files. After installation, Settings → Voice offers **Verify and repair** beside **Uninstall** to check all components and reuse valid files. Uninstalling Voice leaves the shared runtime available. Voice and Knowledge restrict redirects to destinations approved for each download source. They retry temporary failures up to twice, resume partial files and allow downloads to continue past one hour while making progress. Settings distinguishes timeouts, missing assets, insufficient space and verification failures.
 - Desktop development: native builds keep the current window open. Confirm a restart to apply the update now, or cancel and apply it on the next launch. Restart is also available in Settings → General, and backend updates still apply automatically when idle.
 
 - Coding-agent: rank Codemode tools by identifier terms and parameter names, suggest namespaces on misses, and include nearby names or parameter summaries in script errors.
@@ -22,9 +58,17 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ### Fixed
 
+- Web UI and Desktop: archive or restore idle chats while other chats in the same project are running or awaiting approval.
+- Coding-agent and Web UI: scanned PDF imports use local OCR to verify detached punctuation and recheck uncertain characters at two scales. Reimport previously scanned documents to update their text. Knowledge search combines overlapping passages from the same document into one complete preview and citation while preserving separate evidence across gaps.
+
+- Web UI and Desktop: keep a 4px gap between sidebar shortcuts so hover and selection highlights stay separate.
+- Coding-agent and Web UI: long tool runs can now summarize completed batches and continue without another user message. If the request still exceeds the context limit, the chat shows recovery guidance.
+- Coding-agent: Bash timeouts now show the time limit, execution environment and available output. Host commands can opt into login shell exports with `login: true`. The agent receives guidance to check partial results before retrying and require evidence before reporting a permission denial.
+- Web UI and Desktop: opening Settings keeps the workspace visible without a full-screen loading flash. The panel and backdrop transition together and respect reduced motion.
+- Coding-agent: the native Voice build downloads Sherpa dependencies directly, retries transient archive failures and identifies the failed archive and host in build errors.
 - Desktop: suppress macOS verification code AutoFill suggestions in the chat composer.
 - Web UI and Desktop: keep the message list at its current reading position when the server reconnects to the same saved conversation.
-- Coding-agent: retry failed model requests when a network diagnostic follows a partially streamed reply.
+- Coding-agent: retry temporary connection, socket, DNS and timeout failures across providers, including `ERR_CONNECTION_CLOSED` and stream interruptions reported without an error code. Loop checks nested transport errors and diagnostics after partial output. Explicit cancellation and access restrictions stop retries.
 
 - Coding-agent: flag truncated Codemode output before the data, report retained sizes and preserve complete lines or JSON array elements where possible.
 

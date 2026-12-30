@@ -1,124 +1,34 @@
-import { constants } from "node:fs";
-import { lstat, open, rename, unlink } from "node:fs/promises";
-
-import { hashFile } from "../../resources/file-integrity";
-import type { VoiceResourceFile } from "./resource-types";
+import { createFileDownloader } from "../../resources/download";
+import { resourceErrorCode } from "../../resources/download-error";
+import { releaseDownloads } from "../../resources/download-policy";
 
 export { hashFile, matchesResource } from "../../resources/file-integrity";
 
-const trustedDownload = (url: URL): boolean =>
-  url.protocol === "https:" &&
-  !url.username &&
-  !url.password &&
-  [
-    "huggingface.co",
-    "cdn-lfs.huggingface.co",
-    "cdn-lfs-us-1.hf.co",
-    "us.aws.cdn.hf.co",
-    "cas-bridge.xethub.hf.co",
-    "github.com",
-    "raw.githubusercontent.com",
-    "release-assets.githubusercontent.com",
-    "objects.githubusercontent.com",
-  ].includes(url.hostname);
+// Preparing pinned source files also requires the model host and raw license files.
+export const downloadResource = createFileDownloader({
+  ...releaseDownloads,
+  redirectsByOrigin: {
+    ...releaseDownloads.redirectsByOrigin,
+    "https://raw.githubusercontent.com": [],
+    "https://huggingface.co": [
+      "https://cdn-lfs.huggingface.co",
+      "https://cdn-lfs-us-1.hf.co",
+      "https://us.aws.cdn.hf.co",
+      "https://cas-bridge.xethub.hf.co",
+    ],
+  },
+});
 
-const fetchResource = async (
-  url: string,
-  headers: Headers,
-  signal: AbortSignal,
-): Promise<Response> => {
-  let next = new URL(url);
-  for (let redirect = 0; redirect < 6; redirect++) {
-    if (!trustedDownload(next)) throw new Error("voice_download_source_rejected");
-    let result: Response;
-    try {
-      result = await fetch(next, { headers, signal, redirect: "manual" });
-    } catch (error) {
-      signal.throwIfAborted();
-      throw new Error("voice_download_failed", { cause: error });
-    }
-    if (![301, 302, 303, 307, 308].includes(result.status)) return result;
-    const location = result.headers.get("location");
-    await result.body?.cancel();
-    if (!location) throw new Error("voice_download_failed");
-    next = new URL(location, next);
-  }
-  throw new Error("voice_download_redirect_limit");
-};
-
-export const downloadResource = async (
-  resource: VoiceResourceFile,
-  destination: string,
-  signal: AbortSignal,
-  progress: (received: number) => void,
-): Promise<void> => {
-  const partial = destination + ".partial";
-  try {
-    if (!(await lstat(partial)).isFile()) throw new Error("voice_resource_path_invalid");
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-  }
-  const handle = await open(
-    partial,
-    constants.O_APPEND | constants.O_CREAT | constants.O_RDWR | (constants.O_NOFOLLOW ?? 0),
-    0o600,
-  );
-  try {
-    let received = (await handle.stat()).size;
-    if (received > resource.bytes) {
-      await handle.truncate(0);
-      received = 0;
-    }
-    progress(received);
-    if (received < resource.bytes) {
-      const headers = new Headers({ "Accept-Encoding": "identity" });
-      if (received) headers.set("Range", "bytes=" + received + "-");
-      const response = await fetchResource(resource.url, headers, signal);
-      if (response.status === 200) {
-        await handle.truncate(0);
-        received = 0;
-        progress(received);
-      } else if (response.status === 206) {
-        const expected = "bytes " + received + "-" + (resource.bytes - 1) + "/" + resource.bytes;
-        if (!received || response.headers.get("content-range") !== expected) {
-          await response.body?.cancel();
-          throw new Error("voice_download_range_invalid");
-        }
-      } else {
-        await response.body?.cancel();
-        throw new Error("voice_download_failed");
-      }
-      const length = response.headers.get("content-length");
-      if (length !== null && Number(length) !== resource.bytes - received) {
-        await response.body?.cancel();
-        throw new Error("voice_download_size_invalid");
-      }
-      if (!response.body) throw new Error("voice_download_failed");
-      const reader = response.body.getReader();
-      try {
-        while (true) {
-          signal.throwIfAborted();
-          const chunk = await reader.read();
-          if (chunk.done) break;
-          if (received + chunk.value.length > resource.bytes)
-            throw new Error("voice_download_size_invalid");
-          await handle.writeFile(chunk.value);
-          received += chunk.value.length;
-          progress(received);
-        }
-      } finally {
-        await reader.cancel().catch(() => {});
-      }
-      if (received !== resource.bytes) throw new Error("voice_download_incomplete");
-    }
-    await handle.sync();
-  } finally {
-    await handle.close();
-  }
-  if ((await hashFile(partial, signal)) !== resource.sha256) {
-    await unlink(partial);
-    throw new Error("voice_resource_integrity_failed");
-  }
-  signal.throwIfAborted();
-  await rename(partial, destination);
+export const voiceResourceError = (
+  error: unknown,
+  source: "asset" | "manifest" = "asset",
+): string => {
+  const code = resourceErrorCode(error);
+  if (code === "assets_unavailable")
+    return source === "manifest" ? "voice_release_unavailable" : "voice_resource_asset_unavailable";
+  if (code === "invalid_manifest") return "voice_release_manifest_invalid";
+  if (code) return "voice_" + code;
+  return error instanceof Error && /^voice_[a-z_]+$/.test(error.message)
+    ? error.message
+    : "voice_resource_operation_failed";
 };

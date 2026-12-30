@@ -78,8 +78,24 @@
 
 - When the user explicitly requests release preparation or authorizes an application release, generate release content automatically as part of that task; do not wait for a separate reminder or confirmation for this local step.
 - After the confirmed package version, dated CHANGELOG.md release section and source documentation are finalized, run `pnpm release:content "Concise release highlights"` from the repository root. Write concise English highlights based only on that release's implemented behavior.
+- If `pnpm release:content` reports missing, invalid, or duplicate documentation summaries for new or modified pages in `website/content/docs/summaries.json`, author unique 40–150 character English summaries under the new version key before building or packaging; unchanged pages reuse prior published summaries automatically, and release validation blocks publication if any page lacks a valid summary.
 - Review releases/X.Y.Z.json against the final release notes and documentation before building or packaging. Regenerate it if those sources change, and require the existing snapshot validation to pass before publication. CI validates committed content; it does not generate the snapshot for the agent.
 - Snapshot generation does not authorize additional version changes, commits, tags, pushes or publication beyond the user's requested release scope. Keep public website content restricted to npm-confirmed releases.
+
+## Test-driven development (TDD)
+
+Use the following cycle for each new behavior and bug fix.
+
+1. **Red** — Before writing production code, derive expected behavior and relevant edge cases
+   from the requirements and public contract. Write a focused test and run it. Confirm that it fails
+   for the intended reason. For a bug fix, reproduce the bug with a regression test. An existing test
+   that already demonstrates the failure can serve this purpose.
+2. **Green** — Make the smallest implementation change that satisfies the contract. Rerun the test.
+   If it still fails, investigate the implementation first. Never delete or skip tests, weaken
+   assertions, or copy actual output into expectations just to make a test pass. Change an expectation
+   only when evidence shows the test was wrong or the requirement changed. Explain the reason.
+3. **Refactor** — Simplify the code while preserving behavior. Rerun affected tests after changes
+   and follow the [validation rules](#validation) for directly affected consumers.
 
 ## Validation
 
@@ -95,6 +111,11 @@
 
 - Do not run Git commands unless the user explicitly requests them.
 - Do not create commits, branches, tags, pull requests, or push changes without explicit user authorization.
+- For an Orca task, the user's explicit request to implement a specific change includes permission
+  for the assigned engineer to inspect local branch and worktree state and create or reuse only
+  that task's local branch and isolated worktree. Reuse a matching worktree with a single writer.
+  Preserve existing changes and stop on ownership conflicts. Planning, review and bot assignments
+  alone grant no permission. All other Git actions still require explicit user authorization.
 - Obtain the user's explicit approval for the specific PR before merging it by any method, including administrator overrides. The same approval is required before enabling auto-merge or adding the PR to a merge queue.
 - Treat approval to prepare or publish a release, approval to create or update a PR, and passing checks as separate from approval to merge that PR.
 - Do not send messages, publish content, or modify external services unless explicitly authorized.

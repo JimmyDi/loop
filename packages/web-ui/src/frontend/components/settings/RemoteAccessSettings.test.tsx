@@ -248,7 +248,7 @@ test.each([
   ],
   ["Connect Tunnel", "start", "connecting", 2, "Connecting…"],
 ] as const)(
-  "%s shows progress in its step and connection supports cancellation",
+  "%s shows progress with one tunnel action and only downloads support cancellation",
   async (label, action, waiting, index, message) => {
     const window = new Window();
     const previous = {
@@ -330,22 +330,21 @@ test.each([
         expect(view.queryByRole("button", { name: "Stop and delete download" })).toBeNull();
         if (index === 2) {
           const tunnel = view.getAllByRole("listitem")[2]!;
-          await vi.waitFor(() => {
-            expect(tunnel.querySelectorAll("button")).toHaveLength(2);
-            expect(
-              (view.getByRole("button", { name: "Disconnect Tunnel" }) as HTMLButtonElement)
-                .disabled,
-            ).toBe(false);
-          });
+          await vi.waitFor(() => expect(tunnel.querySelectorAll("button")).toHaveLength(1));
+          expect(view.queryByRole("button", { name: "Disconnect Tunnel" })).toBeNull();
           expect(tunnel.querySelector("path")?.getAttribute("d")).not.toBe("M6 6h12v12H6Z");
         }
         await act(async () => {
           await new Promise<void>((resolve) => setTimeout(resolve, 0));
         });
-        if (index === 2) fireEvent.click(view.getByRole("button", { name: "Disconnect Tunnel" }));
-        else {
-          phase = "off";
-          await client.refetchQueries({ queryKey: ["remote-access"] });
+        phase = index === 2 ? "connected" : "off";
+        await client.refetchQueries({ queryKey: ["remote-access"] });
+        if (index === 2) {
+          await vi.waitFor(() =>
+            expect(view.getByRole("button", { name: "Disconnect Tunnel" })).toBeTruthy(),
+          );
+          expect(view.queryByRole("button", { name: "Connect Tunnel" })).toBeNull();
+          fireEvent.click(view.getByRole("button", { name: "Disconnect Tunnel" }));
         }
       } else {
         fireEvent.click(
@@ -970,3 +969,51 @@ test.each(["success", "uninstall failure", "request failure"] as const)(
     }
   },
 );
+
+test("a failed disconnect offers a stop retry without starting a tunnel", async () => {
+  const window = new Window();
+  const previous = {
+    window: globalThis.window,
+    document: globalThis.document,
+    fetch: globalThis.fetch,
+  };
+  Object.assign(globalThis, { window, document: window.document });
+  const client = new QueryClient();
+  const actions: string[] = [];
+  globalThis.fetch = vi.fn(async (_url, init) => {
+    if (init?.method === "POST") actions.push(JSON.parse(String(init.body)).action);
+    return Response.json({
+      supported: true,
+      installed: true,
+      signedIn: true,
+      ...(actions.length
+        ? { phase: "off" }
+        : {
+            phase: "error",
+            error: "connection_state_failed",
+            errorStep: "start",
+            disconnectPending: true,
+          }),
+    });
+  }) as typeof fetch;
+  const { render, cleanup, fireEvent } = await import("@testing-library/react/pure");
+  try {
+    const view = render(
+      <QueryClientProvider client={client}>
+        <RemoteAccessSettings />
+      </QueryClientProvider>,
+    );
+    await vi.waitFor(() => expect(view.getByRole("alert")).toBeTruthy());
+    expect(view.queryByRole("button", { name: "Connect Tunnel" })).toBeNull();
+    fireEvent.click(view.getByRole("button", { name: "Retry disconnect" }));
+    await vi.waitFor(() =>
+      expect(view.getByRole("button", { name: "Connect Tunnel" })).toBeTruthy(),
+    );
+    expect(actions).toEqual(["stop"]);
+  } finally {
+    cleanup();
+    client.clear();
+    Object.assign(globalThis, previous);
+    await window.happyDOM.close();
+  }
+});

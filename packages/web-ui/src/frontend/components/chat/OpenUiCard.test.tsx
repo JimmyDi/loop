@@ -175,6 +175,12 @@ test("renders a step guide, a scaling list, and a synthetic dashboard from saved
     'sales = SalesScenario("Synthetic sales", "USD", data.rows)',
     'data = Query("loop_demo_sales", {})',
   ].join("\n");
+  // Load the three lazy views before starting the DOM query timeout, even in isolation.
+  await Promise.all([
+    import("../openui/StepGuide"),
+    import("../openui/ScaledList"),
+    import("../openui/SalesScenario"),
+  ]);
   const ui = render(<AssistantContent message={message(fenced(source))} tools={{}} />);
   expect(await ui.findByRole("rowheader", { name: "Jun" }, { timeout: 8000 })).toBeTruthy();
   expect(await ui.findByRole("img", { name: "Align" })).toBeTruthy();

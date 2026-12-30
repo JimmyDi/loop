@@ -1,7 +1,10 @@
 import type { ArtifactType } from "../../../shared/artifacts";
 import "./FileTypeIcon.css";
 
-const typeGlyphs: Record<ArtifactType, string> = {
+type IconType = ArtifactType | "word";
+
+const typeGlyphs: Record<IconType, string> = {
+  word: "M6 8l3 8 3-7 3 7 3-8",
   document: "M7 8h10M7 12h10M7 16h10",
   spreadsheet: "M7 8h10v8H7zM7 12h10M12 8v8",
   presentation: "M7 8h10v6H7zM12 14v3m-2 0h4",
@@ -15,7 +18,7 @@ const typeGlyphs: Record<ArtifactType, string> = {
   file: "M8 8h8M8 12h6",
 };
 
-export const FileTypeIcon = ({ type }: { type: ArtifactType }) => (
+export const FileTypeIcon = ({ type }: { type: IconType }) => (
   <svg
     className="file-type-icon"
     data-type={type}

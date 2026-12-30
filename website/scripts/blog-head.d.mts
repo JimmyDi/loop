@@ -12,6 +12,7 @@ export const routeHead: (
     socialLocale: "zh_CN" | "en_US";
     canonicalRoute: string;
     softwareVersion?: string;
+    dateModified?: string;
   },
   posts: BlogPost[],
   origin: string | undefined,

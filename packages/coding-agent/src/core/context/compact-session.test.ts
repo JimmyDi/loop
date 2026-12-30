@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createAssistantMessageEventStream } from "@earendil-works/pi-ai";
 import type { AssistantMessage, Context, Message, Model } from "@earendil-works/pi-ai";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 
 import { AgentSession } from "../agent-session";
 import { SessionManager } from "../session-manager";
@@ -394,3 +394,139 @@ test("failed checkpoint save can be flushed without generating the summary again
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test("manual compaction can fold a single oversized completed tool batch in fragments", async () => {
+  const manager = SessionManager.inMemory();
+  const history: Message[] = [
+    { role: "user", content: "Inspect", timestamp: 1 },
+    {
+      ...response("", "toolUse"),
+      content: [{ type: "toolCall", name: "inspect", id: "one", arguments: {} }],
+    },
+    {
+      role: "toolResult",
+      toolCallId: "one",
+      toolName: "inspect",
+      content: [{ type: "text", text: "x".repeat(150000) }],
+      isError: false,
+      timestamp: 2,
+    },
+  ];
+  await manager.commit(history);
+  let calls = 0;
+  const session = new AgentSession({
+    model,
+    sessionManager: manager,
+    systemPrompt: "Rules",
+    tools: [],
+    modelRuntime: {
+      getModel: () => model,
+      getModels: () => [model],
+      checkModel: async () => {},
+      streamSimple: () => {
+        const stream = createAssistantMessageEventStream();
+        stream.push({ type: "done", reason: "stop", message: response("Part " + ++calls) });
+        stream.end();
+        return stream;
+      },
+    },
+  });
+  try {
+    expect(session.state.compactionAvailable).toBe(true);
+    await session.compact();
+    expect(manager.getCompactions()).toMatchObject([
+      { toolBatchEndIndex: 3, firstKeptMessageIndex: 0, summary: "Part 2" },
+    ]);
+    expect(session.state.contextBudget?.fits).toBe(true);
+    expect(manager.messages).toEqual(history);
+    expect(session.state.compactionAvailable).toBe(false);
+  } finally {
+    session.dispose();
+  }
+});
+
+test.each(["progress", "stall", "provider", "single", "cancel", "deadline"] as const)(
+  "manual summary timeout handling (%s)",
+  async (scenario) => {
+    const manager = SessionManager.inMemory();
+    const history: Message[] = [
+      {
+        role: "user",
+        content: "Review " + "x".repeat(scenario === "single" ? 30000 : 150000),
+        timestamp: 1,
+      },
+      { role: "user", content: "Continue", timestamp: 2 },
+    ];
+    await manager.commit(history);
+    const timers: AbortController[] = [];
+    const deadline = new AbortController();
+    const timeout = vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) => {
+      if (ms === 600000) return deadline.signal;
+      const timer = new AbortController();
+      timers.push(timer);
+      return timer.signal;
+    });
+    const reason = new DOMException("The operation was aborted due to timeout", "TimeoutError");
+    let calls = 0;
+    const started = Promise.withResolvers<void>();
+    const session = new AgentSession({
+      model,
+      sessionManager: manager,
+      systemPrompt: "Rules",
+      tools: [],
+      modelRuntime: {
+        getModel: () => model,
+        getModels: () => [model],
+        checkModel: async () => {},
+        streamSimple: () => {
+          const stream = createAssistantMessageEventStream();
+          calls++;
+          if (scenario === "single") throw reason;
+          if (scenario === "provider") throw new Error(reason.message);
+          if (calls === 2) {
+            started.resolve();
+            if (scenario !== "progress") return stream;
+            timers[0]!.abort(reason);
+          }
+          stream.push({ type: "done", reason: "stop", message: response("Part " + calls) });
+          stream.end();
+          return stream;
+        },
+      },
+    });
+    try {
+      const pending = session.compact();
+      if (scenario === "cancel" || scenario === "stall" || scenario === "deadline") {
+        await started.promise;
+        if (scenario === "cancel") {
+          const rejected = expect(pending).rejects.toThrow(reason.message);
+          await session.abort(reason);
+          await rejected;
+          expect(manager.getCompactions()).toEqual([]);
+          expect(session.state.outcome).toBe("cancelled");
+          return;
+        }
+        if (scenario === "deadline") deadline.abort(reason);
+        else timers.at(-1)!.abort(reason);
+      }
+      await pending;
+      expect(manager.messages).toEqual(history);
+      expect(session.state.outcome).toBe("success");
+      expect(session.state.contextBudget?.fits).toBe(true);
+      if (scenario === "progress") {
+        expect(manager.getCompactions()).toMatchObject([{ summary: "Part 2" }]);
+      } else {
+        expect(manager.getCompactions()).toMatchObject([
+          {
+            local: true,
+            usage: { totalTokens: scenario === "provider" || scenario === "single" ? 0 : 138 },
+          },
+        ]);
+        expect(manager.getCompactions()[0]?.summary).toContain("Review");
+      }
+    } finally {
+      timeout.mockRestore();
+      session.dispose();
+    }
+  },
+);

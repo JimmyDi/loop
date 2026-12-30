@@ -2,7 +2,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef } from "react";
 
 import type { RemoteAccessCommand, RemoteAccessStatus } from "../../shared/remote-access";
-import { api, command } from "../lib/api";
+import { remoteApi } from "../lib/api";
+import { remotePollIntervalMs } from "../lib/remote-session";
 import { useAsyncAction } from "./useAsyncAction";
 
 export const useRemoteAccess = () => {
@@ -13,14 +14,14 @@ export const useRemoteAccess = () => {
     queryKey: ["remote-access"],
     queryFn: async ({ signal }) => {
       const path = needsCheck.current ? "/remote-access?refresh=1" : "/remote-access";
-      const status = await api<RemoteAccessStatus>(path, { signal });
+      const status = await remoteApi.request<RemoteAccessStatus>(path, { signal });
       signal.throwIfAborted();
       needsCheck.current = false;
       return status;
     },
     retry: false,
     refetchOnMount: "always",
-    refetchInterval: (query) => (query.state.status === "error" ? false : 1500),
+    refetchInterval: (query) => (query.state.status === "error" ? false : remotePollIntervalMs),
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   });
@@ -28,7 +29,9 @@ export const useRemoteAccess = () => {
     action.run(async () => {
       await client.cancelQueries({ queryKey: ["remote-access"] });
       try {
-        const status = await command<RemoteAccessStatus>("/remote-access", { action: value });
+        const status = await remoteApi.command<RemoteAccessStatus>("/remote-access", {
+          action: value,
+        });
         await client.cancelQueries({ queryKey: ["remote-access"] });
         client.setQueryData(["remote-access"], status);
       } finally {

@@ -3,9 +3,14 @@ import { useLayoutEffect, useRef, useState } from "react";
 const defaultHeight = 30;
 const maximumRows = 60;
 const defaultVisible = 40;
-const overscan = 10;
 
-export const treeWindow = (count: number, top: number, height: number, rowHeight: number) => {
+export const treeWindow = (
+  count: number,
+  top: number,
+  height: number,
+  rowHeight: number,
+  overscan = 10,
+) => {
   const first = Math.min(Math.max(0, count - 1), Math.floor(top / rowHeight));
   const visible = Math.min(maximumRows, Math.ceil((height + (top % rowHeight)) / rowHeight));
   const buffer = Math.min(2 * overscan, maximumRows - visible);

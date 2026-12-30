@@ -1,0 +1,22 @@
+.resource-info { display: inline-flex; flex-shrink: 0; }
+.resource-info > .action-button.icon { width: 20px; height: 20px; min-height: 20px; padding: 2px; }
+.resource-info > .action-button.icon svg { width: 16px; height: 16px; }
+.resource-info-panel {
+  position: fixed;
+  z-index: 50;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(340px, calc(100vw - 24px));
+  max-height: min(480px, calc(100dvh - 24px));
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-raised);
+  color: var(--ink);
+  box-shadow: 0 6px 24px var(--shadow);
+  font-size: 12px;
+  line-height: 1.5;
+  user-select: text;
+}

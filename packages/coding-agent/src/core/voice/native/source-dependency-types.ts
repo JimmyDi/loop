@@ -5,5 +5,6 @@ export type SourceDependency = {
 };
 
 export type VoiceSourceDependency = SourceDependency & {
+  extension?: ".tar.gz" | ".zip";
   licenses: readonly string[];
 };

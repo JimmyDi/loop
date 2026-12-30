@@ -101,9 +101,9 @@ const documentLines = (xml: string, signal: AbortSignal) => {
   return lines;
 };
 
-export const readDocx = (path: string, signal: AbortSignal) =>
+export const readDocx = (path: string, signal: AbortSignal, limit = zipTextLimit) =>
   withZip(path, signal, async (entries, zip) => {
-    const bytes = await readZipEntry(zip, entries, "word/document.xml", zipTextLimit, signal);
+    const bytes = await readZipEntry(zip, entries, "word/document.xml", limit, signal);
     const lines = documentLines(new TextDecoder("utf-8", { fatal: true }).decode(bytes), signal);
     const media = entries.filter(
       (entry) =>

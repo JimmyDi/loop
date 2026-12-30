@@ -6,6 +6,12 @@ import { build } from "vite";
 import { resolveDesktopDownloads } from "../src/desktop-download.ts";
 import { publicOrigin, routeHead } from "./blog-head.mjs";
 import { inlineHomepageStyles } from "./homepage-styles.mjs";
+import {
+  buildLlmsTxt,
+  buildRobotsTxt,
+  buildSitemapXml,
+  normalizeIndexNowKey,
+} from "./seo-files.mjs";
 
 const args = process.argv.slice(2);
 const baseArgument = args.find((argument) => argument.startsWith("--base="));
@@ -42,9 +48,8 @@ try {
       },
     },
   });
-  const { render, languageBootstrap, routes, metadata, blogPosts } = await import(
-    pathToFileURL(resolve(serverOutput, "prerender.js")).href
-  );
+  const { render, languageBootstrap, routes, metadata, blogPosts, publishedReleases } =
+    await import(pathToFileURL(resolve(serverOutput, "prerender.js")).href);
   const path = "dist/index.html";
   const html = await readFile(path, "utf8");
   const homepage = await inlineHomepageStyles(html, new URL("../dist/", import.meta.url), base);
@@ -102,17 +107,16 @@ try {
   );
 
   if (origin && base !== "./") {
-    await writeFile(
-      "dist/robots.txt",
-      "User-agent: *\nAllow: /\nSitemap: " + new URL(base + "sitemap.xml", origin).href + "\n",
-    );
-    const urls = [...canonicalRoutes].map((route) => new URL(base + route, origin).href);
+    await writeFile("dist/robots.txt", buildRobotsTxt(origin, base));
     await writeFile(
       "dist/sitemap.xml",
-      '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' +
-        urls.map((url) => "<url><loc>" + url.replaceAll("&", "&amp;") + "</loc></url>").join("") +
-        "</urlset>",
+      buildSitemapXml(canonicalRoutes, origin, base, publishedReleases, blogPosts),
     );
+    await writeFile("dist/llms.txt", buildLlmsTxt(origin, base, publishedReleases, blogPosts));
+    const indexNowKey = normalizeIndexNowKey(process.env.INDEXNOW_KEY);
+    if (indexNowKey) {
+      await writeFile("dist/" + indexNowKey + ".txt", indexNowKey + "\n");
+    }
   }
 } finally {
   await rm(serverOutput, { recursive: true, force: true });

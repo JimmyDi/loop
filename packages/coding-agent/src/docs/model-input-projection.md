@@ -22,7 +22,7 @@ The getter clones metadata only, without collecting system prompts, schemas or a
 | Source type | Fields | Meaning |
 | --- | --- | --- |
 | `history` | `messageIndex` | Original entry in complete session history. |
-| `compaction` | `checkpointId`, `messageIndex`, `summarizedBefore` | Summary of the original prefix before the retained boundary. |
+| `compaction` | `checkpointId`, `messageIndex`, `summarizedBefore` | Summary of the original prefix. Optional `toolBatchEndIndex` excludes summarized batches after the retained user message up to that exclusive index. |
 | `runtime-context` | `snapshotIndex`, `userTurn`, `messageIndex`, `skills` | Stored runtime snapshot, actual user-turn ordinal, original anchoring user index, and selected Skill IDs/revisions. |
 | `tool-repair` | `messageIndex`, `toolCallId` | Request-only missing-result repair, originating from this assistant entry and tool call. |
 

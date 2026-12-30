@@ -17,7 +17,7 @@
   color: var(--ink-muted);
 }
 
-.linked-file-panel:not(:has(.project-file-code, .project-file-markdown)) header > button {
+.linked-file-panel:not(:has(.project-file-code, .project-file-markdown)) header > button:not(.pdf-source-toggle) {
   display: none;
 }
 
@@ -67,4 +67,14 @@
   color: var(--accent);
   opacity: 1;
   cursor: default;
+}
+
+.linked-file-panel > header > select {
+  max-width: 38%;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 4px;
+  background: var(--surface-raised);
+  color: var(--ink);
+  font: inherit;
 }

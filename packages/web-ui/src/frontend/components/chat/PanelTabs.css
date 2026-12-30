@@ -78,3 +78,5 @@
 
 .workspace-panel-tab-new { flex: 0 0 28px; height: 30px; font-size: 20px !important; }
 @media (pointer: coarse) { .workspace-panel-tab-new { flex-basis: 44px; } }
+
+.workspace-panel-view { display: grid; place-items: center; padding: 0; }

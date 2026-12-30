@@ -22,7 +22,10 @@ export const prepareSessionCompaction = (manager: SessionManager, model: Model<A
     history,
     checkpoints,
     previous,
-    plan: planCompaction(history, projected, previous, keepTokens),
+    plan: planCompaction(history, projected, previous, keepTokens, {
+      messageLimit: keepTokens,
+      requireBatch: false,
+    }),
   };
 };
 

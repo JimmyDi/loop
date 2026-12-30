@@ -22,6 +22,7 @@ export const runStop = async (
     ...context.read(),
     ...updateStepFailures(context.read(), "start", "passed"),
     phase: "stopping",
+    disconnectPending: undefined,
     url: undefined,
     download: undefined,
     error: undefined,
@@ -56,6 +57,7 @@ export const runStop = async (
   } catch (error) {
     context.update({
       ...context.read(),
+      disconnectPending: saveError ? true : undefined,
       ...stepError(step, error instanceof RemoteAccessError ? error.code : "cli_failed"),
     });
   }

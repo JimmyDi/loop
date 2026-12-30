@@ -3,8 +3,8 @@ import { dirname, join } from "node:path";
 
 import { runtimeFiles } from "../../onnx-runtime/files";
 import { hasOnnxRuntime, installOnnxRuntime } from "../../onnx-runtime/store";
+import { downloadResource } from "../../resources/download";
 import { extractComponent } from "./archive";
-import { downloadResource } from "./download";
 import { componentDirectory } from "./resource-paths";
 import type { VoiceComponent } from "./resource-types";
 import { splitEngineFiles } from "./runtime-archive";
@@ -47,7 +47,7 @@ export const stageVoiceArchive = async (
   if (dependency) {
     await installOnnxRuntime(dirname(root), runtime, staging, signal, async (target) => {
       const path = join(root, "staging", dependency.sha256 + ".tar.gz");
-      await downloadResource({ path: "runtime.tar.gz", ...dependency }, path, signal, (bytes) =>
+      await downloadResource(dependency, path, signal, (bytes) =>
         progress(bytes, archive.bytes + dependency.bytes),
       );
       try {
@@ -59,7 +59,7 @@ export const stageVoiceArchive = async (
     });
   }
   const path = staging + ".tar.gz";
-  await downloadResource({ path: "bundle.tar.gz", ...archive }, path, signal, (bytes) =>
+  await downloadResource(archive, path, signal, (bytes) =>
     progress(bytes + received, archive.bytes + received),
   );
   try {

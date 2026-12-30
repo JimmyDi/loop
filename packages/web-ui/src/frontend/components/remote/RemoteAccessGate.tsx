@@ -4,11 +4,15 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
 import type { RemoteSession } from "../../../shared/remote-devices";
-import { api, ApiError } from "../../lib/api";
+import { ApiError, remoteApi } from "../../lib/api";
 import { isRemoteClient, setRemoteCsrf, takeBootstrapSession } from "../../lib/remote-session";
 import { useSessions } from "../../state/session-store";
 import { RemotePairing } from "./RemotePairing";
-import { capturePairingInvitation, clearPairingInvitation } from "../../remote/pairing-invitation";
+import {
+  capturePairingInvitation,
+  clearPairingInvitation,
+  watchPairingInvitation,
+} from "../../remote/pairing-invitation";
 import "./RemoteAccessGate.css";
 
 export const RemoteAccessGate = ({ children }: { children: ReactNode }) => {
@@ -23,7 +27,7 @@ export const RemoteAccessGate = ({ children }: { children: ReactNode }) => {
   const query = useQuery({
     queryKey: ["remote-session"],
     enabled: remote,
-    queryFn: ({ signal }) => api<RemoteSession>("/remote-session", { signal }),
+    queryFn: ({ signal }) => remoteApi.request<RemoteSession>("/remote-session", { signal }),
     retry: false,
     refetchInterval: 15_000,
     initialData: bootstrap?.session,
@@ -36,6 +40,9 @@ export const RemoteAccessGate = ({ children }: { children: ReactNode }) => {
   const session = query.data;
   const denied = query.error instanceof ApiError && [401, 403].includes(query.error.status);
   const authorized = !denied && session?.mode === "remote" && session.authorized;
+  useEffect(() => {
+    if (remote && !authorized) return watchPairingInvitation(setToken);
+  }, [remote, authorized]);
   if (authorized) setRemoteCsrf(session.csrf);
   else if (remote) setRemoteCsrf();
   useEffect(() => {
@@ -74,7 +81,7 @@ export const RemoteAccessGate = ({ children }: { children: ReactNode }) => {
         </button>
       </main>
     );
-  if (!authorized) return <RemotePairing token={token} onApproved={refresh} />;
+  if (!authorized) return <RemotePairing key={token} token={token} onApproved={refresh} />;
   return (
     <>
       {query.isError && (

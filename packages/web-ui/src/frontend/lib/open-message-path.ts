@@ -1,4 +1,4 @@
-import { updatePanelTabs } from "../state/panel-tabs-store";
+import { showLinkedTab } from "../state/panel-tabs-store";
 import { ApiError, command } from "./api";
 
 const defaultAppDocument = /[.](?:docx?|xlsx?|pptx?|pages|numbers|key|odt|ods|odp|rtf|pdf)$/i;
@@ -48,11 +48,5 @@ export const openMessagePath = async (sessionId: string, href: string) => {
       jump: line ? crypto.randomUUID() : undefined,
     },
   };
-  updatePanelTabs(sessionId, (state) => ({
-    open: true,
-    active: id,
-    tabs: state.tabs.some((item) => item.id === id)
-      ? state.tabs.map((item) => (item.id === id ? tab : item))
-      : [...state.tabs, tab],
-  }));
+  showLinkedTab(sessionId, tab);
 };

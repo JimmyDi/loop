@@ -29,16 +29,18 @@ export const useAutoScroll = ({
   const viewportSize = useRef({ width: 0, height: 0 });
   const lastScroll = useRef({ top: 0, width: 0, height: 0 });
   const [atBottom, setAtBottom] = useState(true);
+  const releaseIfScrolled = (element: HTMLDivElement) => {
+    const last = lastScroll.current;
+    // A viewport resize can clamp scrollTop until the reserved space catches up.
+    if (last.width !== element.clientWidth || last.height !== element.clientHeight) return;
+    if (element.scrollTop !== last.top) followingUser.current = false;
+  };
   const onScroll = () => {
     const element = ref.current;
     const end = endRef.current;
     if (!element || !end) return;
 
-    const last = lastScroll.current;
-    const resized = last.width !== element.clientWidth || last.height !== element.clientHeight;
-    // Resizing can clamp scrollTop before ResizeObserver restores reserved space.
-    // Only a scroll within the same viewport releases the user-message anchor.
-    if (!resized && Math.abs(element.scrollTop - last.top) > 1) followingUser.current = false;
+    releaseIfScrolled(element);
     lastScroll.current = {
       top: element.scrollTop,
       width: element.clientWidth,
@@ -83,15 +85,20 @@ export const useAutoScroll = ({
     );
     onScroll();
   };
-  const alignUserMessage = () => {
+  const alignUserMessage = (initial = false) => {
     const element = ref.current;
     const user = userMessageRef.current;
     if (!element || !user) return;
 
+    // Streaming renders and ResizeObserver can run before the pending scroll event.
+    if (!initial) releaseIfScrolled(element);
+    if (!followingUser.current) return;
+
     const style = element.ownerDocument.defaultView?.getComputedStyle(element);
     const paddingTop = Number.parseFloat(style?.paddingTop ?? "") || 0;
-    element.scrollTop +=
+    const offset =
       user.getBoundingClientRect().top - element.getBoundingClientRect().top - paddingTop;
+    if (Math.abs(offset) >= 0.5) element.scrollTop += offset;
     lastScroll.current.top = element.scrollTop;
   };
   const updateMinHeight = () => {
@@ -143,7 +150,7 @@ export const useAutoScroll = ({
     ) {
       jump();
     } else if (followingUser.current) {
-      alignUserMessage();
+      alignUserMessage(alignUser);
     }
     onScroll();
     previous.current = { sessionId, streamId, userMessageIndex, activityKey };

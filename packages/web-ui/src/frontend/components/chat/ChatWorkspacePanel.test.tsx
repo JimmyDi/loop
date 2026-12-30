@@ -96,6 +96,10 @@ test("keeps workspace and artifact header buttons independent while browsing the
     }
     if (path.includes("/project-files?"))
       return Response.json({ entries: [], offset: 0, truncated: false });
+    if (path.endsWith("/project-files/search?q=read"))
+      return Response.json({ paths: ["docs/Read me.txt"], total: 1, truncated: false });
+    if (path.endsWith("/project-files/preview?path=docs%2FRead+me.txt"))
+      return Response.json({ kind: "text", text: "Project preview" });
     if (path.includes("/project-files/search?"))
       return Response.json({ paths: [], total: 0, truncated: false });
     if (path.endsWith("/project-changes")) return Response.json({ kind: "ready", changes: [] });
@@ -142,6 +146,36 @@ test("keeps workspace and artifact header buttons independent while browsing the
     const header = within(ui.container.querySelector<HTMLElement>(".session-header")!);
     await act(async () => fireEvent.click(header.getByRole("button", { name: "Open panel" })));
     expect(await header.findByRole("tab", { name: "New tab" })).toBeTruthy();
+    const search = await ui.findByRole("combobox", { name: "Search files or enter a URL" });
+    expect(window.document.activeElement).toBe(search);
+    const shortcut = (key: string, shiftKey = false) =>
+      fireEvent.keyDown(ui.container, { metaKey: true, key, shiftKey });
+    expect(shortcut("t")).toBe(true);
+    Object.assign(window, {
+      __LOOP_DESKTOP_BROWSER__: true,
+      __TAURI_INTERNALS__: { invoke: vi.fn() },
+    });
+    ui.rerender(page(first));
+    expect(shortcut("t")).toBe(false);
+    expect(header.getAllByRole("tab", { name: "New tab" })).toHaveLength(2);
+    fireEvent.click(header.getAllByRole("button", { name: "Close New tab tab" })[1]!);
+    fireEvent.click(header.getByRole("button", { name: "Enter full view" }));
+    expect(header.getByRole("button", { name: "Enter split view" })).toBeTruthy();
+    expect(shortcut("B", true)).toBe(false);
+    expect(header.getByRole("button", { name: "Enter full view" })).toBeTruthy();
+    shortcut("B", true);
+    expect(header.queryByRole("tab")).toBeNull();
+    shortcut("B", true);
+    expect(window.document.activeElement).toBe(search);
+    Object.assign(window, { __LOOP_DESKTOP_BROWSER__: false });
+    ui.rerender(page(first));
+    fireEvent.change(search, { target: { value: "Read" } });
+    fireEvent.click(await ui.findByRole("option", { name: /Read me.txt/ }));
+    expect(await header.findByRole("tab", { name: "Read me.txt", selected: true })).toBeTruthy();
+    expect(header.queryByRole("tab", { name: "New tab" })).toBeNull();
+    await ui.findByText("Project preview");
+    fireEvent.click(header.getByRole("button", { name: "Close Read me.txt tab" }));
+    fireEvent.click(header.getByRole("button", { name: "Open panel" }));
     fireEvent.click(await ui.findByRole("button", { name: "Files" }));
     expect(await header.findByRole("tab", { name: "Files", selected: true })).toBeTruthy();
     const filterInput = await ui.findByRole("searchbox", { name: "Filter files" });

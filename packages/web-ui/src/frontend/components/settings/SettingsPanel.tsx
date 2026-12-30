@@ -11,6 +11,7 @@ import { ArchivedChats } from "./ArchivedChats";
 import { RemoteAccessPanel } from "./RemoteAccessPanel";
 import { DebugSettings } from "./DebugSettings";
 import { VoiceSettings } from "./VoiceSettings";
+import { KnowledgeSettings } from "./KnowledgeSettings";
 import { SettingsNavigation } from "./SettingsNavigation";
 import { Modal } from "../ui/Modal";
 import { settingsGroups } from "./settings-sections";
@@ -66,6 +67,8 @@ export const SettingsPanel = ({
                   <ModelsSettings />
                 ) : item === "voice" ? (
                   <VoiceSettings />
+                ) : item === "knowledge" ? (
+                  <KnowledgeSettings />
                 ) : item === "browser" ? (
                   <BrowserSettings onOpen={onClose} />
                 ) : item === "debug" ? (

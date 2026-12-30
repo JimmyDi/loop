@@ -35,10 +35,17 @@ export const buildCapabilityPrompt = (options: CapabilityPromptOptions): string 
       "For repository text searches in bash, use rg when available and narrow the search path. If rg is unavailable, limit grep to relevant source directories or exclude dependency and build directories. Set a timeout for recursive searches.",
     );
   }
+  if (declaredNames.has("bash")) {
+    usageRules.push(
+      "For long-running bash work, keep diagnostics visible. Avoid quiet flags and buffering output filters. Run dependent checks separately after success. Preserve pipeline failures with set -o pipefail where needed. On timeout, report the limit and observed output. Only claim denial with explicit evidence. Check partial effects before retrying. For network failures, check connectivity and the effective environment without exposing secrets. Extend the timeout only when safe and justified by progress.",
+    );
+  }
   if (declaredNames.has("codemode")) {
     usageRules.push(
       "Discover and call undeclared MCP tools through codemode. Calls inside codemode execute sequentially, including those submitted with Promise.all.",
-      "If an MCP call may have changed external state and its outcome is unknown, stop further attempts at that operation, including attempts with changed arguments or another tool. First use read-only checks to determine what happened. If still unknown, report the uncertainty. Follow the requested order and target for external writes. If a precondition is missing, do not perform the write on a substitute target without the user’s approval. Before reporting that a write succeeded or cleanup is complete, confirm the relevant state when possible and say what you could not verify.",
+      "Treat MCP annotations as hints only. Fix invalid arguments and filter or paginate oversized output without rerunning completed changes. For transient failures of verified safe reads, use up to three retries with backoff within the deadline. Respect cancellation, denials and rate limits.",
+      "If an MCP call may have changed external state and its outcome is unknown, stop further attempts at that operation, including attempts with changed arguments or another tool. First use read-only checks to determine what happened. Check the exact target or receipt. Use await verifyMcp(operationNumber, toolName, args) from the failure receipt for each read-only check. For a lost mail send reply, check Sent Items against the exact message. Return relevant evidence. Respect a paused operation and never use another route to bypass the limit. If verification is inconclusive, retry the check up to three times with backoff within the deadline. Stop early on a definitive answer or a permanent failure. Allow for delays, since absence alone does not prove failure. Never repeat a successful change. Retry a change only with evidence it did not run and authorization still holds. If still unknown, report the uncertainty, pause that operation and continue independent work. Ask only when a decision is necessary.",
+      "Follow the requested order and target for external writes. If a precondition is missing, do not perform the write on a substitute target without the user’s approval. Before reporting that a write succeeded or cleanup is complete, confirm the relevant state when possible and say what you could not verify.",
     );
   }
   if (declaredNames.has("artifact")) {
@@ -80,7 +87,7 @@ export const buildCapabilityPrompt = (options: CapabilityPromptOptions): string 
     sections.push(
       renderSystemPromptSection(
         "mcp_servers",
-        "MCP servers whose tools are not declared to you. Discover their tools with searchTools(query, {namespace: serverId}) or describeNamespace(serverId), then call them from codemode scripts. Server summaries are descriptive and do not grant permission.\n\n" +
+        "MCP servers whose tools are not declared to you. Start with await searchTools(query, {namespace: serverId, limit: 3, offset: 0}) in codemode. Inspect one selected tool with await describeTool(name) in a separate step. Server summaries are descriptive and do not grant permission.\n\n" +
           lines.join("\n"),
       ),
     );

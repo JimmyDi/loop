@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useId, useRef, useState } from "react";
+import { type ReactNode, Suspense, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { flushSync } from "react-dom";
 
@@ -26,7 +26,7 @@ import { NewTaskButton } from "./NewTaskButton";
 import { SidebarUtilities } from "./SidebarUtilities";
 import "./Sidebar.css";
 
-export const Sidebar = () => {
+export const Sidebar = ({ footer }: { footer?: ReactNode }) => {
   const { t } = useTranslation();
   const { projects } = useProjects();
   const desktop = hasDesktopBrowser();
@@ -65,7 +65,6 @@ export const Sidebar = () => {
       (item) => item.getAttribute("data-project-id") === addedProjectId,
     );
     if (!item) return;
-
     item.querySelector<HTMLButtonElement>(".project-toggle")?.focus({ preventScroll: true });
     item.scrollIntoView({ block: "nearest" });
     setAddedProjectId(undefined);
@@ -176,6 +175,7 @@ export const Sidebar = () => {
           )}
         </div>
       </div>
+      {footer}
       {adding && (
         <Suspense fallback={null}>
           <AddProjectDialog

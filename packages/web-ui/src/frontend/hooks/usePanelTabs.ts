@@ -40,8 +40,9 @@ export const usePanelTabs = (scope: string) => {
     });
   return {
     ...panel,
-    toggle: () => updatePanelTabs(scope, (state) => ({ ...state, open: !state.open })),
-    hide: () => updatePanelTabs(scope, (state) => ({ ...state, open: false })),
+    toggleFull: () => updatePanelTabs(scope, (state) => ({ ...state, full: !state.full })),
+    toggle: () => updatePanelTabs(scope, (state) => ({ ...state, open: !state.open, full: false })),
+    hide: () => updatePanelTabs(scope, (state) => ({ ...state, open: false, full: false })),
     add,
     reveal: (id: string) =>
       updatePanelTabs(scope, (state) =>
@@ -51,12 +52,16 @@ export const usePanelTabs = (scope: string) => {
       updatePanelTabs(scope, (state) =>
         state.tabs.some((tab) => tab.id === id) ? { ...state, active: id } : state,
       ),
-    rename: (id: string, title: string) =>
-      updatePanelTabs(scope, (state) =>
-        state.tabs.some((tab) => tab.id === id && tab.title !== title)
-          ? { ...state, tabs: state.tabs.map((tab) => (tab.id === id ? { ...tab, title } : tab)) }
-          : state,
-      ),
+    rename: (id: string, title: string, url?: string) =>
+      updatePanelTabs(scope, (state) => ({
+        ...state,
+        tabs: state.tabs.map((tab) => {
+          if (tab.id !== id) return tab;
+          const content =
+            url && tab.content.kind === "browser" ? { ...tab.content, url } : tab.content;
+          return { ...tab, title, content };
+        }),
+      })),
     close: (id: string) => closeTabs([id]),
     closeTabs,
   };

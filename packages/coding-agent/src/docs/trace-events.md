@@ -37,6 +37,7 @@ Nested completions with results report `resultBytes` (UTF-8 text plus decoded im
 
 | Event | Meaning |
 | --- | --- |
+| knowledge.search.completed | Successful [Knowledge search](knowledge.md) with stage timings, candidate count, hit count and result bytes |
 | session.attached | Core attaches recording to a Session |
 | session.detached | Core releases the Session before closing recording |
 | session.title.updated | Title state or generation error is published; no current run is assigned |

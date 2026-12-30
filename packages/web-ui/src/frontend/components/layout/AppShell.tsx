@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useDeferredValue, useEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -10,10 +10,15 @@ import { useVisualViewport } from "../../hooks/useVisualViewport";
 import { useWorkspace } from "../../state/workspace-store";
 import { ChatWorkspace } from "../chat/ChatWorkspace";
 import { Sidebar } from "./Sidebar";
+import { SidebarMenu } from "./SidebarMenu";
 import { NavigationBar } from "./NavigationBar";
 import { useSettings } from "../../state/settings-store";
 import { PwaStatus } from "../pwa/PwaStatus";
 import "./AppShell.css";
+
+const KnowledgePage = lazy(() =>
+  import("../knowledge/KnowledgePage").then((module) => ({ default: module.KnowledgePage })),
+);
 
 const AutomationPage = lazy(() =>
   import("../automation/AutomationPage").then((module) => ({ default: module.AutomationPage })),
@@ -29,9 +34,12 @@ const SettingsPanel = lazy(() =>
 
 export const AppShell = () => {
   const { t } = useTranslation();
-  const { active, automation, artifactsOpen, sidebar, toggleSidebar } = useWorkspace();
+  const { active, automation, knowledgeOpen, artifactsOpen, sidebar, toggleSidebar } =
+    useWorkspace();
   const resize = useSidebarWidth();
   const settings = useSettings();
+  // Keep the mounted boundary visible while the first dialog render suspends.
+  const readySection = useDeferredValue(settings.section);
 
   const drawer = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
@@ -43,7 +51,31 @@ export const AppShell = () => {
     return () => window.removeEventListener("loop:toggle-desktop-sidebar", toggle);
   }, []);
 
-  useMobileDrawer(drawer, sidebar && !settings.section, toggleSidebar, content);
+  const open = sidebar && !settings.section;
+  const mobile = useMobileDrawer(drawer, open, toggleSidebar, content);
+  const collapsed = !mobile && sidebarCollapsed;
+  const onSettings = () => settings.open();
+  const closeSettings = () => {
+    // A folder click on a wide screen can leave a pending drawer open behind Settings.
+    if (mobile && sidebar) toggleSidebar(false);
+    settings.close();
+  };
+  const settingsWasOpen = useRef(false);
+  useEffect(() => {
+    // Narrowing the window unmounts the desktop trigger saved by the dialog.
+    if (
+      settingsWasOpen.current &&
+      !settings.section &&
+      mobile &&
+      !open &&
+      document.activeElement === document.body
+    ) {
+      content.current
+        ?.querySelector<HTMLButtonElement>(".session-folder")
+        ?.focus({ preventScroll: true });
+    }
+    settingsWasOpen.current = !!settings.section;
+  }, [settings.section, mobile, open]);
   useListEvents();
   useDockBadge();
 
@@ -51,8 +83,8 @@ export const AppShell = () => {
     <div
       className="app-shell"
       ref={viewport}
-      data-sidebar={sidebar}
-      data-sidebar-collapsed={sidebarCollapsed}
+      data-sidebar={open}
+      data-sidebar-collapsed={collapsed}
       style={{ "--sidebar-width": resize.width + "px" } as CSSProperties}
     >
       <button
@@ -74,22 +106,34 @@ export const AppShell = () => {
           <path d="M9 4v16" />
         </svg>
       </button>
-      <NavigationBar
-        collapsed={sidebarCollapsed}
-        settingsOpen={!!settings.section}
-        onSettings={() => settings.open()}
-      />
+      {!mobile && (
+        <NavigationBar
+          collapsed={sidebarCollapsed}
+          settingsOpen={!!settings.section}
+          onSettings={onSettings}
+        />
+      )}
       <div className="app-shell-workspace">
         <div className="app-shell-home">
           <div className="sidebar-container" ref={drawer}>
-            <div className="sidebar-content" inert={sidebarCollapsed}>
-              <Sidebar />
+            <div className="sidebar-content" inert={collapsed}>
+              <Sidebar
+                footer={
+                  mobile && (
+                    <SidebarMenu
+                      onOpenSettings={onSettings}
+                      closeDrawer={() => toggleSidebar(false)}
+                    />
+                  )
+                }
+              />
             </div>
           </div>
-          {sidebar && !settings.section && (
+          {mobile && open && (
             <button
               type="button"
               className="sidebar-scrim"
+              tabIndex={-1}
               aria-label={t("closeSidebar")}
               onClick={() => toggleSidebar(false)}
             />
@@ -114,7 +158,11 @@ export const AppShell = () => {
           />
           <div className="app-shell-content" ref={content}>
             <PwaStatus />
-            {artifactsOpen ? (
+            {knowledgeOpen ? (
+              <Suspense fallback={<p role="status">{t("loading")}</p>}>
+                <KnowledgePage />
+              </Suspense>
+            ) : artifactsOpen ? (
               <Suspense fallback={<p role="status">{t("loading")}</p>}>
                 <ArtifactsPage />
               </Suspense>
@@ -127,17 +175,16 @@ export const AppShell = () => {
             )}
           </div>
         </div>
-        {settings.section && (
-          <Suspense
-            fallback={
-              <div className="settings-loading" role="status">
-                {t("loading")}
-              </div>
-            }
-          >
-            <SettingsPanel initialSection={settings.section} onClose={settings.close} />
-          </Suspense>
+        {settings.section && !readySection && (
+          <div className="sr-only" role="status">
+            {t("loading")}
+          </div>
         )}
+        <Suspense fallback={null}>
+          {settings.section && readySection && (
+            <SettingsPanel initialSection={readySection} onClose={closeSettings} />
+          )}
+        </Suspense>
       </div>
     </div>
   );

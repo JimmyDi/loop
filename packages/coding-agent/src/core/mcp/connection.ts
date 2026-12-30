@@ -3,7 +3,10 @@ import {
   getDefaultEnvironment,
   StdioClientTransport,
 } from "@modelcontextprotocol/sdk/client/stdio.js";
-import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import {
+  StreamableHTTPClientTransport,
+  StreamableHTTPError,
+} from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import {
   CallToolResultSchema,
   ToolListChangedNotificationSchema,
@@ -14,7 +17,7 @@ import type { AgentTool } from "@loop/agent";
 
 import { McpConnectionError, mcpFailureCode, McpToolResultError } from "./connection-errors";
 import { readMcpToolCatalog } from "./tool-catalog";
-import { DEFAULT_MCP_TOOL_TIMEOUT_SECONDS } from "./types";
+import { mcpToolTimeoutMs } from "./types";
 import type { McpFailureCode, McpServerConfig } from "./types";
 
 export type McpConnection = {
@@ -78,7 +81,7 @@ export const connectMcp: McpConnector = async (
   changed,
   initializeTimeoutMs = 10_000,
 ) => {
-  const toolTimeoutMs = (config.toolTimeoutSeconds ?? DEFAULT_MCP_TOOL_TIMEOUT_SECONDS) * 1000;
+  const toolTimeoutMs = mcpToolTimeoutMs(config);
   const transport = transportFor(config);
   const client = new Client({ name: "loop", version: "1.0.0" }, { capabilities: {} });
   let closing = false;
@@ -95,7 +98,9 @@ export const connectMcp: McpConnector = async (
     if (!closing) changed("closed", "connection_closed");
   };
   client.onerror = (error) => {
-    if (!closing) changed("closed", mcpFailureCode(error));
+    // The SDK also reports per-request HTTP rejections here. Throttling does not invalidate the catalog.
+    if (error instanceof StreamableHTTPError && error.code === 429) return;
+    if (!closing) changed("closed", mcpFailureCode(error, Boolean(transport.sessionId)));
   };
   client.setNotificationHandler(ToolListChangedNotificationSchema, () => changed("catalog"));
   try {

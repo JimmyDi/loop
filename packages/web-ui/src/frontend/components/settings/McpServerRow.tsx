@@ -4,6 +4,7 @@ import type { McpServerView } from "../../../shared/mcp";
 import { ActionButton } from "../ui/ActionButton";
 import { SettingsIcon } from "../ui/SettingsIcon";
 import { McpToolCount } from "./McpToolCount";
+import "../../i18n/mcp";
 import "./McpServerRow.css";
 
 export type McpServerActions = {
@@ -21,6 +22,9 @@ export const McpServerRow = ({
   onToggle,
 }: McpServerActions & { server: McpServerView }) => {
   const { t } = useTranslation();
+  const statusLabel = server.reconnectAttempt
+    ? t("mcp.reconnecting", { attempt: server.reconnectAttempt })
+    : t("mcp.status." + server.status);
   return (
     <div className="mcp-server-row plugin-row">
       <div className="mcp-server-identity plugin-row-identity">
@@ -56,7 +60,7 @@ export const McpServerRow = ({
             title={
               (server.transport === "stdio" ? "STDIO" : "Streamable HTTP") +
               " · " +
-              t("mcp.status." + server.status) +
+              statusLabel +
               (server.status === "ready"
                 ? " · " + t("mcp.toolCount", { count: server.toolCount })
                 : "")
@@ -67,7 +71,7 @@ export const McpServerRow = ({
             </span>
             <span aria-hidden="true">·</span>
             <span className="mcp-server-status" data-status={server.status}>
-              {t("mcp.status." + server.status)}
+              {statusLabel}
             </span>
             {server.status === "ready" && (
               <>

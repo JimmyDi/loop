@@ -1,11 +1,12 @@
 import { create } from "zustand";
 
+import { forgetBrowserTab } from "../lib/browser-history";
 import { browserTab } from "../lib/desktop-browser";
 import { disposeDesktopTerminal } from "../lib/desktop-terminal";
 import type { WorkspaceTabContent } from "../lib/workspace-tab-content";
 
 export type PanelTab = { id: string; title: string; content: WorkspaceTabContent };
-export type PanelState = { open: boolean; active?: string; tabs: PanelTab[] };
+export type PanelState = { open: boolean; full?: boolean; active?: string; tabs: PanelTab[] };
 
 export const emptyPanel: PanelState = { open: false, tabs: [] };
 
@@ -27,7 +28,10 @@ export const updatePanelTabs = (scope: string, change: (panel: PanelState) => Pa
 
 export const disposePanelTab = (tab: PanelTab) => {
   if (tab.content.kind === "terminal") disposeDesktopTerminal(tab.id);
-  if (tab.content.kind === "browser") void browserTab(tab.id, { action: "close" }).catch(() => {});
+  if (tab.content.kind === "browser") {
+    forgetBrowserTab(tab.id);
+    void browserTab(tab.id, { action: "close" }).catch(() => {});
+  }
 };
 
 export const removeSessionPanels = (scopes: string[]) => {
@@ -39,4 +43,15 @@ export const removeSessionPanels = (scopes: string[]) => {
     }
     return { panels: remaining };
   });
+};
+
+export const showLinkedTab = (sessionId: string, tab: PanelTab) => {
+  const { id } = tab;
+  updatePanelTabs(sessionId, (state) => ({
+    open: true,
+    active: id,
+    tabs: state.tabs.some((item) => item.id === id)
+      ? state.tabs.map((item) => (item.id === id ? tab : item))
+      : [...state.tabs, tab],
+  }));
 };

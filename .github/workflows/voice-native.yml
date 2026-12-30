@@ -14,7 +14,10 @@ on:
       - "packages/coding-agent/src/core/voice/resources/catalog.ts"
       - "packages/coding-agent/src/core/voice/resources/runtime-archive.ts"
       - "packages/coding-agent/src/core/onnx-runtime/files.ts"
+      # Download code is exercised by model preparation but does not change the pinned assets.
       - "packages/coding-agent/src/core/voice/resources/download.ts"
+      - "packages/coding-agent/src/core/resources/download*.ts"
+      - "!packages/coding-agent/src/core/resources/download*.test.ts"
       - "packages/coding-agent/src/core/voice/resources/resource-types.ts"
       - "packages/coding-agent/src/core/voice/resources/release-version.ts"
       - "packages/coding-agent/src/core/voice/protocol-*.ts"
@@ -66,7 +69,6 @@ jobs:
               'packages/coding-agent/src/core/voice/resources/catalog.ts' \
               'packages/coding-agent/src/core/voice/resources/runtime-archive.ts' \
               'packages/coding-agent/src/core/onnx-runtime/files.ts' \
-              'packages/coding-agent/src/core/voice/resources/download.ts' \
               'packages/coding-agent/src/core/voice/resources/resource-types.ts' \
               'packages/coding-agent/src/core/voice/resources/release-version.ts' \
               ':(glob)packages/coding-agent/src/core/voice/protocol-*.ts'; then

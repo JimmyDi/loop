@@ -21,6 +21,9 @@ export const remoteEn = {
   logout: "Sign out",
   start: "Connect Tunnel",
   disconnect: "Disconnect Tunnel",
+  retryDisconnect: "Retry disconnect",
+  disconnectUnsaved:
+    "Loop may reconnect on restart. Check data directory permissions and retry disconnecting.",
   stop: "Stop / cancel",
   requestFailed: "The operation could not be confirmed. Refresh the status before trying again.",
   phases: {

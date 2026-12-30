@@ -68,6 +68,41 @@
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+.sidebar > .sidebar-menu {
+  display: flex;
+  flex: none;
+  padding-top: 4px;
+  border-top: 1px solid var(--line);
+}
+.sidebar-menu > .navigation-bar {
+  display: contents;
+}
+.sidebar .sidebar-menu .desktop-update.action-button {
+  min-width: 44px;
+  min-height: 44px;
+}
+.sidebar .sidebar-menu-trigger.action-button {
+  width: 100%;
+  justify-content: flex-start;
+  gap: 10px;
+  padding-inline: 12px;
+}
+.sidebar .sidebar-menu-label {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.sidebar .sidebar-menu-panel {
+  left: 0;
+  bottom: calc(100% + 4px);
+  width: 100%;
+  max-height: calc(min(100dvh, var(--app-viewport-height, 100dvh)) - 80px - env(safe-area-inset-bottom) - env(safe-area-inset-top));
+  overflow-y: auto;
+}
+.sidebar .sidebar-menu-panel > [role="menuitem"] {
+  min-height: 44px;
+}
 @media (prefers-reduced-motion: reduce) {
   .sidebar-menu-trigger.action-button {
     transition: none;

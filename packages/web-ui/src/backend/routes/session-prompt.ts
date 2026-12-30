@@ -1,3 +1,4 @@
+import { promptSources } from "./library";
 import type { SessionController } from "../session-controller";
 import type { SessionRegistry } from "../session-registry";
 import type { BusinessContext } from "../http/business-context";
@@ -41,6 +42,16 @@ export const promptRoute = async (
     (!body.text.trim() && (form || (!images.length && !files.length && !artifacts.length)))
   )
     throw new HttpError(400, "invalid_text");
+  if (context.remote && body.knowledgeSourceIds !== undefined)
+    throw new HttpError(403, "forbidden");
+  const sources =
+    body.knowledgeSourceIds === undefined
+      ? undefined
+      : promptSources(
+          registry.loop.agentDir,
+          controller.session.sessionId,
+          body.knowledgeSourceIds,
+        );
   await controller.prepareSkills(requestId, skills as string[], request.signal);
   if (body.streamId !== undefined && body.streamId !== controller.snapshot.streamId)
     throw new HttpError(409, "delivery_unknown");
@@ -58,6 +69,7 @@ export const promptRoute = async (
     body.steering === true,
     form,
     attachments,
+    sources,
   );
   return Response.json({ runId }, { status: 202 });
 };

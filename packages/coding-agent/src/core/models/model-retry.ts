@@ -8,63 +8,40 @@ import type {
 } from "@earendil-works/pi-ai";
 
 import type { StreamFn } from "@loop/agent";
+import { classifyModelFailure, classifyTransportFailure } from "./model-network-error";
 
 export type ModelRetry = { attempt: number; maxRetries: number };
 
 type TerminalEvent = Extract<AssistantMessageEvent, { type: "done" | "error" }>;
 
 const incompleteStream = "Model stream ended without a final response";
-const transportFailure =
-  /fetch failed|network error|connection (?:error|closed|reset|refused)|socket hang up|timed? out|timeout|stream disconnected|stream ended before|ECONNRESET|ECONNREFUSED|ETIMEDOUT|EPIPE|EAI_AGAIN|ENOTFOUND/i;
-
-const networkCode =
-  /\bERR_(?:NETWORK_CHANGED|CONNECTION_RESET|INTERNET_DISCONNECTED|CONNECTION_TIMED_OUT|NAME_NOT_RESOLVED)\b/i;
-
-const permanentFailure =
-  /\b(?:401|403)\b|unauthorized|forbidden|authentication|invalid[ _-]?api[ _-]?key|permission[ _-]?denied|quota|billing|insufficient[ _-]?(?:balance|credits?)|out of budget|safety|content[ _-]?filter|cancelled|canceled|aborted/i;
-
-// A provider may append its diagnostic directly to an unfinished streamed reply.
-const hasTrailingNetworkDiagnostic = (text: string): boolean => {
-  const start = text.lastIndexOf("Error:");
-  if (start <= 0 || !/[.!?。！？\r\n][ \t]*$/.test(text.slice(0, start))) return false;
-  const diagnostic = text.slice(start);
-  const code = /Error Code:\s*(?:net::)?(ERR_\w+)\.?$/i.exec(diagnostic)?.[1];
-  return !!code && networkCode.test(code) && !permanentFailure.test(diagnostic);
-};
-
-const hasNetworkFailure = (message: AssistantMessage): boolean => {
-  if (message.stopReason !== "error") return false;
-  const details = [message.rawStopReason, message.errorMessage].join(" ");
-  if (permanentFailure.test(details)) return false;
-  if (networkCode.test(details)) return true;
-
-  // Some adapters expose only a generic stop reason and put the diagnostic in text blocks.
-  if (message.content.some((part) => part.type === "toolCall")) return false;
-  const text = message.content
-    .filter((part) => part.type === "text")
-    .map((part) => part.text)
-    .join("")
-    .trim();
-  if (hasTrailingNetworkDiagnostic(text)) return true;
-  return (
-    /^(?:error(?: code)?:\s*|(?:net::)?ERR_)/i.test(text) &&
-    networkCode.test(text) &&
-    !permanentFailure.test(text)
-  );
-};
-
-const isTransportFailure = (failure: unknown): boolean => {
-  if (!(failure instanceof Error) || failure.name === "AbortError") return false;
-  const code = "code" in failure && typeof failure.code === "string" ? failure.code : "";
-  return (
-    failure.message === incompleteStream ||
-    transportFailure.test(failure.message) ||
-    (!permanentFailure.test(failure.message) && networkCode.test(code + " " + failure.message))
-  );
-};
 
 const isTransientStatus = (status: number) =>
   status === 408 || status === 429 || (status >= 500 && status <= 599);
+
+const shouldRetry = (
+  terminal: TerminalEvent | undefined,
+  failure: unknown,
+  status: number | undefined,
+  isRetryable: (message: AssistantMessage) => boolean,
+): boolean => {
+  const transientStatus = status !== undefined && isTransientStatus(status);
+  if (status !== undefined && status >= 400 && !transientStatus) return false;
+  if (!terminal) {
+    const kind = classifyTransportFailure(failure);
+    if (kind === "permanent") return false;
+    return (
+      transientStatus ||
+      kind === "network" ||
+      (failure instanceof Error && failure.message === incompleteStream)
+    );
+  }
+  if (terminal.type !== "error" || terminal.reason !== "error") return false;
+  const kind = classifyModelFailure(terminal.error);
+  if (kind === "permanent") return false;
+  // Only the provider adapter can distinguish throttling from a hard limit on 429.
+  return isRetryable(terminal.error) || (status !== 429 && (transientStatus || kind === "network"));
+};
 
 const retryAfter = (headers: ProviderResponse["headers"]): number | undefined => {
   const ms = headers["retry-after-ms"];
@@ -124,17 +101,9 @@ export const withModelRetry = (
 
       signal?.throwIfAborted();
       const status = response?.status;
-      const transientStatus = status !== undefined && isTransientStatus(status);
-      const mayRetry = status === undefined || status < 400 || transientStatus;
-      const retryable =
-        mayRetry &&
-        (terminal?.type === "error"
-          ? terminal.reason === "error" &&
-            (isRetryable(terminal.error) ||
-              (!transientStatus && hasNetworkFailure(terminal.error)) ||
-              (transientStatus && status !== 429))
-          : !terminal && (transientStatus || isTransportFailure(failure)));
-      const providerDelay = transientStatus && response ? retryAfter(response.headers) : undefined;
+      const retryable = shouldRetry(terminal, failure, status, isRetryable);
+      const providerDelay =
+        response && isTransientStatus(response.status) ? retryAfter(response.headers) : undefined;
       const delayCap = options.maxRetryDelayMs ?? 60_000;
       if (
         attempt >= maxRetries ||

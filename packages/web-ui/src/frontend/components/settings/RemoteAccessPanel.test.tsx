@@ -38,7 +38,9 @@ test("Step 4 generates automatically only after Step 3 completes and hides its c
   Object.assign(globalThis, { window, document: window.document });
   const client = new QueryClient();
   let connected = false;
+  let unavailable = false;
   const fetcher = vi.fn(async (url) => {
+    if (unavailable && url === "/api/remote-access") return new Response(null, { status: 503 });
     if (String(url).startsWith("/api/remote-access?") || url === "/api/remote-access")
       return Response.json({
         supported: true,
@@ -70,6 +72,8 @@ test("Step 4 generates automatically only after Step 3 completes and hides its c
     await vi.waitFor(() =>
       expect(view.getByRole("progressbar", { name: "Connect Tunnel" })).toBeTruthy(),
     );
+    expect(view.getAllByRole("listitem")[2]?.querySelectorAll("button")).toHaveLength(1);
+    expect(view.queryByRole("button", { name: "Disconnect Tunnel" })).toBeNull();
     expect(view.queryByRole("img", { name: "Device pairing QR code" })).toBeNull();
     expect(fetcher.mock.calls.filter(([url]) => url === "/api/remote-access/pairing")).toHaveLength(
       0,
@@ -85,6 +89,21 @@ test("Step 4 generates automatically only after Step 3 completes and hides its c
     expect(steps).toHaveLength(4);
     expect(steps[3]?.textContent).toContain("Step 4Paired devices");
     expect(steps[2]?.getAttribute("data-complete")).toBe("true");
+    expect(fetcher.mock.calls.filter(([url]) => url === "/api/remote-access/pairing")).toHaveLength(
+      1,
+    );
+    unavailable = true;
+    await act(async () => {
+      await client.refetchQueries({ queryKey: ["remote-access"] });
+    });
+    expect(view.queryByRole("img", { name: "Device pairing QR code" })).toBeNull();
+    unavailable = false;
+    await act(async () => {
+      await client.refetchQueries({ queryKey: ["remote-access"] });
+    });
+    await vi.waitFor(() =>
+      expect(view.getByRole("img", { name: "Device pairing QR code" })).toBeTruthy(),
+    );
     expect(fetcher.mock.calls.filter(([url]) => url === "/api/remote-access/pairing")).toHaveLength(
       1,
     );

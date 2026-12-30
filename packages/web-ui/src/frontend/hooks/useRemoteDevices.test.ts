@@ -18,6 +18,7 @@ test("QR generation follows connection readiness, hides consumed invites and sup
   let connectionId: string | undefined;
   let pending = false;
   let issued = 0;
+  let offline = false;
   globalThis.fetch = vi.fn(async (url) => {
     if (url === "/api/remote-access/pairing") {
       issued++;
@@ -26,6 +27,7 @@ test("QR generation follows connection readiness, hides consumed invites and sup
         expiresAt: Date.now() + 300_000,
       });
     }
+    if (offline) return new Response(null, { status: 503 });
     return Response.json({
       connected: !!connectionId,
       connectionId,
@@ -55,6 +57,20 @@ test("QR generation follows connection readiness, hides consumed invites and sup
     await act(async () => {
       await client.refetchQueries({ queryKey: ["remote-devices"] });
     });
+    expect(issued).toBe(1);
+    const first = view.result.current.invite;
+    offline = true;
+    await act(async () => {
+      await view.result.current.query.refetch();
+    });
+    await waitFor(() => expect(view.result.current.query.isError).toBe(true));
+    expect(view.result.current.invite).toBeUndefined();
+    offline = false;
+    await act(async () => {
+      await view.result.current.query.refetch();
+    });
+    await waitFor(() => expect(view.result.current.invite).toBeDefined());
+    expect(view.result.current.invite?.url).toBe(first?.url);
     expect(issued).toBe(1);
     pending = true;
     await act(async () => {

@@ -1,6 +1,6 @@
 # Native voice dependencies
 
-The Loop sidecar is MIT licensed. Native bundles retain the workspace notice
+The Loop sidecar uses the Apache License 2.0. Native bundles retain the workspace notice
 in licenses/loop.txt, the dependency notices below and their linked notices.
 Model bundles are separate resources and retain their own notices.
 

@@ -42,6 +42,7 @@ test("a fresh scan replaces the saved invitation and another origin cannot resto
   capturePairingInvitation();
   page.location.hash = "pair=synthetic-replacement";
   expect(capturePairingInvitation()).toBe("synthetic-replacement");
+  clearPairingInvitation("synthetic-invite");
   expect(capturePairingInvitation()).toBe("synthetic-replacement");
   page.location.href = "https://other.test/";
   expect(capturePairingInvitation()).toBe("");

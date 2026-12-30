@@ -3,11 +3,13 @@ import type { Api, Model } from "@earendil-works/pi-ai";
 
 import type { AgentTool } from "@loop/agent";
 
+import type { McpRecoveryProgress } from "../mcp/mcp-recovery";
 import type { SessionOptions } from "../types/session";
 import type { PermissionPreset } from "../permissions/types";
 import { buildPermissionContext } from "../permissions/permission-context";
 import { renderSystemPromptSection } from "../system-prompt";
 import { buildCapabilityPrompt } from "../capability-prompt";
+import { knowledgeTools } from "../knowledge/tools";
 import { createSkillTool } from "../skills/skill-tool";
 import { createCodemodeTool } from "../codemode/tool";
 import { isBuiltinReadTool } from "../tools/read";
@@ -19,6 +21,7 @@ export const buildSessionModelContext = (
   options: SessionOptions,
   model: Model<Api>,
   permissionPreset?: PermissionPreset,
+  notify?: (progress: McpRecoveryProgress) => void,
 ): { systemPrompt: string; tools: AgentTool[] } => {
   const cwd = options.sessionManager.getCwd();
   const planning = options.planner?.state ??
@@ -29,6 +32,7 @@ export const buildSessionModelContext = (
   const ordinaryTools = [
     createUserInputTool(options.userInputService),
     ...(planning.mode === "plan" ? (options.planner?.tools() ?? []) : options.tools),
+    ...(options.knowledge ? knowledgeTools(options.knowledge, options.onKnowledgeSearch) : []),
     ...(options.skillManager ? [createSkillTool(options.skillManager, cwd)] : []),
   ].map((tool) =>
     !isBuiltinReadTool(tool) || model.input.includes("image")
@@ -58,6 +62,7 @@ export const buildSessionModelContext = (
           ],
           mcp?.servers ?? [],
           scriptTools,
+          { resolve: options.mcpManager?.recovery, notify },
         ),
       ]
     : ordinaryTools;

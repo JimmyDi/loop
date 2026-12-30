@@ -1,5 +1,6 @@
+// @vitest-environment happy-dom
+import { act, cleanup, fireEvent, render } from "@testing-library/react/pure";
 import { expect, test, vi } from "vitest";
-import { Window } from "happy-dom";
 
 import { PlanReviewCard } from "./PlanReviewCard";
 import type { SessionSnapshot } from "../../../shared/protocol";
@@ -18,10 +19,6 @@ vi.mock("../../state/session-store", () => ({
 }));
 
 test("review requires explicit implementation, supports feedback and skips without execution", async () => {
-  const window = new Window();
-  const previous = { window: globalThis.window, document: globalThis.document };
-  Object.assign(globalThis, { window, document: window.document });
-  const { render, fireEvent, cleanup, waitFor } = await import("@testing-library/react/pure");
   const language = i18n.language;
   const snapshot = {
     sessionId: "s",
@@ -39,10 +36,15 @@ test("review requires explicit implementation, supports feedback and skips witho
     mocks.command.mockReset().mockResolvedValue(undefined);
     mocks.submitText.mockReset().mockResolvedValue("accepted");
     const view = render(<PlanReviewCard snapshot={snapshot} connected />);
+    const click = async (name: string) => {
+      await act(async () => {
+        fireEvent.click(view.getByRole("button", { name }));
+      });
+    };
     expect(mocks.command).not.toHaveBeenCalled();
     expect(view.queryByRole("button", { name: "Send" })).toBeNull();
-    fireEvent.click(view.getByRole("button", { name: "Skip" }));
-    await waitFor(() => expect(view.queryByRole("form")).toBeNull());
+    await click("Skip");
+    expect(view.queryByRole("form")).toBeNull();
     expect(mocks.command).toHaveBeenCalledWith("/sessions/s/skip-plan", { id: "p", version: 2 });
     mocks.command.mockClear();
     view.rerender(<PlanReviewCard key="new" snapshot={snapshot} connected />);
@@ -54,31 +56,31 @@ test("review requires explicit implementation, supports feedback and skips witho
     fireEvent.keyDown(input, { key: "Enter", shiftKey: true });
     expect(mocks.submitText).not.toHaveBeenCalled();
     mocks.submitText.mockResolvedValueOnce("rejected");
-    fireEvent.click(view.getByRole("button", { name: "Send" }));
-    await waitFor(() => expect(mocks.submitText).toHaveBeenCalledOnce());
+    await click("Send");
+    expect(mocks.submitText).toHaveBeenCalledOnce();
     expect(view.getByRole("textbox")).toBeTruthy();
-    fireEvent.click(view.getByRole("button", { name: "Send" }));
-    await waitFor(() => expect(view.queryByRole("form")).toBeNull());
+    await click("Send");
+    expect(view.queryByRole("form")).toBeNull();
     expect(mocks.submitText).toHaveBeenLastCalledWith("Use the existing interface");
     expect(mocks.command).not.toHaveBeenCalled();
     view.rerender(<PlanReviewCard key="execute" snapshot={snapshot} connected />);
-    fireEvent.click(view.getByRole("button", { name: "Yes, implement this plan" }));
-    await waitFor(() => expect(view.queryByRole("form")).toBeNull());
+    await click("Yes, implement this plan");
+    expect(view.queryByRole("form")).toBeNull();
     expect(mocks.command).toHaveBeenCalledExactlyOnceWith("/sessions/s/execute-plan", {
       id: "p",
       version: 2,
     });
     view.rerender(<PlanReviewCard key="blocked" snapshot={snapshot} connected={false} />);
     expect((view.getByRole("textbox") as HTMLTextAreaElement).disabled).toBe(true);
-    fireEvent.click(view.getByRole("button", { name: "Yes, implement this plan" }));
+    await click("Yes, implement this plan");
     expect(mocks.command).toHaveBeenCalledOnce();
     view.rerender(
       <PlanReviewCard key="running" snapshot={{ ...snapshot, operation: "prompt" }} connected />,
     );
     expect((view.getByRole("button", { name: "Skip" }) as HTMLButtonElement).disabled).toBe(true);
     view.rerender(<PlanReviewCard key="close" snapshot={snapshot} connected />);
-    fireEvent.click(view.getByRole("button", { name: "Skip plan review" }));
-    await waitFor(() => expect(view.queryByRole("form")).toBeNull());
+    await click("Skip plan review");
+    expect(view.queryByRole("form")).toBeNull();
     expect(mocks.command).toHaveBeenLastCalledWith("/sessions/s/skip-plan", {
       id: "p",
       version: 2,
@@ -103,7 +105,5 @@ test("review requires explicit implementation, supports feedback and skips witho
   } finally {
     cleanup();
     await i18n.changeLanguage(language);
-    Object.assign(globalThis, previous);
-    await window.happyDOM.close();
   }
 });

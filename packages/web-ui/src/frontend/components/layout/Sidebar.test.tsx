@@ -1,4 +1,4 @@
-import { setTimeout as sleep } from "node:timers/promises";
+import { setImmediate, setTimeout as sleep } from "node:timers/promises";
 import { expect, test, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -553,10 +553,18 @@ test("folders load history only when opened and restore saved choices on reload"
     await waitFor(() => expect(restored.getByTitle("Second chat")).toBeTruthy());
     expect(calls).toEqual(["First", "Second", "Second"]);
   } finally {
-    cleanup();
-    client.clear();
-    useWorkspace.setState(state, true);
-    vi.unstubAllGlobals();
-    await window.happyDOM.close();
+    try {
+      await act(async () => {
+        cleanup();
+        await client.cancelQueries();
+        client.clear();
+      });
+      await window.happyDOM.close();
+      // React can still read window.event in a passive effect queued before unmount.
+      await setImmediate();
+    } finally {
+      useWorkspace.setState(state, true);
+      vi.unstubAllGlobals();
+    }
   }
 });

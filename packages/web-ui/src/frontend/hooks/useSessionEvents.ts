@@ -2,9 +2,10 @@ import { useEffect } from "react";
 import { flushSync } from "react-dom";
 import { useQueryClient } from "@tanstack/react-query";
 
+import { sessionLists } from "../lib/session-lists";
 import { checkRemoteSession } from "../lib/remote-session";
 import { recoveringEvents } from "../lib/recovering-events";
-import type { Frame, SessionSummary } from "../../shared/protocol";
+import type { Frame } from "../../shared/protocol";
 import { useSessions } from "../state/session-store";
 import { sessionFrameBuffer } from "../lib/session-frame-buffer";
 
@@ -29,12 +30,12 @@ export const useSessionEvents = (id?: string): void => {
       const view = useSessions.getState().views[id];
       const snapshot = view?.connected ? view.snapshot : undefined;
       if (snapshot) {
-        const queryKey = ["sessions", snapshot.workspaceId];
+        const lists = sessionLists(query, snapshot.workspaceId);
         // Hand off the last live status before rows fall back to the list cache.
         // Cancel older requests so their responses cannot undo this handoff.
-        const cancelled = query.cancelQueries({ queryKey });
-        query.setQueryData<SessionSummary[]>(queryKey, (sessions) =>
-          sessions?.map((session) =>
+        const cancelled = lists.cancel();
+        lists.update((sessions) =>
+          sessions.map((session) =>
             session.id === id
               ? {
                   ...session,
@@ -49,7 +50,7 @@ export const useSessionEvents = (id?: string): void => {
               : session,
           ),
         );
-        void cancelled.then(() => query.invalidateQueries({ queryKey }));
+        void cancelled.then(lists.refresh);
       }
       useSessions.getState().connection(id, false);
     };

@@ -55,7 +55,7 @@ export type LoopBridge = {
   agentDir?: string;
   standaloneProject?(): Promise<Project>;
   models(): Promise<ModelChoice[]>;
-  list(project: Project): Promise<SessionSummary[]>;
+  list(project: Project, filter?: "pinned" | "pinned-or-unread"): Promise<SessionSummary[]>;
   artifacts?(project: Project): Promise<ArtifactGroup[]>;
   archive(project: Project, ids: string[], archived: boolean): Promise<void>;
   deleteSessions(project: Project, ids: string[], archivedOnly: boolean): Promise<void>;

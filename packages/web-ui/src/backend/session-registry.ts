@@ -6,7 +6,7 @@ import type { ProjectStore } from "./projects/project-store";
 import { SessionController } from "./session-controller";
 import * as lifecycle from "./session-lifecycle";
 import { updateArchive } from "./session-archive";
-import { sessionSummaries } from "./session-summaries";
+import { projectSidebar, sessionSummaries } from "./session-summaries";
 import { ListEvents } from "./list-events";
 
 export class SessionRegistry {
@@ -29,6 +29,9 @@ export class SessionRegistry {
     readonly projects: ProjectStore,
     readonly loop: LoopBridge,
   ) {}
+
+  sidebar = (unread: boolean, live?: SessionSummary | null) =>
+    projectSidebar(this, this.owners, unread, live);
 
   async list(workspaceId: string | null): Promise<SessionSummary[]> {
     const records = await this.loop.list(await this.project(workspaceId));
@@ -115,7 +118,6 @@ export class SessionRegistry {
   }
   assertAvailable(workspaceId: string | null): void {
     if (this.closing) throw new HttpError(503, "server_closing");
-
     if (this.configuring) throw new HttpError(409, "provider_busy");
 
     if (this.removed.has(workspaceId)) throw new HttpError(404, "project_not_found");

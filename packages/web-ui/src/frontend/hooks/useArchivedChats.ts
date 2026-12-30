@@ -66,6 +66,7 @@ export const useArchivedChats = () => {
       } finally {
         await Promise.all([
           client.invalidateQueries({ queryKey: ["archived-chats"] }),
+          client.invalidateQueries({ queryKey: ["project-sidebar"] }),
           ...projects.map((id) => client.invalidateQueries({ queryKey: ["sessions", id] })),
         ]);
       }

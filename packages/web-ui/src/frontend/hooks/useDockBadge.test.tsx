@@ -15,7 +15,16 @@ test("Dock badge counts all accessible chats and clears after live reads and lis
   });
   const expectBadge = (value: number | null) =>
     expect(invoke).toHaveBeenLastCalledWith("plugin:window|set_badge_count", { value });
-  const previous = { window: globalThis.window, document: globalThis.document };
+  const previous = {
+    window: globalThis.window,
+    document: globalThis.document,
+    fetch: globalThis.fetch,
+  };
+  const calls: string[] = [];
+  globalThis.fetch = (async (url) => {
+    calls.push(String(url));
+    return Response.json({ pinned: [], unread: [{ id: "hidden", workspaceId: "hidden" }] });
+  }) as typeof fetch;
   const state = useSessions.getState();
   Object.assign(globalThis, { window, document: window.document });
   const { renderHook, act, cleanup, waitFor } = await import("@testing-library/react/pure");
@@ -39,8 +48,7 @@ test("Dock badge counts all accessible chats and clears after live reads and lis
       { id: "hidden", name: "Unavailable", cwd: ".", accessible: false },
     ],
   );
-  client.setQueryData(["sessions", "project"], chats);
-  client.setQueryData(["sessions", "hidden"], [{ ...session("hidden", "hidden"), unread: true }]);
+
   client.setQueryData(
     ["sessions", null],
     [
@@ -64,11 +72,12 @@ test("Dock badge counts all accessible chats and clears after live reads and lis
       { wrapper },
     );
     await waitFor(() => expectBadge(null));
+    expect(calls).toEqual(["/api/sessions?scope=project-sidebar&unread=true"]);
     await act(async () => {
-      client.setQueryData(
-        ["sessions", "project"],
-        chats.map((chat, i) => ({ ...chat, unread: i >= 6 })),
-      );
+      client.setQueryData(["project-sidebar"], {
+        pinned: [],
+        unread: chats.slice(6).map(({ id, workspaceId }) => ({ id, workspaceId })),
+      });
     });
     await waitFor(() => expectBadge(2));
     act(() => {
@@ -97,7 +106,7 @@ test("Dock badge counts all accessible chats and clears after live reads and lis
     act(() => useSessions.setState({ views: {} }));
     await waitFor(() => expectBadge(2));
     await act(async () => {
-      client.setQueryData(["sessions", "project"], chats);
+      client.setQueryData(["project-sidebar"], { pinned: [], unread: [] });
       client.setQueryData(["sessions", null], [{ ...session("global", null), unread: true }]);
     });
     await waitFor(() => expectBadge(1));

@@ -290,7 +290,12 @@ test("server pin notifications update collapsed project pins on other pages and 
     messageCount: 1,
     userMessageCount: 1,
   };
-  globalThis.fetch = (async (_url) => Response.json([{ ...summary, pinnedAt }])) as typeof fetch;
+  globalThis.fetch = (async (url) =>
+    Response.json(
+      String(url) === "/api/sessions?scope=project-sidebar"
+        ? { pinned: pinnedAt ? [{ ...summary, pinnedAt }] : [], unread: [] }
+        : [],
+    )) as typeof fetch;
   try {
     const { PinnedSessions } = await import("../components/projects/PinnedSessions");
     await import("../i18n/setup");

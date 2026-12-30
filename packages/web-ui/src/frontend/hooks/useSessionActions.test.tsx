@@ -116,6 +116,7 @@ test("pin requests preserve rows on failure, prevent duplicate submissions and m
   );
   try {
     client.setQueryData(["sessions", "p"], [summary]);
+    client.setQueryData(["project-sidebar"], { pinned: [], unread: [] });
     useWorkspace.setState({ active: { id: "other", workspaceId: "p" }, drafts: { s: "Keep" } });
     const { result } = renderHook(() => useSessionActions(summary), { wrapper });
     let request!: Promise<void>;
@@ -144,6 +145,9 @@ test("pin requests preserve rows on failure, prevent duplicate submissions and m
       await request;
     });
     expect(result.current.error).toBeUndefined();
+    expect(client.getQueryData(["project-sidebar"])).toMatchObject({
+      pinned: [{ id: summary.id, title: "Updated", isGenerating: true, pinnedAt }],
+    });
     expect(client.getQueryData<SessionSummary[]>(["sessions", "p"])).toEqual([
       { ...summary, title: "Updated", isGenerating: true, pinnedAt },
     ]);
@@ -157,6 +161,7 @@ test("pin requests preserve rows on failure, prevent duplicate submissions and m
     expect(client.getQueryData<SessionSummary[]>(["sessions", "p"])).toEqual([
       { ...summary, title: "Updated", isGenerating: true, pinnedAt: undefined },
     ]);
+    expect(client.getQueryData(["project-sidebar"])).toMatchObject({ pinned: [] });
     expect(calls).toEqual(
       [true, true, false].map((pinned) => ({
         url: "/api/sessions/s/pin",

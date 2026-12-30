@@ -29,6 +29,7 @@ test.each([true, false])(
         : Response.json({ code: "project_busy" }, { status: 409 });
     }) as unknown as typeof fetch;
     try {
+      client.setQueryData(["project-sidebar"], { pinned: [], unread: [] });
       useWorkspace.setState({
         active: { id: "selected", workspaceId: "p" },
         drafts: { selected: "Draft" },
@@ -50,6 +51,7 @@ test.each([true, false])(
         await request;
       });
       expect(useWorkspace.getState().active).toEqual({ id: "other", workspaceId: "q" });
+      expect(client.getQueryState(["project-sidebar"])?.isInvalidated).toBe(success);
       expect(useWorkspace.getState().drafts.selected).toBe("Draft");
       await waitFor(() => expect(result.current.isError).toBe(!success));
       await waitFor(() => expect(result.current.isPending).toBe(false));

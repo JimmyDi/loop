@@ -1,48 +1,38 @@
-import { useQueries } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 
+import { desktopDock } from "../lib/desktop-dock";
 import { useSessions } from "../state/session-store";
 import { useProjects } from "./useProjects";
-import { projectSessionsQueryOptions } from "./useProjectSessions";
-
-type DesktopWindow = Window & {
-  __LOOP_MACOS_TITLEBAR__?: boolean;
-  __TAURI_INTERNALS__?: {
-    invoke(command: string, args: { value: number | null }): Promise<unknown>;
-  };
-};
+import { useSidebarSessions } from "./useProjectSessions";
 
 export const useDockBadge = (): void => {
-  const desktop = typeof window === "undefined" ? undefined : (window as DesktopWindow);
-  const native = desktop?.__LOOP_MACOS_TITLEBAR__ ? desktop.__TAURI_INTERNALS__ : undefined;
+  const native = desktopDock();
   const { projects } = useProjects(Boolean(native));
-  const workspaceIds = native
-    ? [
-        null,
-        ...(projects.data ?? [])
-          .filter((project) => project.accessible !== false)
-          .map((project) => project.id),
-      ]
-    : [];
-  const queries = useQueries({ queries: workspaceIds.map(projectSessionsQueryOptions) });
-  const loading = projects.isPending || queries.some((query) => query.isPending);
+  const { global, sidebar, accessible } = useSidebarSessions(projects.data ?? [], Boolean(native));
+  const loading =
+    projects.isPending || global.isPending || (accessible.size > 0 && sidebar.isPending);
   const count = useSessions((state) => {
-    let unread = 0;
-    for (const [index, query] of queries.entries()) {
-      for (const session of query.data ?? []) {
-        if (
-          session.workspaceId !== workspaceIds[index] ||
-          session.archived ||
-          session.userMessageCount === 0
-        ) {
-          continue;
-        }
-        const view = state.views[session.id];
-        const liveUnread = view?.connected ? view.snapshot?.state.unread : undefined;
-        if ((liveUnread ?? session.unread) === true) unread++;
-      }
+    if (!native) return 0;
+    const unread = new Set<string>();
+    for (const session of global.data ?? []) {
+      if (
+        session.workspaceId === null &&
+        !session.archived &&
+        session.userMessageCount > 0 &&
+        session.unread
+      )
+        unread.add(session.id);
     }
-    return unread;
+    for (const { id, workspaceId } of sidebar.data?.unread ?? []) {
+      if (accessible.has(workspaceId)) unread.add(id);
+    }
+    for (const [id, view] of Object.entries(state.views)) {
+      if (!view?.connected || !view.snapshot) continue;
+      const { workspaceId, state: live } = view.snapshot;
+      if (live.unread === false) unread.delete(id);
+      else if (live.unread && (workspaceId === null || accessible.has(workspaceId))) unread.add(id);
+    }
+    return unread.size;
   });
 
   const update = useRef(Promise.resolve());

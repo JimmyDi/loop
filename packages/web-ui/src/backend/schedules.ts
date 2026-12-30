@@ -132,6 +132,14 @@ export const createSchedules = (
     peer.forward(request, "/live" + url.pathname + url.search, 1500).catch(() => undefined);
   const route = async (request: Request, url: URL) => {
     if (!service.owner && !service.error && request.method === "GET") {
+      if (url.pathname === "/api/sessions" && url.searchParams.get("scope") === "project-sidebar") {
+        return Response.json(
+          await registry.sidebar(
+            url.searchParams.get("unread") === "true",
+            await liveSummary.get(),
+          ),
+        );
+      }
       const workspaceId = url.searchParams.get("workspaceId");
       if (
         url.pathname === "/api/sessions" &&

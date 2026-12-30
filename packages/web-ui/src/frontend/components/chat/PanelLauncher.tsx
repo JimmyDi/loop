@@ -2,19 +2,24 @@ import { useTranslation } from "react-i18next";
 
 import { hasDesktopTerminal } from "../../lib/desktop-terminal";
 import { isRemoteClient } from "../../lib/remote-session";
+import type { PanelTab } from "../../state/panel-tabs-store";
 import { ActionButton } from "../ui/ActionButton";
+import { PanelSearch } from "./PanelSearch";
 import "./PanelLauncher.css";
 
-type ProjectTab = {
-  id: string;
-  title: string;
-  content: { kind: "project-files" | "project-changes" | "terminal" };
-};
-
-export const PanelLauncher = ({ onOpen }: { onOpen(tab: ProjectTab): void }) => {
+export const PanelLauncher = ({
+  sessionId,
+  visible,
+  onOpen,
+}: {
+  sessionId: string;
+  visible: boolean;
+  onOpen(tab: PanelTab): void;
+}) => {
   const { t } = useTranslation();
   return (
     <div className="panel-launcher">
+      <PanelSearch sessionId={sessionId} visible={visible} onOpen={onOpen} />
       <h2 className="panel-launcher-heading">{t("panelLauncherOpen")}</h2>
       <ActionButton
         className="panel-launcher-card ghost"

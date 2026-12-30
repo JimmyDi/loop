@@ -11,13 +11,14 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ### Added
 
+- Desktop and local Web UI let you open project files, enter URLs and search Google above the side panel cards. Desktop adds an editable address bar, local history suggestions and history controls in Settings → Browser, plus shortcuts for new tabs and switching views.
 - Coding-agent retries transient MCP connection failures twice and blocks duplicate uncertain operations across scripts for the same input. Codemode bounds status checks separately and SDK hosts can provide automatic verification. Web UI shows reconnect attempts. Web UI and interactive CLI show verification progress.
 - Desktop and local Web UI show a read-only pairing URL next to the Remote Access QR code with a button to copy the full invitation.
 
 ### Changed
 
 - Coding-agent now asks the model to link product, website, organization and resource names inline in final answers when a reliable public URL is available.
-- Web UI loads Remote Access and MCP translations with their settings and approval views to reduce the initial chat download.
+- Web UI loads translations for Remote Access, MCP, browser search and browsing history with their respective views to reduce the initial chat download.
 - Web UI gives chats the full width in drawer mode and keeps the Settings and Feedback menu below the scrolling session list. Escape closes the menu before the drawer. Keyboard focus follows the drawer across window sizes and returns to the folder button on close. Closing Settings after narrowing the window leaves the drawer closed.
 
 ### Fixed

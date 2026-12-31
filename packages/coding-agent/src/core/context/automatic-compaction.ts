@@ -12,8 +12,10 @@ import type { SystemPromptCheckpoint } from "./system-prompt-state";
 import type { CompactionCheckpoint } from "./compaction-checkpoint";
 import { NothingToCompactError } from "./compaction-error";
 import { planCompaction } from "./compaction-plan";
-import { generateSummary } from "./generate-summary";
+import { generateSummary, isSummaryTimeout, summaryDeadline } from "./generate-summary";
 import { recentContextTokens } from "./session-compaction-plan";
+
+const MAX_CONSECUTIVE = 2;
 
 type Preparation = {
   model: Model<Api>;
@@ -57,7 +59,7 @@ export class AutomaticCompaction {
       return previous;
     }
     // Suppress optional retries, but a new tool batch can require reduction for dispatch.
-    if (this.consecutive >= 2 && request.budget.fits) return previous;
+    if (this.consecutive >= MAX_CONSECUTIVE && request.budget.fits) return previous;
     this.consecutive++;
     const history = this.options.history();
     const projected = projectModelInput(context.messages, this.options.snapshots, metadata);
@@ -66,6 +68,8 @@ export class AutomaticCompaction {
     let saved: CompactionCheckpoint | undefined;
     let failure: string | undefined;
     let compactionFailure: typeof request.budget.compactionFailure;
+    let timedOut = false;
+    const deadline = summaryDeadline();
     let requireBatch = false;
     try {
       for (let attempt = 0; attempt < 2; attempt++) {
@@ -98,20 +102,24 @@ export class AutomaticCompaction {
             historyMessageCount: history.length,
           });
         }
-        const bounded = AbortSignal.any([signal, AbortSignal.timeout(120000)]);
         let result: Awaited<ReturnType<typeof generateSummary>>;
         try {
           result = await generateSummary(
             this.options.runtime,
             model,
             plan.messages,
-            bounded,
+            signal,
             previous?.summary,
             "automatic",
+            deadline,
           );
-          bounded.throwIfAborted();
+          signal.throwIfAborted();
+          deadline.throwIfAborted();
         } catch (error) {
           signal.throwIfAborted();
+          timedOut = isSummaryTimeout(error);
+          // Avoid restarting the same long summary after the next small tool result.
+          if (timedOut) this.consecutive = MAX_CONSECUTIVE;
           compactionFailure = "summary_failed";
           failure = error instanceof Error ? error.message : String(error);
           break;
@@ -174,6 +182,7 @@ export class AutomaticCompaction {
       if (started) {
         this.options.notify({
           type: "compaction_end",
+          warning: current.budget.fits ? (timedOut ? "timeout" : compactionFailure) : undefined,
           checkpoint: saved
             ? {
                 id: saved.id,

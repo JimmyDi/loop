@@ -39,7 +39,7 @@ See the full [SDK sample](../sdk.sample.ts) for construction and cleanup. It onl
 | prompt_timing | Carries timing: PromptTiming at prompt start and generation end; upsert by id when present, otherwise by userMessageIndex for legacy records. Resume starts a new attempt with its own ID and message range. Completion precedes saving and does not imply success or a durable save. |
 | `context_budget` | Carries the complete estimated input and response reserve before every main request, including rejected requests and tool continuations. See [context budget](context-budget.md). |
 | `compaction_start` | Automatic summarization started within a prompt; carries `startedAt` and live `historyMessageCount`. |
-| `compaction_end` | Automatic preparation finished; carries optional saved checkpoint ID/boundary/count/time and optional error. Summary text and usage are not broadcast. A generation error can still allow the main request when its input fits. |
+| `compaction_end` | Automatic preparation finished; carries optional saved checkpoint ID/boundary/count/time and optional error. Summary text and usage are not broadcast. When the original request can proceed after a failure, `warning` carries `timeout`, `summary_failed` or `no_reduction`. The current session exposes the same code as `compactionWarning`. |
 | `agent_settled` | An accepted prompt's execution and save attempt have finished. Inspect outcome and pending-save state. |
 | `session_title` | Title display changed or generation failed; carries title and optional error. May arrive after a run settles. |
 | permission_changed | Managed permission selection saved; carries permissionPreset. No prompt run ID is needed. |

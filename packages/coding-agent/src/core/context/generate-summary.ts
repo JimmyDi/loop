@@ -15,7 +15,9 @@ import { localExcerpts } from "./local-excerpts";
 
 const MAX_FRAGMENT_TOKENS = 192000;
 
-const isTimeout = (error: unknown) =>
+export const summaryDeadline = () => AbortSignal.timeout(600_000);
+
+export const isSummaryTimeout = (error: unknown) =>
   error instanceof Error &&
   (error.name === "TimeoutError" || error.message === "The operation was aborted due to timeout");
 
@@ -61,8 +63,8 @@ export const generateSummary = async (
   signal: AbortSignal,
   previousSummary?: string,
   mode?: "manual" | "automatic",
+  deadline = mode ? summaryDeadline() : undefined,
 ) => {
-  const deadline = mode === "manual" ? AbortSignal.timeout(600_000) : undefined;
   const data = messages
     .filter(
       (message) =>
@@ -152,7 +154,7 @@ export const generateSummary = async (
       return await summarize(prompt, budget);
     } catch (error) {
       signal.throwIfAborted();
-      if (mode === "manual" && isTimeout(error)) return recover();
+      if (mode === "manual" && isSummaryTimeout(error)) return recover();
       if (!isOther(error)) throw error;
       cap = Math.max(2, Math.floor(estimateTextTokens(JSON.stringify(data)) / 2));
       retried = true;
@@ -177,7 +179,7 @@ export const generateSummary = async (
       next = await summarize(part, measure(part));
     } catch (error) {
       signal.throwIfAborted();
-      if (mode === "manual" && (isTimeout(error) || (retried && isOther(error)))) {
+      if (mode === "manual" && (isSummaryTimeout(error) || (retried && isOther(error)))) {
         return recover(usage);
       }
       if (retried || !isOther(error)) throw error;

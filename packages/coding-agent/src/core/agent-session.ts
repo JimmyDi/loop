@@ -85,6 +85,7 @@ export class AgentSession {
   private mcpRecovery?: SessionState["mcpRecovery"];
   private modelRetry?: SessionState["modelRetry"];
   private activeCompaction?: SessionState["activeCompaction"];
+  private compactionWarning?: SessionState["compactionWarning"];
   private inputProjection?: ModelInputProjection;
   private toolDisplayNames = new Map<string, string>();
   private skillLoads: Array<{ userTurn: number; skills: LoadedSkill[] }> = [];
@@ -396,6 +397,7 @@ export class AgentSession {
       mcpRecovery: this.mcpRecovery ? { ...this.mcpRecovery } : undefined,
       modelRetry: this.modelRetry ? { ...this.modelRetry } : undefined,
       activeCompaction: this.activeCompaction ? { ...this.activeCompaction } : undefined,
+      compactionWarning: this.compactionWarning,
       ...(checkpoint
         ? {
             compaction: {
@@ -577,6 +579,7 @@ export class AgentSession {
     this.busy = true;
     this.failure = undefined;
     this.contextBudget = undefined;
+    this.compactionWarning = undefined;
     this.inputProjection = undefined;
     this.outcome = "idle";
     this.controller = new AbortController();
@@ -606,6 +609,7 @@ export class AgentSession {
     this.titles.cancel();
     this.busy = true;
     this.failure = undefined;
+    this.compactionWarning = undefined;
     this.outcome = "idle";
     this.controller = new AbortController();
     const signal = this.controller.signal;
@@ -1026,12 +1030,15 @@ export class AgentSession {
         },
         notify: (event) => {
           if (event.type === "compaction_start") {
+            this.compactionWarning = undefined;
             this.activeCompaction = {
               startedAt: event.startedAt,
               historyMessageCount: event.historyMessageCount,
             };
-          } else if (event.type === "compaction_end") this.activeCompaction = undefined;
-          else if (event.type === "context_budget") this.contextBudget = event.budget;
+          } else if (event.type === "compaction_end") {
+            this.activeCompaction = undefined;
+            this.compactionWarning = event.warning;
+          } else if (event.type === "context_budget") this.contextBudget = event.budget;
           else if (event.type === "model_retry") {
             this.modelRetry = { attempt: event.attempt, maxRetries: event.maxRetries };
             const partialText = this.draft?.content

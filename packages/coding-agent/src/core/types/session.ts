@@ -41,6 +41,7 @@ export type SessionEvent =
   | { type: "compaction_start"; startedAt: number; historyMessageCount: number }
   | {
       type: "compaction_end";
+      warning?: SessionState["compactionWarning"];
       checkpoint?: Pick<
         CompactionCheckpoint,
         "id" | "firstKeptMessageIndex" | "toolBatchEndIndex" | "historyMessageCount" | "timestamp"
@@ -75,6 +76,8 @@ export type SessionState = {
   compactionAvailable?: boolean;
   /** Transient automatic-compaction activity; the prompt remains running. */
   activeCompaction?: { startedAt: number; historyMessageCount: number };
+  /** Nonfatal automatic compaction failure while the current request still fits. */
+  compactionWarning?: "timeout" | ContextBudget["compactionFailure"];
   compaction?: Pick<
     CompactionCheckpoint,
     | "id"

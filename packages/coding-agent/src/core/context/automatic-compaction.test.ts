@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createAssistantMessageEventStream } from "@earendil-works/pi-ai";
 import type { AssistantMessage, Context, Message, Model } from "@earendil-works/pi-ai";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 
 import { AgentSession } from "../agent-session";
 import { ContextBudgetExceededError } from "../context-budget";
@@ -348,6 +348,7 @@ test.each([false, true])(
         await expect(session.prompt("Continue")).rejects.toBeInstanceOf(ContextBudgetExceededError);
       else await session.prompt("Continue");
       expect(main).toBe(overflow ? 0 : 1);
+      expect(session.state.compactionWarning).toBe(overflow ? undefined : "summary_failed");
       expect(session.state.contextBudget?.compactionFailure).toBe(
         overflow ? "summary_failed" : undefined,
       );
@@ -393,6 +394,7 @@ test("cancelling automatic compaction saves the accepted prompt without a checkp
   expect(manager.messages).toHaveLength(3);
   expect(manager.getCompactions()).toEqual([]);
   expect(session.state.outcome).toBe("cancelled");
+  expect(session.state.compactionWarning).toBeUndefined();
   session.dispose();
 });
 
@@ -579,6 +581,7 @@ test("unhelpful summaries do not create checkpoints or cause immediate repeated 
     await session.prompt("Continue");
     expect(summaries).toBe(2);
     expect(main).toBe(4);
+    expect(session.state.compactionWarning).toBe("no_reduction");
     expect(manager.getCompactions()).toEqual([]);
   } finally {
     session.dispose();
@@ -866,6 +869,88 @@ test("a nonreducing prefix can give way to a completed batch on hard overflow", 
     session.dispose();
   }
 });
+
+test.each(["progress", "stall", "deadline", "overflow"] as const)(
+  "automatic compaction bounds individual fragments and the full operation (%s)",
+  async (scenario) => {
+    const manager = SessionManager.inMemory();
+    await manager.commit([user(800000), answer()]);
+    const deadlines: AbortController[] = [];
+    const requests: AbortController[] = [];
+    const timeout = vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) => {
+      const timer = new AbortController();
+      if (ms === 600_000) deadlines.push(timer);
+      if (ms === 120_000) requests.push(timer);
+      return timer.signal;
+    });
+    let fragments = 0;
+    let main = 0;
+    const events: SessionEvent[] = [];
+    const session = new AgentSession({
+      model: { ...model, contextWindow: 220000 },
+      sessionManager: manager,
+      systemPrompt: "Rules",
+      tools: [
+        {
+          name: "inspect",
+          description: "Inspect",
+          parameters: { type: "object" },
+          execute: () => [
+            { type: "text", text: scenario === "overflow" ? "y".repeat(90000) : "ok" },
+          ],
+        },
+      ],
+      modelRuntime: runtime((_model, context) => {
+        if (!isSummary(context)) {
+          if (++main > 1) return stream();
+          return stream(
+            answer("", [{ type: "toolCall", name: "inspect", id: "one", arguments: {} }]),
+          );
+        }
+        if (++fragments === 2) {
+          const timer =
+            scenario === "deadline"
+              ? deadlines[0]
+              : scenario === "progress"
+                ? requests[0]
+                : requests.at(-1);
+          timer!.abort(
+            new DOMException("The operation was aborted due to timeout", "TimeoutError"),
+          );
+        }
+        return stream(answer("Part " + fragments));
+      }),
+    });
+    session.subscribe((event) => {
+      events.push(event);
+    });
+    try {
+      await session.prompt("Continue");
+      expect(main).toBe(2);
+      expect(session.state.outcome).toBe("success");
+      expect(deadlines).toHaveLength(scenario === "overflow" ? 2 : 1);
+      expect(requests).toHaveLength(fragments);
+      if (scenario === "progress" || scenario === "overflow") {
+        expect(fragments).toBe(scenario === "progress" ? 2 : 4);
+        expect(manager.getCompactions()).toMatchObject([{ summary: "Part " + fragments }]);
+        expect(session.state.compactionWarning).toBeUndefined();
+      } else {
+        expect(fragments).toBe(2);
+        expect(manager.getCompactions()).toEqual([]);
+        expect(events.find((event) => event.type === "compaction_end")).toMatchObject({
+          warning: "timeout",
+        });
+        expect(session.state.compactionWarning).toBe("timeout");
+        await session.prompt("Next");
+        expect(session.state.compactionWarning).toBeUndefined();
+        expect(manager.getCompactions()).toHaveLength(1);
+      }
+    } finally {
+      timeout.mockRestore();
+      session.dispose();
+    }
+  },
+);
 
 test("oversized earlier text is summarized in order before dispatching the latest prompt", async () => {
   const manager = SessionManager.inMemory();

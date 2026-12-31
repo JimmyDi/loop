@@ -75,12 +75,14 @@ export const applyEvent = (
   } else if (event.type === "context_budget") {
     next.state.contextBudget = event.budget;
   } else if (event.type === "compaction_start") {
+    next.state.compactionWarning = undefined;
     next.state.activeCompaction = {
       startedAt: event.startedAt,
       historyMessageCount: event.historyMessageCount,
     };
   } else if (event.type === "compaction_end") {
     next.state.activeCompaction = undefined;
+    next.state.compactionWarning = event.warning;
     if (event.checkpoint) next.state.compaction = event.checkpoint;
   } else if (event.type === "skills_loaded") {
     next.state.skillLoads = [
@@ -134,6 +136,7 @@ export const applyFrame = (snapshot: SessionSnapshot | undefined, frame: Frame) 
         error: undefined,
         contextBudget: undefined,
         activeCompaction: undefined,
+        compactionWarning: undefined,
         modelRetry: undefined,
         mcpRecovery: undefined,
         outcome: "idle" as const,

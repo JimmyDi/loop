@@ -301,6 +301,8 @@ export const zh = {
   queueSteering: "等待下一步插入",
   queueDelete: "删除",
   compaction: {
+    timeout: "自动压缩超时。",
+    retained: "{{reason}}已保留原始上下文。",
     summary_failed: "自动生成摘要失败。",
     no_reduction: "生成摘要后输入量未减少。",
     local: "已使用部分本地摘录压缩上下文。继续前请核对已执行的操作。",

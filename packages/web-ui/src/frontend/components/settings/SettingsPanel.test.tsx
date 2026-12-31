@@ -156,7 +156,7 @@ test.each([390, 1200])("Settings preserves workspace state at %ipx", async (widt
       "Appearance",
       "Voice",
       "Knowledge",
-      "Diagnostics and logs",
+      "Diagnostics",
       "MCPs",
       "Skills",
       "Remote access",
@@ -189,7 +189,7 @@ test.each([390, 1200])("Settings preserves workspace state at %ipx", async (widt
     expect(document.activeElement).toBe(general);
     expect(view.getByRole("tabpanel", { name: "General" })).toBeTruthy();
     fireEvent.keyDown(general, { key: "End" });
-    const diagnostics = view.getByRole("tab", { name: "Diagnostics and logs" });
+    const diagnostics = view.getByRole("tab", { name: "Diagnostics" });
     expect(document.activeElement).toBe(diagnostics);
     fireEvent.keyDown(diagnostics, { key: "ArrowUp" });
     const knowledge = view.getByRole("tab", { name: "Knowledge" });

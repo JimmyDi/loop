@@ -7,7 +7,7 @@ import { DiagnosticsSettings } from "./DiagnosticsSettings";
 
 test("starts with failures and no download", () => {
   const html = renderToStaticMarkup(<DiagnosticsSettings />);
-  expect(html).toContain('class="settings-section-title"');
+  expect(html).toContain('class="settings-section-title">Diagnostics</h3>');
   expect(html).toContain('aria-label="Status"');
   expect(html).toContain(">Failed</span>");
   expect(html).not.toContain('aria-label="Format"');

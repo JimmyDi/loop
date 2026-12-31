@@ -552,7 +552,7 @@ export const zh = {
   languageDescription: "应用界面使用的语言",
   sendShortcut: "使用 {{shortcut}} 发送",
   sendShortcutDescription: "按 {{enter}} 换行，按 {{shortcut}} 发送消息。",
-  diagnostics: "诊断与日志",
+  diagnostics: "诊断",
   debug: "调试",
   openUiDevtools: "OpenUI 调试工具",
   appearance: "外观",

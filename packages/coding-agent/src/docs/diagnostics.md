@@ -48,4 +48,4 @@ The daily files and temporary checkpoints are plaintext. [Projection](../core/di
 
 The local `links` field stores SHA-256 digests of document and generation UUIDs to restore the current attempt across restarts. Links are excluded from displayed, copied and exported reports. Use the filtered export when sharing diagnostics.
 
-See the [store tests](../core/diagnostics/store.test.ts), [indexing tests](../core/knowledge/embedding-jobs.test.ts) and [Web controls](../../../web-ui/src/frontend/docs/library.md#diagnostics-and-logs).
+See the [store tests](../core/diagnostics/store.test.ts), [indexing tests](../core/knowledge/embedding-jobs.test.ts) and [Web controls](../../../web-ui/src/frontend/docs/library.md#diagnostics).

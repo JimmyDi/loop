@@ -62,7 +62,7 @@ Loop resolves [structured citations](../../../../coding-agent/src/docs/knowledge
 
 See the [library routes](../../backend/routes/library.ts) and [SDK](../../../../coding-agent/src/docs/library.md).
 
-## Diagnostics and logs
+## Diagnostics
 
 In the local Web or Desktop import dialog, choose a failed file, review the suggested action and expand **Details**. **Copy diagnostics** copies one plain-text report. If clipboard access fails, copy the selected text manually. Retrying an upload starts a new import. After a lost response, check the library first to avoid duplicates. Click a failed filename to select its report. In the library, choose **Details** beside a failed index to reopen its current report, even after changing pages or leaving the view. Retrying indexing reuses the stored document and starts a separate trace. A missing, superseded or expired report is unavailable.
 
@@ -70,7 +70,7 @@ Local uploads and retries return the actual trace ID and, when assigned, the ind
 
 An indexing failure counts as a saved document with a separate indexing failure. Retry indexing to process the stored copy. Imports that fail before a document is saved have a history entry in Settings without a filename.
 
-Open **Settings → Diagnostics and logs** to see the newest failures first. Use **Refresh** to reload records. Choose the time range, module and result. Select a record to inspect the report and copy it. The list shows ten matching records at a time. Choose **Show more** for older matches. If filters hide all records, **Show all records** resets them. **Storage and privacy** counts all serialized reports, including in-memory reports. Only failures and interruptions survive a restart. Running tasks keep temporary recovery checkpoints.
+Open **Settings → Diagnostics** to see the newest failures first. Use **Refresh** to reload records. Choose the time range, module and result. Select a record to inspect the report and copy it. The list shows ten matching records at a time. Choose **Show more** for older matches. If filters hide all records, **Show all records** resets them. **Storage and privacy** counts all serialized reports, including in-memory reports. Only failures and interruptions survive a restart. Running tasks keep temporary recovery checkpoints.
 
 Choose **Preview export** to review all matches, including those beyond the visible page. Switch between JSON and TXT in the preview to check the count, byte size and full content. If the preview exceeds 1 MiB, narrow the filters or change format before saving. **Save** sends the exact preview in server order, up to 1 MiB of UTF-8 text. On supported macOS Desktop windows, wait for confirmation of a completed save, cancellation or failure. A failed native save never starts a browser download. In a browser, check the download status for completion. **Clear all** requires confirmation and includes records hidden by filters.
 

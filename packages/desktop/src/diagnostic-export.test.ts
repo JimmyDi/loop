@@ -31,31 +31,7 @@ const row = {
   elapsedMs: 0,
   stages: { validation: { status: "failed", elapsedMs: 0, started: created } },
 };
-const json = JSON.stringify([row], null, 2);
-const date = new Date(created).toISOString();
-const txt = [
-  "Trace ID  " + traceId,
-  "Created  " + date,
-  "Module  knowledge",
-  "Result  failed",
-  "Stage  validation",
-  "Code  unknown",
-  "Causes  —",
-  "Client  desktop",
-  "File type  pdf",
-  "Loop  1.0.0",
-  "Node  24.0.0",
-  "System  darwin 24.0 arm64",
-  "Memory (MiB)  4096",
-  "Updated  " + date,
-  "Bytes  42",
-  "Encrypted  false",
-  "Models  unknown",
-  "OCR  unknown",
-  "Backend  unknown",
-  "Elapsed (ms)  0",
-  "validation  failed  0 ms  " + date,
-].join("\n");
+const jsonl = JSON.stringify(row) + "\n";
 const local = "http://127.0.0.1:12345/";
 const verify = (
   format: string,
@@ -63,46 +39,45 @@ const verify = (
   rows: unknown[] = [{ ...row, traceId: traceId.replace(/1$/, "2") }, row],
 ) => verifyDiagnosticExport(local, "synthetic", { format, text }, async () => Response.json(rows));
 
-test("only accepts exact selected previews from current local records", async () => {
-  expect(await verify("json", json)).toBe(true);
-  expect(await verify("txt", txt)).toBe(true);
-  for (const [format, text] of [
-    ["json", txt],
-    ["txt", json],
-    ["csv", json],
-    ["json", "[]"],
-    ["txt", ""],
-    ["json", json + " "],
-    ["txt", txt + "\n"],
-    ["txt", txt + "\n\n" + txt],
-    ["json", JSON.stringify([{ ...row, path: "extra" }], null, 2)],
+test("only accepts exact JSON Lines from current local records", async () => {
+  expect(await verify("jsonl", jsonl)).toBe(true);
+  for (const format of ["json", "txt", "csv"]) expect(await verify(format, jsonl)).toBe(false);
+  for (const text of [
+    "",
+    "[]\n",
+    "{}\n",
+    jsonl.trim(),
+    jsonl + "\n",
+    jsonl + jsonl,
+    JSON.stringify([row]) + "\n",
+    JSON.stringify(row, null, 2) + "\n",
+    JSON.stringify({ ...row, path: "extra" }) + "\n",
   ])
-    expect(await verify(format, text)).toBe(false);
-  expect(await verify("txt", txt, [])).toBe(false);
-  expect(await verify("json", json, [{ ...row, bytes: 43 }])).toBe(false);
+    expect(await verify("jsonl", text)).toBe(false);
+  expect(await verify("jsonl", jsonl, [])).toBe(false);
+  expect(await verify("jsonl", jsonl, [{ ...row, bytes: 43 }])).toBe(false);
   const stale = { ...row, created: created - 168 * 3600000 };
-  expect(await verify("json", JSON.stringify([stale], null, 2), [stale])).toBe(false);
+  expect(await verify("jsonl", JSON.stringify(stale) + "\n", [stale])).toBe(false);
 });
 
 test("preserves server order and exact separators for multiple selected records", async () => {
   const second = { ...row, traceId: traceId.replace(/1$/, "2") };
   const rows = [row, second];
-  const next = txt.replace(traceId, second.traceId);
-  expect(await verify("txt", txt + "\n\n" + next, rows)).toBe(true);
-  expect(await verify("txt", next + "\n\n" + txt, rows)).toBe(false);
-  expect(await verify("json", JSON.stringify(rows, null, 2), rows)).toBe(true);
-  expect(await verify("json", JSON.stringify([second, row], null, 2), rows)).toBe(false);
+  const next = JSON.stringify(second) + "\n";
+  expect(await verify("jsonl", jsonl + next, rows)).toBe(true);
+  expect(await verify("jsonl", next + jsonl, rows)).toBe(false);
+  expect(await verify("jsonl", jsonl + "\n" + next, rows)).toBe(false);
 });
 
 test("rejects other origins, oversized UTF-8 and extra fields before reading and fails closed", async () => {
   const read = vi.fn(async () => {
     throw new Error("synthetic failure");
   });
-  const preview = { format: "json", text: json };
+  const preview = { format: "jsonl", text: jsonl };
   for (const value of [
     { ...preview, path: "extra" },
     { ...preview, url: "extra" },
-    { ...preview, text: "界".repeat(350000) },
+    { ...preview, text: "界".repeat(350000) + "\n" },
   ])
     expect(await verifyDiagnosticExport(local, "synthetic", value, read)).toBe(false);
   expect(await verifyDiagnosticExport("https://example.invalid/", "synthetic", preview, read)).toBe(

@@ -1,4 +1,4 @@
 [[permission]]
 identifier = "allow-save-diagnostics"
-description = "Allows the main Loop interface to request a confirmed local diagnostic export."
+description = "Allows the main Loop interface to request a verified local JSONL diagnostic export."
 commands.allow = ["save_diagnostics"]

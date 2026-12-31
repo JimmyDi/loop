@@ -17,7 +17,7 @@ test("starts with failures and no download", () => {
   expect(html).not.toContain("Successful and cancelled attempts stay in memory");
 });
 
-test("previews only failures, surfaces save errors, and requires confirmation before deleting", async () => {
+test("exports only failures, surfaces save errors, and requires confirmation before deleting", async () => {
   const win = new Window();
   vi.stubGlobal("window", win);
   vi.stubGlobal("document", win.document);
@@ -44,19 +44,17 @@ test("previews only failures, surfaces save errors, and requires confirmation be
       expect(button.className).toBe(actions[0]!.className);
       expect(button.classList.contains("ghost")).toBe(true);
     }
-    const preview = ui.getByRole("button", { name: "Export" });
-    await waitFor(() => expect(preview.hasAttribute("disabled")).toBe(false));
-    fireEvent.click(preview);
-    expect(JSON.parse(ui.container.querySelector("dialog pre")!.textContent!)).toEqual([rows[0]]);
+    const download = ui.getByRole("button", { name: "Export" });
+    await waitFor(() => expect(download.hasAttribute("disabled")).toBe(false));
     const blob = vi.spyOn(URL, "createObjectURL").mockImplementation(() => {
       throw new Error();
     });
-    fireEvent.click(ui.getByRole("button", { name: "Save" }));
+    fireEvent.click(download);
+    expect(ui.queryByRole("dialog")).toBeNull();
     expect(await ui.findByRole("alert")).toBeTruthy();
     expect(reads[0]).toBe("/api/diagnostics?revision=1");
     expect(reads).toContain("/api/diagnostics?revision=1&id=" + rows[0]!.traceId);
     blob.mockRestore();
-    fireEvent.click(ui.getByRole("button", { name: "Close" }));
     fireEvent.click(ui.getByRole("button", { name: "Clear all" }));
     expect(ui.getByRole("dialog").textContent).toContain("including hidden records");
     fireEvent.click(ui.getByRole("button", { name: "Cancel" }));
@@ -73,7 +71,7 @@ test("previews only failures, surfaces save errors, and requires confirmation be
   }
 });
 
-test("refreshes and saves only the exact native preview, reporting each outcome", async () => {
+test("one click exports all filtered rows as redacted JSONL and reports native outcomes", async () => {
   const win = new Window();
   vi.stubGlobal("window", win);
   vi.stubGlobal("document", win.document);
@@ -116,32 +114,22 @@ test("refreshes and saves only the exact native preview, reporting each outcome"
     );
     await click("Refresh");
     expect(fetch).toHaveBeenCalledTimes(2);
-    await click("Export");
-    const text = () => ui.container.querySelector("dialog pre")!.textContent;
-    expect(text()).toBe(JSON.stringify([rows[0], rows[2]], null, 2));
-    expect(invoke).not.toHaveBeenCalled();
     const pending = Promise.withResolvers<string>();
     invoke.mockReturnValueOnce(pending.promise);
-    await click("Save");
+    await click("Export");
+    expect(ui.queryByRole("dialog")).toBeNull();
+    expect(ui.getByRole("button", { name: "Export" }).hasAttribute("disabled")).toBe(true);
     expect(fetch).toHaveBeenLastCalledWith("/api/diagnostics?revision=1", expect.anything());
-    expect(invoke).toHaveBeenCalledWith("save_diagnostics", {
-      preview: { format: "json", text: text() },
+    const text = JSON.stringify(rows[0]) + "\n" + JSON.stringify(rows[2]) + "\n";
+    expect(invoke).toHaveBeenCalledExactlyOnceWith("save_diagnostics", {
+      preview: { format: "jsonl", text },
     });
     expect(ui.queryByText("Saved")).toBeNull();
     await act(async () => pending.resolve("saved"));
     expect(ui.getByText("Saved")).toBeTruthy();
-    await click("Format");
-    fireEvent.click(ui.getByRole("menuitemradio", { name: "TXT" }));
-    expect(ui.queryByText("Saved")).toBeNull();
-    expect(text()).toBe([rows[0], rows[2]].map((row) => plain(row as Diagnostic)).join("\n\n"));
-    expect(text()).toContain(rows[0]!.traceId);
-    expect(text()).not.toContain("hidden");
     invoke.mockResolvedValueOnce("cancelled");
-    await click("Save");
-    expect(ui.getByText("Save cancelled")).toBeTruthy();
-    expect(invoke).toHaveBeenLastCalledWith("save_diagnostics", {
-      preview: { format: "txt", text: text() },
-    });
+    await click("Export");
+    expect(ui.getByRole("alert").textContent).toContain("Could not save");
     invoke
       .mockResolvedValueOnce("failed")
       .mockResolvedValueOnce({ status: "saved" })
@@ -151,7 +139,7 @@ test("refreshes and saves only the exact native preview, reporting each outcome"
       });
     for (let i = 0; i < 5; i++) {
       if (i === 4) Reflect.deleteProperty(win, "__TAURI_INTERNALS__");
-      await click("Save");
+      await click("Export");
       expect(ui.getByRole("alert").textContent).toContain("Could not save");
     }
     expect(invoke).toHaveBeenCalledTimes(6);
@@ -164,14 +152,14 @@ test("refreshes and saves only the exact native preview, reporting each outcome"
   }
 });
 
-test.each(["json", "txt", "error", "reused", "copy"])(
-  "rejects stale %s preview before delivery",
+test.each(["browser", "desktop", "error", "reused", "copy"])(
+  "rejects stale %s records before delivery",
   async (scenario) => {
     const win = new Window();
     vi.stubGlobal("window", win);
     vi.stubGlobal("document", win.document);
     const invoke = vi.fn().mockResolvedValue("saved");
-    if (scenario !== "json")
+    if (scenario !== "browser")
       Object.assign(win, { __LOOP_DIAGNOSTIC_EXPORT__: true, __TAURI_INTERNALS__: { invoke } });
     const blob = vi.spyOn(URL, "createObjectURL").mockImplementation(() => {
       throw Error();
@@ -198,14 +186,9 @@ test.each(["json", "txt", "error", "reused", "copy"])(
       const ui = render(<DiagnosticsSettings />);
       const rowButton = await ui.findByRole("button", { name: /Parsing/ });
       if (scenario === "copy") fireEvent.click(rowButton);
-      else fireEvent.click(ui.getByText("Export"));
-      if (scenario === "txt") {
-        fireEvent.click(ui.getByRole("button", { name: "Format" }));
-        fireEvent.click(ui.getByRole("menuitemradio", { name: "TXT" }));
-      }
       cleared = true;
       await act(async () => {
-        fireEvent.click(ui.getByRole("button", { name: scenario === "copy" ? "Copy" : "Save" }));
+        fireEvent.click(ui.getByRole("button", { name: scenario === "copy" ? "Copy" : "Export" }));
       });
       expect(invoke).not.toHaveBeenCalled();
       expect(blob).not.toHaveBeenCalled();
@@ -266,8 +249,8 @@ test.each(["copy", "save"])(
       const [a, b] = Array.from(ui.container.children, (element) => within(element as HTMLElement));
       const rowButton = await a!.findByRole("button", { name: /Parsing/ });
       await b!.findByRole("button", { name: /Parsing/ });
-      fireEvent.click(action === "save" ? a!.getByText("Export") : rowButton);
-      fireEvent.click(a!.getByRole("button", { name: action === "save" ? "Save" : "Copy" }));
+      if (action === "copy") fireEvent.click(rowButton);
+      fireEvent.click(a!.getByRole("button", { name: action === "save" ? "Export" : "Copy" }));
       expect(reads).toBe(3);
       fireEvent.click(b!.getByText("Clear all"));
       fireEvent.click(within(b!.getByRole("dialog")).getByRole("button", { name: "Clear all" }));
@@ -318,7 +301,6 @@ test.each(["clear", "expiry", "partial"])(
         announceClear();
       } else {
         fireEvent.click(ui.getByText("Export"));
-        fireEvent.click(ui.getByText("Save"));
         await waitFor(() => expect(invoke).toHaveBeenCalledOnce());
       }
       await waitFor(() => expect(ui.getByText("Expired")).toBeTruthy(), {
@@ -404,31 +386,48 @@ test("distinguishes loading, an empty filter and a failed refresh, and clears fi
   }
 });
 
-test("previews all matches across pages and warns before saving an oversized report", async () => {
-  const win = new Window();
-  vi.stubGlobal("window", win);
-  vi.stubGlobal("document", win.document);
-  const rows = Array.from({ length: 11 }, () => ({
-    traceId: crypto.randomUUID(),
-    created: Date.now(),
-    revision: "first",
-    module: "knowledge",
-    stage: "parse",
-    result: "failed",
-    models: "文".repeat(32000),
-  }));
-  vi.stubGlobal("fetch", async () => Response.json(rows));
-  const { render, cleanup, fireEvent } = await import("@testing-library/react/pure");
-  try {
-    const ui = render(<DiagnosticsSettings />);
-    await ui.findByText("Show more");
-    fireEvent.click(ui.getByRole("button", { name: "Export" }));
-    expect(JSON.parse(ui.container.querySelector("dialog pre")!.textContent!)).toHaveLength(11);
-    expect(ui.getByRole("alert").textContent).toContain("1 MiB");
-    expect(ui.getByRole("button", { name: "Save" }).hasAttribute("disabled")).toBe(true);
-  } finally {
-    cleanup();
-    await win.happyDOM.close();
-    vi.unstubAllGlobals();
-  }
-});
+test.each([false, true])(
+  "one click includes matches beyond page one (oversized %s)",
+  async (oversized) => {
+    const win = new Window();
+    vi.stubGlobal("window", win);
+    vi.stubGlobal("document", win.document);
+    const rows = Array.from({ length: 11 }, () => ({
+      traceId: crypto.randomUUID(),
+      created: Date.now(),
+      revision: "first",
+      module: "knowledge",
+      stage: "parse",
+      result: "failed",
+      models: oversized ? "文".repeat(32000) : "synthetic\nmodel",
+    }));
+    const invoke = vi.fn().mockResolvedValue("saved");
+    Object.assign(win, { __LOOP_DIAGNOSTIC_EXPORT__: true, __TAURI_INTERNALS__: { invoke } });
+    vi.stubGlobal("fetch", async () => Response.json(rows));
+    const { render, cleanup, fireEvent } = await import("@testing-library/react/pure");
+    try {
+      const ui = render(<DiagnosticsSettings />);
+      await ui.findByText("Show more");
+      fireEvent.click(ui.getByRole("button", { name: "Export" }));
+      expect(ui.queryByRole("dialog")).toBeNull();
+      if (oversized) {
+        expect((await ui.findByRole("alert")).textContent).toContain("1 MiB");
+        expect(invoke).not.toHaveBeenCalled();
+      } else {
+        await ui.findByText("Saved");
+        const text: string = invoke.mock.calls[0]![1].preview.text;
+        expect(text.endsWith("\n")).toBe(true);
+        expect(
+          text
+            .slice(0, -1)
+            .split("\n")
+            .map((line) => JSON.parse(line)),
+        ).toEqual(rows.map(({ revision, ...row }) => row));
+      }
+    } finally {
+      cleanup();
+      await win.happyDOM.close();
+      vi.unstubAllGlobals();
+    }
+  },
+);

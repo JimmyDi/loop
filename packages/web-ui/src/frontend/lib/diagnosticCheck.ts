@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { type Diagnostic, fresh, report } from "../../shared/diagnostics";
 import { api } from "./api";
 
@@ -120,7 +120,8 @@ export const useDiagnosticCheck = (
       unsubscribe();
     };
   }, [watch]);
-  useEffect(
+  // Retire the previous selection before the new rows can receive a copy or export click.
+  useLayoutEffect(
     () => () => {
       generation.current++;
     },

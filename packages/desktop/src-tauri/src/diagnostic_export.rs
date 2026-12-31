@@ -1,7 +1,4 @@
 use crate::backend::Backend;
-use objc2::MainThreadMarker;
-use objc2_app_kit::NSAlert;
-use objc2_foundation::NSString;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::ffi::{c_char, c_int, c_void, CString};
@@ -12,7 +9,6 @@ use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
 use std::path::Path;
 use std::sync::Arc;
 use tauri::{Manager, Url, Webview};
-use tokio::sync::oneshot;
 use uuid::Uuid;
 
 static EXPORT: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
@@ -26,8 +22,9 @@ struct Preview {
 
 fn parse(value: Value) -> Option<Preview> {
     let preview: Preview = serde_json::from_value(value).ok()?;
-    (matches!(preview.format.as_str(), "json" | "txt")
-        && (1..=1_048_576).contains(&preview.text.len()))
+    (preview.format == "jsonl"
+        && preview.text.ends_with('\n')
+        && (3..=1_048_576).contains(&preview.text.len()))
     .then_some(preview)
 }
 
@@ -115,31 +112,11 @@ fn stage_report(
         .read(true)
         .custom_flags(O_NOFOLLOW_ANY)
         .open(directory)?;
-    let target = CString::new(format!("loop-diagnostics-{id}.{}", preview.format))?;
+    let target = CString::new(format!("loop-diagnostics-{id}.jsonl"))?;
     let mut file = anonymous_file(&folder)?;
     write(&mut file, preview.text.as_bytes())?;
     sync(&file)?;
     clone(&file, &folder, &target)
-}
-
-async fn confirm(view: &Webview, message: String) -> Option<bool> {
-    let (send, receive) = oneshot::channel();
-    view.run_on_main_thread(move || {
-        let Some(mtm) = MainThreadMarker::new() else {
-            return;
-        };
-        let alert = NSAlert::new(mtm);
-        alert.setMessageText(&NSString::from_str(&message));
-        let _ = alert.addButtonWithTitle(&NSString::from_str("Cancel"));
-        let _ = alert.addButtonWithTitle(&NSString::from_str("Save"));
-        let _ = send.send(alert.runModal());
-    })
-    .ok()?;
-    match receive.await.ok()? {
-        1000 => Some(false),
-        1001 => Some(true),
-        _ => None,
-    }
 }
 
 async fn save(view: Webview, value: Value) -> Option<&'static str> {
@@ -151,36 +128,18 @@ async fn save(view: Webview, value: Value) -> Option<&'static str> {
             && view.window().is_focused().unwrap_or(false)
     };
     let preview = parse(value)?;
-    let verify = || backend.request("verify_diagnostic_export", json!({"preview": preview}));
-    if !local() || verify().await.ok()? != true {
-        return None;
-    }
-    let message = format!(
-        "Save {} diagnostics ({} bytes) to Downloads?",
-        preview.format.to_uppercase(),
-        preview.text.len()
-    );
     if !local() {
         return None;
     }
-    after_confirmation(confirm(&view, message).await?, async {
-        if verify().await.ok()? != true || !local() {
-            return None;
-        }
-        let directory = view.path().download_dir().ok()?;
-        write_report(&directory, &preview, Uuid::new_v4()).ok()
-    })
-    .await
-}
-
-async fn after_confirmation(
-    confirmed: bool,
-    export: impl std::future::Future<Output = Option<()>>,
-) -> Option<&'static str> {
-    if !confirmed {
-        return Some("cancelled");
+    let verified = backend
+        .request("verify_diagnostic_export", json!({"preview": preview}))
+        .await
+        .ok()?;
+    if verified != true || !local() {
+        return None;
     }
-    export.await?;
+    let directory = view.path().download_dir().ok()?;
+    write_report(&directory, &preview, Uuid::new_v4()).ok()?;
     Some("saved")
 }
 
@@ -204,10 +163,14 @@ mod tests {
             &"http://127.0.0.1:12346/".parse().unwrap(),
             local
         ));
-        assert!(parse(json!({"format":"txt","text":"preview"})).is_some());
-        assert!(parse(json!({"format":"csv","text":"preview"})).is_none());
-        assert!(parse(json!({"format":"txt","text":"preview","path":"extra"})).is_none());
-        assert!(parse(json!({"format":"json","text":"界".repeat(350000)})).is_none());
+        assert!(parse(json!({"format":"jsonl","text":"{}\n"})).is_some());
+        for old in ["json", "txt"] {
+            assert!(parse(json!({"format":old,"text":"{}\n"})).is_none());
+        }
+        assert!(parse(json!({"format":"jsonl","text":"{}"})).is_none());
+        assert!(parse(json!({"format":"csv","text":"{}\n"})).is_none());
+        assert!(parse(json!({"format":"jsonl","text":"{}\n","path":"extra"})).is_none());
+        assert!(parse(json!({"format":"jsonl","text":"界".repeat(350000) + "\n"})).is_none());
     }
 
     #[test]
@@ -215,11 +178,11 @@ mod tests {
         let root = std::env::temp_dir().join(Uuid::new_v4().to_string());
         std::fs::create_dir(&root).unwrap();
         let directory = root.canonicalize().unwrap();
-        let preview = parse(json!({"format":"txt","text":"synthetic"})).unwrap();
+        let preview = parse(json!({"format":"jsonl","text":"{}\n"})).unwrap();
         let id = Uuid::new_v4();
-        let file = directory.join(format!("loop-diagnostics-{id}.txt"));
+        let file = directory.join(format!("loop-diagnostics-{id}.jsonl"));
         write_report(&directory, &preview, id).unwrap();
-        assert_eq!(std::fs::read(&file).unwrap(), b"synthetic");
+        assert_eq!(std::fs::read(&file).unwrap(), b"{}\n");
         assert_eq!(file.metadata().unwrap().permissions().mode() & 0o777, 0o600);
         assert!(write_report(&directory, &preview, id).is_err());
         let link = directory.join("alias");
@@ -249,8 +212,8 @@ mod tests {
 
     fn sample() -> Preview {
         Preview {
-            format: "txt".into(),
-            text: "synthetic".into(),
+            format: "jsonl".into(),
+            text: "{}\n{}\n".into(),
         }
     }
 
@@ -259,7 +222,7 @@ mod tests {
         for partial in [true, false] {
             isolated(|dir| {
                 let id = Uuid::new_v4();
-                let target = dir.join(format!("loop-diagnostics-{id}.txt"));
+                let target = dir.join(format!("loop-diagnostics-{id}.jsonl"));
                 let existing = dir.join("existing");
                 std::fs::write(&existing, b"keep").unwrap();
                 let before = entries(dir);
@@ -303,7 +266,7 @@ mod tests {
     fn preserves_existing_and_late_destination_files() {
         isolated(|dir| {
             let id = Uuid::new_v4();
-            let target = dir.join(format!("loop-diagnostics-{id}.txt"));
+            let target = dir.join(format!("loop-diagnostics-{id}.jsonl"));
             let result = stage_report(
                 dir,
                 &sample(),
@@ -327,7 +290,7 @@ mod tests {
     fn replacement_during_sync_is_not_removed_or_overwritten() {
         isolated(|dir| {
             let id = Uuid::new_v4();
-            let target = dir.join(format!("loop-diagnostics-{id}.txt"));
+            let target = dir.join(format!("loop-diagnostics-{id}.jsonl"));
             let moved = dir.join("moved");
             std::fs::write(&target, b"original").unwrap();
             let result = stage_report(
@@ -366,17 +329,22 @@ mod tests {
         });
     }
 
-    #[tokio::test]
-    async fn cancellation_does_not_start_export() {
-        let result = after_confirmation(false, async { panic!("unexpected export") }).await;
-        assert_eq!(result, Some("cancelled"));
+    #[test]
+    fn invalid_exports_never_start_writing() {
+        isolated(|dir| {
+            for text in ["", "{}", "[]", "\n"] {
+                let payload = json!({"format":"jsonl", "text":text});
+                assert!(parse(payload).is_none());
+            }
+            assert!(entries(dir).is_empty());
+        });
     }
 
     #[test]
-    fn publishes_exact_private_json_and_text() {
+    fn publishes_exact_private_json_lines() {
         isolated(|dir| {
             let mut expected = Vec::new();
-            for (format, text) in [("json", "[\n  {}\n]"), ("txt", "synthetic → —\n")] {
+            for (format, text) in [("jsonl", "{}\n"), ("jsonl", "{\"code\":\"→\"}\n{}\n")] {
                 let id = Uuid::new_v4();
                 let preview = parse(json!({"format":format,"text":text})).unwrap();
                 write_report(dir, &preview, id).unwrap();

@@ -5,10 +5,10 @@ test("checks the UTF-8 boundary before invoking native save", async () => {
   const invoke = vi.fn().mockResolvedValue("saved");
   vi.stubGlobal("window", { __LOOP_DIAGNOSTIC_EXPORT__: true, __TAURI_INTERNALS__: { invoke } });
   try {
-    const text = "é".repeat(524288);
-    expect(await saveDiagnostics("txt", text)).toBe("saved");
-    expect(await saveDiagnostics("json", text + "a")).toBe("saveFailed");
-    expect(await saveDiagnostics("txt", "")).toBe("saveFailed");
+    const text = JSON.stringify({ a: "é".repeat(524283) + "a" }) + "\n";
+    expect(await saveDiagnostics(text)).toBe("saved");
+    expect(await saveDiagnostics(" " + text)).toBe("tooLarge");
+    expect(await saveDiagnostics("")).toBe("saveFailed");
     expect(invoke).toHaveBeenCalledTimes(1);
   } finally {
     vi.unstubAllGlobals();
@@ -23,7 +23,12 @@ test("browser reports only a download request and never invokes an unflagged bri
   const blob = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:synthetic");
   vi.useFakeTimers();
   try {
-    expect(await saveDiagnostics("txt", "example")).toBe("downloadStarted");
+    const text = '{"code":"sample"}\n';
+    expect(await saveDiagnostics(text)).toBe("downloadStarted");
+    expect(link.download).toBe("loop-diagnostics.jsonl");
+    const file = blob.mock.calls[0]![0] as Blob;
+    expect(file.type).toBe("application/x-ndjson");
+    expect(await file.text()).toBe(text);
     expect(link.click).toHaveBeenCalledOnce();
     expect(blob).toHaveBeenCalledOnce();
     expect(invoke).not.toHaveBeenCalled();

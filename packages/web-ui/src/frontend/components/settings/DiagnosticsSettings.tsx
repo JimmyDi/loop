@@ -3,18 +3,14 @@ import { useTranslation } from "react-i18next";
 import { ActionButton } from "../ui/ActionButton";
 import { Modal } from "../ui/Modal";
 import { DiagnosticHistory } from "./DiagnosticHistory";
-import { diagnosticExportLimit } from "./saveDiagnostics";
 import { SettingsSelect } from "./SettingsSelect";
-import { bytes, useDiagnostics } from "./useDiagnostics";
+import { useDiagnostics } from "./useDiagnostics";
 import "./DiagnosticsSettings.css";
 
 export const DiagnosticsSettings = () => {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const log = useDiagnostics();
-  const { rows, matching, loading, error, state, hours, module, preview, confirm, result } = log;
-  const saving = result === "saving";
-  const exportBytes = bytes(log.text);
-  const tooLarge = exportBytes > diagnosticExportLimit;
+  const { rows, matching, loading, error, state, hours, module, saving, confirm, result } = log;
   const select = (
     name: string,
     value: string,
@@ -40,7 +36,9 @@ export const DiagnosticsSettings = () => {
   );
   const failure = error && <p role="alert">{t("diag.error")}</p>;
   const notice = result && (
-    <p role={result === "saveFailed" ? "alert" : "status"}>{t("diag." + result)}</p>
+    <p role={result === "saveFailed" || result === "tooLarge" ? "alert" : "status"}>
+      {t("diag." + result)}
+    </p>
   );
   return (
     <div className="diagnostics-settings">
@@ -62,11 +60,8 @@ export const DiagnosticsSettings = () => {
           </ActionButton>
           <ActionButton
             className="ghost"
-            disabled={!matching.length || loading || saving || error}
-            onClick={() => {
-              log.notify("");
-              log.show(true);
-            }}
+            disabled={!matching.length || loading || saving || error || log.clearing}
+            onClick={log.save}
           >
             <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5" />
@@ -103,7 +98,7 @@ export const DiagnosticsSettings = () => {
           </small>
         </h4>
         {!confirm && failure}
-        {!preview && notice}
+        {notice}
         {loading && <p role="status">{t("loading")}</p>}
         {matching.length ? (
           <DiagnosticHistory
@@ -146,40 +141,6 @@ export const DiagnosticsSettings = () => {
             </ActionButton>
             <ActionButton className="diagnostic-clear" disabled={log.clearing} onClick={log.clear}>
               {t("diag.clear")}
-            </ActionButton>
-          </div>
-        </Modal>
-      )}
-      {preview && (
-        <Modal
-          title={t("diag.export")}
-          className="diagnostic-dialog"
-          closeLabel={t("close")}
-          closeDisabled={saving}
-          onClose={() => {
-            log.show(false);
-            log.notify("");
-          }}
-        >
-          <p>{t("diag.share")}</p>
-          <div className="diagnostic-toolbar">
-            {select("format", log.format, ["json", "txt"], log.choose)}
-            <small>
-              {t("diag.size", {
-                count: matching.length,
-                bytes: exportBytes.toLocaleString(i18n.language),
-              })}
-            </small>
-          </div>
-          <pre>{log.text}</pre>
-          <div className="diagnostic-actions">
-            {tooLarge ? <p role="alert">{t("diag.tooLarge")}</p> : notice}
-            <ActionButton
-              className="primary"
-              disabled={saving || tooLarge || !matching.length}
-              onClick={log.save}
-            >
-              {t("diag.save")}
             </ActionButton>
           </div>
         </Modal>

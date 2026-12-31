@@ -3,33 +3,27 @@ type DesktopWindow = Window & {
   __TAURI_INTERNALS__?: {
     invoke: (
       command: string,
-      args: { preview: { format: string; text: string } },
+      args: { preview: { format: "jsonl"; text: string } },
     ) => Promise<unknown>;
   };
 };
 
-export const diagnosticExportLimit = 1024 * 1024;
+const diagnosticExportLimit = 1024 * 1024;
 
-export const saveDiagnostics = async (format: string, text: string) => {
+export const saveDiagnostics = async (text: string) => {
   try {
-    if (
-      (format !== "json" && format !== "txt") ||
-      !text.trim() ||
-      new TextEncoder().encode(text).length > diagnosticExportLimit
-    )
-      return "saveFailed";
+    if (!text.trim() || !text.endsWith("\n")) return "saveFailed";
+    if (new TextEncoder().encode(text).length > diagnosticExportLimit) return "tooLarge";
     const desktop = window as DesktopWindow;
     if (desktop.__LOOP_DIAGNOSTIC_EXPORT__ === true) {
       const result = await desktop.__TAURI_INTERNALS__?.invoke("save_diagnostics", {
-        preview: { format, text },
+        preview: { format: "jsonl", text },
       });
-      return result === "saved" || result === "cancelled" ? result : "saveFailed";
+      return result === "saved" ? "saved" : "saveFailed";
     }
     const link = document.createElement("a");
-    link.download = "loop-diagnostics." + format;
-    const url = URL.createObjectURL(
-      new Blob([text], { type: format === "json" ? "application/json" : "text/plain" }),
-    );
+    link.download = "loop-diagnostics.jsonl";
+    const url = URL.createObjectURL(new Blob([text], { type: "application/x-ndjson" }));
     try {
       link.href = url;
       link.click();

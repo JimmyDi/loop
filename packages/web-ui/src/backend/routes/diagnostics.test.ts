@@ -3,7 +3,7 @@ import { test, expect, vi } from "vitest";
 import { type Diagnostic, report } from "../../shared/diagnostics";
 import { attemptKey, startAttempt, diagnosticRoutes } from "./diagnostics";
 
-test("default GET selected rows match the settings JSON preview byte for byte", async () => {
+test("default GET selected rows match the settings JSONL export byte for byte", async () => {
   const store = new DiagnosticStore();
   const route = diagnosticRoutes(store);
   const read = async (query: string): Promise<Diagnostic[]> => {
@@ -18,8 +18,12 @@ test("default GET selected rows match the settings JSON preview byte for byte", 
     const selected = (items: Diagnostic[]) => items.filter((row) => row.type !== "ts");
     const web = selected(await read("?revision=1"));
     expect(web).toHaveLength(2);
-    const preview = JSON.stringify(web.map(report), null, 2);
-    expect(JSON.stringify(selected(rows), null, 2)).toBe(preview);
+    const lines = web.map((item) => JSON.stringify(report(item)) + "\n").join("");
+    expect(
+      selected(rows)
+        .map((item) => JSON.stringify(item) + "\n")
+        .join(""),
+    ).toBe(lines);
     expect(web.every((row) => row.revision)).toBe(true);
     expect(await read("?revision=1&id=" + web[0]!.traceId)).toEqual([web[0]]);
   } finally {

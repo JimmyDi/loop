@@ -53,21 +53,6 @@
 .diagnostic-dialog.modal[open] { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .diagnostic-dialog.modal :is(h2, .modal-header) { margin: 0; }
 .diagnostic-dialog .diagnostic-clear { background: var(--error-surface); border-color: var(--error-line); }
-.diagnostic-dialog .diagnostic-field { width: 132px; }
-.diagnostic-dialog .diagnostic-actions p { flex: 1; }
-.diagnostics-settings pre {
-  padding: 12px;
-  margin: 0;
-  max-height: 36dvh;
-  overflow: auto;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--surface-code);
-  font-size: 12px;
-  color: var(--ink);
-}
 @container (max-width: 480px) {
   .diagnostic-filters { grid-template-columns: minmax(0, 1fr); padding: 12px; gap: 8px; }
   .diagnostic-filters .diagnostic-field { grid-template-columns: 1fr minmax(128px, 65%); align-items: center; }

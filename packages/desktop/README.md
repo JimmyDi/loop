@@ -188,15 +188,13 @@ When a browser task settles, Loop starts a five-minute idle countdown for its Sa
 
 ## Local diagnostic export on macOS
 
-The focused local main window exposes `window.__LOOP_DIAGNOSTIC_EXPORT__ === true`. After a user reviews the selected [diagnostics](../coding-agent/src/docs/diagnostics.md) and clicks Save, call `await window.__TAURI_INTERNALS__.invoke("save_diagnostics", { preview: { format, text } })` once. The Web caller must handle the result. The native command does not intercept Blob downloads. Clients without this capability keep their existing behavior.
+In **Settings → Diagnostics**, **Export** saves all matching [diagnostics](../coding-agent/src/docs/diagnostics.md) directly to Downloads. The [native command](src-tauri/src/diagnostic_export.rs) creates a new `loop-diagnostics-<uuid>.jsonl` file with mode `0600`. Symlinked directories and existing files are rejected. Saved copies remain outside automatic retention.
 
-Pass only `json` or `txt` and the exact displayed UTF-8 text, up to 1 MiB. Use a nonempty selection in server order, formatted with `JSON.stringify(rows, null, 2)` or `rows.map(plain).join("\n\n")`. Omit paths, URLs and filenames. [Desktop verification](src/diagnostic-export.ts) checks the preview against current local records before and after native confirmation. Refresh and review again if a record changes or expires.
-
-The [native command](src-tauri/src/diagnostic_export.rs) defaults to Cancel. Save creates a new `loop-diagnostics-<uuid>.json` or `.txt` file with mode `0600` in the system Downloads directory. Symlinked directories and existing files are rejected. Saved copies remain outside automatic retention.
+The focused local main window exposes `window.__LOOP_DIAGNOSTIC_EXPORT__ === true`. On each export click, the Web caller invokes `save_diagnostics` once with `{ preview: { format: "jsonl", text } }`. The payload contains up to 1 MiB of UTF-8 text with one compact JSON object and a newline per record. [Desktop verification](src/diagnostic-export.ts) checks that the nonempty selection exactly matches current local records in server order. The caller cannot supply a destination path or filename. Clients without this capability use a browser download.
 
 Desktop checks that the system temporary file is an empty, unlinked regular file with mode `0600` on the same volume as Downloads before writing any report bytes. The volume must support macOS file cloning, as on APFS. A different volume or unsupported cloning causes the save to fail. Closing the descriptor releases the anonymous file without deleting anything by name.
 
-Only `saved` confirms that Desktop wrote and synced the preview and atomically published a new copy. Write, sync and clone failures leave no new report or staging entry in Downloads. Treat `cancelled` as a user decision and `failed`, rejected calls or unknown replies as unconfirmed. Never retry automatically or log report content.
+Only `saved` confirms that Desktop wrote and synced the report and atomically published a new copy. Write, sync and clone failures leave no new report or staging entry in Downloads. Treat `failed`, rejected calls or unknown replies as unconfirmed. Never retry automatically or log report content.
 
 ## Runtime
 

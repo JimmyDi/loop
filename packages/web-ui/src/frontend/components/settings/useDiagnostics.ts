@@ -1,10 +1,8 @@
 import { useState, useEffect, useReducer } from "react";
-import { type Diagnostic, report, plain, fresh, expires } from "../../../shared/diagnostics";
+import { type Diagnostic, report, fresh, expires } from "../../../shared/diagnostics";
 import { announceClear, loadDiagnostics, useDiagnosticCheck } from "../../lib/diagnosticCheck";
 import { api } from "../../lib/api";
 import { saveDiagnostics } from "./saveDiagnostics";
-
-export const bytes = (value: string) => new TextEncoder().encode(value).length;
 
 export const useDiagnostics = () => {
   const [revision, refresh] = useReducer((value: number) => value + 1, 0);
@@ -17,8 +15,7 @@ export const useDiagnostics = () => {
   const [state, setState] = useState("failed");
   const [hours, range] = useState("168");
   const [module, filter] = useState("all");
-  const [format, choose] = useState("json");
-  const [preview, show] = useState(false);
+  const saving = result === "saving";
   useEffect(() => {
     let active = true;
     const id = generation.current;
@@ -40,13 +37,13 @@ export const useDiagnostics = () => {
     if (!rows.length) return;
     const timer = setTimeout(
       () => {
-        if (preview) invalidate();
+        if (saving) invalidate();
         else setRows((current) => current.filter(fresh));
       },
       Math.max(0, expires(rows[rows.length - 1]!) - Date.now()),
     );
     return () => clearTimeout(timer);
-  }, [rows, preview]);
+  }, [rows, saving]);
   const matching = rows.filter(
     (row) =>
       fresh(row) &&
@@ -54,23 +51,12 @@ export const useDiagnostics = () => {
       (state === "all" || row.result === state) &&
       (module === "all" || row.module === module),
   );
-  const text = preview
-    ? format === "json"
-      ? JSON.stringify(matching.map(report), null, 2)
-      : matching.map(plain).join("\n\n")
-    : "";
-  const { check, generation, invalidate } = useDiagnosticCheck(
-    rows,
-    preview ? matching : rows,
-    preview,
-    () => {
-      busy(false);
-      setRows([]);
-      show(false);
-      notify("expired");
-      ask(false);
-    },
-  );
+  const { check, generation, invalidate } = useDiagnosticCheck(rows, matching, saving, () => {
+    busy(false);
+    setRows([]);
+    notify("expired");
+    ask(false);
+  });
   const clear = async () => {
     setClearing(true);
     fail(false);
@@ -81,7 +67,6 @@ export const useDiagnostics = () => {
       setRows([]);
       notify("");
       ask(false);
-      show(false);
       fail(false);
     } catch {
       fail(true);
@@ -90,10 +75,12 @@ export const useDiagnostics = () => {
     }
   };
   const save = async () => {
+    if (saving || !matching.length) return;
     notify("saving");
     const id = generation.current;
     if (!(await check()) || id !== generation.current) return;
-    const outcome = await saveDiagnostics(format, text);
+    const text = matching.map((row) => JSON.stringify(report(row)) + "\n").join("");
+    const outcome = await saveDiagnostics(text);
     if (id !== generation.current) return;
     if (!matching.every(fresh)) invalidate();
     else notify(outcome);
@@ -109,17 +96,13 @@ export const useDiagnostics = () => {
     state,
     hours,
     module,
-    format,
-    preview,
-    text,
+    saving,
     refresh,
     notify,
     ask,
-    show,
     setState,
     range,
     filter,
-    choose,
     clear,
     save,
     invalidate,

@@ -556,6 +556,7 @@ export const en = {
   languageDescription: "Language for the app UI",
   sendShortcut: "{{shortcut}} to send",
   sendShortcutDescription: "Press {{enter}} for a new line and {{shortcut}} to send a message.",
+  diagnostics: "Diagnostics",
   debug: "Debug",
   openUiDevtools: "OpenUI DevTools",
   appearance: "Appearance",

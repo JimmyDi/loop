@@ -186,6 +186,16 @@ Use updated sandbox API and desktop images with the new Loop build. If resizing 
 
 When a browser task settles, Loop starts a five-minute idle countdown for its Sandbox Desktop session. Taking manual control suspends the countdown. Returning control restarts it when no browser work is waiting. After the countdown, Loop removes the session from its active list and releases any control lease it holds. Loop also removes stale entries when the sandbox is unavailable and clears idle entries when the browser mode or sandbox server changes.
 
+## Local diagnostic export on macOS
+
+In **Settings → Diagnostics**, **Export** saves all matching [diagnostics](../coding-agent/src/docs/diagnostics.md) directly to Downloads. The [native command](src-tauri/src/diagnostic_export.rs) creates a new `loop-diagnostics-<uuid>.jsonl` file with mode `0600`. Symlinked directories and existing files are rejected. Saved copies remain outside automatic retention.
+
+The focused local main window exposes `window.__LOOP_DIAGNOSTIC_EXPORT__ === true`. On each export click, the Web caller invokes `save_diagnostics` once with `{ preview: { format: "jsonl", text } }`. The UTF-8 payload contains one compact JSON object and a newline per selected record, with no fixed export size limit. [Desktop verification](src/diagnostic-export.ts) checks that the nonempty selection exactly matches current local records in server order. The caller cannot supply a destination path or filename. Clients without this capability use a browser download.
+
+Desktop checks that the system temporary file is an empty, unlinked regular file with mode `0600` on the same volume as Downloads before writing any report bytes. The volume must support macOS file cloning, as on APFS. A different volume or unsupported cloning causes the save to fail. Closing the descriptor releases the anonymous file without deleting anything by name.
+
+Only `saved` confirms that Desktop wrote and synced the report and atomically published a new copy. Write, sync and clone failures leave no new report or staging entry in Downloads. Treat `failed`, rejected calls or unknown replies as unconfirmed. Never retry automatically or log report content.
+
 ## Runtime
 
 On macOS 26 or later, Loop requires a field to declare one-time code support before macOS offers to fill codes from Mail or Messages. The chat composer is a regular text editor.

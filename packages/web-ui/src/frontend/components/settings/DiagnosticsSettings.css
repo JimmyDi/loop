@@ -1,0 +1,161 @@
+@import "./SettingsSection.css";
+
+.diagnostics-settings {
+  display: grid;
+  height: 100%;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr);
+  gap: 14px;
+  font-size: 13px;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+}
+.diagnostic-toolbar,
+.diagnostic-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  justify-content: space-between;
+}
+.diagnostic-actions { justify-content: flex-end; }
+.diagnostic-actions svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.diagnostic-filters {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  padding: 14px 16px 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface-subtle);
+}
+.diagnostic-field { display: grid; gap: 6px; min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.diagnostic-field > span,
+.diagnostics-settings small,
+.diagnostics-settings p { color: var(--ink-muted); font-size: 12px; font-weight: 400; }
+.diagnostic-field .settings-select { --settings-select-width: 100%; }
+.diagnostic-field .settings-select-trigger.action-button { height: 36px; min-width: 0; border-radius: 9px; }
+.diagnostic-records {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  gap: 10px;
+  margin-top: 6px;
+}
+.diagnostic-records h4 { margin: 0; font-size: 14px; font-weight: 500; }
+.diagnostic-records h4 small { margin-inline-start: 6px; }
+.diagnostic-records > p, .diagnostic-empty p, .diagnostic-dialog p { margin: 0; }
+.diagnostic-empty {
+  flex: 1;
+  display: grid;
+  align-content: safe center;
+  justify-items: center;
+  gap: 12px;
+  padding: 12px;
+  min-height: 0;
+  overflow-y: auto;
+  text-align: center;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.diagnostic-empty > svg {
+  fill: none;
+  stroke: var(--ink-muted);
+  stroke-width: 1.35;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.diagnostic-empty p { font-size: 14px; }
+.diagnostics-settings [role="alert"] { color: var(--error-ink); }
+.modal.diagnostic-dialog {
+  width: min(440px, calc(100vw - 32px));
+  padding: 24px;
+  border: 0;
+  border-radius: 24px;
+}
+.diagnostic-dialog .modal-header { margin-bottom: 8px; }
+.diagnostic-dialog .modal-header h2 { font-size: 18px; font-weight: 600; line-height: 1.35; }
+.diagnostic-dialog .modal-close { flex: none; padding: 6px; color: var(--ink-muted); }
+.diagnostic-dialog.modal p { font-size: 14px; line-height: 1.55; text-wrap: balance; }
+.diagnostic-dialog.modal [role="alert"] {
+  margin-top: 14px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--error-surface);
+  font-size: 13px;
+}
+.diagnostic-dialog footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 24px;
+}
+.diagnostic-dialog footer .action-button {
+  min-width: 94px;
+  min-height: 38px;
+  padding: 8px 18px;
+  border-radius: 12px;
+  font-weight: 500;
+}
+.diagnostic-dialog footer .ghost { border-color: var(--line); }
+.diagnostic-dialog .diagnostic-clear {
+  border-color: transparent;
+  color: var(--error-ink);
+  background: var(--error-surface);
+}
+.diagnostic-dialog .diagnostic-clear:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--error-ink) 10%, var(--error-surface));
+}
+@media (max-width: 400px) {
+  .modal.diagnostic-dialog { padding: 20px; }
+  .diagnostic-dialog footer .action-button { flex: 1; padding-inline: 10px; }
+}
+@container (max-width: 480px) {
+  .diagnostic-filters { grid-template-columns: minmax(0, 1fr); padding: 12px; gap: 8px; }
+  .diagnostic-filters .diagnostic-field { grid-template-columns: 1fr minmax(128px, 65%); align-items: center; }
+  .diagnostics-settings header .diagnostic-actions { justify-content: flex-start; }
+}
+@container (max-width: 320px) {
+  .diagnostics-settings header .diagnostic-actions { gap: 2px; }
+  .diagnostics-settings header .action-button { padding-inline: 4px; }
+  .diagnostics-settings header .diagnostic-actions svg { display: none; }
+}
+@container (max-width: 235px) {
+  .diagnostic-filters .diagnostic-field { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .diagnostic-filters { padding: 8px; }
+  .diagnostic-filters .settings-select-trigger.action-button { padding-inline: 6px; gap: 2px; }
+  .diagnostic-filters .settings-select-trigger > span { white-space: normal; }
+}
+@container (max-width: 180px) {
+  .diagnostics-settings header .diagnostic-actions { display: grid; grid-template-columns: 1fr 1fr; }
+  .diagnostics-settings header .action-button:first-child { grid-column: 1 / -1; }
+}
+
+@media (max-height: 640px) {
+  .diagnostics-settings { gap: 8px; }
+  .diagnostic-records { gap: 6px; margin-top: 0; }
+  .diagnostic-field .settings-select-options { max-height: min(24dvh, 150px); }
+  .diagnostic-filters { padding: 6px; gap: 6px; }
+  @container (max-width: 339px) {
+    .diagnostic-field:last-child .settings-select-options { top: auto; bottom: calc(100% + 6px); }
+    .diagnostic-filters .diagnostic-field { grid-template-columns: auto minmax(0, 1fr); }
+    .diagnostic-filters .settings-select-trigger > span { white-space: nowrap; }
+  }
+  @container (min-width: 340px) {
+    .diagnostic-filters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .diagnostic-filters .diagnostic-field { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+    .diagnostic-filters .settings-select-trigger.action-button { padding-inline: 6px; gap: 2px; }
+  }
+}
+@media (max-height: 380px) {
+  .settings-content:has(> .diagnostics-settings) { padding-block: 0; }
+  .diagnostics-settings { gap: 4px; }
+  .diagnostic-field .settings-select-options { max-height: 16dvh; }
+  @container (min-width: 340px) {
+    .diagnostic-filters { padding: 0; border: 0; background: transparent; }
+  }
+}

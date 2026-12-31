@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { dirname } from "node:path";
 import { existsSync, mkdirSync, renameSync, rmSync } from "node:fs";
 import type { DatabaseSync } from "node:sqlite";
+import type { DiagnosticTrace } from "../diagnostics/trace";
 import { getAgentDir } from "../../config";
 import type { PdfProgress } from "./pdf-ocr";
 import { extractUpload } from "./import-file";
@@ -58,10 +59,27 @@ export class KnowledgeLibrary {
     return this.use((db) => this.queries(db).statuses(ids));
   }
 
-  retryIndex(id: string) {
-    const provider = knowledgeModel(this.agentDir);
-    if (!provider) throw new Error("knowledge_models_required");
-    return this.use((db) => indexStatus(db, this.file, id, provider, { retry: true }));
+  retryIndex(id: string, trace?: DiagnosticTrace) {
+    trace?.associate(id);
+    trace?.enter("index");
+    try {
+      const provider = knowledgeModel(this.agentDir);
+      trace?.modelReady(Boolean(provider));
+      if (!provider) throw new Error("knowledge_models_required");
+      return this.use((db) => {
+        if (trace) {
+          const document = db.prepare("SELECT name,size FROM library WHERE id=?").get(id);
+          if (document) {
+            trace.fileType(String(document.name));
+            trace.size(Number(document.size));
+          }
+        }
+        return indexStatus(db, this.file, id, provider, { retry: true, trace });
+      });
+    } catch (error) {
+      trace?.fail(error);
+      throw error;
+    }
   }
 
   add(name: string, text: string) {
@@ -74,6 +92,7 @@ export class KnowledgeLibrary {
     unit: string,
     structure?: Structure,
     id = randomUUID(),
+    trace?: DiagnosticTrace,
   ) {
     const size = Buffer.byteLength(text);
     if (
@@ -83,6 +102,8 @@ export class KnowledgeLibrary {
     )
       throw new Error("Invalid document content");
     const title = cleanName(name);
+    trace?.skip("ocr");
+    trace?.enter("storage");
     const metadata = JSON.stringify(structure ?? inferStructure(title, text, unit));
     this.use((db) =>
       transaction(db, () => {
@@ -102,7 +123,12 @@ export class KnowledgeLibrary {
       }),
     );
     const provider = knowledgeModel(this.agentDir);
-    if (provider) this.use((db) => indexStatus(db, this.file, id, provider));
+    trace?.modelReady(Boolean(provider));
+    if (provider) this.use((db) => indexStatus(db, this.file, id, provider, { trace }));
+    else {
+      trace?.associate(id);
+      trace?.finish();
+    }
     return id;
   }
 
@@ -111,27 +137,32 @@ export class KnowledgeLibrary {
     bytes: AsyncIterable<Uint8Array>,
     signal: AbortSignal,
     onProgress?: PdfProgress,
+    trace?: DiagnosticTrace,
   ) {
-    const title = cleanName(name);
     const id = randomUUID();
     const original = originalPdf(this.agentDir, id);
     let retained = false;
     try {
+      trace?.fileType(name);
+      const title = cleanName(name);
+      trace?.enter("upload");
       const { text, unit, structure } = await extractUpload(
         this.file,
         title,
         bytes,
         signal,
-        { agentDir: this.agentDir, onProgress },
+        { agentDir: this.agentDir, onProgress, trace },
         (path) => {
+          trace?.enter("storage");
           mkdirSync(dirname(original), { recursive: true, mode: 0o700 });
           renameSync(path, original);
           retained = true;
         },
       );
       signal.throwIfAborted();
-      return this.insert(title, text, unit, structure, id);
+      return this.insert(title, text, unit, structure, id, trace);
     } catch (error) {
+      trace?.fail(error);
       if (retained) {
         rmSync(original, { force: true });
         this.remove([id]);
@@ -140,12 +171,19 @@ export class KnowledgeLibrary {
     }
   }
 
-  async importWord(name: string, bytes: Uint8Array, signal: AbortSignal) {
-    const { text } = await extractUpload(this.file, "source.docx", [bytes], signal, {
-      agentDir: this.agentDir,
-    });
-    signal.throwIfAborted();
-    return this.insert(name, text, "paragraph");
+  async importWord(name: string, bytes: Uint8Array, signal: AbortSignal, trace?: DiagnosticTrace) {
+    try {
+      trace?.enter("upload");
+      const { text } = await extractUpload(this.file, "source.docx", [bytes], signal, {
+        agentDir: this.agentDir,
+        trace,
+      });
+      signal.throwIfAborted();
+      return this.insert(name, text, "paragraph", undefined, undefined, trace);
+    } catch (error) {
+      trace?.fail(error);
+      throw error;
+    }
   }
 
   open(id: string) {

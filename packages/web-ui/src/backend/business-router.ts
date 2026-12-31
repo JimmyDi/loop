@@ -1,5 +1,6 @@
+import { DiagnosticStore, type McpManager, type SkillManager } from "@loop/coding-agent";
+import { diagnosticRoutes } from "./routes/diagnostics";
 import type { createSchedules } from "./schedules";
-import type { McpManager, SkillManager } from "@loop/coding-agent";
 
 import { mcpRoutes } from "./routes/mcp";
 import { skillRoutes } from "./routes/skills";
@@ -31,13 +32,16 @@ export const createBusinessRouter = (
   voice?: VoiceService,
   schedules?: ReturnType<typeof createSchedules>,
 ) => {
-  const voiceRoute = voice && voiceRoutes(voice);
+  const store = new DiagnosticStore(registry.loop?.agentDir);
+  const startup = store.maintain();
+  const voiceRoute = voice && voiceRoutes(voice, store);
   const routes = [
+    diagnosticRoutes(store),
     mcp && mcpRoutes(mcp),
     skills && skillRoutes(skills, registry),
     webSettings && generalSettingsRoutes(webSettings),
     providers && providerRoutes(registry, providers),
-    libraryRoutes(registry),
+    libraryRoutes(registry, store),
     projectRoutes(registry),
     sessionImageRoutes(registry),
     sessionFileRoutes(registry),
@@ -50,6 +54,10 @@ export const createBusinessRouter = (
   const handle: BusinessHandler = async (request, context = localContext): Promise<Response> => {
     const url = new URL(request.url);
     if (!context.remote) {
+      // Check client trace IDs against restored history only for tracked imports and retries.
+      if (request.headers.has("x-loop-trace") && url.pathname.startsWith("/api/knowledge")) {
+        await startup;
+      }
       const response = await schedules?.route(request, url);
       if (response) return response;
     }
@@ -63,6 +71,9 @@ export const createBusinessRouter = (
   };
   return Object.assign(handle, {
     voiceBusy: () => voiceRoute?.busy() ?? false,
-    closeVoiceRoutes: () => voiceRoute?.close(),
+    closeVoiceRoutes: async () => {
+      await voiceRoute?.close();
+      await store.close();
+    },
   });
 };

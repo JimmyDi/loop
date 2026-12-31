@@ -12,6 +12,7 @@ export const resolveVoiceEngine = async (
   directory: string,
   state: VoiceResourceOperationState,
   signal?: AbortSignal,
+  onDiscoveryFailure?: (error: unknown) => void,
 ): Promise<VoiceEngineSelection | undefined> => {
   signal?.throwIfAborted();
   const manifest = await readJson(join(directory, "local-engine.json"));
@@ -26,10 +27,12 @@ export const resolveVoiceEngine = async (
   signal?.throwIfAborted();
   const platform = voicePlatform();
   const pending = state.releaseLoading;
+  const polling = !signal && (state.phase === "installing" || state.phase === "updating");
   if (
     platform &&
     !publishedVoiceEngines[platform] &&
     !pending &&
+    !polling &&
     ((!state.release && signal) || Date.now() - (state.releaseCheckedAt ?? 0) > 60_000)
   ) {
     state.releaseCheckedAt = Date.now();
@@ -45,6 +48,7 @@ export const resolveVoiceEngine = async (
         }
         // Discovery must not hide an existing release or prevent offline use.
         if (state.release || state.phase === "paused") return;
+        onDiscoveryFailure?.(error);
         const code = voiceResourceError(error);
         if (code !== "voice_release_unavailable") state.error = code;
         else if (state.phase === "idle") state.error = undefined;
@@ -55,7 +59,7 @@ export const resolveVoiceEngine = async (
   }
   // A paused install can leave a status check's shared discovery running.
   if (pending && signal) await Promise.race([pending, aborted(signal, pending)]);
-  else await state.releaseLoading;
+  else if (!polling && (signal || !state.release)) await state.releaseLoading;
   signal?.throwIfAborted();
   const component =
     platform && (state.release?.engines[platform] ?? publishedVoiceEngines[platform]);

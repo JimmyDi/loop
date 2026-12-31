@@ -43,7 +43,14 @@ const output = join(desktop, "dist");
 await rm(output, { recursive: true, force: true });
 await bundle({
   config: false,
-  entry: [join(desktop, "src/backend.ts"), join(desktop, "src/chromium-guardian.ts")],
+  entry: {
+    backend: join(desktop, "src/backend.ts"),
+    "chromium-guardian": join(desktop, "src/chromium-guardian.ts"),
+    "diagnostics-worker": join(
+      root,
+      "packages/coding-agent/src/core/diagnostics/diagnostics-worker.ts",
+    ),
+  },
   outDir: output,
   clean: false,
   platform: "node",

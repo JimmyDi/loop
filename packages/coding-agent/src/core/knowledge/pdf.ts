@@ -37,9 +37,12 @@ const withPdf = async <T>(
   path: string,
   signal: AbortSignal,
   consume: (pdf: PDFDocumentProxy) => Promise<T>,
+  trace?: PdfOptions["trace"],
 ) => {
-  const { getDocument } = await import("pdfjs-dist/legacy/build/pdf.mjs");
+  trace?.pdfStep("open");
+  const { getDocument, version } = await import("pdfjs-dist/legacy/build/pdf.mjs");
   signal.throwIfAborted();
+  trace?.pdf(undefined, undefined, version);
   const root = import.meta.resolve("pdfjs-dist/package.json");
   const task = getDocument({
     url: pathToFileURL(path),
@@ -88,55 +91,81 @@ export const renderPdfPage = (path: string, number: number, signal: AbortSignal)
   });
 
 export const readPdf = (path: string, signal: AbortSignal, options: PdfOptions) =>
-  withPdf(path, signal, async (pdf) => {
-    const output = extractedText();
-    const structure: Structure = { kind: "page", sections: [], blocks: [] };
-    let hasContent = false;
-    for (let number = 1; number <= pdf.numPages; number++) {
-      signal.throwIfAborted();
-      const page = await pdf.getPage(number);
-      const reader = page.streamTextContent().getReader();
-      const title = "Page " + number;
-      structure.sections.push({ title, level: 1, line: output.nextLine(), page: number });
-      output.append(title);
-      const fragments: Parameters<typeof pageBlocks>[0] = [];
-      const viewport = page.getViewport({ scale: 1 });
-      let bytes = 0;
-      try {
-        for (;;) {
-          signal.throwIfAborted();
-          const { done, value } = await reader.read();
-          if (done) break;
-          for (const item of (value as TextContent).items) {
-            if (!("str" in item)) continue;
-            if (!item.str.replaceAll("�", "").trim()) {
-              const previous = fragments.at(-1);
-              if (previous && item.str.trim() === "" && item.str && !previous.text.endsWith(" "))
-                previous.text += " ";
-              continue;
-            }
-            bytes += Buffer.byteLength(item.str);
-            if (bytes > knowledgeLimits.documentBytes) throw new Error("knowledge_text_too_large");
-            const [x, y] = viewport.convertToViewportPoint(item.transform[4], item.transform[5]);
-            const height = item.height || Math.hypot(item.transform[2], item.transform[3]) || 1;
-            fragments.push({
-              text: item.str,
-              rtl: item.dir === "rtl",
-              bounds: { x: x!, y: y! - height, width: item.width, height },
-            });
-          }
+  withPdf(
+    path,
+    signal,
+    async (pdf) => {
+      if (options.trace) {
+        options.trace.pdfStep("metadata");
+        let encrypted: boolean | undefined;
+        try {
+          const { info } = await pdf.getMetadata();
+          if (info && typeof info === "object" && "EncryptFilterName" in info)
+            encrypted = info.EncryptFilterName !== null;
+        } catch {
+          /* Some documents have unreadable metadata. */
         }
-        const lines = fragments.length ? fragments : await scanPage(pdf, page, options, signal);
-        for (const { lines: rows, ...geometry } of pageBlocks(lines)) {
-          structure.blocks!.push({ line: output.nextLine(), ...geometry });
-          for (const row of rows) output.append(row);
-          hasContent = true;
-        }
-      } finally {
-        await reader.cancel().catch(() => {});
-        page.cleanup();
+        options.trace.pdf(pdf.numPages, encrypted);
       }
-    }
-    structure.bookmarks = await bookmarks(pdf, structure.sections, signal);
-    return { text: hasContent ? output.text() : "", structure };
-  });
+      const output = extractedText();
+      const structure: Structure = { kind: "page", sections: [], blocks: [] };
+      let hasContent = false;
+      for (let number = 1; number <= pdf.numPages; number++) {
+        signal.throwIfAborted();
+        options.trace?.page(number);
+        options.trace?.pdfStep("page");
+        const page = await pdf.getPage(number);
+        options.trace?.pdfStep("text");
+        const reader = page.streamTextContent().getReader();
+        const title = "Page " + number;
+        structure.sections.push({ title, level: 1, line: output.nextLine(), page: number });
+        output.append(title);
+        const fragments: Parameters<typeof pageBlocks>[0] = [];
+        const viewport = page.getViewport({ scale: 1 });
+        let bytes = 0;
+        try {
+          for (;;) {
+            signal.throwIfAborted();
+            const { done, value } = await reader.read();
+            if (done) break;
+            for (const item of (value as TextContent).items) {
+              if (!("str" in item)) continue;
+              if (!item.str.replaceAll("�", "").trim()) {
+                const previous = fragments.at(-1);
+                if (previous && item.str.trim() === "" && item.str && !previous.text.endsWith(" "))
+                  previous.text += " ";
+                continue;
+              }
+              bytes += Buffer.byteLength(item.str);
+              if (bytes > knowledgeLimits.documentBytes)
+                throw new Error("knowledge_text_too_large");
+              const [x, y] = viewport.convertToViewportPoint(item.transform[4], item.transform[5]);
+              const height = item.height || Math.hypot(item.transform[2], item.transform[3]) || 1;
+              fragments.push({
+                text: item.str,
+                rtl: item.dir === "rtl",
+                bounds: { x: x!, y: y! - height, width: item.width, height },
+              });
+            }
+          }
+          const lines = fragments.length ? fragments : await scanPage(pdf, page, options, signal);
+          if (!fragments.length) options.trace?.enter("parse");
+          options.trace?.pdfStep("layout");
+          for (const { lines: rows, ...geometry } of pageBlocks(lines)) {
+            structure.blocks!.push({ line: output.nextLine(), ...geometry });
+            for (const row of rows) output.append(row);
+            hasContent = true;
+          }
+        } finally {
+          await reader.cancel().catch(() => {});
+          page.cleanup();
+        }
+      }
+      options.trace?.page();
+      options.trace?.pdfStep("bookmarks");
+      structure.bookmarks = await bookmarks(pdf, structure.sections, signal);
+      options.trace?.pdfStep();
+      return { text: hasContent ? output.text() : "", structure };
+    },
+    options.trace,
+  );

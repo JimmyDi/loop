@@ -144,3 +144,6 @@ export type {
 
 export type { SessionMode, SessionPlan, SessionPlanning } from "./core/planning-types";
 export { isSessionMode } from "./core/planning-types";
+export { DiagnosticStore } from "./core/diagnostics/store";
+export type { DiagnosticTrace } from "./core/diagnostics/trace";
+export type { DiagnosticRecord } from "./core/diagnostics/record";

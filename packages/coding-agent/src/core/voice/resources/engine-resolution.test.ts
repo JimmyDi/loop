@@ -77,3 +77,19 @@ test("pausing an install stops waiting for shared discovery without cancelling s
     pending.resolve();
   }
 });
+
+test("installation polling never waits for in-flight discovery", async () => {
+  const pending = Promise.withResolvers<void>();
+  try {
+    const result = await Promise.race([
+      resolveVoiceEngine(import.meta.dirname, {
+        phase: "installing",
+        releaseLoading: pending.promise,
+      }),
+      new Promise((resolve) => setTimeout(() => resolve("blocked"), 150)),
+    ]);
+    expect(result).toBeUndefined();
+  } finally {
+    pending.resolve();
+  }
+});

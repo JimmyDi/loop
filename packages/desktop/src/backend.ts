@@ -8,6 +8,7 @@ import type { ServerMaintenance } from "@loop/web-ui";
 import { createBrowserTransport } from "./browser-transport";
 import { createChromiumGuard } from "./chromium-guard";
 import { createHeadlessBrowser } from "./headless-browser";
+import { verifyDiagnosticExport } from "./diagnostic-export";
 import { createGateway } from "./gateway";
 import type { UpdateState } from "./gateway";
 
@@ -82,6 +83,8 @@ for await (const line of lines) {
     let value: unknown;
     if (command.action === "terminal_directory" && typeof command.sessionId === "string")
       value = await backend.terminalDirectory(command.sessionId);
+    else if (command.action === "verify_diagnostic_export")
+      value = await verifyDiagnosticExport(backend.url, token, command.preview);
     else if (command.action === "status") value = maintenance!.status();
     else if (command.action === "prepare")
       value = await maintenance!.prepare(command.stop === true);

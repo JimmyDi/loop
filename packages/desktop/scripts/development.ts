@@ -3,6 +3,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 
+import { verifyDiagnosticExport } from "../src/diagnostic-export";
 import { createGateway } from "../src/gateway";
 import { startBackend } from "./development-backend";
 
@@ -73,6 +74,11 @@ try {
       if (command.action === "shutdown") {
         shutdownId = id;
         break;
+      }
+      if (command.action === "verify_diagnostic_export") {
+        const value = await verifyDiagnosticExport(backend.url(), token, command.preview);
+        send({ id, ok: true, value });
+        continue;
       }
       const value =
         command.action === "state"

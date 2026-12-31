@@ -112,6 +112,8 @@ export const SettingsNavigation = ({
                       </>
                     ) : item === "knowledge" ? (
                       <path d={knowledgeIcon} />
+                    ) : item === "diagnostics" ? (
+                      <path d="M3 12h4l3-8 4 16 3-8h4" />
                     ) : item === "debug" ? (
                       <path d="M8 6l4-4 4 4M8 6h8v9a4 4 0 0 1-8 0V6ZM5 8l3 2m8 0 3-2M4 13h4m8 0h4M5 19l3-2m8 0 3 2" />
                     ) : item === "appearance" ? (

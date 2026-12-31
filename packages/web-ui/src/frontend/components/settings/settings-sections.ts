@@ -10,7 +10,7 @@ export const settingsGroups = [
       "models",
       "appearance",
       "voice",
-      ...(isRemoteClient() ? [] : (["knowledge"] as const)),
+      ...(isRemoteClient() ? [] : (["knowledge", "diagnostics"] as const)),
       ...(hasDesktopBrowser() ? (["browser"] as const) : []),
       ...(environment === "local-dev" ? (["debug"] as const) : []),
     ],

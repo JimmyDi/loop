@@ -1,3 +1,5 @@
+import type { AttemptKey, Diagnostic } from "../../../shared/diagnostics";
+import { attempt } from "./attempt";
 import { isKnowledgeFile, type KnowledgePageProgress } from "../../../shared/knowledge";
 import { api, ApiError } from "../../lib/api";
 
@@ -5,6 +7,10 @@ type Entry = {
   name: string;
   state: "waiting" | "active" | "success" | "failed";
   error?: unknown;
+  diagnostic?: Diagnostic;
+  file?: File;
+  id?: string;
+  retryIndex?: () => void;
   progress?: KnowledgePageProgress;
 };
 export type UploadBatch = {
@@ -45,7 +51,9 @@ export const uploadFiles = async (
   files: File[],
   maxBytes: number,
   update: (batch?: UploadBatch) => void,
+  remember?: (id: string, attempt: AttemptKey, name: string) => void,
 ) => {
+  const attempts = files.map((file) => ({ file, current: attempt(file) }));
   const entries: Entry[] = files.map(({ name }) => ({ name, state: "waiting" }));
   const controller = new AbortController();
   const cancel = () => {
@@ -61,13 +69,29 @@ export const uploadFiles = async (
     url = path + encodeURIComponent(batch);
   } catch (error) {
     if (controller.signal.aborted) return update();
-    for (const [i, file] of files.entries())
-      entries[i] = { name: file.name, state: "failed", error };
+    for (const [i, { file, current }] of attempts.entries())
+      entries[i] = {
+        name: file.name,
+        state: "failed",
+        error,
+        file,
+        diagnostic: await current.failure(
+          error,
+          error instanceof ApiError && error.code === "knowledge_models_required"
+            ? error.code
+            : "network",
+        ),
+      };
     return display("done");
   }
-  for (const [i, file] of files.entries()) {
+  for (const [i, { file, current }] of attempts.entries()) {
     if (controller.signal.aborted) break;
     const name = file.name;
+    const local = !isKnowledgeFile(name)
+      ? "invalid_document"
+      : file.size > maxBytes
+        ? "knowledge_upload_too_large"
+        : undefined;
     entries[i] = { name, state: "active" };
     display("processing");
     const stop = name.toLowerCase().endsWith(".pdf")
@@ -78,17 +102,27 @@ export const uploadFiles = async (
         })
       : undefined;
     try {
-      if (!isKnowledgeFile(name) || file.size > maxBytes) throw new Error("format");
-      await api(url + "&" + new URLSearchParams({ name }), {
-        method: "POST",
-        headers: { "Content-Type": "application/octet-stream" },
-        body: file,
-        signal: controller.signal,
-      });
-      entries[i] = { name, state: "success" };
+      if (local) throw new Error("format");
+      const { id, attempt } = await api<{ id: string; attempt?: AttemptKey }>(
+        url + "&" + new URLSearchParams({ name }),
+        {
+          method: "POST",
+          headers: { ...current.headers, "Content-Type": "application/octet-stream" },
+          body: file,
+          signal: controller.signal,
+        },
+      );
+      if (id && attempt) remember?.(id, attempt, name);
+      entries[i] = { name, state: "success", id };
     } catch (error) {
       if (controller.signal.aborted) break;
-      entries[i] = { name, state: "failed", error: uploadCause(error) };
+      entries[i] = {
+        name,
+        state: "failed",
+        error: uploadCause(error),
+        file,
+        diagnostic: await current.failure(error, local),
+      };
     } finally {
       stop?.();
     }

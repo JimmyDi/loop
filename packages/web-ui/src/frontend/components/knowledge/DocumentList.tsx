@@ -40,6 +40,9 @@ export const DocumentList = ({ library: lib }: { library: ReturnType<typeof useL
       all.current.indeterminate = selected.length > 0 && selected.length < rows.length;
   }, [selected.length, rows.length]);
   useEffect(() => {
+    if (menu && !rows.some((row) => row.id === menu.doc.id)) setMenu(undefined);
+  }, [menu, rows]);
+  useEffect(() => {
     if (!menu) return;
     panel.current?.querySelector("button")?.focus();
     const outside = (e: Event) => {

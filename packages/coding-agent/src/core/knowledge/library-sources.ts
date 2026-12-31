@@ -1,4 +1,5 @@
 import type { DatabaseSync, SQLOutputValue } from "node:sqlite";
+import type { DiagnosticTrace } from "../diagnostics/trace";
 import { prepareIndex, resumeIndex } from "./embedding-jobs";
 import type { KnowledgeModel } from "./inference";
 import { transaction, withLibrary } from "./store";
@@ -10,17 +11,26 @@ export const indexStatus = (
   file: string,
   id: string,
   model?: KnowledgeModel,
-  { retry = false, stored }: { retry?: boolean; stored?: Record<string, SQLOutputValue> } = {},
+  {
+    retry = false,
+    stored,
+    trace,
+  }: { trace?: DiagnosticTrace; retry?: boolean; stored?: Record<string, SQLOutputValue> } = {},
 ): IndexStatus => {
   if (!model) return { ready: false };
   const lookup = () => db.prepare("SELECT * FROM indexes WHERE document=?").get(id);
   let row = stored ?? lookup();
   if (row?.model !== model.id || (retry && row.failed)) {
-    transaction(db, () => prepareIndex(db, id, model.id, retry));
+    transaction(db, () => prepareIndex(db, id, model.id, retry, trace));
     row = lookup()!;
   }
-  if (row.done === row.total) return { ready: true };
-  if (!row.failed) void resumeIndex(file, id, String(row.generation), model);
+  trace?.enter("index");
+  trace?.associate(id, String(row.generation));
+  if (row.done === row.total) {
+    trace?.finish();
+    return { ready: true };
+  }
+  if (!row.failed) void resumeIndex(file, id, String(row.generation), model, trace);
   return {
     ready: false,
     embedding: { done: Number(row.done), total: Number(row.total), failed: Boolean(row.failed) },

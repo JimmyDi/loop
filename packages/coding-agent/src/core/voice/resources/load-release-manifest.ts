@@ -21,6 +21,6 @@ export const loadReleaseManifest = async (signal?: AbortSignal): Promise<VoiceRe
     return validateReleaseManifest(manifest, VOICE_RELEASE_VERSION);
   } catch (error) {
     signal?.throwIfAborted();
-    throw new Error(voiceResourceError(error, "manifest"));
+    throw new Error(voiceResourceError(error, "manifest"), { cause: error });
   }
 };

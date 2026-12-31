@@ -1,3 +1,4 @@
+import type { DiagnosticStore } from "@loop/coding-agent";
 import type { VoiceStatus } from "../../shared/voice";
 import type { BusinessContext } from "../http/business-context";
 import { localContext } from "../http/business-context";
@@ -5,10 +6,30 @@ import { HttpError } from "../http/errors";
 import { readBody, requiredString } from "../http/input";
 import type { VoiceService } from "./voice-service";
 
-export const voiceRoutes = (voice: VoiceService) => {
+export const voiceRoutes = (voice: VoiceService, diagnostics?: DiagnosticStore) => {
   let installing: AbortController | undefined;
   const status = async (context: BusinessContext): Promise<VoiceStatus> => {
-    const value = await voice.resources.status();
+    const created = Date.now();
+    const record = (error: unknown) => {
+      if (context.remote) return;
+      const trace = diagnostics?.start({ module: "voice", created });
+      trace?.enter("status");
+      trace?.fail(error);
+    };
+    let slow = false;
+    const timer = setTimeout(() => {
+      slow = true;
+      record(new Error("ETIMEDOUT"));
+    }, 30000).unref();
+    let value;
+    try {
+      value = await voice.resources.status();
+    } catch (error) {
+      if (!slow) record(error);
+      throw error;
+    } finally {
+      clearTimeout(timer);
+    }
     return {
       ...value,
       localManagement: !context.remote,
@@ -43,8 +64,14 @@ export const voiceRoutes = (voice: VoiceService) => {
           await (body.action === "uninstall"
             ? voice.resources.uninstall()
             : body.action === "update"
-              ? voice.resources.update({ tts: body.profile === "conversation" }, abort.signal)
-              : voice.resources.install({ tts: body.profile === "conversation" }, abort.signal));
+              ? voice.resources.update(
+                  { tts: body.profile === "conversation", diagnostics },
+                  abort.signal,
+                )
+              : voice.resources.install(
+                  { tts: body.profile === "conversation", diagnostics },
+                  abort.signal,
+                ));
         });
         void work
           .catch(() => {})

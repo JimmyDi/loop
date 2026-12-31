@@ -26,7 +26,7 @@ export const DocumentRows = ({
   show: (doc: LibraryDocument, x: number, y: number) => void;
 }) => {
   const { t, i18n } = useTranslation();
-  const { selected, rows, setChecked, start, retryIndex } = library;
+  const { selected, rows, setChecked, start } = library;
   const body = useRef<HTMLTableSectionElement>(null);
   const keys = useMemo(() => rows.map((doc) => doc.id), [rows]);
   useLayoutEffect(() => {
@@ -104,15 +104,9 @@ export const DocumentRows = ({
                 </div>
               </td>
               <td>
-                {doc.embedding?.failed ? (
-                  <button type="button" onClick={() => retryIndex(doc.id)}>
-                    {t("library.vectorFailed")}
-                  </button>
-                ) : doc.embedding ? (
-                  t("library.vectorProgress", doc.embedding)
-                ) : (
-                  t(doc.ready ? "library.ready" : "library.waiting")
-                )}
+                {doc.embedding
+                  ? t("library.vectorProgress", doc.embedding)
+                  : t(doc.ready ? "library.ready" : "library.waiting")}
               </td>
               <td>{format.format(doc.created)}</td>
               <td>{size(doc.size)}</td>

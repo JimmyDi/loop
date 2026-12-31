@@ -1,22 +1,20 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { treeWindow } from "../../hooks/useVirtualTree";
-import { ApiError } from "../../lib/api";
+import { UploadFiles } from "./UploadFiles";
+import { uploadSummary } from "./uploadSummary";
 import { useSettings } from "../../state/settings-store";
-import { SetupStepMarker } from "../ui/SetupStepMarker";
 import { Modal } from "../ui/Modal";
 import type { UploadBatch } from "./upload";
 import "./UploadDialog.css";
 
-const rowHeight = 36;
-const viewportHeight = 5 * rowHeight;
-
 export const UploadDialog = ({
   batch,
   describe,
+  retry,
   close,
 }: {
   batch: UploadBatch;
+  retry?: (file: File) => void;
   describe: (error: unknown) => string;
   close: () => void;
 }) => {
@@ -25,30 +23,9 @@ export const UploadDialog = ({
   const done = phase === "done";
   const stopping = phase === "cancelling";
   const failed = phase === "rollbackFailed";
-  const [top, setTop] = useState(0);
-  const { start, end } = treeWindow(entries.length, top, viewportHeight, rowHeight, 2);
-  const result = useMemo(() => {
-    if (!done) return;
-    let imported = 0;
-    let failures = 0;
-    let setup = false;
-    for (const { state, error } of entries) {
-      if (state === "success") imported++;
-      if (state !== "failed") continue;
-      failures++;
-      if (
-        error instanceof ApiError &&
-        ["knowledge_ocr_required", "knowledge_ocr_failed"].includes(error.code)
-      )
-        setup = true;
-    }
-    return { imported, failures, setup };
-  }, [done, entries]);
-  const title = done
-    ? t("library.processed")
-    : stopping || failed
-      ? t("library.cancelling")
-      : t("library.processing");
+  const result = useMemo(() => (done ? uploadSummary(entries) : undefined), [done, entries]);
+  const pendingTitle = stopping || failed ? "library.cancelling" : "library.processing";
+  const title = t(done ? "library.processed" : pendingTitle);
   return (
     <Modal
       className="library-dialog knowledge-processing"
@@ -57,58 +34,17 @@ export const UploadDialog = ({
       onClose={close}
     >
       {!done && !failed && <div role="progressbar" aria-label={title} className="import-track" />}
-      <div
-        className="import-files"
-        style={{ maxHeight: viewportHeight }}
-        onScroll={(event) => {
-          setTop(Math.max(0, event.currentTarget.scrollTop));
-        }}
-      >
-        <ul
-          style={{
-            paddingTop: start * rowHeight,
-            paddingBottom: (entries.length - end) * rowHeight,
-          }}
-        >
-          {entries.slice(start, end).map(({ name, state, error, progress }, offset) => {
-            const i = start + offset;
-            const label = {
-              success: "imported",
-              active: "processing",
-              failed: "importFailed",
-              waiting: "queued",
-            }[state];
-            return (
-              <li
-                key={i}
-                aria-posinset={i + 1}
-                aria-setsize={entries.length}
-                style={{ height: rowHeight }}
-                data-state={state}
-              >
-                <SetupStepMarker
-                  label={t("library." + label)}
-                  complete={state === "success"}
-                  failed={state === "failed"}
-                  loading={state === "active"}
-                />
-                <bdi title={name}>{name}</bdi>
-                {state === "active" && progress && (
-                  <span className="import-progress">
-                    {t("library.scanProgress", { ...progress })}
-                  </span>
-                )}
-                {state === "failed" && <span className="import-error">{describe(error)}</span>}
-              </li>
-            );
-          })}
-        </ul>
-      </div>
+      <UploadFiles entries={entries} done={done} describe={describe} retry={retry} />
       {failed && <div role="alert">{t("library.rollbackFailed")}</div>}
       <footer>
         {result && (
           <div className="import-summary" role="status">
             <span>{t("library.importedCount", { count: result.imported })}</span>
+            {result.indexing > 0 && (
+              <span className="import-failures">
+                {t("diag.indexFailures", { count: result.indexing })}
+              </span>
+            )}
             {result.failures > 0 && (
               <span className="import-failures">
                 {t("library.failedCount", { count: result.failures })}

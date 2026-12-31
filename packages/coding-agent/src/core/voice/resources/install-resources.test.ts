@@ -94,3 +94,16 @@ test("cancellation reaches every package and waits for cleanup before rejecting"
   await result;
   expect(atomicJson).not.toHaveBeenCalled();
 });
+
+test("passes the installation trace to each parallel package", async () => {
+  const { DiagnosticStore } = await import("../../diagnostics/store");
+  const diagnostics = new DiagnosticStore();
+  vi.mocked(installVoicePackage).mockRejectedValue(new Error("voice_resource_asset_unavailable"));
+  await expect(
+    installVoiceResources("voice", { phase: "installing" }, { tts: true, diagnostics }),
+  ).rejects.toThrow();
+  const root = diagnostics.list()[0]!;
+  expect(vi.mocked(installVoicePackage).mock.calls.map((args) => args[7])).toEqual(
+    Array(4).fill(root.traceId),
+  );
+});

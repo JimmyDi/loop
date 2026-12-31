@@ -88,3 +88,18 @@ test("private worker validates POST against the gateway origin", async () => {
   expect(install).toHaveBeenCalledOnce();
   routes.close();
 });
+
+test("local voice status errors retain only the diagnostic category", async () => {
+  const { DiagnosticStore } = await import("@loop/coding-agent");
+  const store = new DiagnosticStore();
+  const resources = {
+    status: async () => {
+      throw Object.assign(new Error("hidden"), { code: "EACCES" });
+    },
+  };
+  const { route } = voiceRoutes({ resources } as unknown as VoiceService, store);
+  const url = new URL("http://localhost/api/voice/status");
+  await expect(route(new Request(url), url)).rejects.toThrow();
+  expect(store.list()[0]).toMatchObject({ stage: "status", module: "voice", code: "EACCES" });
+  expect(JSON.stringify(store.list())).not.toContain("hidden");
+});

@@ -18,8 +18,9 @@ export class ResourceDownloadError extends Error {
     readonly code: DownloadErrorCode,
     readonly status?: number,
     readonly retryAfterMs = 0,
+    options?: ErrorOptions,
   ) {
-    super(code);
+    super(code, options);
   }
 
   get retryable(): boolean {

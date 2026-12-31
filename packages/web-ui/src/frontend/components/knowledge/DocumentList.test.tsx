@@ -233,3 +233,50 @@ test("resizes each knowledge column independently and restores widths without so
     await window.happyDOM.close();
   }
 });
+
+test("closes an open document menu when indexing fails", async () => {
+  const win = new Window({ url: "http://localhost/" });
+  vi.stubGlobal("window", win);
+  vi.stubGlobal("document", win.document);
+  const { render, fireEvent, cleanup, waitFor, act } = await import("@testing-library/react/pure");
+  const client = new QueryClient();
+  let failed = false;
+  try {
+    vi.stubGlobal("fetch", async () =>
+      Response.json({
+        documents: [
+          {
+            id: "one",
+            name: "note.pdf",
+            size: 4,
+            created: 1,
+            ready: false,
+            embedding: { done: 0, total: 1, failed },
+          },
+        ],
+        total: 1,
+        pageSize: 50,
+        models: { installed: true, phase: "idle", components: [] },
+      }),
+    );
+    const ui = render(
+      <QueryClientProvider client={client}>
+        <KnowledgePage />
+      </QueryClientProvider>,
+    );
+    fireEvent.contextMenu(await ui.findByText("note.pdf"));
+    expect(ui.getByRole("menu")).toBeTruthy();
+    failed = true;
+    await act(async () => client.invalidateQueries({ queryKey: ["library"] }));
+    await waitFor(() => expect(ui.queryByText("note.pdf")).toBeNull());
+    expect(ui.queryByRole("menu")).toBeNull();
+    expect(ui.queryByRole("navigation")).toBeNull();
+    expect(ui.getByText(i18n.t("library.start"))).toBeTruthy();
+  } finally {
+    cleanup();
+    client.clear();
+    await setImmediate();
+    vi.unstubAllGlobals();
+    await win.happyDOM.close();
+  }
+});

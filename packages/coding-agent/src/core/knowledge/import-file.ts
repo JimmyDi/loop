@@ -11,11 +11,17 @@ import { readPdf } from "./pdf";
 
 type Bytes = AsyncIterable<Uint8Array> | Iterable<Uint8Array>;
 
-async function* bounded(bytes: Bytes, limit: number, signal: AbortSignal) {
+async function* bounded(
+  bytes: Bytes,
+  limit: number,
+  signal: AbortSignal,
+  trace?: PdfOptions["trace"],
+) {
   let size = 0;
   for await (const chunk of bytes) {
     signal.throwIfAborted();
     size += chunk.byteLength;
+    trace?.size(size);
     if (size > limit)
       throw new Error(
         limit === knowledgeLimits.uploadBytes
@@ -39,8 +45,17 @@ export const extractUpload = async (
   if (![".pdf", ".docx", ".xlsx", ".pptx"].includes(extension)) {
     const decoder = new TextDecoder("utf-8", { fatal: true });
     const parts: string[] = [];
-    for await (const chunk of bounded(bytes, knowledgeLimits.documentBytes, signal))
+    for await (const chunk of bounded(
+      bytes,
+      knowledgeLimits.documentBytes,
+      signal,
+      options.trace,
+    )) {
+      options.trace?.enter("parse", false);
       parts.push(decoder.decode(chunk, { stream: true }));
+      options.trace?.enter("upload", false);
+    }
+    options.trace?.enter("parse");
     parts.push(decoder.decode());
     return { text: parts.join(""), unit: "line" };
   }
@@ -50,10 +65,11 @@ export const extractUpload = async (
   try {
     const path = join(temp, "source" + extension);
     await pipeline(
-      bounded(bytes, knowledgeLimits.uploadBytes, signal),
+      bounded(bytes, knowledgeLimits.uploadBytes, signal, options.trace),
       createWriteStream(path, { mode: 0o600 }),
       { signal },
     );
+    options.trace?.enter("parse");
     if (extension === ".docx") {
       const text = await readDocx(path, signal, knowledgeLimits.documentBytes * 2);
       if (Buffer.byteLength(text) > knowledgeLimits.documentBytes)

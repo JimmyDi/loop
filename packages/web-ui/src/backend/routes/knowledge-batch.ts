@@ -1,11 +1,12 @@
 import { randomUUID } from "node:crypto";
-import { KnowledgeLibrary } from "@loop/coding-agent";
+import { KnowledgeLibrary, type DiagnosticTrace } from "@loop/coding-agent";
 import type { KnowledgePageProgress } from "../../shared/knowledge";
 import { HttpError } from "../http/errors";
 
 type Batch = {
   controller: AbortController;
   ids: string[];
+  traces: Map<string, DiagnosticTrace>;
   progress?: KnowledgePageProgress;
   pending?: Promise<void>;
   expiry?: NodeJS.Timeout;
@@ -22,6 +23,7 @@ export const knowledgeBatches = () => {
       signal: AbortSignal,
       report: (page: number, total: number) => void,
     ) => Promise<{ id: string }>,
+    trace?: DiagnosticTrace,
   ) => {
     const batch = batches.get(key);
     const expire = (id: string, state: Batch) => {
@@ -29,7 +31,7 @@ export const knowledgeBatches = () => {
     };
     if (key === "start" && method === "POST") {
       const id = randomUUID();
-      const state = { controller: new AbortController(), ids: [] };
+      const state = { controller: new AbortController(), ids: [], traces: new Map() };
       batches.set(id, state);
       expire(id, state);
       return { batch: id };
@@ -41,7 +43,10 @@ export const knowledgeBatches = () => {
       const limit = KnowledgeLibrary.limits.documents;
       while (batch.ids.length) {
         library.remove(batch.ids.slice(0, limit));
-        batch.ids.splice(0, limit);
+        for (const id of batch.ids.splice(0, limit)) {
+          batch.traces.get(id)?.rollback();
+          batch.traces.delete(id);
+        }
       }
       clearTimeout(batch.expiry);
       // A client can retry DELETE if the confirmation was lost.
@@ -64,6 +69,7 @@ export const knowledgeBatches = () => {
     batch.pending = result.then(
       ({ id }) => {
         batch.ids.push(id);
+        if (trace) batch.traces.set(id, trace);
       },
       () => {},
     );

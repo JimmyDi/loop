@@ -94,3 +94,100 @@ test("resume retains the previous byte count before new download data arrives", 
   });
   await installVoicePackage("voice", component, component, state, new AbortController().signal);
 });
+
+test("records failed transfers and retry causes without URLs or exception text", async () => {
+  const { DiagnosticStore } = await import("../../diagnostics/store");
+  const { retryDownload } = await import("../../resources/download-request");
+  const { releaseDownloads } = await import("../../resources/download-policy");
+  const { ResourceDownloadError } = await import("../../resources/download-error");
+  const store = new DiagnosticStore();
+  vi.mocked(installComponent).mockImplementationOnce(async (_, __, signal, progress) => {
+    progress(19, 100);
+    await retryDownload(signal, { ...releaseDownloads, retryDelaysMs: [0] }, async () => {
+      throw new ResourceDownloadError("download_failed", 503);
+    });
+  });
+  await expect(
+    installVoicePackage(
+      "voice",
+      component,
+      component,
+      { phase: "installing", packages: {} },
+      new AbortController().signal,
+      undefined,
+      store,
+    ),
+  ).rejects.toThrow("download_failed");
+  expect(store.list()[0]).toMatchObject({
+    module: "voice",
+    stage: "download",
+    result: "failed",
+    transfer: { component: "asr", received: 19, total: 100, retries: 1, httpStatus: 503 },
+  });
+  expect(JSON.stringify(store.list())).not.toContain("example.com");
+});
+
+test("links child failures and measures progress, retry wait and idle time", async () => {
+  const { DiagnosticStore } = await import("../../diagnostics/store");
+  const { transferEvents } = await import("../../resources/download-timing");
+  const store = new DiagnosticStore();
+  const parent = crypto.randomUUID();
+  vi.useFakeTimers();
+  vi.mocked(installComponent).mockImplementationOnce(async (_dir, _resource, _signal, progress) => {
+    progress(0, 100);
+    vi.advanceTimersByTime(1000);
+    progress(20, 100);
+    transferEvents.getStore()?.({
+      kind: "retry",
+      delayMs: 500,
+      reason: "download_failed",
+      status: 503,
+    });
+    vi.advanceTimersByTime(4000);
+    throw new Error("voice_engine_integrity_failed");
+  });
+  try {
+    await expect(
+      installVoicePackage(
+        "voice",
+        component,
+        component,
+        { phase: "installing", packages: {} },
+        new AbortController().signal,
+        undefined,
+        store,
+        parent,
+      ),
+    ).rejects.toThrow();
+    const row = store.list()[0]!;
+    expect(row.parentTraceId).toBe(parent);
+    expect(row.transfer).toMatchObject({ bytesPerSecond: 4, stalledMs: 4000, retries: 1 });
+    expect(row.transfer?.timeline).toContainEqual(
+      expect.objectContaining({ kind: "retry", delayMs: 500, status: 503, received: 20 }),
+    );
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("a short download reports all bytes in the final memory snapshot", async () => {
+  const { DiagnosticStore } = await import("../../diagnostics/store");
+  const store = new DiagnosticStore();
+  vi.mocked(installComponent).mockImplementationOnce(async (_, __, ___, progress) => {
+    progress(0, 100);
+    progress(100, 100);
+  });
+  await installVoicePackage(
+    "voice",
+    component,
+    component,
+    { phase: "installing", packages: {} },
+    new AbortController().signal,
+    undefined,
+    store,
+  );
+  expect(store.list()[0]).toMatchObject({
+    result: "success",
+    transfer: { received: 100, total: 100 },
+  });
+});

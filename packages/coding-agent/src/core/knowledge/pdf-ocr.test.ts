@@ -1,6 +1,7 @@
 import { mkdtemp, rm, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test, vi } from "vitest";
+import { DiagnosticStore } from "../diagnostics/store";
 import { KnowledgeLibrary } from "./library";
 import { recognizePage } from "../model-runtime";
 
@@ -61,10 +62,18 @@ test("OCR processes only the raster page and retains the native text, physical p
 test("missing OCR, inference failures and cancellation never commit a partial PDF", async () => {
   const dir = await mkdtemp(join(import.meta.dirname, ".ocr-"));
   const recognize = vi.mocked(recognizePage);
+  const store = new DiagnosticStore(dir);
   try {
     const library = new KnowledgeLibrary(dir);
     const controller = new AbortController();
-    const run = () => library.importFile("mixed.pdf", mixed(), controller.signal);
+    const run = () =>
+      library.importFile(
+        "mixed.pdf",
+        mixed(),
+        controller.signal,
+        undefined,
+        store.start({ type: "pdf" }),
+      );
     recognize
       .mockRejectedValueOnce(new Error("knowledge_ocr_required"))
       .mockRejectedValueOnce(new Error("engine error"))
@@ -73,14 +82,65 @@ test("missing OCR, inference failures and cancellation never commit a partial PD
         return [];
       });
     await expect(run()).rejects.toThrow("knowledge_ocr_required");
+    expect(store.list()[0]).toMatchObject({
+      stage: "ocr",
+      pages: 3,
+      encrypted: false,
+      bytes: expect.any(Number),
+      code: "knowledge_ocr_required",
+    });
     await expect(run()).rejects.toThrow("knowledge_ocr_failed");
+    expect(store.list()[0]).toMatchObject({
+      stage: "ocr",
+      pages: 3,
+      encrypted: false,
+      bytes: expect.any(Number),
+      code: "knowledge_ocr_failed",
+      page: 2,
+      pdfStep: "recognize",
+      pdfTimings: {
+        open: expect.any(Number),
+        text: expect.any(Number),
+        render: expect.any(Number),
+        recognize: expect.any(Number),
+      },
+    });
     await expect(run()).rejects.toMatchObject({ name: "AbortError" });
     expect(library.list()).toEqual([]);
     expect((await readdir(join(dir, "knowledge"))).some((n) => n.startsWith("import-"))).toBe(
       false,
     );
   } finally {
+    await store.close();
     recognize.mockReset();
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("captures parser version and open step even if the PDF cannot be opened", async () => {
+  const dir = await mkdtemp(join(import.meta.dirname, ".ocr-"));
+  const store = new DiagnosticStore();
+  try {
+    const library = new KnowledgeLibrary(dir);
+    const trace = store.start({ type: "pdf" });
+    await expect(
+      library.importFile(
+        "sample.pdf",
+        (async function* () {
+          yield Buffer.from("invalid");
+        })(),
+        new AbortController().signal,
+        undefined,
+        trace,
+      ),
+    ).rejects.toThrow();
+    expect(trace.summary()).toMatchObject({
+      pdfStep: "open",
+      parserVersion: expect.stringMatching(/^[0-9]+[.]/),
+      pdfTimings: { open: expect.any(Number) },
+    });
+  } finally {
+    await store.close();
     await rm(dir, { recursive: true, force: true });
   }
 });

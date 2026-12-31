@@ -89,6 +89,18 @@ test("icon actions retain accessible names and titles and dispatch the selected 
     expect(
       view.getByRole("button", { name: i18n.t("voice.uninstall") }).hasAttribute("disabled"),
     ).toBe(false);
+    const failed = {
+      ...props.status!,
+      installed: false,
+      phase: "error" as const,
+      error: "download_timeout",
+    };
+    view.rerender(<VoiceResourceActions {...props} status={failed} />);
+    const retry = view.getByRole("button", { name: i18n.t("voice.retry") });
+    expect(view.queryByRole("button", { name: i18n.t("voice.install") })).toBeNull();
+    fireEvent.click(retry);
+    expect(execute).toHaveBeenCalledTimes(3);
+    expect(execute).toHaveBeenLastCalledWith({ action: "install", profile: "conversation" });
     view.rerender(<VoiceResourceActions {...props} active />);
     expect(view.queryByRole("button", repair)).toBeNull();
     const cancel = view.getByRole("button", { name: i18n.t("voice.cancel") });

@@ -9,6 +9,7 @@ export type LibraryPageOptions = {
   ascending?: boolean;
   cursor?: string;
   limit?: number;
+  excludeFailed?: boolean;
 };
 
 const parseCursor = (cursor: string) => {
@@ -26,7 +27,7 @@ export const libraryQueries = (db: DatabaseSync, file: string, model?: Knowledge
     return { id, ...indexStatus(db, file, id, model, { stored: row }) };
   };
 
-  const read = ({ search = "", ascending, cursor, limit }: LibraryPageOptions) => {
+  const read = ({ search = "", ascending, cursor, limit, excludeFailed }: LibraryPageOptions) => {
     const query = search.trim().slice(0, knowledgeLimits.nameCharacters);
     const order = ascending ? "ASC" : "DESC";
     if (
@@ -34,8 +35,14 @@ export const libraryQueries = (db: DatabaseSync, file: string, model?: Knowledge
       (!Number.isInteger(limit) || limit < 1 || limit > knowledgeLimits.documents)
     )
       throw new Error("invalid_limit");
-    const filter = query ? "instr(lower(l.name),lower(?))>0" : "1";
+    let filter = query ? "instr(lower(l.name),lower(?))>0" : "1";
     const args = query ? [query] : [];
+    if (excludeFailed) {
+      // A replacement model starts a new index when the row is read.
+      filter += model ? " AND (i.failed IS NOT 1 OR i.model IS NOT ?)" : " AND i.failed IS NOT 1";
+      if (model) args.push(model.id);
+    }
+    const countFrom = excludeFailed ? indexed : "FROM library l";
     // The created index also orders equal timestamps by SQLite rowid.
     const anchor = cursor === undefined ? [] : parseCursor(cursor);
     const seek = anchor.length
@@ -54,9 +61,7 @@ export const libraryQueries = (db: DatabaseSync, file: string, model?: Knowledge
     const total =
       more || anchor.length
         ? Number(
-            db
-              .prepare("SELECT count(*) AS n FROM library l" + (query ? " WHERE " + filter : ""))
-              .get(...args)!.n,
+            db.prepare("SELECT count(*) AS n " + countFrom + " WHERE " + filter).get(...args)!.n,
           )
         : rows.length;
     return {

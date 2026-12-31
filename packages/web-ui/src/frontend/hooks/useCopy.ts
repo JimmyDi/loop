@@ -17,10 +17,13 @@ export const useCopy = (cooldownMs?: number) => {
     try {
       if (typeof text === "function") {
         // WebKit needs the clipboard write to start within the original click.
-        if (typeof ClipboardItem !== "undefined" && navigator.clipboard.write) {
+        if (typeof ClipboardItem !== "undefined" && navigator.clipboard?.write) {
           const content = text().then((value) => new Blob([value], { type: "text/plain" }));
           await navigator.clipboard.write([new ClipboardItem({ "text/plain": content })]);
-        } else await navigator.clipboard.writeText(await text());
+        } else {
+          const value = await text();
+          await navigator.clipboard.writeText(value);
+        }
       } else if (html && typeof ClipboardItem !== "undefined" && navigator.clipboard.write) {
         try {
           await navigator.clipboard.write([

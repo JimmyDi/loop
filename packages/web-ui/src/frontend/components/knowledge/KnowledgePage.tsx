@@ -16,6 +16,7 @@ import "./KnowledgePage.css";
 export const KnowledgePage = () => {
   const { t } = useTranslation();
   const lib = useLibrary();
+  const upload = useRef<HTMLButtonElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const setupHint =
     !lib.models || lib.modelsReady || lib.editor || lib.error
@@ -59,6 +60,7 @@ export const KnowledgePage = () => {
             <button
               type="button"
               className="library-toolbar-button"
+              ref={upload}
               aria-label={t("library.upload")}
               disabled={!lib.canAdd}
               title={lib.canAdd ? lib.format : setupHint}
@@ -121,7 +123,18 @@ export const KnowledgePage = () => {
           </label>
         </div>
         {lib.batch && (
-          <UploadDialog batch={lib.batch} describe={lib.describe} close={lib.dismissBatch} />
+          <UploadDialog
+            retry={lib.busy ? undefined : lib.retryFile}
+            batch={lib.batch}
+            describe={lib.describe}
+            close={() => {
+              lib.dismissBatch();
+              window.requestAnimationFrame(() => {
+                const button = upload.current;
+                if (button && document.activeElement === document.body) button.focus();
+              });
+            }}
+          />
         )}
         {!lib.batch && lib.message && !lib.editor && <p role="alert">{lib.message}</p>}
         {!lib.batch && (lib.busy || (lib.loading && !lib.rows.length)) && (

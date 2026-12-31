@@ -43,7 +43,7 @@ export const probeVoiceEngine = async (
         settle(new Error("voice_engine_probe_failed"));
       }
     });
-    child.once("error", () => settle(new Error("voice_engine_probe_failed")));
+    child.once("error", (cause) => settle(new Error("voice_engine_probe_failed", { cause })));
     child.once("close", (code) =>
       settle(
         code === 0 &&

@@ -1,4 +1,5 @@
 import { withRequestTimeout } from "./request-timeout";
+import type { Diagnostic } from "../../shared/diagnostics";
 import { checkRemoteSession, remoteCsrfHeaders } from "./remote-session";
 
 export class ApiError extends Error {
@@ -6,6 +7,7 @@ export class ApiError extends Error {
     readonly code: string,
     message: string,
     readonly status: number,
+    readonly diagnostic?: Diagnostic,
   ) {
     super(message);
   }
@@ -30,6 +32,7 @@ const request = async <T>(path: string, init: RequestInit, recheckSession: boole
       body.code ?? "operation_failed",
       body.message ?? response.statusText,
       response.status,
+      body.diagnostic,
     );
   }
 

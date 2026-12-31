@@ -4,6 +4,8 @@ Browser application over the public coding-agent SDK. All implementation, styles
 
 Manage [scheduled project prompts](../coding-agent/src/docs/schedules.md) from **Automation** below **New task** in the sidebar.
 
+For failed local imports, see [Knowledge diagnostics](src/frontend/docs/library.md#diagnostics).
+
 ## Startup
 
 Web is a private pnpm workspace package. Frontend and backend share its package.json and the root pnpm-lock.yaml. Install from the repository root with pnpm install.

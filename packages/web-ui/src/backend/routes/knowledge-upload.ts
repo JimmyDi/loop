@@ -1,6 +1,17 @@
 import { randomUUID } from "node:crypto";
-import { KnowledgeLibrary } from "@loop/coding-agent";
-import { isKnowledgeFile, type KnowledgeUpload } from "../../shared/knowledge";
+import {
+  KnowledgeLibrary,
+  type KnowledgeResources,
+  type DiagnosticStore,
+  type DiagnosticTrace,
+} from "@loop/coding-agent";
+import {
+  knowledgeModelsReady,
+  isKnowledgeFile,
+  type KnowledgeUpload,
+} from "../../shared/knowledge";
+import { attemptKey, failAttempt, failureSummary, startAttempt } from "./diagnostics";
+import { requiredString } from "../http/input";
 import { HttpError } from "../http/errors";
 
 async function* readUpload(body: ReadableStream<Uint8Array>) {
@@ -23,6 +34,7 @@ export const importKnowledge = async (
   url: URL,
   signal: AbortSignal,
   onProgress?: (page: number, total: number) => void,
+  trace?: DiagnosticTrace,
 ) => {
   if (request.headers.get("content-type") !== "application/octet-stream")
     throw new HttpError(415, "binary_required");
@@ -31,7 +43,10 @@ export const importKnowledge = async (
   if (Number(request.headers.get("content-length")) > KnowledgeLibrary.limits.uploadBytes)
     throw new HttpError(413, "knowledge_upload_too_large");
   try {
-    return { id: await library.importFile(name, readUpload(request.body), signal, onProgress) };
+    return {
+      id: await library.importFile(name, readUpload(request.body), signal, onProgress, trace),
+      attempt: attemptKey(trace),
+    };
   } catch (error) {
     signal.throwIfAborted();
     if (error instanceof Error) {
@@ -59,6 +74,7 @@ export const knowledgeUploads = () => {
     library: KnowledgeLibrary,
     request: Request,
     url: URL,
+    trace?: DiagnosticTrace,
   ): Promise<KnowledgeUpload | undefined> => {
     if (request.method === "GET" || request.method === "DELETE") {
       const key = url.searchParams.get("job") ?? "";
@@ -74,7 +90,7 @@ export const knowledgeUploads = () => {
     }
     if (request.method !== "POST") throw new HttpError(405, "method_not_allowed");
     if (url.searchParams.get("progress") !== "1")
-      return importKnowledge(library, request, url, request.signal);
+      return importKnowledge(library, request, url, request.signal, undefined, trace);
     const key = randomUUID();
     const controller = new AbortController();
     const abort = () => controller.abort();
@@ -93,7 +109,7 @@ export const knowledgeUploads = () => {
       jobs.set(key, job);
       started.resolve(status);
     };
-    const result = importKnowledge(library, request, url, controller.signal, progress)
+    const result = importKnowledge(library, request, url, controller.signal, progress, trace)
       .then(
         (value) => {
           if (job) job.status = value;
@@ -103,6 +119,7 @@ export const knowledgeUploads = () => {
           if (!job) throw error;
           job.status =
             error instanceof HttpError ? error : new HttpError(500, "knowledge_ocr_failed");
+          job.status.diagnostic = failureSummary(trace);
           return job.status;
         },
       )
@@ -114,4 +131,32 @@ export const knowledgeUploads = () => {
     if (response instanceof HttpError) throw response;
     return response;
   };
+};
+
+export const importWord = async (
+  library: KnowledgeLibrary,
+  request: Request,
+  store: DiagnosticStore,
+  body: Record<string, unknown>,
+  validate: (trace?: DiagnosticTrace) => void,
+) => {
+  const trace = startAttempt(store, request, "docx");
+  try {
+    const name = requiredString(body, "name");
+    validate(trace);
+    trace?.enter("upload");
+    const data = Buffer.from(requiredString(body, "data"), "base64");
+    return {
+      id: await library.importWord(name, data, request.signal, trace),
+      attempt: attemptKey(trace),
+    };
+  } catch (error) {
+    return failAttempt(trace, error);
+  }
+};
+
+export const requireModels = (resources: KnowledgeResources, trace?: DiagnosticTrace) => {
+  const ready = knowledgeModelsReady(resources.status());
+  trace?.modelReady(ready);
+  if (!ready) throw new HttpError(409, "knowledge_models_required");
 };

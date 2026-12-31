@@ -1,6 +1,6 @@
 import { loadEnvFile } from "node:process";
 
-import { main } from "./src/main";
+import { main } from "./src/web-command";
 import { startDevelopmentGateway } from "./src/backend/startup/development-gateway";
 import { watchFrontend } from "./watch-frontend";
 

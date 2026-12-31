@@ -26,6 +26,8 @@ node --conditions=loop-source --import tsx packages/web-ui/src/main.ts --help
 
 Unknown arguments and invalid ports report errors. SSH environments do not open a browser automatically. An occupied port causes a startup error instead of silently selecting another port.
 
+Only the standalone Web command opens the browser on startup. Importing `@loop/web-ui` has no startup side effects. Desktop calls `startServer(0, options)` directly for its internal backend.
+
 ## Readiness and Development Updates
 
 startServer asynchronously creates project storage, provider settings, a session registry and routes, then waits for the listening socket. The Fetch API router is adapted through @hono/node-server so SSE remains streamed and response cancellation propagates. Production pages come from the build directory; development mounts Vite middleware. Icons are built without inline data URLs, with conventional favicon and Apple touch aliases. Static responses reject traversal, symlinks resolving outside the asset directory and non-GET/HEAD methods; confinement uses the operating system's path separator, including on Windows. Startup consumes the homepage before printing its URL and opening the browser.
@@ -53,6 +55,7 @@ This is a local single-user service with no public listening, login system or ba
 ## Source and Tests
 
 - [server.ts](../server.ts), [main.ts](../../main.ts) / [startup tests](../../main.test.ts).
+- [Web command](../../web-command.ts) / [tests](../../web-command.test.ts).
 - [Development watcher regression](../../../dev.test.ts) covers backend restarts, frontend exclusions, Codemode calls and shutdown.
 - [Development frontend](../http/development-frontend.ts) / [tests](../http/development-frontend.test.ts) cover failed configuration, static fallback, streaming continuity and recovery.
 - [Argument parsing](../startup/arguments.ts) / [tests](../startup/arguments.test.ts).

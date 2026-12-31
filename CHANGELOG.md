@@ -18,6 +18,7 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ### Changed
 
+- Web UI and Desktop fit more categories in the Settings sidebar and use a thinner scrollbar in short windows.
 - Web UI loads the conversation navigation rail separately so chat messages can appear before navigation finishes loading.
 - Web UI and Desktop start project folders collapsed and load chat lists on expansion. Reloading restores saved folder choices and keeps pins and the macOS Dock unread count available. Coding-agent adds optional `pinned` and `pinned-or-unread` filters to `SessionManager.list`.
 - Coding-agent now asks the model to link product, website, organization and resource names inline in final answers when a reliable public URL is available.

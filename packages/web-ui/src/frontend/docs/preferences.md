@@ -4,6 +4,8 @@ The browser stores layout, language, theme, the chat send shortcut, and unsent d
 
 ## Layout and Language
 
+The Settings sidebar scrolls independently when the categories exceed the available height. Its thin scrollbar becomes more visible on hover. Use the up and down arrow keys to move within a group and Tab to reach the next group.
+
 On wide screens, the panel's top-right button collapses the sidebar and its Settings footer. An open button remains at the conversation's top-left. The toggle supports keyboard focus, preserves sidebar contents and respects reduced-motion preferences.
 
 The desktop sidebar defaults to 280px and can be resized between 240px and 420px by dragging its divider or using the left/right arrow keys while the divider has focus. At widths up to 767px, or up to 1024px with a coarse primary pointer, the conversation uses the full screen width. Use the folder button in the chat header to open the drawer. Its footer stays above the safe area while the list scrolls. Tab and Shift+Tab cycle through the drawer, including the open menu. Escape closes an open menu or project dialog first. Press Escape again to close the drawer and return focus to the folder button. Choosing Settings or Feedback dismisses both layers. If the window narrows while Settings is open, Close or Escape keeps the drawer closed and returns focus to the chat folder when available, even if you clicked the folder before opening Settings.

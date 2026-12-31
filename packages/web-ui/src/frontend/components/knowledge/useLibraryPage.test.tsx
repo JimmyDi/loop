@@ -100,16 +100,20 @@ test("polls only pending page IDs, merges progress and stops after completion or
         await vi.advanceTimersByTimeAsync(ms);
       });
     await tick(10);
-    act(() => result.current.setChecked(["a"]));
+    expect(result.current.rows.map((row) => row.id)).toEqual(["a", "b", "c"]);
+    expect(result.current.total).toBe(3);
+    act(() => result.current.setChecked(["a", "b", "d"]));
     const stable = result.current.rows[2];
     await tick(1510);
     expect(result.current.rows[0]).toMatchObject({ id: "a", name: "A", ready: true });
     expect(result.current.rows[0]?.embedding).toBeUndefined();
     expect(result.current.rows[1]?.embedding?.done).toBe(2);
     expect(result.current.rows[2]).toBe(stable);
-    expect(result.current.selected).toEqual(["a"]);
+    expect(result.current.selected).toEqual(["a", "b"]);
     await tick(1510);
-    expect(result.current.rows[1]?.embedding?.failed).toBe(true);
+    expect(result.current.rows.map((row) => row.id)).toEqual(["a", "c"]);
+    expect(result.current.total).toBe(2);
+    expect(result.current.selected).toEqual(["a"]);
     await tick(5000);
     expect(calls).toEqual([
       "/api/knowledge",
@@ -122,5 +126,58 @@ test("polls only pending page IDs, merges progress and stops after completion or
     vi.useRealTimers();
     vi.unstubAllGlobals();
     await window.happyDOM.close();
+  }
+});
+
+test("refills a page when a pending index fails and removes it from selection", async () => {
+  const win = new Window({ url: "http://localhost/" });
+  vi.stubGlobal("window", win);
+  vi.stubGlobal("document", win.document);
+  const { renderHook, act, cleanup } = await import("@testing-library/react/pure");
+  const client = new QueryClient();
+  const embedding = { done: 0, total: 2, failed: false };
+  let failed = false;
+  try {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    vi.stubGlobal("fetch", async (_: string, init: RequestInit) => {
+      if (init.body) {
+        failed = true;
+        return Response.json([
+          { id: "a", ready: false, embedding: { ...embedding, failed: true } },
+        ]);
+      }
+      return Response.json(
+        failed
+          ? { documents: [{ id: "b", ready: true }], total: 1, pageSize: 1 }
+          : {
+              documents: [{ id: "a", ready: false, embedding }],
+              total: 2,
+              pageSize: 1,
+              nextCursor: "2:1",
+            },
+      );
+    });
+    const { result } = renderHook(() => useLibraryPage(), {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      ),
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10);
+    });
+    act(() => result.current.setChecked(["a"]));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1510);
+    });
+    expect(result.current.rows.map((row) => row.id)).toEqual(["b"]);
+    expect(result.current.selected).toEqual([]);
+    expect(result.current.total).toBe(1);
+    expect(result.current.hasNext).toBe(false);
+  } finally {
+    cleanup();
+    client.clear();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    await win.happyDOM.close();
   }
 });

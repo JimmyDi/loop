@@ -22,10 +22,8 @@ struct Preview {
 
 fn parse(value: Value) -> Option<Preview> {
     let preview: Preview = serde_json::from_value(value).ok()?;
-    (preview.format == "jsonl"
-        && preview.text.ends_with('\n')
-        && (3..=1_048_576).contains(&preview.text.len()))
-    .then_some(preview)
+    (preview.format == "jsonl" && preview.text.ends_with('\n') && preview.text.len() >= 3)
+        .then_some(preview)
 }
 
 fn allowed(label: &str, url: &Url, address: &str) -> bool {
@@ -170,7 +168,9 @@ mod tests {
         assert!(parse(json!({"format":"jsonl","text":"{}"})).is_none());
         assert!(parse(json!({"format":"csv","text":"{}\n"})).is_none());
         assert!(parse(json!({"format":"jsonl","text":"{}\n","path":"extra"})).is_none());
-        assert!(parse(json!({"format":"jsonl","text":"界".repeat(350000) + "\n"})).is_none());
+        let large = json!({"code":"界".repeat(350000)}).to_string() + "\n";
+        assert!(large.len() > 1_048_576);
+        assert!(parse(json!({"format":"jsonl","text":large})).is_some());
     }
 
     #[test]

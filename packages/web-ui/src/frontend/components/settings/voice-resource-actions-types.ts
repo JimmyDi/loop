@@ -7,6 +7,7 @@ export interface VoiceResourceActionsProps {
   pending: boolean;
   active: boolean;
   loaded: boolean;
+  retryStatus?: { fetching: boolean; refetch: () => void };
   cancellable?: boolean;
   execute(value: VoiceInstallCommand): Promise<void>;
 }

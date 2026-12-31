@@ -12,6 +12,7 @@ export const VoiceResourceActions = ({
   pending,
   active,
   loaded,
+  retryStatus,
   cancellable = active,
   execute,
 }: VoiceResourceActionsProps) => {
@@ -20,56 +21,59 @@ export const VoiceResourceActions = ({
   const paused = status?.phase === "paused";
   const installed = !paused && status?.installed === true && status.ttsInstalled === true;
   const blocked = disabled || pending || active || !loaded;
-  const actions = [
-    ...(installed && !active
-      ? [
-          {
-            action: "install" as const,
-            label: "repair",
-            disabled: blocked || unavailable,
-            path: resourceActionIcons.repair,
-          },
-        ]
-      : []),
-    {
-      action: installed ? "uninstall" : "install",
-      label: installed ? "uninstall" : "install",
-      disabled: blocked || paused || (!installed && unavailable),
-      path: installed ? resourceActionIcons.uninstall : resourceActionIcons.download,
-    },
-    ...(paused
-      ? [
-          {
-            action: "install" as const,
-            label: "resumeInstall",
-            disabled: blocked || unavailable,
-            path: resourceActionIcons.resume,
-          },
-        ]
-      : []),
-    ...(active && cancellable
-      ? [
-          {
-            action: "cancel" as const,
-            label: "cancel",
-            disabled: disabled || pending,
-            path: resourceActionIcons.cancel,
-          },
-        ]
-      : []),
-  ] as const;
+  const install = () => void execute({ action: "install", profile: "conversation" });
+  const actions: { label: string; path: string; disabled: boolean; onClick: () => void }[] = [];
+  if (retryStatus) {
+    actions.push({
+      label: "retry",
+      path: resourceActionIcons.retry,
+      disabled: retryStatus.fetching || pending,
+      onClick: () => retryStatus.refetch(),
+    });
+  } else if (!installed || !active) {
+    const retry = status?.phase === "error" && !unavailable && !active;
+    const label = retry ? "retry" : installed ? "repair" : "install";
+    actions.push({
+      label,
+      path: resourceActionIcons[label === "install" ? "download" : label],
+      disabled: blocked || paused || unavailable,
+      onClick: install,
+    });
+  }
+  if (installed) {
+    actions.push({
+      label: "uninstall",
+      path: resourceActionIcons.uninstall,
+      disabled: blocked,
+      onClick: () => void execute({ action: "uninstall", profile }),
+    });
+  }
+  if (paused && !retryStatus) {
+    actions.push({
+      label: "resumeInstall",
+      path: resourceActionIcons.resume,
+      disabled: blocked || unavailable,
+      onClick: install,
+    });
+  }
+  if (active && cancellable) {
+    actions.push({
+      label: "cancel",
+      path: resourceActionIcons.cancel,
+      disabled: disabled || pending,
+      onClick: () => void execute({ action: "cancel", profile }),
+    });
+  }
   return (
     <div className="voice-settings-actions">
-      {actions.map(({ action, label, disabled: inactive, path }) => (
+      {actions.map(({ onClick, label, disabled: inactive, path }) => (
         <span className="voice-settings-action" title={t("voice." + label)} key={label}>
           <ActionButton
             className="icon ghost"
             aria-label={t("voice." + label)}
             title={t("voice." + label)}
             disabled={inactive}
-            onClick={() =>
-              void execute({ action, profile: action === "install" ? "conversation" : profile })
-            }
+            onClick={onClick}
           >
             <svg
               viewBox="0 0 24 24"

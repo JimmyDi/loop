@@ -64,12 +64,17 @@ export const useLibrary = () => {
         throw error;
       }
     });
-  const retryIndex = (id: string) => run(() => restart(id, page.updateStatus));
-  const {
-    remember,
-    open: openDiagnostic,
-    restart,
-  } = useIndexDiagnostics(page.rows, batch, setBatch, retryIndex);
+  const retryIndex = (id: string) =>
+    run(async () => {
+      await restart(id);
+      await reload();
+    });
+  const { remember, restart } = useIndexDiagnostics(
+    work.pending ? undefined : page.indexStatuses,
+    batch,
+    setBatch,
+    retryIndex,
+  );
   const close = () => {
     setEditor(undefined);
     work.clearError();
@@ -165,8 +170,6 @@ export const useLibrary = () => {
     modelsReady,
     canAdd,
     canAddToTask,
-    retryIndex,
-    openDiagnostic,
     format: limits ? t("library.format", { maxMiB, maxGiB }) : "",
     start,
     submit,

@@ -1,4 +1,5 @@
 import type { DiagnosticRecord } from "@loop/coding-agent";
+import { evidenceRows } from "./diagnostic-evidence";
 
 export type AttemptKey = { traceId: string; generation?: string };
 
@@ -54,11 +55,16 @@ export const diagnosticContent = (input: Diagnostic) => {
     "Elapsed (ms)": row.elapsedMs,
   }))
     if (value !== undefined) rows.push([label, String(value)]);
+  rows.push(...evidenceRows(row));
   for (const [stage, step] of Object.entries(row.stages ?? {})) {
     const timing = [step.status, step.elapsedMs + " ms"];
     if (step.started !== undefined) timing.push(new Date(step.started).toISOString());
     rows.push([stage, timing.join("  ")]);
   }
+  return diagnosticFields(rows);
+};
+
+export const diagnosticFields = (rows: [string, string][]) => {
   return { rows, text: rows.map(([label, value]) => label + "  " + value).join("\n") };
 };
 
@@ -69,6 +75,11 @@ const fields = new Set<string>([
   "schemaVersion",
   "page",
   "parserVersion",
+  "resources",
+  "parentTraceId",
+  "exceptions",
+  "pdfStep",
+  "pdfTimings",
   "transfer",
   "traceId",
   "module",
@@ -118,8 +129,31 @@ export const report = (row: Diagnostic) => {
       "version",
       "node",
     ]);
-  if (row.transfer)
-    projected.transfer = pick(row.transfer, [
+  if (row.resources)
+    projected.resources = pick(row.resources, [
+      "rssMiB",
+      "heapUsedMiB",
+      "freeMemoryMiB",
+      "diskFreeMiB",
+      "diskSampledAt",
+    ]);
+  if (row.exceptions)
+    projected.exceptions = row.exceptions.map((item) =>
+      pick(item, ["name", "code", "message", "parent", "stack"]),
+    );
+  if (row.pdfTimings)
+    projected.pdfTimings = pick(row.pdfTimings, [
+      "open",
+      "metadata",
+      "page",
+      "text",
+      "render",
+      "recognize",
+      "layout",
+      "bookmarks",
+    ]);
+  if (row.transfer) {
+    const transfer = pick(row.transfer, [
       "component",
       "version",
       "received",
@@ -128,7 +162,29 @@ export const report = (row: Diagnostic) => {
       "lastProgress",
       "httpStatus",
       "reason",
+      "bytesPerSecond",
+      "stalledMs",
+      "timeline",
     ]);
+    if (row.transfer.timeline)
+      transfer.timeline = row.transfer.timeline.map((item) =>
+        pick(item, [
+          "kind",
+          "phase",
+          "at",
+          "received",
+          "status",
+          "reason",
+          "delayMs",
+          "dnsMs",
+          "connectMs",
+          "tlsMs",
+          "responseMs",
+          "elapsedMs",
+        ]),
+      );
+    projected.transfer = transfer;
+  }
   if (row.stages)
     projected.stages = Object.fromEntries(
       Object.entries(row.stages)

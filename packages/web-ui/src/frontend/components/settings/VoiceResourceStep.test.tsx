@@ -6,6 +6,7 @@ import { expect, test, vi } from "vitest";
 import type { VoiceStatus } from "../../../shared/voice";
 import type { VoiceSettingsControl } from "../../hooks/voice-settings-types";
 import { i18n } from "../../i18n/setup";
+import { resourceActionIcons } from "./resource-action-icons";
 import { VoiceResourceStep } from "./VoiceResourceStep";
 
 const settingsFor = (status: VoiceStatus): VoiceSettingsControl =>
@@ -143,11 +144,11 @@ test("server download progress and installation errors remain inside step two", 
       "failed",
     );
     expect(window.document.querySelector('[role="progressbar"]')).toBeNull();
-    expect(
-      window.document.querySelector<TestButton>(
-        'button[aria-label="' + i18n.t("voice.install") + '"]',
-      )?.disabled,
-    ).toBe(false);
+    const retry = window.document.querySelector<TestButton>(
+      '.voice-setup-step-heading button[aria-label="' + i18n.t("voice.retry") + '"]',
+    );
+    expect(retry?.disabled).toBe(false);
+    expect(retry?.querySelector("svg path")?.getAttribute("d")).toBe(resourceActionIcons.retry);
   } finally {
     await window.happyDOM.close();
   }
@@ -182,8 +183,16 @@ test("failed status check gates resource actions and retry restores the current 
     expect(
       (view.getByRole("button", { name: i18n.t("voice.uninstall") }) as HTMLButtonElement).disabled,
     ).toBe(true);
-    fireEvent.click(view.getByRole("button", { name: i18n.t("voice.retry") }));
+    const retry = view.getByRole("button", { name: i18n.t("voice.retry") });
+    expect(retry.closest(".voice-setup-step-heading")).toBeTruthy();
+    expect(retry.title).toBe(i18n.t("voice.retry"));
+    expect(retry.textContent).toBe("");
+    expect(retry.querySelector("svg path")?.getAttribute("d")).toBe(resourceActionIcons.retry);
+    expect(view.queryByRole("button", { name: i18n.t("voice.repair") })).toBeNull();
+    fireEvent.click(retry);
+    expect(settings.execute).not.toHaveBeenCalled();
     expect(query.refetch).toHaveBeenCalledOnce();
+    expect(query.refetch).toHaveBeenCalledWith();
     view.rerender(
       <ol>
         <VoiceResourceStep
@@ -269,6 +278,13 @@ test("local cancellation stays available after a status poll fails", async () =>
       'button[aria-label="' + i18n.t("voice.cancel") + '"]',
     );
     expect(cancel?.disabled).toBe(false);
+    const retry = win.document.querySelector<TestButton>(
+      '.voice-setup-step-heading button[aria-label="' + i18n.t("voice.retry") + '"]',
+    );
+    expect(retry?.disabled).toBe(false);
+    expect(retry?.parentElement?.nextElementSibling?.contains(cancel!)).toBe(true);
+    expect(win.document.querySelectorAll(".voice-settings-actions button")).toHaveLength(2);
+    expect(win.document.querySelector(".voice-setup-step-detail .action-button")).toBeNull();
   } finally {
     await win.happyDOM.close();
   }

@@ -62,7 +62,10 @@ test("exports only failures, surfaces save errors, and requires confirmation bef
     fireEvent.click(ui.getByRole("button", { name: "Clear all" }));
     expect(remove).not.toHaveBeenCalled();
     fireEvent.click(ui.getAllByRole("button", { name: "Clear all" })[1]!);
-    await ui.findByText("No matching records");
+    const empty = await ui.findByText("No matching records");
+    expect(empty.previousElementSibling?.matches('svg[aria-hidden="true"]')).toBe(true);
+    expect(empty.parentElement?.textContent).toBe("No matching records");
+    expect(ui.queryByText("Expired")).toBeNull();
     expect(remove).toHaveBeenCalledTimes(1);
   } finally {
     cleanup();
@@ -193,7 +196,8 @@ test.each(["browser", "desktop", "error", "reused", "copy"])(
       expect(invoke).not.toHaveBeenCalled();
       expect(blob).not.toHaveBeenCalled();
       expect(ui.container.querySelector("pre, .diagnostic-report dl")).toBeNull();
-      expect(ui.getByText("Expired")).toBeTruthy();
+      expect(ui.getByText("No matching records")).toBeTruthy();
+      expect(ui.queryByText("Expired")).toBeNull();
     } finally {
       cleanup();
       vi.restoreAllMocks();
@@ -255,7 +259,8 @@ test.each(["copy", "save"])(
       fireEvent.click(b!.getByText("Clear all"));
       fireEvent.click(within(b!.getByRole("dialog")).getByRole("button", { name: "Clear all" }));
       await b!.findByText("No matching records");
-      await waitFor(() => expect(a!.getByText("Expired")).toBeTruthy());
+      await waitFor(() => expect(a!.getByText("No matching records")).toBeTruthy());
+      expect(a!.queryByText("Expired")).toBeNull();
       await act(async () => delayed.resolve(Response.json([row])));
       expect(invoke).not.toHaveBeenCalled();
       expect(writeText).not.toHaveBeenCalled();
@@ -303,10 +308,12 @@ test.each(["clear", "expiry", "partial"])(
         fireEvent.click(ui.getByText("Export"));
         await waitFor(() => expect(invoke).toHaveBeenCalledOnce());
       }
-      await waitFor(() => expect(ui.getByText("Expired")).toBeTruthy(), {
+      await waitFor(() => expect(ui.getByText("No matching records")).toBeTruthy(), {
         timeout: mode === "clear" ? 500 : 1500,
       });
       await act(async () => pending.resolve("saved"));
+      expect(ui.queryByText("Expired")).toBeNull();
+      expect(ui.queryByText("Saved")).toBeNull();
       expect(ui.container.querySelector("pre, .diagnostic-report dl")).toBeNull();
       expect(ui.getByText("Refresh").hasAttribute("disabled")).toBe(false);
     } finally {
@@ -369,7 +376,8 @@ test("distinguishes loading, an empty filter and a failed refresh, and clears fi
         },
       ]),
     );
-    await ui.findByText("No matching records");
+    const filtered = await ui.findByText("No matching records");
+    expect(filtered.previousElementSibling?.matches('svg[aria-hidden="true"]')).toBe(true);
     fireEvent.click(ui.getByRole("button", { name: "Show all records" }));
     expect(ui.getByRole("button", { name: /Voice.*Download.*Succeeded/ })).toBeTruthy();
     fireEvent.click(ui.getByRole("button", { name: "Module" }));
@@ -387,19 +395,19 @@ test("distinguishes loading, an empty filter and a failed refresh, and clears fi
 });
 
 test.each([false, true])(
-  "one click includes matches beyond page one (oversized %s)",
+  "one click includes matches beyond page one (above 1 MiB %s)",
   async (oversized) => {
     const win = new Window();
     vi.stubGlobal("window", win);
     vi.stubGlobal("document", win.document);
-    const rows = Array.from({ length: 11 }, () => ({
+    const rows = Array.from({ length: oversized ? 550 : 11 }, () => ({
       traceId: crypto.randomUUID(),
       created: Date.now(),
       revision: "first",
       module: "knowledge",
       stage: "parse",
       result: "failed",
-      models: oversized ? "文".repeat(32000) : "synthetic\nmodel",
+      models: oversized ? "文".repeat(650) : "synthetic\nmodel",
     }));
     const invoke = vi.fn().mockResolvedValue("saved");
     Object.assign(win, { __LOOP_DIAGNOSTIC_EXPORT__: true, __TAURI_INTERNALS__: { invoke } });
@@ -410,20 +418,17 @@ test.each([false, true])(
       await ui.findByText("Show more");
       fireEvent.click(ui.getByRole("button", { name: "Export" }));
       expect(ui.queryByRole("dialog")).toBeNull();
-      if (oversized) {
-        expect((await ui.findByRole("alert")).textContent).toContain("1 MiB");
-        expect(invoke).not.toHaveBeenCalled();
-      } else {
-        await ui.findByText("Saved");
-        const text: string = invoke.mock.calls[0]![1].preview.text;
-        expect(text.endsWith("\n")).toBe(true);
-        expect(
-          text
-            .slice(0, -1)
-            .split("\n")
-            .map((line) => JSON.parse(line)),
-        ).toEqual(rows.map(({ revision, ...row }) => row));
-      }
+      await ui.findByText("Saved");
+      expect(invoke).toHaveBeenCalledOnce();
+      const text: string = invoke.mock.calls[0]![1].preview.text;
+      if (oversized) expect(Buffer.byteLength(text)).toBeGreaterThan(1024 * 1024);
+      expect(text.endsWith("\n")).toBe(true);
+      expect(
+        text
+          .slice(0, -1)
+          .split("\n")
+          .map((line) => JSON.parse(line)),
+      ).toEqual(rows.map(({ revision, ...row }) => row));
     } finally {
       cleanup();
       await win.happyDOM.close();

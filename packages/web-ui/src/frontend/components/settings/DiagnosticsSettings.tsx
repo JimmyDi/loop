@@ -36,9 +36,7 @@ export const DiagnosticsSettings = () => {
   );
   const closeClear = () => log.ask(false);
   const notice = result && (
-    <p role={result === "saveFailed" || result === "tooLarge" ? "alert" : "status"}>
-      {t("diag." + result)}
-    </p>
+    <p role={result === "saveFailed" ? "alert" : "status"}>{t("diag." + result)}</p>
   );
   return (
     <div className="diagnostics-settings">
@@ -110,6 +108,9 @@ export const DiagnosticsSettings = () => {
           !loading &&
           !error && (
             <div className="diagnostic-empty">
+              <svg width="64" height="64" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M3 12h4l3-8 4 16 3-8h4" />
+              </svg>
               <p>{t("diag.empty")}</p>
               {!!rows.length && (
                 <ActionButton

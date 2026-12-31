@@ -10,6 +10,7 @@ import {
   voicePlatform,
 } from "./catalog";
 import { resolveVoiceEngine } from "./engine-resolution";
+import { TransferMonitor } from "./transfer-monitor";
 import { installVoicePackage } from "./install-package";
 import { atomicJson, readJson } from "./json-storage";
 import { probeVoiceEngine } from "./probe";
@@ -24,9 +25,22 @@ export const installVoiceResources = async (
   withResourceTimeout(signal, async (active, refresh) => {
     const setup = options.diagnostics?.start({ module: "voice" });
     try {
-      const engine = await resolveVoiceEngine(directory, state, active);
+      let discoveryFailure: unknown;
+      const resolve = () =>
+        resolveVoiceEngine(directory, state, active, (error) => {
+          discoveryFailure = error;
+        });
+      const engine = setup
+        ? await new TransferMonitor(setup, {
+            component: "manifest",
+            received: 0,
+            total: 0,
+            retries: 0,
+          }).run(resolve)
+        : await resolve();
       if (!voicePlatform()) throw new Error("voice_platform_unsupported");
-      if (!engine) throw new Error(state.error ?? "voice_engine_unavailable");
+      if (!engine)
+        throw new Error(state.error ?? "voice_engine_unavailable", { cause: discoveryFailure });
       active.throwIfAborted();
       const previous = await readJson(join(directory, "active.json"));
       if (validActivation(previous) && !previous.engine.component.runtimeArchive) {
@@ -36,6 +50,7 @@ export const installVoiceResources = async (
       const tts = options.tts === true || (validActivation(previous) && previous.tts);
       state.packages ??= {};
       setup?.enter("download");
+      const parentTraceId = setup?.summary()?.traceId;
       const results = await Promise.allSettled(
         [engine.component, ...sourceVoiceModels.filter((item) => item.kind !== "tts" || tts)].map(
           (component) =>
@@ -47,6 +62,7 @@ export const installVoiceResources = async (
               active,
               refresh,
               options.diagnostics,
+              parentTraceId,
             ),
         ),
       );

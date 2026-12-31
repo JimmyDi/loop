@@ -4,12 +4,13 @@ import { test, vi, expect } from "vitest";
 import { DiagnosticDetails } from "./DiagnosticDetails";
 
 test.each([false, true])(
-  "clipboard failure offers selected manual text (inline %s)",
-  async (inline) => {
+  "clipboard failure stays on the button and allows retry (document lookup %s)",
+  async (documentLookup) => {
     const window = new Window();
     vi.stubGlobal("window", window);
     vi.stubGlobal("document", window.document);
-    vi.stubGlobal("navigator", { userAgent: "test" });
+    const writeText = vi.fn().mockRejectedValueOnce(new Error("Denied"));
+    vi.stubGlobal("navigator", { userAgent: "test", clipboard: { writeText } });
     const { render, fireEvent, cleanup } = await import("@testing-library/react/pure");
     try {
       const record = {
@@ -23,15 +24,20 @@ test.each([false, true])(
         client: "web",
         type: "txt",
       } as const;
-      vi.stubGlobal("fetch", async () => Response.json([record]));
-      const ui = render(<DiagnosticDetails record={record} inline={inline} />);
-      if (!inline) fireEvent.click(ui.getByRole("button", { name: "Details" }));
+      vi.stubGlobal("fetch", async () => Response.json(documentLookup ? record : [record]));
+      const ui = render(
+        <DiagnosticDetails record={record} documentId={documentLookup ? "document" : undefined} />,
+      );
       fireEvent.click(ui.getByRole("button", { name: "Copy" }));
-      const field = (await ui.findByRole("textbox")) as HTMLTextAreaElement;
-      expect(ui.getByText("Select and copy manually")).toBeTruthy();
+      const retry = await ui.findByRole("button", { name: "Could not copy" });
+      expect(ui.queryByRole("textbox")).toBeNull();
+      expect(ui.queryByText("Select and copy manually")).toBeNull();
+      expect(ui.getAllByText(record.traceId)).toHaveLength(1);
       expect(ui.queryByText("Copied")).toBeNull();
-      expect(field.value).toContain("invalid_document");
-      expect(field.selectionEnd).toBe(field.value.length);
+      fireEvent.click(retry);
+      await ui.findByText("Copied");
+      expect(writeText).toHaveBeenLastCalledWith(expect.stringContaining(record.traceId));
+      expect(retry.querySelector("svg rect")).toBeNull();
     } finally {
       cleanup();
       await setImmediate();
@@ -75,7 +81,6 @@ test.each(["validation", "upload", "parse", "ocr", "embedding", "index"] as cons
       };
       vi.stubGlobal("fetch", async () => Response.json([record]));
       const ui = render(<DiagnosticDetails record={record} />);
-      fireEvent.click(ui.getByRole("button", { name: "Details" }));
       await act(async () => {
         fireEvent.click(ui.getByRole("button", { name: "Copy" }));
       });
@@ -100,7 +105,7 @@ test.each(["validation", "upload", "parse", "ocr", "embedding", "index"] as cons
   },
 );
 
-test.each(["clear", "reused", "error", "pending", "manual"])(
+test.each(["clear", "reused", "error", "pending", "denied"])(
   "revokes failure details on %s",
   async (scenario) => {
     const win = new Window();
@@ -133,12 +138,14 @@ test.each(["clear", "reused", "error", "pending", "manual"])(
     );
     try {
       const ui = render(<DiagnosticDetails record={record} />);
-      cleared = !["manual", "pending"].includes(scenario);
-      fireEvent.click(ui.getByRole("button", { name: "Details" }));
+      cleared = !["denied", "pending"].includes(scenario);
       await act(async () => {
         fireEvent.click(ui.getByRole("button", { name: "Copy" }));
       });
-      if (scenario === "manual") expect(ui.getByRole("textbox")).toBeTruthy();
+      if (scenario === "denied") {
+        expect(ui.getByRole("button", { name: "Could not copy" })).toBeTruthy();
+        expect(ui.queryByRole("textbox")).toBeNull();
+      }
       if (cleared) expect(writeText).not.toHaveBeenCalled();
       cleared = true;
       if (scenario === "pending") await act(async () => pending.reject(Error()));
@@ -185,8 +192,8 @@ test("a stale report cannot reappear when reopening a failed upload after clear"
 });
 
 test.each([false, true])(
-  "copy shows a check for three seconds after the clipboard write (inline %s)",
-  async (inline) => {
+  "copy shows a check for three seconds after the clipboard write (document lookup %s)",
+  async (documentLookup) => {
     const win = new Window();
     vi.stubGlobal("window", win);
     vi.stubGlobal("document", win.document);
@@ -203,12 +210,13 @@ test.each([false, true])(
       client: "desktop",
       type: "unknown",
     } as const;
-    vi.stubGlobal("fetch", async () => Response.json([record]));
+    vi.stubGlobal("fetch", async () => Response.json(documentLookup ? record : [record]));
     const { render, fireEvent, cleanup, act } = await import("@testing-library/react/pure");
     vi.useFakeTimers();
     try {
-      const ui = render(<DiagnosticDetails record={record} inline={inline} />);
-      if (!inline) fireEvent.click(ui.getByRole("button", { name: "Details" }));
+      const ui = render(
+        <DiagnosticDetails record={record} documentId={documentLookup ? "document" : undefined} />,
+      );
       const button = ui.getByRole("button", { name: "Copy" });
       const report = ui.container.querySelector("dl");
       expect(report).toBeTruthy();
@@ -246,3 +254,47 @@ test.each([false, true])(
     }
   },
 );
+
+test("starts clipboard access in the click and supplies the report only after validation", async () => {
+  const win = new Window();
+  vi.stubGlobal("window", win);
+  vi.stubGlobal("document", win.document);
+  const record = {
+    revision: "first",
+    created: Date.now(),
+    traceId: crypto.randomUUID(),
+    stage: "parse",
+    module: "knowledge",
+    client: "web",
+    result: "failed",
+    type: "pdf",
+  } as const;
+  const response = Promise.withResolvers<Response>();
+  vi.stubGlobal("fetch", () => response.promise);
+  class Item {
+    constructor(readonly data: Record<string, Promise<Blob>>) {}
+  }
+  vi.stubGlobal("ClipboardItem", Item);
+  const written = vi.fn();
+  const write = vi.fn(async (items: Item[]) => {
+    const blob = await items[0]!.data["text/plain"]!;
+    written(await blob.text());
+  });
+  vi.stubGlobal("navigator", { userAgent: "test", clipboard: { write } });
+  const { render, fireEvent, cleanup, act } = await import("@testing-library/react/pure");
+  try {
+    const ui = render(<DiagnosticDetails record={record} />);
+    fireEvent.click(ui.getByRole("button", { name: "Copy" }));
+    expect(write).toHaveBeenCalledTimes(1);
+    expect(written).not.toHaveBeenCalled();
+    expect(ui.queryByText("Copied")).toBeNull();
+    await act(async () => response.resolve(Response.json([record])));
+    await ui.findByText("Copied");
+    expect(written).toHaveBeenCalledWith(expect.stringContaining(record.traceId));
+    expect(ui.queryByRole("textbox")).toBeNull();
+  } finally {
+    cleanup();
+    await win.happyDOM.close();
+    vi.unstubAllGlobals();
+  }
+});

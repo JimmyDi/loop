@@ -59,7 +59,7 @@ export const useDiagnostics = () => {
   const { check, generation, invalidate } = useDiagnosticCheck(rows, matching, saving, () => {
     busy(false);
     setRows([]);
-    notify("expired");
+    notify("");
     ask(false);
   });
   const clear = async () => {

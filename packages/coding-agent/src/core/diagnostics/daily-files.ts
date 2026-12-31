@@ -2,10 +2,10 @@ import {
   appendFileSync,
   closeSync,
   constants,
-  fstatSync,
   lstatSync,
   mkdirSync,
   openSync,
+  readFileSync,
   readdirSync,
   readSync,
   renameSync,
@@ -19,23 +19,23 @@ export const dayOf = (time: number) => new Date(time).toISOString().slice(0, 10)
 
 const filename = /^\d{4}-\d{2}-\d{2}\.jsonl$/;
 const noFollow = constants.O_NOFOLLOW ?? 0;
-// Normal files are compacted well before this limit. Bound startup reads even after corruption.
-const maxBytes = 4 * 1024 * 1024;
-
-const readTail = (path: string) => {
+const readLines = (path: string, visit: (line: string) => void) => {
   const fd = openSync(path, constants.O_RDONLY | noFollow);
   try {
-    const { size } = fstatSync(fd);
-    const buffer = Buffer.alloc(Math.min(size, maxBytes));
-    const offset = size - buffer.length;
-    let used = 0;
-    while (used < buffer.length) {
-      const count = readSync(fd, buffer, used, buffer.length - used, offset + used);
+    const buffer = Buffer.allocUnsafe(64 * 1024);
+    const decoder = new TextDecoder();
+    let partial = "";
+    for (;;) {
+      const count = readSync(fd, buffer);
       if (!count) break;
-      used += count;
+      const lines = decoder.decode(buffer.subarray(0, count), { stream: true }).split("\n");
+      lines[0] = partial + lines[0];
+      partial = lines.pop()!;
+      for (const line of lines) if (line) visit(line);
     }
-    const text = buffer.toString("utf8", 0, used);
-    return offset ? text.slice(text.indexOf("\n") + 1) : text;
+    partial += decoder.decode();
+    if (partial) visit(partial);
+    return partial.length > 0;
   } finally {
     closeSync(fd);
   }
@@ -81,9 +81,7 @@ export class DailyFiles {
         compact = true;
         continue;
       }
-      const text = readTail(this.path(day));
-      if (!text.endsWith("\n")) compact = true;
-      for (const line of text.split("\n")) if (line) visit(day, line);
+      if (readLines(this.path(day), (line) => visit(day, line))) compact = true;
     }
     return compact;
   }
@@ -144,7 +142,12 @@ export class DailyFiles {
       return [];
     }
     if (!stat.isFile()) throw new Error("invalid_checkpoint_file");
-    this.checkpoints = readTail(path);
+    const fd = openSync(path, constants.O_RDONLY | noFollow);
+    try {
+      this.checkpoints = readFileSync(fd, "utf8");
+    } finally {
+      closeSync(fd);
+    }
     try {
       const data = JSON.parse(this.checkpoints);
       if (Array.isArray(data)) return data;

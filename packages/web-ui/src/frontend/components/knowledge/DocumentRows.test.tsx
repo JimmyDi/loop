@@ -117,7 +117,7 @@ test("renders a window of rows, selects a page and returns after deleting the la
   }
 });
 
-test("opens the exact failed row after a page turn and replaces the report on retry", async () => {
+test("hides failed rows while the import dialog tracks the exact report across retries", async () => {
   const win = new Window({ url: "http://localhost/" });
   vi.stubGlobal("window", win);
   vi.stubGlobal("document", win.document);
@@ -146,12 +146,18 @@ test("opens the exact failed row after a page turn and replaces the report on re
   const calls: unknown[] = [];
   try {
     vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+      if (url.endsWith("batch=start")) return Response.json({ batch: "test" });
+      if (init.method === "PUT") return Response.json({});
+      if (url.includes("&name="))
+        return Response.json({ id: "b", attempt: { traceId: second.traceId, generation } });
       if (url.endsWith("/diagnostics/current")) {
         const query = JSON.parse(String(init.body));
         calls.push(query);
-        return Response.json(query.expected ? retry : query.documentId === "b" ? second : first);
+        return Response.json(query.documentId !== "b" ? first : retried ? retry : second);
       }
       if (init.body) {
+        if (JSON.parse(String(init.body)).action === "indexStatus")
+          return Response.json([{ id: "b", ready: false, embedding }]);
         if (retried)
           return Response.json(
             { code: "operation_failed", diagnostic: immediate },
@@ -164,16 +170,15 @@ test("opens the exact failed row after a page turn and replaces the report on re
           attempt: { traceId: retry.traceId, generation },
         });
       }
-      const next = url.includes("cursor=");
       return Response.json({
         documents: [
-          { id: next ? "b" : "a", name: "same.txt", size: 1, created: 1, ready: false, embedding },
+          { id: "a", name: "same.txt", size: 1, created: 1, ready: false, embedding },
+          { id: "c", name: "ready.txt", size: 1, created: 2, ready: true },
         ],
         models: { installed: true, components: [], phase: "idle" },
         limits: { uploadBytes: 100, documentBytes: 100, documents: 10, nameCharacters: 50 },
         total: 2,
-        pageSize: 1,
-        nextCursor: next ? undefined : "page",
+        pageSize: 50,
       });
     });
     const ui = render(
@@ -181,26 +186,29 @@ test("opens the exact failed row after a page turn and replaces the report on re
         <KnowledgePage />
       </QueryClientProvider>,
     );
-    fireEvent.click(await ui.findByRole("button", { name: "Next page" }));
-    await ui.findByText("Page 2 of 2");
-    await waitFor(() => expect(ui.container.querySelector("[data-row-key=b]")).toBeTruthy());
-    const trigger = ui.getByRole("button", { name: "Details" });
-    fireEvent.click(trigger);
+    await ui.findByText("ready.txt");
+    const table = within(ui.getByRole("table"));
+    expect(table.queryByText("same.txt")).toBeNull();
+    expect(table.queryByRole("button", { name: "Details" })).toBeNull();
+    fireEvent.click(table.getByRole("checkbox", { name: "Select all on this page" }));
+    expect(ui.getByText("1 selected")).toBeTruthy();
+    const input = ui.container.querySelector<HTMLInputElement>('input[type="file"]')!;
+    fireEvent.change(input, { target: { files: [new File(["test"], "same.txt")] } });
     const report = () => ui.container.querySelector("dialog dl")?.textContent;
     const expand = async () => {
       const toggle = await waitFor(() =>
-        within(ui.getByRole("dialog")).getByRole("button", { name: "Details", expanded: false }),
+        within(ui.getByRole("dialog")).getByRole("button", { name: /same[.]txt/, expanded: false }),
       );
       fireEvent.click(toggle);
     };
     await expand();
     await waitFor(() => expect(report()).toContain(second.traceId));
     expect(report()).not.toContain(first.traceId);
-    fireEvent.click(ui.getByRole("button", { name: "Confirm" }));
-    expect(document.activeElement).toBe(trigger);
-    fireEvent.click(trigger);
-    await expand();
-    await waitFor(() => expect(report()).toContain(second.traceId));
+    expect(calls.at(-1)).toEqual({
+      documentId: "b",
+      expected: { traceId: second.traceId, generation },
+    });
+    expect(table.queryByText("same.txt")).toBeNull();
     fireEvent.click(ui.getByRole("button", { name: i18n.t("retry") }));
     await expand();
     await waitFor(() => expect(report()).toContain(retry.traceId));
@@ -212,10 +220,22 @@ test("opens the exact failed row after a page turn and replaces the report on re
     fireEvent.click(ui.getByRole("button", { name: i18n.t("retry") }));
     await expand();
     await waitFor(() => expect(report()).toContain(immediate.traceId));
+    const writeText = vi.fn();
+    vi.stubGlobal("navigator", { userAgent: "test", clipboard: { writeText } });
     fireEvent.click(ui.getByRole("button", { name: i18n.t("copy") }));
-    await ui.findByText(i18n.t("diag.expired"));
+    await waitFor(() => expect(report()).toContain(i18n.t("diag.unavailable")));
+    expect(writeText).not.toHaveBeenCalled();
     expect(calls.at(-1)).toEqual({ documentId: "b", expected: { traceId: immediate.traceId } });
-    expect(report()).toBeUndefined();
+    expect(report()).not.toContain(immediate.traceId);
+    const count = calls.length;
+    fireEvent.click(ui.getByRole("button", { name: /same[.]txt/, expanded: true }));
+    await expand();
+    expect(report()).not.toContain(immediate.traceId);
+    fireEvent.click(ui.getByRole("button", { name: i18n.t("copy") }));
+    await ui.findByText(i18n.t("copied"));
+    expect(writeText).toHaveBeenCalledWith(expect.stringContaining(i18n.t("diag.unavailable")));
+    expect(writeText.mock.calls[0]![0]).not.toContain(immediate.traceId);
+    expect(calls).toHaveLength(count);
   } finally {
     cleanup();
     client.clear();

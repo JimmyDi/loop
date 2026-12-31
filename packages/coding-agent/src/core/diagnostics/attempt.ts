@@ -4,6 +4,7 @@ import { type DiagnosticRecord, voiceStages } from "./record.ts";
 export type Attempt = {
   module?: "knowledge" | "voice";
   traceId?: unknown;
+  parentTraceId?: string;
   client?: unknown;
   type?: unknown;
   bytes?: unknown;

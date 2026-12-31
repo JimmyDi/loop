@@ -46,7 +46,11 @@ const useLibraryProgress = (key: QueryKey, page?: LibrarySnapshot) => {
           });
           if (signal.aborted || client.getQueryData(key) !== page) return;
           if (changes.length !== ids.length) await client.invalidateQueries({ queryKey: key });
-          else client.setQueryData(key, patchStatuses(page, changes));
+          else {
+            client.setQueryData(key, patchStatuses(page, changes));
+            if (page.nextCursor && changes.some((item) => item.embedding?.failed))
+              await client.invalidateQueries({ queryKey: key });
+          }
         }
       } catch {
         // Preserve the page on transient errors and retry on the next tick.
@@ -63,7 +67,6 @@ const useLibraryProgress = (key: QueryKey, page?: LibrarySnapshot) => {
 };
 
 export const useLibraryPage = () => {
-  const client = useQueryClient();
   const settingsOpen = useSettings((state) => !!state.section);
   const [query, changeQuery] = useState("");
   const [ascending, changeOrder] = useState(false);
@@ -96,22 +99,25 @@ export const useLibraryPage = () => {
   });
   const page = list.isPlaceholderData ? undefined : list.data;
   useLibraryProgress(key, enabled && !list.isFetching ? page : undefined);
+  const documents = list.data?.documents;
+  const rows = useMemo(() => documents?.filter((doc) => !doc.embedding?.failed) ?? [], [documents]);
   const navigate = (next: string[]) => {
     setChecked([]);
     setCursors(next);
   };
   useEffect(() => {
-    if (cursor && page && !page.documents.length && !list.isFetching) {
+    if (cursor && page && !rows.length && !list.isFetching) {
       setCursors((previous) => previous.slice(0, -1));
       setChecked([]);
     }
-  }, [cursor, page, list.isFetching]);
-  const rows = list.data?.documents ?? [];
+  }, [cursor, page, rows.length, list.isFetching]);
   const selected = rows.filter((row) => checked.includes(row.id)).map((row) => row.id);
   const pageNumber = cursors.length + 1;
-  const total = list.data?.total ?? 0;
+  const hidden = (documents?.length ?? 0) - rows.length;
+  const total = Math.max(0, (list.data?.total ?? 0) - hidden);
   return {
     rows,
+    indexStatuses: enabled ? page?.documents : undefined,
     selected,
     setChecked,
     models: list.data?.models,
@@ -137,10 +143,5 @@ export const useLibraryPage = () => {
     hasNext: !!page?.nextCursor,
     next: () => page?.nextCursor && navigate([...cursors, page.nextCursor]),
     previous: () => navigate(cursors.slice(0, -1)),
-    updateStatus: (status: LibraryIndexStatus) =>
-      client.setQueryData<LibrarySnapshot>(
-        key,
-        (current) => current && patchStatuses(current, [status]),
-      ),
   };
 };

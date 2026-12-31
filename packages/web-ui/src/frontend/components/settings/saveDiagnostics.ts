@@ -8,12 +8,9 @@ type DesktopWindow = Window & {
   };
 };
 
-const diagnosticExportLimit = 1024 * 1024;
-
 export const saveDiagnostics = async (text: string) => {
   try {
     if (!text.trim() || !text.endsWith("\n")) return "saveFailed";
-    if (new TextEncoder().encode(text).length > diagnosticExportLimit) return "tooLarge";
     const desktop = window as DesktopWindow;
     if (desktop.__LOOP_DIAGNOSTIC_EXPORT__ === true) {
       const result = await desktop.__TAURI_INTERNALS__?.invoke("save_diagnostics", {

@@ -758,10 +758,11 @@ test.each(["during", "after"])(
   },
 );
 
-test("bounds retained records and preserves the newest failure", async () => {
+test("retains every unexpired attempt in memory beyond 512 records", async () => {
   const store = new DiagnosticStore();
   for (let i = 0; i < 513; i++) store.start({ bytes: i }).finish();
-  expect(store.list()).toHaveLength(512);
+  expect(store.list()).toHaveLength(513);
+  expect(store.list().some((row) => row.bytes === 0)).toBe(true);
   expect(store.list().some((row) => row.bytes === 512)).toBe(true);
 });
 
@@ -798,18 +799,19 @@ test("rollback supersedes index completion and never recreates a cleared report"
   await store.close();
 });
 
-test("caps durable history after restart and keeps failures visible through transfer retries", async () => {
+test("keeps all failures across restart and transfer retries", async () => {
   const store = new DiagnosticStore(root);
   await store.ready();
   for (let i = 0; i < 515; i++)
     store.start({ module: "voice", bytes: i }).fail(new Error("ENOSPC"));
   await store.close();
-  expect(records()).toHaveLength(512);
+  expect(records()).toHaveLength(515);
   if (process.platform !== "win32")
     expect(statSync(join(directory, files()[0]!)).mode & 0o077).toBe(0);
 
   const next = new DiagnosticStore(root);
   await next.ready();
+  expect(next.list()).toHaveLength(515);
   const trace = next.start({ module: "voice" });
   trace.enter("download");
   trace.fail(new Error("download_size_invalid"));
@@ -914,7 +916,7 @@ test("clear unlinks an in-flight append and cannot resurrect a cleared retry", a
   await next.close();
 });
 
-test("keeps appending at capacity until maintenance compacts evicted reports", async () => {
+test("keeps all appended failures through maintenance", async () => {
   vi.useFakeTimers();
   const previous = new DiagnosticStore(root);
   await previous.ready();
@@ -924,14 +926,14 @@ test("keeps appending at capacity until maintenance compacts evicted reports", a
   await store.ready();
   try {
     store.start({ bytes: 512 }).fail(new Error("ENOSPC"));
-    expect(store.list()).toHaveLength(512);
+    expect(store.list()).toHaveLength(513);
     expect(store.list()[0]?.bytes).toBe(512);
     vi.advanceTimersByTime(1000);
     await store.ready();
     await vi.waitFor(() => expect(records()).toHaveLength(513));
     await store.maintain();
-    expect(records()).toHaveLength(512);
-    expect(records().some((row) => row.bytes === 0)).toBe(false);
+    expect(records()).toHaveLength(513);
+    expect(records().some((row) => row.bytes === 0)).toBe(true);
   } finally {
     await store.close();
   }
@@ -1179,7 +1181,7 @@ test("removes finished checkpoints on the timer while leaving other attempts rec
   await store.close();
 });
 
-test("memory-only evictions cannot restore a stale failure or document link after restart", async () => {
+test("later successes do not evict an unrelated failure or its document link", async () => {
   vi.useFakeTimers();
   const previous = new DiagnosticStore(root);
   await previous.ready();
@@ -1190,16 +1192,46 @@ test("memory-only evictions cannot restore a stale failure or document link afte
   await previous.close();
   const store = new DiagnosticStore(root);
   await store.ready();
-  for (let i = 0; i < 512; i++) store.start({}).finish();
-  expect(store.list(old.summary()!.traceId)).toEqual([]);
-  expect(store.current(document)).toBeUndefined();
+  for (let i = 0; i < 512; i++) {
+    const trace = store.start({});
+    trace.associate(crypto.randomUUID());
+    trace.finish();
+  }
+  expect(store.list(old.summary()!.traceId)).toEqual([old.summary()]);
+  expect(store.current(document)).toEqual(old.summary());
   await store.close();
   const next = new DiagnosticStore(root);
   await next.ready();
   await next.maintain();
-  expect(next.current(document)).toBeUndefined();
-  expect(next.list()).toEqual([]);
+  expect(next.current(document)).toEqual(old.summary());
+  expect(next.list()).toEqual([old.summary()]);
   await next.close();
+});
+
+test("restores the entire daily file and checkpoints larger than 4 MiB", async () => {
+  const previous = new DiagnosticStore(root);
+  await previous.ready();
+  const first = previous.start({});
+  first.fail(new Error("ENOSPC"));
+  const last = previous.start({});
+  last.fail(new Error("ENOSPC"));
+  const running = previous.start({});
+  await previous.close();
+  const path = join(directory, files().find((name) => name.endsWith(".jsonl"))!);
+  const [head, tail] = readFileSync(path, "utf8").trimEnd().split("\n");
+  const padding = " ".repeat(4 * 1024 * 1024);
+  writeFileSync(path, head + "\n" + padding + tail + "\n");
+  const pending = join(directory, "pending.json");
+  writeFileSync(pending, "[" + padding + readFileSync(pending, "utf8").slice(1));
+  const next = new DiagnosticStore(root);
+  try {
+    await next.maintain();
+    expect(next.list(first.summary()!.traceId)).toEqual([first.summary()]);
+    expect(next.list(last.summary()!.traceId)).toEqual([last.summary()]);
+    expect(next.list(running.summary()!.traceId)[0]?.code).toBe("interrupted");
+  } finally {
+    await next.close();
+  }
 });
 
 test("performs diagnostic file operations outside the calling thread", async () => {
@@ -1279,4 +1311,41 @@ test("a client ID supplied before hydration cannot replace a saved failure", asy
   expect(store.list(traceId)[0]?.code).toBe("ENOSPC");
   expect(store.list()).toHaveLength(2);
   await store.close();
+});
+
+test("failure snapshots survive Worker persistence without leaking details into pending checkpoints", async () => {
+  const store = new DiagnosticStore(root);
+  await store.ready();
+  const trace = store.start({ type: "pdf" });
+  expect(trace.summary()?.resources).toBeUndefined();
+  trace.fail(new Error("Invalid PDF structure."));
+  const row = trace.summary()!;
+  await store.close();
+  expect(row.resources?.diskFreeMiB).toBeGreaterThanOrEqual(0);
+  expect(row.resources?.diskSampledAt).toBeGreaterThan(0);
+  expect(row.exceptions?.[0]?.message).toBe("Invalid PDF structure.");
+  expect(records()).toEqual([row]);
+  const reopened = new DiagnosticStore(root);
+  await reopened.ready();
+  expect(reopened.list()).toEqual([row]);
+  await reopened.close();
+});
+
+test("restores the parent ID of interrupted components without detailed transfer data", async () => {
+  const parentTraceId = crypto.randomUUID();
+  const store = new DiagnosticStore(root);
+  await store.ready();
+  const trace = store.start({ module: "voice", parentTraceId });
+  trace.enter("download");
+  trace.transfer({ component: "asr", received: 100, total: 200, retries: 1 }, true);
+  await store.close();
+  const pending = readFileSync(join(directory, "pending.json"), "utf8");
+  expect(pending).not.toContain("received");
+  const next = new DiagnosticStore(root);
+  try {
+    await next.maintain();
+    expect(next.list()[0]).toMatchObject({ parentTraceId, code: "interrupted" });
+  } finally {
+    await next.close();
+  }
 });

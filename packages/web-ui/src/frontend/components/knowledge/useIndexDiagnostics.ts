@@ -6,10 +6,12 @@ import { hasDesktopBrowser } from "../../lib/desktop-browser";
 import { api, ApiError } from "../../lib/api";
 import type { UploadBatch } from "./upload";
 
-type Row = LibraryIndexStatus & { name: string };
+const statusBatchSize = 500;
+
 const lookup = async (
-  { id, name }: Row,
-  expected: AttemptKey | undefined,
+  id: string,
+  name: string,
+  expected: AttemptKey,
   retry: (id: string) => void,
   signal: AbortSignal,
 ) => {
@@ -22,75 +24,56 @@ const lookup = async (
     signal.aborted ||
     diagnostic?.result !== "failed" ||
     !fresh(diagnostic) ||
-    (expected && expected.traceId !== diagnostic.traceId)
+    expected.traceId !== diagnostic.traceId
   )
     return;
   return { id, name, state: "failed" as const, diagnostic, retryIndex: () => retry(id) };
 };
 export const useIndexDiagnostics = (
-  rows: Row[],
+  rows: LibraryIndexStatus[] | undefined,
   batch: UploadBatch | undefined,
   show: (value?: UploadBatch) => void,
   retry: (id: string) => void,
 ) => {
   const [revision, refresh] = useReducer((count: number) => count + 1, 0);
-  const pending = useRef(new Map<string, AttemptKey>());
-  const known = useRef(new Map<string, AttemptKey>());
+  const pending = useRef(new Map<string, { expected: AttemptKey; name: string }>());
   const automatic = useRef<AbortController | undefined>(undefined);
-  const request = useRef<AbortController | undefined>(undefined);
-  const open = async (row: Row) => {
-    automatic.current?.abort();
-    request.current?.abort();
-    const controller = new AbortController();
-    request.current = controller;
-    const entry = await lookup(
-      row,
-      known.current.get(row.id),
-      (id) => action.current(id),
-      controller.signal,
-    );
-    if (!controller.signal.aborted)
-      show({
-        phase: "done",
-        cancel: () => {},
-        entries: [
-          entry ?? { id: row.id, name: row.name, state: "failed", error: new Error("expired") },
-        ],
-      });
-  };
-  useEffect(() => {
-    return () => request.current?.abort();
-  }, [rows, batch]);
   const action = useRef(retry);
   action.current = retry;
-  const remember = useCallback((id: string, attempt: AttemptKey) => {
+  const remember = useCallback((id: string, expected: AttemptKey, name: string) => {
     automatic.current?.abort();
-    request.current?.abort();
-    known.current.set(id, attempt);
-    pending.current.set(id, attempt);
+    pending.current.set(id, { expected, name });
     refresh();
   }, []);
   useEffect(() => {
-    if (!revision) return;
-    if (batch && batch.phase !== "done") return;
+    if (!revision || !rows || !pending.current.size || (batch && batch.phase !== "done")) return;
     const abort = new AbortController();
     automatic.current = abort;
-    const failed = rows.filter((row) => {
-      if (row.ready) {
-        pending.current.delete(row.id);
-        known.current.delete(row.id);
-      }
-      return row.embedding?.failed && pending.current.has(row.id);
-    });
-    if (!failed.length) return;
     const check = async () => {
+      const statuses = new Map<string, LibraryIndexStatus>(rows.map((row) => [row.id, row]));
+      // A failure can finish before the first page loads. Check only imports missing from it.
+      const missing = [...pending.current.keys()].filter((id) => !statuses.has(id));
+      for (let i = 0; i < missing.length; i += statusBatchSize) {
+        const ids = missing.slice(i, i + statusBatchSize);
+        const results = await api<LibraryIndexStatus[]>("/knowledge", {
+          method: "POST",
+          body: JSON.stringify({ action: "indexStatus", ids }),
+          signal: AbortSignal.any([abort.signal, AbortSignal.timeout(30_000)]),
+        }).catch(() => undefined);
+        if (abort.signal.aborted || !results) return;
+        for (const status of results) statuses.set(status.id, status);
+      }
       const entries: UploadBatch["entries"] = [];
-      for (const row of failed) {
-        const expected = pending.current.get(row.id);
-        if (!expected) continue;
-        const entry = await lookup(row, expected, (id) => action.current(id), abort.signal);
+      for (const [id, { name, expected }] of pending.current) {
+        const status = statuses.get(id);
+        if (!status || status.ready) {
+          pending.current.delete(id);
+          continue;
+        }
+        if (!status.embedding?.failed) continue;
+        const entry = await lookup(id, name, expected, (id) => action.current(id), abort.signal);
         if (abort.signal.aborted) return;
-        if (entry && pending.current.get(row.id) === expected) entries.push(entry);
+        if (entry) entries.push(entry);
       }
       if (!entries.length) return;
       for (const entry of entries) pending.current.delete(entry.id!);
@@ -108,15 +91,12 @@ export const useIndexDiagnostics = (
     void check();
     return () => abort.abort();
   }, [rows, batch, show, revision]);
-  const restart = async (id: string, update: (status: LibraryIndexStatus) => void) => {
+  const restart = async (id: string) => {
+    const name = batch?.entries.find((entry) => entry.id === id)?.name;
     automatic.current?.abort();
-    request.current?.abort();
     pending.current.delete(id);
-    known.current.delete(id);
     try {
-      const { attempt, ...status } = await api<
-        Omit<LibraryIndexStatus, "id"> & { attempt?: AttemptKey }
-      >("/knowledge", {
+      const { attempt } = await api<{ attempt?: AttemptKey }>("/knowledge", {
         method: "POST",
         headers: {
           "x-loop-trace": newTraceId(),
@@ -124,19 +104,14 @@ export const useIndexDiagnostics = (
         },
         body: JSON.stringify({ action: "retryIndex", id }),
       });
-      if (attempt) remember(id, attempt);
+      if (attempt && name) remember(id, attempt, name);
       show(undefined);
-      update({ id, ...status });
     } catch (error) {
       const diagnostic = error instanceof ApiError ? error.diagnostic : undefined;
-      const name =
-        rows.find((row) => row.id === id)?.name ??
-        batch?.entries.find((entry) => entry.id === id)?.name;
       if (!name || diagnostic?.result !== "failed" || !fresh(diagnostic)) {
         show(undefined);
         throw error;
       }
-      known.current.set(id, { traceId: diagnostic.traceId });
       show({
         phase: "done",
         cancel: () => {},
@@ -145,5 +120,5 @@ export const useIndexDiagnostics = (
       throw error;
     }
   };
-  return { remember, open, restart };
+  return { remember, restart };
 };

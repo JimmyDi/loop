@@ -93,3 +93,5 @@ The runtime does not acquire a microphone, play audio, grant browser permissions
 - [Resource manager](../core/voice/voice-resource-manager.ts), [pinned catalog](../core/voice/resources/catalog.ts), [native build](../core/voice/native/build.ts) and [local model preparation](../core/voice/native/prepare-models.ts).
 
 Managed installation downloads and verifies independent components concurrently. Per-package operation states and aggregate byte progress are exposed in resource status. A component failure leaves successful components available for retry and waits for remaining workers; engine probing and activation require every selected component to succeed. Cancellation reaches every worker and the resource lock remains held until all workers settle.
+
+Pass `diagnostics` in installation options to capture [local failure reports](diagnostics.md#reading-a-report). Match each component’s `parentTraceId` to the installation trace to review parallel downloads, retries, connection timing and stalled transfers.

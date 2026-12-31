@@ -1,7 +1,7 @@
 import type { Attempt } from "./attempt";
 import { History, type Snapshot } from "./history";
 import { PersistenceClient } from "./persistence-client";
-import { capacity, type DiagnosticRecord, uuid } from "./record";
+import { type DiagnosticRecord, uuid } from "./record";
 import { DiagnosticTrace } from "./trace";
 
 export class DiagnosticStore {
@@ -10,6 +10,7 @@ export class DiagnosticStore {
   private epoch = 0;
   private clearedThrough = 0;
   private timer?: NodeJS.Timeout;
+  private nextPrune = Date.now() + 3600000;
   private retry?: NodeJS.Timeout;
   private loaded = false;
   private readonly abandoned = new Set<string>();
@@ -61,19 +62,19 @@ export class DiagnosticStore {
   }
 
   private save(row: DiagnosticRecord) {
-    const entry = { day: new Date(Date.now()).toISOString().slice(0, 10), row };
+    const now = Date.now();
+    if (!this.timer && now >= this.nextPrune) {
+      this.history.prune(now);
+      this.nextPrune = now + 3600000;
+    }
+    const entry = { day: new Date(now).toISOString().slice(0, 10), row };
     const previous = this.history.entries.get(row.traceId)?.row;
     this.history.entries.set(row.traceId, entry);
-    if (this.history.entries.size > capacity) this.history.prune();
     if (!this.storage) return;
-    if (row.result === "failed" && this.history.entries.has(row.traceId)) {
+    if (row.result === "failed") {
       this.pending.set(row.traceId, entry);
     } else if (previous?.result === "failed") {
       this.pending.delete(row.traceId);
-      this.compact = true;
-    }
-    if (this.pending.size > capacity * 2) {
-      this.pending.clear();
       this.compact = true;
     }
     this.schedule();
@@ -97,10 +98,9 @@ export class DiagnosticStore {
       return;
     }
     if (this.timer) this.recover();
-    if (sweep) this.history.prune();
-    const limit = sweep ? this.history.failureCount() : capacity * 2;
-    const replace = this.compact || this.lines + this.pending.size > limit;
-    if (replace && !sweep) this.history.prune();
+    if (sweep || this.compact) this.history.prune();
+    const replace =
+      this.compact || (sweep && this.lines + this.pending.size > this.history.failureCount());
     const failures = this.history.failures(
       replace ? this.history.entries.values() : this.pending.values(),
     );
@@ -126,6 +126,12 @@ export class DiagnosticStore {
   }
 
   start(input: Attempt) {
+    const storage = this.storage;
+    if (storage && this.loaded && !this.closing && storage.needsSample()) {
+      this.enqueue(async () => {
+        await storage.request({ type: "sample" });
+      });
+    }
     const epoch = this.epoch;
     return new DiagnosticTrace(
       uuid(input.traceId) && (!this.loaded || this.history.get(input.traceId))
@@ -137,6 +143,7 @@ export class DiagnosticStore {
         if (this.history.associate(document, row, generation)) this.compact = true;
         this.save(row);
       },
+      () => storage?.disk,
     );
   }
 

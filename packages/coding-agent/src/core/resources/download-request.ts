@@ -1,23 +1,18 @@
-import { AsyncLocalStorage } from "node:async_hooks";
 import { setTimeout as delay } from "node:timers/promises";
 
 import { httpDownloadError, ResourceDownloadError } from "./download-error";
 import { type DownloadPolicy, retryDelay } from "./download-policy";
 import { withResourceTimeout } from "./download-timeout";
-
-// Observers are scoped to a single transfer, including concurrent model downloads.
-export const transferEvents = new AsyncLocalStorage<
-  (event: { reason?: string; status?: number; retry?: boolean }) => void
->();
+import { timedRequest, transferEvents } from "./download-timing";
 
 const networkFailure = (error: unknown, signal: AbortSignal): never => {
   signal.throwIfAborted();
   const cause = error instanceof Error ? error.cause : undefined;
   if (cause instanceof Error && "code" in cause && typeof cause.code === "string")
-    transferEvents.getStore()?.({ reason: cause.code });
+    transferEvents.getStore()?.({ kind: "error", reason: cause.code });
   if (error instanceof Error && error.name === "TimeoutError")
-    throw new ResourceDownloadError("download_timeout");
-  throw new ResourceDownloadError("download_failed");
+    throw new ResourceDownloadError("download_timeout", undefined, 0, { cause: error });
+  throw new ResourceDownloadError("download_failed", undefined, 0, { cause: error });
 };
 
 const downloadUrl = (value: string | null, base?: URL): URL => {
@@ -43,9 +38,9 @@ export const fetchResource = async (
     signal.throwIfAborted();
     if (next.origin !== origin && !allowed.includes(next.origin))
       throw new ResourceDownloadError("download_source_rejected");
-    const response: Response = await fetch(next, { headers, signal, redirect: "manual" }).catch(
-      (error) => networkFailure(error, signal),
-    );
+    const response: Response = await timedRequest(() =>
+      fetch(next, { headers, signal, redirect: "manual" }),
+    ).catch((error) => networkFailure(error, signal));
     if (response.status === 200 || response.status === 206) return response;
     await response.body?.cancel().catch(() => {});
     if (![301, 302, 303, 307, 308].includes(response.status)) throw httpDownloadError(response);
@@ -61,6 +56,8 @@ export const readResourceBody = async (
   consume: (chunk: Uint8Array) => void | Promise<void>,
 ) => {
   if (!response.body) throw new ResourceDownloadError("download_incomplete");
+  const emit = transferEvents.getStore();
+  const started = Date.now();
   const reader = response.body.getReader();
   const cancel = () => reader.cancel().catch(() => {});
   signal.addEventListener("abort", cancel, { once: true });
@@ -72,6 +69,9 @@ export const readResourceBody = async (
       if (chunk.done) return;
       if (chunk.value.length) await consume(chunk.value);
     }
+  } catch (error) {
+    emit?.({ kind: "error", phase: "body", elapsedMs: Math.max(0, Date.now() - started) });
+    throw error;
   } finally {
     signal.removeEventListener("abort", cancel);
     await cancel();
@@ -89,11 +89,16 @@ export const retryDownload = async <T>(
     } catch (error) {
       signal?.throwIfAborted();
       if (!(error instanceof ResourceDownloadError)) throw error;
-      transferEvents.getStore()?.({ reason: error.code, status: error.status });
+      transferEvents.getStore()?.({ kind: "error", reason: error.code, status: error.status });
       if (!error.retryable) throw error;
       const wait = retryDelay(policy, retries, error.retryAfterMs);
       if (wait === undefined) throw error;
-      transferEvents.getStore()?.({ retry: true });
+      transferEvents.getStore()?.({
+        kind: "retry",
+        delayMs: wait,
+        status: error.status,
+        reason: error.code,
+      });
       await delay(wait, undefined, { signal });
     }
   }

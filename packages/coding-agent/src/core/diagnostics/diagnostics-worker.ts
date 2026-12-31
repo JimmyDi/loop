@@ -1,9 +1,25 @@
+import { statfsSync } from "node:fs";
+import { dirname } from "node:path";
 import { parentPort, workerData } from "node:worker_threads";
 import { DailyFiles, dayOf } from "./daily-files.ts";
 import { History } from "./history.ts";
 import type { PersistenceReply, PersistenceRequest, Restored } from "./persistence.ts";
 
 const files = new DailyFiles(workerData.root);
+
+// Sample the data volume in the worker, even before the data directory is created.
+const diskSample = () => {
+  let path: string = workerData.root;
+  for (;;) {
+    try {
+      const { bavail, bsize } = statfsSync(path);
+      return { diskFreeMiB: Math.floor((bavail * bsize) / 1048576), diskSampledAt: Date.now() };
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT" || dirname(path) === path) return;
+      path = dirname(path);
+    }
+  }
+};
 
 const restore = (now: number): Restored => {
   const history = new History();
@@ -31,6 +47,7 @@ const restore = (now: number): Restored => {
 };
 
 const execute = (request: PersistenceRequest): PersistenceReply => {
+  if (request.type === "sample") return { ok: true };
   if (request.type === "load") return { ok: true, restored: restore(request.now) };
   if (request.type === "clear") {
     files.replace(new Map());
@@ -51,7 +68,9 @@ const execute = (request: PersistenceRequest): PersistenceReply => {
 // A single port and synchronous operations in this thread keep writes and clears ordered.
 parentPort!.on("message", (request: PersistenceRequest) => {
   try {
-    parentPort!.postMessage(execute(request));
+    const reply = execute(request);
+    if (reply.ok && request.type !== "clear") reply.disk = diskSample();
+    parentPort!.postMessage(reply);
   } catch {
     parentPort!.postMessage({ ok: false } satisfies PersistenceReply);
   }

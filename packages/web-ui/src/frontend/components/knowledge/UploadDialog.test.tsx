@@ -38,43 +38,6 @@ test("shows pending files alongside the active import and stops the animation on
   expect(complete).toContain('class="import-error">reason');
 });
 
-test("limits the viewport to five rows and windows large batches through the final file", async () => {
-  const window = new Window();
-  vi.stubGlobal("window", window);
-  vi.stubGlobal("document", window.document);
-  const { render, fireEvent, cleanup } = await import("@testing-library/react/pure");
-  try {
-    const entries = Array.from({ length: 10000 }, (_, i) => ({
-      name: i + ".pdf",
-      state: "failed" as const,
-      error: "reason",
-    }));
-    const ui = render(
-      <UploadDialog
-        batch={{ entries, phase: "done", cancel: vi.fn() }}
-        close={vi.fn()}
-        describe={String}
-      />,
-    );
-    const list = ui.getByRole("list");
-    const viewport = list.parentElement!;
-    const height = parseFloat((list.firstElementChild as HTMLElement).style.height);
-    expect(viewport.style.maxHeight).toBe(5 * height + "px");
-    expect(list.childElementCount).toBeLessThanOrEqual(9);
-    expect(ui.getByText("0.pdf").nextElementSibling?.textContent).toBe("reason");
-    viewport.scrollTop = (entries.length - 5) * height;
-    fireEvent.scroll(viewport);
-    expect(ui.queryByRole("tooltip")).toBeNull();
-    expect(ui.queryByText("0.pdf")).toBeNull();
-    expect(ui.getByText("9999.pdf").closest("li")?.getAttribute("aria-posinset")).toBe("10000");
-    expect(list.childElementCount).toBeLessThanOrEqual(9);
-  } finally {
-    cleanup();
-    vi.unstubAllGlobals();
-    await window.happyDOM.close();
-  }
-});
-
 test("opens the clicked failure by trace and restores keyboard focus", async () => {
   const win = new Window();
   vi.stubGlobal("window", win);
@@ -86,8 +49,10 @@ test("opens the clicked failure by trace and restores keyboard focus", async () 
     trigger.focus();
     const entries = [1, 2].map(() => ({
       name: "same.txt",
+      file: new File(["test"], "same.txt"),
       state: "failed" as const,
       diagnostic: {
+        revision: crypto.randomUUID(),
         created: Date.now(),
         traceId: crypto.randomUUID(),
         stage: "parse" as const,
@@ -97,20 +62,40 @@ test("opens the clicked failure by trace and restores keyboard focus", async () 
         type: "txt",
       },
     }));
+    const retry = vi.fn();
+    const writeText = vi.fn();
+    vi.stubGlobal("navigator", { userAgent: "test", clipboard: { writeText } });
     const ui = render(
       <UploadDialog
         batch={{ phase: "done", cancel: vi.fn(), entries }}
         describe={String}
         close={vi.fn()}
+        retry={retry}
       />,
     );
     vi.stubGlobal("fetch", async () => Response.json(entries.map((entry) => entry.diagnostic)));
-    fireEvent.click(ui.container.querySelectorAll("li button")[1]!);
-    fireEvent.click(ui.getByRole("button", { name: "Details" }));
-    expect(ui.container.querySelector("dl")?.textContent).toContain(entries[1]!.diagnostic.traceId);
-    fireEvent.click(ui.container.querySelectorAll("li button")[0]!);
-    expect(ui.queryByRole("button", { name: "Copy" })).toBeNull();
+    expect(ui.queryByRole("combobox")).toBeNull();
+    expect(ui.queryByRole("button", { name: "Details" })).toBeNull();
+    expect(ui.queryByRole("button", { name: "Retry" })).toBeNull();
+    const toggles = ui.getAllByRole("button", { name: /same[.]txt/, expanded: false });
+    expect(toggles).toHaveLength(2);
+    const [first, second] = ui.getAllByRole("listitem");
+    fireEvent.click(toggles[1]!);
+    expect(second?.querySelector("dl")?.textContent).toContain(entries[1]!.diagnostic.traceId);
+    expect(first?.querySelector("dl")).toBeNull();
+    const copy = ui.getByRole("button", { name: "Copy" });
+    expect(copy.closest("li")).toBe(second);
+    fireEvent.click(copy);
+    await ui.findByText("Copied");
+    expect(writeText).toHaveBeenCalledWith(expect.stringContaining(entries[1]!.diagnostic.traceId));
+    fireEvent.click(ui.getByRole("button", { name: "Retry" }));
+    expect(retry.mock.calls[0]![0]).toBe(entries[1]!.file);
+    fireEvent.click(toggles[0]!);
+    expect(first?.querySelector("dl")?.textContent).toContain(entries[0]!.diagnostic.traceId);
     expect(ui.container.textContent).not.toContain(entries[1]!.diagnostic.traceId);
+    expect(ui.getByRole("button", { name: "Copy" }).closest("li")).toBe(first);
+    fireEvent.click(toggles[0]!);
+    expect(ui.queryByRole("button", { name: "Copy" })).toBeNull();
     ui.unmount();
     expect(document.activeElement).toBe(trigger);
   } finally {
@@ -185,18 +170,69 @@ test("shows one PDF error and reveals the report and copy action only on demand"
     expect(ui.container.textContent).not.toContain("512");
     expect(ui.container.querySelector("dl")).toBeNull();
     expect(ui.queryByRole("button", { name: /Copy/ })).toBeNull();
-    const toggle = ui.getByRole("button", { name: "Details", expanded: false });
+    const toggle = ui.getByRole("button", { name: /sample[.]pdf/, expanded: false });
+    expect(toggle.contains(ui.getByText(/The PDF structure is invalid/))).toBe(true);
     fireEvent.click(toggle);
+    expect(toggle.getAttribute("aria-controls")).toBe(
+      ui.container.querySelector("dl")?.closest("[id]")?.id,
+    );
     expect(ui.container.querySelector("dl")?.textContent).toContain(diagnostic.code);
     fireEvent.click(ui.getByRole("button", { name: "Copy" }));
     await ui.findByText("Copied");
     expect(writeText).toHaveBeenCalledWith(expect.stringContaining(diagnostic.traceId));
-    fireEvent.click(ui.getByRole("button", { name: "Hide details", expanded: true }));
+    fireEvent.click(ui.getByRole("button", { name: /sample[.]pdf/, expanded: true }));
     expect(ui.container.textContent).not.toContain(diagnostic.code);
     expect(ui.queryByText("Copied")).toBeNull();
   } finally {
     cleanup();
     vi.unstubAllGlobals();
     await win.happyDOM.close();
+  }
+});
+
+test("clearing diagnostics also revokes the reports of collapsed files", async () => {
+  const win = new Window();
+  vi.stubGlobal("window", win);
+  vi.stubGlobal("document", win.document);
+  const { render, cleanup, fireEvent, act, waitFor } = await import("@testing-library/react/pure");
+  const { announceClear, wasCleared } = await import("../../lib/diagnosticCheck");
+  const entries = ["first", "second"].map((name) => ({
+    name,
+    state: "failed" as const,
+    diagnostic: {
+      revision: crypto.randomUUID(),
+      traceId: crypto.randomUUID(),
+      created: Date.now(),
+      stage: "parse",
+      module: "knowledge",
+      client: "web",
+      result: "failed",
+      type: "txt",
+    } as const,
+  }));
+  try {
+    const ui = render(
+      <UploadDialog
+        batch={{ phase: "done", entries, cancel: vi.fn() }}
+        describe={String}
+        close={vi.fn()}
+      />,
+    );
+    await act(async () => announceClear());
+    await waitFor(() => expect(wasCleared(entries[0]!.diagnostic)).toBe(true));
+    expect(wasCleared(entries[1]!.diagnostic)).toBe(true);
+    fireEvent.click(ui.getByText("second"));
+    const writeText = vi.fn();
+    vi.stubGlobal("navigator", { userAgent: "test", clipboard: { writeText } });
+    expect(ui.container.textContent).not.toContain(entries[1]!.diagnostic.traceId);
+    fireEvent.click(ui.getByRole("button", { name: "Copy" }));
+    await ui.findByText("Copied");
+    const summary = writeText.mock.calls[0]![0];
+    expect(summary).toContain("Diagnostics unavailable or expired.");
+    expect(summary).not.toContain(entries[1]!.diagnostic.traceId);
+  } finally {
+    cleanup();
+    await win.happyDOM.close();
+    vi.unstubAllGlobals();
   }
 });

@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { type Checkpoint, resumeCheckpoint } from "./checkpoint.ts";
-import { capacity, type DiagnosticRecord, lifetime, project } from "./record.ts";
+import { type DiagnosticRecord, lifetime, project } from "./record.ts";
 
 export type Snapshot = { day: string; row: DiagnosticRecord };
 type Association = { document: string; generation?: string };
@@ -56,7 +56,6 @@ export class History {
       created: row.created,
       generation: generation && digest(generation),
     });
-    if (this.owners.size > capacity) this.owners.delete(this.owners.keys().next().value!);
     return (
       previous !== undefined &&
       previous.traceId !== row.traceId &&
@@ -96,10 +95,9 @@ export class History {
 
   prune(now = Date.now()) {
     const initial = this.entries.size;
-    const oldestFirst = [...this.entries.values()].sort((a, b) => a.row.created - b.row.created);
-    for (const { row } of oldestFirst) {
-      if (this.entries.size <= capacity && row.created > now - lifetime) break;
-      this.entries.delete(row.traceId);
+    const cutoff = now - lifetime;
+    for (const [id, { row }] of this.entries) {
+      if (row.created <= cutoff) this.entries.delete(id);
     }
     for (const [key, owner] of this.owners) {
       if (this.entries.get(owner.traceId)?.row.created !== owner.created) this.owners.delete(key);
@@ -126,8 +124,9 @@ export class History {
     const running = [...this.entries.values()].filter(({ row }) => row.result === "running");
     if (!running.length) return [];
     const links = this.links();
-    return running.map(({ row: { traceId, created, module, stage } }) => ({
+    return running.map(({ row: { traceId, parentTraceId, created, module, stage } }) => ({
       traceId,
+      parentTraceId,
       created,
       module,
       stage,

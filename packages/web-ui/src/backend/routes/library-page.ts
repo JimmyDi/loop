@@ -6,6 +6,7 @@ export const readPage = (library: KnowledgeLibrary, params: URLSearchParams) => 
   if (order !== "asc" && order !== "desc") throw new HttpError(400, "invalid_order");
   try {
     return library.page({
+      excludeFailed: true,
       search: params.get("q") ?? "",
       ascending: order === "asc",
       cursor: params.get("cursor") ?? undefined,

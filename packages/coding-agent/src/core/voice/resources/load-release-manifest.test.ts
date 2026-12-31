@@ -137,3 +137,20 @@ test("reports a failed discovery as a download error and clears it after recover
   expect(state.error).toBeUndefined();
   expect(state.release?.version).toBe(VOICE_RELEASE_VERSION);
 });
+
+test("retains the manifest download cause when discovery leaves no engine to install", async () => {
+  const { DiagnosticStore } = await import("../../diagnostics/store");
+  const { installVoiceResources } = await import("./install-resources");
+  const diagnostics = new DiagnosticStore();
+  vi.stubGlobal("fetch", async () => new Response(null, { status: 404 }));
+  await expect(
+    installVoiceResources(
+      "missing-synthetic-voice-directory",
+      { phase: "installing" },
+      { diagnostics },
+    ),
+  ).rejects.toThrow();
+  const row = diagnostics.list()[0]!;
+  expect(row.causes).toContain("assets_unavailable");
+  expect(row.transfer).toMatchObject({ component: "manifest", httpStatus: 404 });
+});

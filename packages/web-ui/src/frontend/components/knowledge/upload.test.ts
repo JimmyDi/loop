@@ -155,7 +155,7 @@ test("uses the server attempt and inline parse summary", async () => {
       remember,
     );
     expect(done?.entries[1]?.diagnostic).toEqual(diagnostic);
-    expect(remember).toHaveBeenCalledWith("doc", attempt);
+    expect(remember).toHaveBeenCalledWith("doc", attempt, "a.ts");
     expect(fetch).toHaveBeenCalledTimes(4);
   } finally {
     vi.unstubAllGlobals();

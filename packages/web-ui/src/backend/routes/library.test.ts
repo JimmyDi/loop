@@ -177,6 +177,18 @@ test("library needs no project and rejects remote access to metadata and content
     const last = await (await page(params + "&cursor=" + first.nextCursor)).json();
     expect(last.documents).toMatchObject([{ id: other }]);
     expect(last.nextCursor).toBeUndefined();
+    const db = new DatabaseSync(join(root, "knowledge", "library.db"));
+    try {
+      db.prepare(
+        "INSERT INTO indexes(document,model,done,total,failed) VALUES(?, 'test', 0, 1, 1)",
+      ).run(other);
+    } finally {
+      db.close();
+    }
+    const filtered = await (await page(params)).json();
+    expect(filtered).toMatchObject({ total: 1, documents: [{ id }] });
+    expect(filtered.nextCursor).toBeUndefined();
+    expect(new KnowledgeLibrary(root).open(other)?.text).toBe("another");
     await call({ action: "remove", ids: [other] });
     await call({ action: "rename", id, name: "Example" });
     expect(await (await call({ action: "open", id })).json()).toEqual({

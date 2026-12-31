@@ -35,6 +35,12 @@ const subscribe = (callback: () => void) => {
   };
 };
 
+export const watchDiagnosticClear = (records: () => Diagnostic[], invalidate?: () => void) =>
+  subscribe(() => {
+    for (const record of records()) cleared.add(record);
+    invalidate?.();
+  });
+
 export const announceClear = () => {
   const sender = openChannel();
   if (!sender) return;
@@ -76,7 +82,7 @@ const verify = async (rows: Diagnostic[], documentId?: string) => {
 };
 
 // Invalidate outstanding reads on replacement, clear or unmount. Other origins and
-// windows without BroadcastChannel still check visible manual text periodically.
+// windows without BroadcastChannel still check open reports periodically.
 export const useDiagnosticCheck = (
   identity: unknown,
   rows: Diagnostic[],
@@ -99,10 +105,10 @@ export const useDiagnosticCheck = (
   const latest = useRef({ check, invalidate, rows });
   latest.current = { check, invalidate, rows };
   useEffect(() => {
-    const unsubscribe = subscribe(() => {
-      for (const row of latest.current.rows) cleared.add(row);
-      latest.current.invalidate();
-    });
+    const unsubscribe = watchDiagnosticClear(
+      () => latest.current.rows,
+      () => latest.current.invalidate(),
+    );
     const revalidate = () => {
       if (watch) void latest.current.check();
     };

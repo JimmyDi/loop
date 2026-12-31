@@ -51,7 +51,7 @@ export const uploadFiles = async (
   files: File[],
   maxBytes: number,
   update: (batch?: UploadBatch) => void,
-  remember?: (id: string, attempt: AttemptKey) => void,
+  remember?: (id: string, attempt: AttemptKey, name: string) => void,
 ) => {
   const attempts = files.map((file) => ({ file, current: attempt(file) }));
   const entries: Entry[] = files.map(({ name }) => ({ name, state: "waiting" }));
@@ -112,7 +112,7 @@ export const uploadFiles = async (
           signal: controller.signal,
         },
       );
-      if (id && attempt) remember?.(id, attempt);
+      if (id && attempt) remember?.(id, attempt, name);
       entries[i] = { name, state: "success", id };
     } catch (error) {
       if (controller.signal.aborted) break;

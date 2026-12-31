@@ -1,7 +1,10 @@
 import { initialFields } from "./attempt.ts";
 import { type DiagnosticRecord, uuid } from "./record.ts";
 
-export type Checkpoint = Pick<DiagnosticRecord, "traceId" | "module" | "created" | "stage">;
+export type Checkpoint = Pick<
+  DiagnosticRecord,
+  "traceId" | "parentTraceId" | "module" | "created" | "stage"
+>;
 
 export const resumeCheckpoint = (data: Checkpoint, now: number): DiagnosticRecord => {
   const { traceId, module, created, stage } = data;
@@ -22,6 +25,7 @@ export const resumeCheckpoint = (data: Checkpoint, now: number): DiagnosticRecor
   return {
     ...fields,
     traceId,
+    parentTraceId: data.parentTraceId,
     module,
     created,
     updated: created,

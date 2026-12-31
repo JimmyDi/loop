@@ -67,6 +67,7 @@ export const scanPage = async (
   signal: AbortSignal,
 ) => {
   try {
+    options.trace?.pdfStep("render");
     return await renderPage(
       pdf,
       page,
@@ -81,6 +82,7 @@ export const scanPage = async (
           }
         }
         if (!ink) return [];
+        options.trace?.pdfStep("recognize");
         options.trace?.enter("ocr");
         options.onProgress?.(page.pageNumber, pdf.numPages);
         const lines = await recognizePage(options.agentDir, { width, height, rgba }, signal);

@@ -1,59 +1,22 @@
 import { readFileSync } from "node:fs";
 import { release, totalmem } from "node:os";
 
+import { stages, fileTypes } from "../knowledge/diagnostics.ts";
+import { type Stage, safeCodes, voiceStages } from "./codes.ts";
+import { type ExceptionInfo, sanitizeException } from "./causes.ts";
 import {
-  type Stage as KnowledgeStage,
-  stages,
-  codes,
-  fileTypes,
-} from "../knowledge/diagnostics.ts";
+  type Resources,
+  type PdfStep,
+  type Transfer,
+  number,
+  projectResources,
+  projectTransfer,
+  projectTimings,
+  pdfSteps,
+} from "./details.ts";
+export { type Stage, voiceStages } from "./codes.ts";
+export type { Transfer } from "./details.ts";
 
-export const voiceStages = ["manifest", "download", "status", "activation"] as const;
-export type Stage = KnowledgeStage | (typeof voiceStages)[number];
-const components = ["engine", "asr", "vad", "tts"] as const;
-const reasons = [
-  "UND_ERR_CONNECT_TIMEOUT",
-  "UND_ERR_SOCKET",
-  "ECONNRESET",
-  "ENOTFOUND",
-  "EAI_AGAIN",
-  "ECONNREFUSED",
-  "ETIMEDOUT",
-  "TimeoutError",
-  "download_timeout",
-  "download_incomplete",
-  "download_failed",
-  "download_range_invalid",
-  "download_size_invalid",
-  "resource_integrity_failed",
-  "assets_unavailable",
-  "download_source_rejected",
-  "disk_space",
-  "invalid_manifest",
-  "download_redirect_limit",
-  "resource_path_invalid",
-  "invalid_resource",
-];
-export const safeCodes = [
-  ...codes,
-  ...reasons,
-  ...reasons.map((code) => "voice_" + code),
-  ...voiceStages.map((stage) => stage + "_failed"),
-  "voice_engine_unavailable",
-  "voice_release_unavailable",
-  "voice_release_manifest_invalid",
-];
-export type Transfer = {
-  component: string;
-  version?: string;
-  received: number;
-  total: number;
-  retries: number;
-  lastProgress?: number;
-  httpStatus?: number;
-  reason?: string;
-};
-export const capacity = 512;
 export const lifetime = 168 * 3600000;
 
 export const uuid = (value: unknown): value is string =>
@@ -73,16 +36,17 @@ const build = () => {
 
 const version = build();
 
-const number = (v: unknown) =>
-  typeof v === "number" && Number.isSafeInteger(v) && v >= 0 && v <= 8640000000000000
-    ? v
-    : undefined;
 const allowed = <T extends string>(value: unknown, choices: readonly T[], fallback: T): T =>
   choices.find((item) => item === value) ?? fallback;
 export type DiagnosticRecord = {
   traceId: string;
   module: "knowledge" | "voice";
   schemaVersion?: 1;
+  parentTraceId?: string;
+  exceptions?: ExceptionInfo[];
+  resources?: Resources;
+  pdfStep?: PdfStep;
+  pdfTimings?: Partial<Record<PdfStep, number>>;
   transfer?: Transfer;
   page?: number;
   parserVersion?: string;
@@ -150,25 +114,16 @@ export const project = (r: DiagnosticRecord): DiagnosticRecord => {
     schemaVersion: 1,
     page: number(r.page),
     parserVersion: r.parserVersion ? numericVersion(r.parserVersion) : undefined,
-    transfer:
-      voice && r.transfer
-        ? {
-            component: allowed(r.transfer.component, components, "unknown"),
-            version: r.transfer.version
-              ? allowed(
-                  r.transfer.version,
-                  ["2023-02-20-98590b7", "int8-c36d490", "1.1-155831f"],
-                  numericVersion(r.transfer.version),
-                )
-              : undefined,
-            received: number(r.transfer.received) ?? 0,
-            total: number(r.transfer.total) ?? 0,
-            retries: number(r.transfer.retries) ?? 0,
-            lastProgress: number(r.transfer.lastProgress),
-            httpStatus: number(r.transfer.httpStatus),
-            reason: r.transfer.reason ? allowed(r.transfer.reason, reasons, "unknown") : undefined,
-          }
+    parentTraceId:
+      voice && uuid(r.parentTraceId) && r.parentTraceId !== r.traceId ? r.parentTraceId : undefined,
+    exceptions:
+      r.result === "failed" && Array.isArray(r.exceptions)
+        ? r.exceptions.map(sanitizeException)
         : undefined,
+    resources: r.result === "failed" && r.resources ? projectResources(r.resources) : undefined,
+    pdfStep: !voice && r.pdfStep && pdfSteps.includes(r.pdfStep) ? r.pdfStep : undefined,
+    pdfTimings: !voice && r.pdfTimings ? projectTimings(r.pdfTimings) : undefined,
+    transfer: voice && r.transfer ? projectTransfer(r.transfer) : undefined,
     created: r.created,
     updated: number(r.updated) ?? r.created,
     elapsedMs: number(r.elapsedMs) ?? 0,
@@ -191,7 +146,7 @@ export const project = (r: DiagnosticRecord): DiagnosticRecord => {
     stage: allowed(r.stage, stepsForModule, stepsForModule[0]!),
     result: allowed(r.result, ["failed", "success", "cancelled"], "running"),
     code: r.code === undefined ? undefined : allowed(r.code, safeCodes, "unknown"),
-    causes: r.causes.slice(0, 5).map((c) => allowed(c, safeCodes, "unknown")),
+    causes: r.causes.map((c) => allowed(c, safeCodes, "unknown")),
     stages: steps,
   };
 };

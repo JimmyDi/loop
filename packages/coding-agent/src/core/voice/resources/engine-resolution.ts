@@ -12,6 +12,7 @@ export const resolveVoiceEngine = async (
   directory: string,
   state: VoiceResourceOperationState,
   signal?: AbortSignal,
+  onDiscoveryFailure?: (error: unknown) => void,
 ): Promise<VoiceEngineSelection | undefined> => {
   signal?.throwIfAborted();
   const manifest = await readJson(join(directory, "local-engine.json"));
@@ -47,6 +48,7 @@ export const resolveVoiceEngine = async (
         }
         // Discovery must not hide an existing release or prevent offline use.
         if (state.release || state.phase === "paused") return;
+        onDiscoveryFailure?.(error);
         const code = voiceResourceError(error);
         if (code !== "voice_release_unavailable") state.error = code;
         else if (state.phase === "idle") state.error = undefined;

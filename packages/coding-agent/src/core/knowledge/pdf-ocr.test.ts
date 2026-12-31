@@ -96,6 +96,14 @@ test("missing OCR, inference failures and cancellation never commit a partial PD
       encrypted: false,
       bytes: expect.any(Number),
       code: "knowledge_ocr_failed",
+      page: 2,
+      pdfStep: "recognize",
+      pdfTimings: {
+        open: expect.any(Number),
+        text: expect.any(Number),
+        render: expect.any(Number),
+        recognize: expect.any(Number),
+      },
     });
     await expect(run()).rejects.toMatchObject({ name: "AbortError" });
     expect(library.list()).toEqual([]);
@@ -105,6 +113,34 @@ test("missing OCR, inference failures and cancellation never commit a partial PD
   } finally {
     await store.close();
     recognize.mockReset();
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("captures parser version and open step even if the PDF cannot be opened", async () => {
+  const dir = await mkdtemp(join(import.meta.dirname, ".ocr-"));
+  const store = new DiagnosticStore();
+  try {
+    const library = new KnowledgeLibrary(dir);
+    const trace = store.start({ type: "pdf" });
+    await expect(
+      library.importFile(
+        "sample.pdf",
+        (async function* () {
+          yield Buffer.from("invalid");
+        })(),
+        new AbortController().signal,
+        undefined,
+        trace,
+      ),
+    ).rejects.toThrow();
+    expect(trace.summary()).toMatchObject({
+      pdfStep: "open",
+      parserVersion: expect.stringMatching(/^[0-9]+[.]/),
+      pdfTimings: { open: expect.any(Number) },
+    });
+  } finally {
+    await store.close();
     await rm(dir, { recursive: true, force: true });
   }
 });

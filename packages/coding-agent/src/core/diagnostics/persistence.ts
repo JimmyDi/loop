@@ -1,8 +1,10 @@
+import type { DiskSample } from "./details";
 import type { History } from "./history";
 
 export type PersistenceRequest =
   | { type: "load"; now: number }
   | { type: "clear" }
+  | { type: "sample" }
   | {
       type: "append" | "replace";
       failures: ReturnType<History["failures"]>;
@@ -15,4 +17,4 @@ export type Restored = {
   compact: boolean;
 };
 
-export type PersistenceReply = { ok: true; restored?: Restored } | { ok: false };
+export type PersistenceReply = { ok: true; disk?: DiskSample; restored?: Restored } | { ok: false };

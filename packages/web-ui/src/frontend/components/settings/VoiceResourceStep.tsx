@@ -1,7 +1,6 @@
 import { useTranslation } from "react-i18next";
 
 import { voiceErrorKey } from "../../voice/errors";
-import { ActionButton } from "../ui/ActionButton";
 import type { VoiceResourceStepProps } from "./voice-resource-step-types";
 import { voiceProfileInstalled, voiceSetupActivity } from "./voice-setup-progress";
 import { VoiceResourceActions } from "./VoiceResourceActions";
@@ -52,6 +51,9 @@ export const VoiceResourceStep = ({ settings, profile }: VoiceResourceStepProps)
           active={active}
           cancellable={activity === "installing" || activity === "updating"}
           loaded={query.isSuccess}
+          retryStatus={
+            query.isError ? { fetching: query.isFetching, refetch: query.refetch } : undefined
+          }
           execute={execute}
         />
       }
@@ -63,11 +65,6 @@ export const VoiceResourceStep = ({ settings, profile }: VoiceResourceStepProps)
         <p className="voice-resource-issue" role="alert">
           {issue}
         </p>
-      )}
-      {query.isError && (
-        <ActionButton disabled={query.isFetching} onClick={() => void query.refetch()}>
-          {t("voice.retry")}
-        </ActionButton>
       )}
     </VoiceSetupStep>
   );

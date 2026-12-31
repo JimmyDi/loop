@@ -33,7 +33,7 @@ test("shows only the matching async failure and retries indexing without another
       ({ batch }: { batch?: UploadBatch }) => useIndexDiagnostics(rows, batch, show, retry),
       { initialProps: { batch: undefined } as { batch?: UploadBatch } },
     );
-    act(() => result.current.remember("doc", { traceId }));
+    act(() => result.current.remember("doc", { traceId }, "sample.txt"));
     rerender({});
     await waitFor(() => expect(show).toHaveBeenCalledTimes(1));
     const item = show.mock.calls[0]![0].entries[0];
@@ -46,7 +46,7 @@ test("shows only the matching async failure and retries indexing without another
   }
 });
 
-test("reopens the current row after page changes and remount, checking known attempts strictly", async () => {
+test("ignores historical failures after page changes and remount, checking new attempts strictly", async () => {
   const win = new Window();
   vi.stubGlobal("window", win);
   vi.stubGlobal("document", win.document);
@@ -80,15 +80,14 @@ test("reopens the current row after page changes and remount, checking known att
     first.rerender(rows);
     first.unmount();
     const hook = mount();
-    await act(async () => hook.result.current.open(rows[0]!));
-    expect(show.mock.calls[0]![0].entries[0].diagnostic.traceId).toBe(expected.traceId);
-    expect(JSON.parse(String(fetch.mock.calls[0]![1].body))).toEqual({ documentId: "a" });
-    await act(async () => hook.result.current.remember("b", expected));
+    expect(fetch).not.toHaveBeenCalled();
+    expect(show).not.toHaveBeenCalled();
+    await act(async () => hook.result.current.remember("b", expected, "same.txt"));
     expect(JSON.parse(String(fetch.mock.calls.at(-1)![1].body))).toEqual({
       documentId: "b",
       expected,
     });
-    expect(show).toHaveBeenCalledTimes(1);
+    expect(show).not.toHaveBeenCalled();
   } finally {
     cleanup();
     await win.happyDOM.close();

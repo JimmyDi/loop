@@ -1,4 +1,5 @@
 import { Worker } from "node:worker_threads";
+import type { DiskSample } from "./details";
 import type { PersistenceReply, PersistenceRequest, Restored } from "./persistence";
 
 const entry = import.meta.url.endsWith(".ts")
@@ -8,6 +9,13 @@ const entry = import.meta.url.endsWith(".ts")
 // DiagnosticStore serializes calls. Keep the process alive only while a request is outstanding.
 export class PersistenceClient {
   private worker?: Worker;
+  disk?: DiskSample;
+  private nextSample = 0;
+  needsSample() {
+    if (Date.now() < this.nextSample) return false;
+    this.nextSample = Date.now() + 5000;
+    return true;
+  }
   constructor(private readonly root: string) {}
 
   private open() {
@@ -42,6 +50,10 @@ export class PersistenceClient {
       const reply = (message: PersistenceReply) => {
         if (!message.ok) return fail();
         cleanup();
+        if (message.disk) {
+          this.disk = message.disk;
+          this.nextSample = Date.now() + 5000;
+        }
         resolve(message.restored);
       };
       worker.once("message", reply);

@@ -20,13 +20,7 @@ export const verifyDiagnosticExport = async (
     )
       return false;
     const { format, text } = preview;
-    if (
-      format !== "jsonl" ||
-      typeof text !== "string" ||
-      !text.endsWith("\n") ||
-      Buffer.byteLength(text) > 1048576
-    )
-      return false;
+    if (format !== "jsonl" || typeof text !== "string" || !text.endsWith("\n")) return false;
     const ids: unknown[] = text
       .slice(0, -1)
       .split("\n")

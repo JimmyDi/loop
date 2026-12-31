@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { causes } from "./causes";
+import { exceptions } from "./causes";
+import { type DiskSample, type PdfStep, snapshot } from "./details";
 import { stages, fileType, modelState } from "../knowledge/diagnostics";
 import { type Attempt, initialFields } from "./attempt";
 import {
@@ -16,11 +17,13 @@ import {
 export class DiagnosticTrace {
   readonly #row: DiagnosticRecord;
   private since = Date.now();
+  private pdfSince = 0;
   constructor(
     input: Attempt,
     private readonly write: (record: DiagnosticRecord) => void,
     private readonly valid: () => boolean,
     private readonly link: (document: string, row: DiagnosticRecord, generation?: string) => void,
+    private readonly disk?: () => DiskSample | undefined,
   ) {
     const created =
       typeof input.created === "number" &&
@@ -32,6 +35,7 @@ export class DiagnosticTrace {
     const fields = initialFields(input);
     this.#row = project({
       traceId: uuid(input.traceId) ? input.traceId : randomUUID(),
+      parentTraceId: input.parentTraceId,
       created,
       updated: this.since,
       environment: environment(),
@@ -100,8 +104,19 @@ export class DiagnosticTrace {
     r.code = "rolled_back";
     this.save();
   }
-  pdf(pages: number, encrypted?: boolean, version?: string) {
-    this.#row.parserVersion = version;
+  pdfStep(step?: PdfStep) {
+    const r = this.#row;
+    if (r.result !== "running") return;
+    const now = Date.now();
+    if (r.pdfStep) {
+      const timings = (r.pdfTimings ??= {});
+      timings[r.pdfStep] = (timings[r.pdfStep] ?? 0) + Math.max(0, now - this.pdfSince);
+    }
+    this.pdfSince = now;
+    r.pdfStep = step;
+  }
+  pdf(pages: number | undefined, encrypted?: boolean, version?: string) {
+    if (version) this.#row.parserVersion = version;
     this.#row.encrypted = encrypted;
     this.#row.pages = pages;
   }
@@ -118,11 +133,26 @@ export class DiagnosticTrace {
   fail(error: unknown) {
     const r = this.#row;
     if (r.result !== "running") return;
+    if (r.pdfStep) this.pdfStep(r.pdfStep);
     this.tick().status = "failed";
     r.result = "failed";
-    r.causes = causes(error);
-    if (r.causes.includes("AbortError")) r.result = "cancelled";
-    r.code = r.causes[0] ?? r.stage + "_failed";
+    try {
+      r.exceptions = exceptions(error);
+      r.causes = r.exceptions.flatMap((entry) => entry.code ?? []);
+    } catch {
+      /* Ignore hostile third-party error accessors. */
+    }
+    const fault = r.causes.find((code) => code !== "AbortError");
+    const mixed = fault && r.exceptions?.some((entry) => entry.name === "AggregateError");
+    if (!mixed && r.causes.includes("AbortError")) r.result = "cancelled";
+    if (r.result === "failed") {
+      try {
+        r.resources = snapshot(this.disk?.());
+      } catch {
+        /* Snapshots are best effort. */
+      }
+    } else r.exceptions = undefined;
+    r.code = (mixed ? fault : r.causes[0]) ?? r.stage + "_failed";
     if (r.causes.includes("PasswordException")) r.encrypted = true;
     this.save();
   }

@@ -69,7 +69,15 @@ test("preserves server order and exact separators for multiple selected records"
   expect(await verify("jsonl", jsonl + "\n" + next, rows)).toBe(false);
 });
 
-test("rejects other origins, oversized UTF-8 and extra fields before reading and fails closed", async () => {
+test("verifies every line of an export above 1 MiB", async () => {
+  const rows = Array.from({ length: 2200 }, () => ({ ...row, traceId: crypto.randomUUID() }));
+  const text = rows.map((item) => JSON.stringify(item) + "\n").join("");
+  expect(Buffer.byteLength(text)).toBeGreaterThan(1024 * 1024);
+  expect(await verify("jsonl", text, rows)).toBe(true);
+  expect(await verify("jsonl", text, rows.slice(1))).toBe(false);
+});
+
+test("rejects other origins, malformed UTF-8 text and extra fields before reading and fails closed", async () => {
   const read = vi.fn(async () => {
     throw new Error("synthetic failure");
   });

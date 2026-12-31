@@ -58,3 +58,35 @@ test("seeks through equal timestamps in either direction, even if the anchor was
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test("excludes failed indexes before counting and seeking without removing stored documents", async () => {
+  const root = await mkdtemp(join(import.meta.dirname, ".library-"));
+  try {
+    const library = new KnowledgeLibrary(root);
+    const ids = ["Note A", "Note B", "Note C", "Note D", "Other"].map((name) =>
+      library.add(name, "body"),
+    );
+    withLibrary(libraryFile(root), (db) => {
+      const insert = db.prepare(
+        "INSERT INTO indexes(document,model,generation,done,total,failed) VALUES(?, 'test', 'one', 0, 2, ?)",
+      );
+      insert.run(ids[1]!, 1);
+      insert.run(ids[2]!, 0);
+    });
+    const options = { search: "note", limit: 2, ascending: true, excludeFailed: true };
+    const first = library.page(options);
+    expect(first.total).toBe(3);
+    expect(first.documents.map((doc) => doc.id)).toEqual([ids[0], ids[2]]);
+    const next = library.page({ ...options, cursor: first.nextCursor });
+    expect(next.total).toBe(3);
+    expect(next.documents.map((doc) => doc.id)).toEqual([ids[3]]);
+    expect(next.nextCursor).toBeUndefined();
+    expect(library.page({ excludeFailed: true, search: "Note B" }).total).toBe(0);
+    expect(library.page().total).toBe(5);
+    expect(library.open(ids[1]!)?.text).toBe("body");
+    withLibrary(libraryFile(root), (db) => db.exec("UPDATE indexes SET failed=0"));
+    expect(library.page(options).total).toBe(4);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});

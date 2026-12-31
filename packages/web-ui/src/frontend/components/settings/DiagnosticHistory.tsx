@@ -67,7 +67,7 @@ export const DiagnosticHistory = ({
               </ActionButton>
               {open && (
                 <div id={panel}>
-                  <DiagnosticDetails inline record={row} onExpired={onExpired} />
+                  <DiagnosticDetails record={row} onExpired={onExpired} />
                 </div>
               )}
             </li>

@@ -12,7 +12,9 @@ test("starts with failures and no download", () => {
   expect(html).toContain(">Failed</span>");
   expect(html).not.toContain('aria-label="Format"');
   expect(html).not.toContain("download=");
-  expect(html).toContain("Successful and cancelled attempts stay in memory");
+  expect(html).not.toContain("<footer");
+  expect(html).not.toContain("Storage and privacy");
+  expect(html).not.toContain("Successful and cancelled attempts stay in memory");
 });
 
 test("previews only failures, surfaces save errors, and requires confirmation before deleting", async () => {
@@ -36,7 +38,13 @@ test("previews only failures, surfaces save errors, and requires confirmation be
   const { render, fireEvent, cleanup, waitFor } = await import("@testing-library/react/pure");
   try {
     const ui = render(<DiagnosticsSettings />);
-    const preview = ui.getByRole("button", { name: "Preview export" });
+    const actions = Array.from(ui.container.querySelectorAll("header button"));
+    expect(actions.map((button) => button.textContent)).toEqual(["Refresh", "Export", "Clear all"]);
+    for (const button of actions) {
+      expect(button.className).toBe(actions[0]!.className);
+      expect(button.classList.contains("ghost")).toBe(true);
+    }
+    const preview = ui.getByRole("button", { name: "Export" });
     await waitFor(() => expect(preview.hasAttribute("disabled")).toBe(false));
     fireEvent.click(preview);
     expect(JSON.parse(ui.container.querySelector("dialog pre")!.textContent!)).toEqual([rows[0]]);
@@ -108,7 +116,7 @@ test("refreshes and saves only the exact native preview, reporting each outcome"
     );
     await click("Refresh");
     expect(fetch).toHaveBeenCalledTimes(2);
-    await click("Preview export");
+    await click("Export");
     const text = () => ui.container.querySelector("dialog pre")!.textContent;
     expect(text()).toBe(JSON.stringify([rows[0], rows[2]], null, 2));
     expect(invoke).not.toHaveBeenCalled();
@@ -190,7 +198,7 @@ test.each(["json", "txt", "error", "reused", "copy"])(
       const ui = render(<DiagnosticsSettings />);
       const rowButton = await ui.findByRole("button", { name: /Parsing/ });
       if (scenario === "copy") fireEvent.click(rowButton);
-      else fireEvent.click(ui.getByText("Preview export"));
+      else fireEvent.click(ui.getByText("Export"));
       if (scenario === "txt") {
         fireEvent.click(ui.getByRole("button", { name: "Format" }));
         fireEvent.click(ui.getByRole("menuitemradio", { name: "TXT" }));
@@ -258,7 +266,7 @@ test.each(["copy", "save"])(
       const [a, b] = Array.from(ui.container.children, (element) => within(element as HTMLElement));
       const rowButton = await a!.findByRole("button", { name: /Parsing/ });
       await b!.findByRole("button", { name: /Parsing/ });
-      fireEvent.click(action === "save" ? a!.getByText("Preview export") : rowButton);
+      fireEvent.click(action === "save" ? a!.getByText("Export") : rowButton);
       fireEvent.click(a!.getByText(action === "save" ? "Save" : "Copy diagnostics"));
       expect(reads).toBe(3);
       fireEvent.click(b!.getByText("Clear all"));
@@ -309,7 +317,7 @@ test.each(["clear", "expiry", "partial"])(
         const { announceClear } = await import("../../lib/diagnosticCheck");
         announceClear();
       } else {
-        fireEvent.click(ui.getByText("Preview export"));
+        fireEvent.click(ui.getByText("Export"));
         fireEvent.click(ui.getByText("Save"));
         await waitFor(() => expect(invoke).toHaveBeenCalledOnce());
       }
@@ -384,7 +392,7 @@ test("distinguishes loading, an empty filter and a failed refresh, and clears fi
     fireEvent.click(ui.getByRole("button", { name: "Module" }));
     fireEvent.click(ui.getByRole("menuitemradio", { name: "Knowledge" }));
     expect(ui.getByText("No matching records")).toBeTruthy();
-    expect(ui.getByRole("button", { name: "Preview export" }).hasAttribute("disabled")).toBe(true);
+    expect(ui.getByRole("button", { name: "Export" }).hasAttribute("disabled")).toBe(true);
     fireEvent.click(ui.getByRole("button", { name: "Refresh" }));
     await ui.findByRole("alert");
     expect(ui.queryByText("No matching records")).toBeNull();
@@ -413,7 +421,7 @@ test("previews all matches across pages and warns before saving an oversized rep
   try {
     const ui = render(<DiagnosticsSettings />);
     await ui.findByText("Show more");
-    fireEvent.click(ui.getByRole("button", { name: "Preview export" }));
+    fireEvent.click(ui.getByRole("button", { name: "Export" }));
     expect(JSON.parse(ui.container.querySelector("dialog pre")!.textContent!)).toHaveLength(11);
     expect(ui.getByRole("alert").textContent).toContain("1 MiB");
     expect(ui.getByRole("button", { name: "Save" }).hasAttribute("disabled")).toBe(true);

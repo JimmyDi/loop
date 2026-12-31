@@ -15,10 +15,6 @@ export const DiagnosticsSettings = () => {
   const saving = result === "saving";
   const exportBytes = bytes(log.text);
   const tooLarge = exportBytes > diagnosticExportLimit;
-  const size =
-    log.usage < 1024
-      ? log.usage + " B"
-      : (log.usage / 1024).toLocaleString(i18n.language, { maximumFractionDigits: 1 }) + " KiB";
   const select = (
     name: string,
     value: string,
@@ -65,6 +61,7 @@ export const DiagnosticsSettings = () => {
             {t("diag.refresh")}
           </ActionButton>
           <ActionButton
+            className="ghost"
             disabled={!matching.length || loading || saving || error}
             onClick={() => {
               log.notify("");
@@ -74,7 +71,17 @@ export const DiagnosticsSettings = () => {
             <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5" />
             </svg>
-            {t("diag.preview")}
+            {t("diag.export")}
+          </ActionButton>
+          <ActionButton
+            className="ghost"
+            disabled={!rows.length || loading || saving || log.clearing}
+            onClick={() => log.ask(true)}
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7" />
+            </svg>
+            {t("diag.clear")}
           </ActionButton>
         </div>
       </header>
@@ -124,21 +131,6 @@ export const DiagnosticsSettings = () => {
           )
         )}
       </section>
-      <footer className="diagnostic-toolbar">
-        <details>
-          <summary>
-            {t("diag.retention")} <small>{t("diag.usage", { size, count: rows.length })}</small>
-          </summary>
-          <p>{t("diag.privacy")}</p>
-        </details>
-        <ActionButton
-          className="ghost diagnostic-clear"
-          disabled={!rows.length || loading || saving || log.clearing}
-          onClick={() => log.ask(true)}
-        >
-          {t("diag.clear")}
-        </ActionButton>
-      </footer>
       {confirm && (
         <Modal
           title={t("diag.clear")}
@@ -160,7 +152,7 @@ export const DiagnosticsSettings = () => {
       )}
       {preview && (
         <Modal
-          title={t("diag.preview")}
+          title={t("diag.export")}
           className="diagnostic-dialog"
           closeLabel={t("close")}
           closeDisabled={saving}

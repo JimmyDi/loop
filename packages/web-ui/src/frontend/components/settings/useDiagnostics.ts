@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useReducer } from "react";
+import { useState, useEffect, useReducer } from "react";
 import { type Diagnostic, report, plain, fresh, expires } from "../../../shared/diagnostics";
 import { announceClear, loadDiagnostics, useDiagnosticCheck } from "../../lib/diagnosticCheck";
 import { api } from "../../lib/api";
@@ -98,10 +98,6 @@ export const useDiagnostics = () => {
     if (!matching.every(fresh)) invalidate();
     else notify(outcome);
   };
-  const usage = useMemo(
-    () => rows.reduce((sum, row) => sum + bytes(JSON.stringify(report(row))), 0),
-    [rows],
-  );
   return {
     rows,
     matching,
@@ -116,7 +112,6 @@ export const useDiagnostics = () => {
     format,
     preview,
     text,
-    usage,
     refresh,
     notify,
     ask,

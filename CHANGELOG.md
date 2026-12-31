@@ -26,6 +26,7 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 ### Fixed
 
 - Desktop browser tabs fit wide pages to the side panel as it resizes, preserving responsive layouts and explicit page zoom.
+- Desktop starts without launching a separate Loop Web server or opening the system browser.
 - Web UI shows a single **Working for** timer when a prompt triggers automatic context compaction.
 - Coding-agent includes large completed tool batches in automatic compaction when the latest turn reaches the threshold, avoiding repeat compaction after a restart.
 - Web UI preserves the reading position when scrolling during generation, even if a reply update arrives before the browser reports the scroll.

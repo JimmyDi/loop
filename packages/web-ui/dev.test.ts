@@ -2,12 +2,12 @@ import { readFile } from "node:fs/promises";
 import { loadEnvFile } from "node:process";
 import { afterEach, expect, test, vi } from "vitest";
 
-import { main } from "./src/main";
+import { main } from "./src/web-command";
 import { startDevelopmentGateway } from "./src/backend/startup/development-gateway";
 import { watchFrontend } from "./watch-frontend";
 
 vi.mock("node:process", () => ({ loadEnvFile: vi.fn() }));
-vi.mock("./src/main", () => ({ main: vi.fn() }));
+vi.mock("./src/web-command", () => ({ main: vi.fn() }));
 vi.mock("./src/backend/startup/development-gateway", () => ({
   startDevelopmentGateway: vi.fn(),
 }));

@@ -1,6 +1,6 @@
 import { expect, test, vi } from "vitest";
 
-import { main } from "./main";
+import { main } from "./web-command";
 import { startServer } from "./backend/server";
 
 vi.mock("./backend/server", () => ({ startServer: vi.fn() }));

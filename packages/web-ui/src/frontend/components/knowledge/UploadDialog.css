@@ -37,12 +37,37 @@
 .knowledge-processing .import-failures { color: var(--import-danger); }
 .knowledge-processing .import-failures::before { content: "·"; margin-inline-end: 10px; color: var(--ink-muted); }
 .modal.library-dialog.knowledge-processing { max-height: calc(100dvh - 24px); overflow: auto; overflow-wrap: anywhere; }
-.knowledge-processing .failure-detail { border-top: 1px solid var(--line); margin-top: 12px; font-size: 14px; }
-.knowledge-processing .failure-detail select { max-width: 100%; margin-top: 10px; }
-.knowledge-processing .failure-detail button { margin-top: 8px; }
+.knowledge-processing .failure-detail { container-type: inline-size; margin-top: 6px; outline: none; }
+.knowledge-processing .failure-detail select {
+  max-width: 100%;
+  margin-block: 6px;
+  padding: 6px 8px;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 13px;
+}
 .knowledge-processing.library-dialog footer { flex-wrap: wrap; }
 .knowledge-processing.library-dialog footer button { height: auto; min-height: 34px; white-space: normal; }
 
 .knowledge-processing .failed-file { display: flex; min-width: 0; max-width: 48%; text-decoration: underline; }
 .knowledge-processing li[data-state="failed"] .failed-file bdi { max-width: 100%; }
-.knowledge-processing .failure-detail button { white-space: normal; overflow-wrap: anywhere; max-width: 100%; height: auto; }
+
+@media (max-width: 500px) {
+  .knowledge-processing [data-virtual="false"] li[data-state="failed"] {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 4px 10px;
+    padding-block: 6px;
+  }
+  .knowledge-processing [data-virtual="false"] li[data-state="failed"] :is(bdi, .failed-file) {
+    max-width: 100%;
+  }
+  .knowledge-processing [data-virtual="false"] .import-error {
+    grid-column: 2;
+    margin: 0;
+    text-align: start;
+  }
+  .knowledge-processing .import-summary { flex-basis: 100%; }
+}

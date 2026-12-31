@@ -121,7 +121,9 @@ test("opens the exact failed row after a page turn and replaces the report on re
   const win = new Window({ url: "http://localhost/" });
   vi.stubGlobal("window", win);
   vi.stubGlobal("document", win.document);
-  const { render, cleanup, fireEvent, waitFor } = await import("@testing-library/react/pure");
+  const { render, cleanup, fireEvent, waitFor, within } = await import(
+    "@testing-library/react/pure"
+  );
   const client = new QueryClient();
   const make = () => ({
     created: Date.now(),
@@ -184,14 +186,23 @@ test("opens the exact failed row after a page turn and replaces the report on re
     await waitFor(() => expect(ui.container.querySelector("[data-row-key=b]")).toBeTruthy());
     const trigger = ui.getByRole("button", { name: "Details" });
     fireEvent.click(trigger);
-    const report = () => ui.container.querySelector("dialog pre")?.textContent;
+    const report = () => ui.container.querySelector("dialog dl")?.textContent;
+    const expand = async () => {
+      const toggle = await waitFor(() =>
+        within(ui.getByRole("dialog")).getByRole("button", { name: "Details", expanded: false }),
+      );
+      fireEvent.click(toggle);
+    };
+    await expand();
     await waitFor(() => expect(report()).toContain(second.traceId));
     expect(report()).not.toContain(first.traceId);
     fireEvent.click(ui.getByRole("button", { name: "Confirm" }));
     expect(document.activeElement).toBe(trigger);
     fireEvent.click(trigger);
+    await expand();
     await waitFor(() => expect(report()).toContain(second.traceId));
     fireEvent.click(ui.getByRole("button", { name: i18n.t("retry") }));
+    await expand();
     await waitFor(() => expect(report()).toContain(retry.traceId));
     expect(calls.at(-1)).toEqual({
       documentId: "b",
@@ -199,8 +210,9 @@ test("opens the exact failed row after a page turn and replaces the report on re
     });
     expect(report()).not.toContain(generation);
     fireEvent.click(ui.getByRole("button", { name: i18n.t("retry") }));
+    await expand();
     await waitFor(() => expect(report()).toContain(immediate.traceId));
-    fireEvent.click(ui.getByRole("button", { name: i18n.t("diag.copy") }));
+    fireEvent.click(ui.getByRole("button", { name: i18n.t("copy") }));
     await ui.findByText(i18n.t("diag.expired"));
     expect(calls.at(-1)).toEqual({ documentId: "b", expected: { traceId: immediate.traceId } });
     expect(report()).toBeUndefined();

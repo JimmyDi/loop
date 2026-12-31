@@ -10,7 +10,8 @@ import type { UploadBatch } from "./upload";
 import "./UploadDialog.css";
 
 const rowHeight = 36;
-const viewportHeight = 5 * rowHeight;
+const visibleRows = 5;
+const viewportHeight = visibleRows * rowHeight;
 
 export const UploadDialog = ({
   batch,
@@ -29,9 +30,12 @@ export const UploadDialog = ({
   const stopping = phase === "cancelling";
   const failed = phase === "rollbackFailed";
   const [top, setTop] = useState(0);
-  const { start, end } = treeWindow(entries.length, top, viewportHeight, rowHeight, 2);
+  const virtual = entries.length > visibleRows;
+  const scrollTop = virtual ? top : 0;
+  const { start, end } = treeWindow(entries.length, scrollTop, viewportHeight, rowHeight, 2);
   const result = useMemo(() => (done ? uploadSummary(entries) : undefined), [done, entries]);
   const failures = done ? entries.filter((entry) => entry.diagnostic) : [];
+  const multiple = failures.length > 1;
   const [selected, select] = useState<string>();
   const active = failures.find((entry) => entry.diagnostic?.traceId === selected) ?? failures[0];
   const record = active?.diagnostic;
@@ -40,11 +44,8 @@ export const UploadDialog = ({
     if (done) focus.current?.focus();
     else select(undefined);
   }, [done, record?.traceId]);
-  const title = done
-    ? t("library.processed")
-    : stopping || failed
-      ? t("library.cancelling")
-      : t("library.processing");
+  const pendingTitle = stopping || failed ? "library.cancelling" : "library.processing";
+  const title = t(done ? "library.processed" : pendingTitle);
   return (
     <Modal
       className="library-dialog knowledge-processing"
@@ -56,6 +57,7 @@ export const UploadDialog = ({
       <div
         className="import-files"
         style={{ maxHeight: viewportHeight }}
+        data-virtual={virtual}
         onScroll={(event) => setTop(Math.max(0, event.currentTarget.scrollTop))}
       >
         <ul
@@ -64,67 +66,69 @@ export const UploadDialog = ({
             paddingBottom: (entries.length - end) * rowHeight,
           }}
         >
-          {entries
-            .slice(start, end)
-            .map(({ name, state, error, progress, diagnostic, retryIndex }, offset) => {
-              const i = start + offset;
-              const label = {
-                success: "imported",
-                active: "processing",
-                failed: "importFailed",
-                waiting: "queued",
-              }[state];
-              return (
-                <li
-                  key={i}
-                  aria-posinset={i + 1}
-                  aria-setsize={entries.length}
-                  style={{ height: rowHeight }}
-                  data-state={state}
-                >
-                  <SetupStepMarker
-                    label={t("library." + label)}
-                    complete={state === "success"}
-                    failed={state === "failed"}
-                    loading={state === "active"}
-                  />
-                  {done && diagnostic ? (
-                    <button
-                      type="button"
-                      className="failed-file"
-                      onClick={() => {
-                        select(diagnostic.traceId);
-                        focus.current?.focus();
-                      }}
-                    >
-                      <bdi title={name}>{name}</bdi>
-                    </button>
-                  ) : (
+          {entries.slice(start, end).map((entry, offset) => {
+            const { name, state, error, progress, diagnostic, retryIndex } = entry;
+            const i = start + offset;
+            const reason = state === "failed" && !retryIndex ? describe(error) : "";
+            const generic =
+              !reason ||
+              reason === t("library.failed") ||
+              (error instanceof Error && error.message === "format");
+            const alert = record && diagnostic === record;
+            const label = {
+              success: "imported",
+              active: "processing",
+              failed: "importFailed",
+              waiting: "queued",
+            }[state];
+            return (
+              <li
+                key={i}
+                aria-posinset={i + 1}
+                aria-setsize={entries.length}
+                style={virtual ? { height: rowHeight } : { minHeight: rowHeight }}
+                data-state={state}
+              >
+                <SetupStepMarker
+                  label={t("library." + label)}
+                  complete={state === "success"}
+                  failed={state === "failed"}
+                  loading={state === "active"}
+                />
+                {multiple && diagnostic ? (
+                  <button
+                    type="button"
+                    className="failed-file"
+                    onClick={() => select(diagnostic.traceId)}
+                  >
                     <bdi title={name}>{name}</bdi>
-                  )}
-                  {state === "active" && progress && (
-                    <span className="import-progress">
-                      {t("library.scanProgress", { ...progress })}
-                    </span>
-                  )}
-                  {state === "failed" && (
-                    <span className="import-error">
-                      {retryIndex
+                  </button>
+                ) : (
+                  <bdi title={name}>{name}</bdi>
+                )}
+                {state === "active" && progress && (
+                  <span className="import-progress">
+                    {t("library.scanProgress", { ...progress })}
+                  </span>
+                )}
+                {state === "failed" && (
+                  <span className="import-error" role={alert ? "alert" : undefined}>
+                    {diagnostic && (retryIndex || generic)
+                      ? t(["diag." + diagnostic.code, "diag." + diagnostic.stage, "diag.other"])
+                      : retryIndex
                         ? t("diag.index")
-                        : diagnostic && error instanceof Error && error.message === "format"
-                          ? t(["diag." + diagnostic.code, "diag." + diagnostic.stage, "diag.other"])
-                          : describe(error)}
-                    </span>
-                  )}
-                </li>
-              );
-            })}
+                        : reason}
+                  </span>
+                )}
+              </li>
+            );
+          })}
         </ul>
       </div>
       {failed && <div role="alert">{t("library.rollbackFailed")}</div>}
       {record && (
         <div ref={focus} tabIndex={-1} className="failure-detail">
-          {failures.length > 1 && (
+          {multiple && (
             <select
               aria-label={t("diag.file")}
               value={record.traceId}
@@ -137,23 +141,11 @@ export const UploadDialog = ({
               ))}
             </select>
           )}
-          <p role="alert">
-            {t(["diag." + record.code, "diag." + record.stage, "diag.other"])} ({record.code})
-          </p>
           <DiagnosticDetails
             key={record.traceId + record.revision}
             record={record}
             documentId={active.retryIndex ? active.id : undefined}
           />
-          {(active.retryIndex || active.file) && (
-            <button
-              type="button"
-              disabled={!active.retryIndex && !retry}
-              onClick={active.retryIndex ?? (() => active.file && retry?.(active.file))}
-            >
-              {t("retry")}
-            </button>
-          )}
         </div>
       )}
       <footer>
@@ -181,6 +173,15 @@ export const UploadDialog = ({
             }}
           >
             {t("library.ocrSetup")}
+          </button>
+        )}
+        {active && (active.retryIndex || active.file) && (
+          <button
+            type="button"
+            disabled={!active.retryIndex && !retry}
+            onClick={active.retryIndex ?? (() => active.file && retry?.(active.file))}
+          >
+            {t("retry")}
           </button>
         )}
         <button

@@ -104,10 +104,13 @@ test("opens the clicked failure by trace and restores keyboard focus", async () 
         close={vi.fn()}
       />,
     );
+    vi.stubGlobal("fetch", async () => Response.json(entries.map((entry) => entry.diagnostic)));
     fireEvent.click(ui.container.querySelectorAll("li button")[1]!);
-    expect(ui.container.querySelector("pre")?.textContent).toContain(
-      entries[1]!.diagnostic.traceId,
-    );
+    fireEvent.click(ui.getByRole("button", { name: "Details" }));
+    expect(ui.container.querySelector("dl")?.textContent).toContain(entries[1]!.diagnostic.traceId);
+    fireEvent.click(ui.container.querySelectorAll("li button")[0]!);
+    expect(ui.queryByRole("button", { name: "Copy" })).toBeNull();
+    expect(ui.container.textContent).not.toContain(entries[1]!.diagnostic.traceId);
     ui.unmount();
     expect(document.activeElement).toBe(trigger);
   } finally {
@@ -137,6 +140,60 @@ test("saved documents with failed indexing do not count as failed uploads", asyn
       />,
     );
     expect(ui.getByRole("status").textContent).toContain("1 indexing failure");
+  } finally {
+    cleanup();
+    vi.unstubAllGlobals();
+    await win.happyDOM.close();
+  }
+});
+
+test("shows one PDF error and reveals the report and copy action only on demand", async () => {
+  const win = new Window();
+  vi.stubGlobal("window", win);
+  vi.stubGlobal("document", win.document);
+  const diagnostic = {
+    revision: crypto.randomUUID(),
+    traceId: crypto.randomUUID(),
+    created: Date.now(),
+    stage: "parse",
+    module: "knowledge",
+    client: "web",
+    result: "failed",
+    type: "pdf",
+    code: "InvalidPDFException",
+  } as const;
+  const writeText = vi.fn();
+  vi.stubGlobal("navigator", { userAgent: "test", clipboard: { writeText } });
+  vi.stubGlobal("fetch", async () => Response.json([diagnostic]));
+  const { render, fireEvent, cleanup } = await import("@testing-library/react/pure");
+  try {
+    const entry = {
+      name: "sample.pdf",
+      state: "failed",
+      error: new Error("format"),
+      diagnostic,
+    } as const;
+    const ui = render(
+      <UploadDialog
+        batch={{ phase: "done", cancel: vi.fn(), entries: [entry] }}
+        describe={String}
+        close={vi.fn()}
+      />,
+    );
+    expect(ui.getAllByText(/The PDF structure is invalid/)).toHaveLength(1);
+    expect(ui.container.textContent).not.toContain(diagnostic.code);
+    expect(ui.container.textContent).not.toContain("512");
+    expect(ui.container.querySelector("dl")).toBeNull();
+    expect(ui.queryByRole("button", { name: /Copy/ })).toBeNull();
+    const toggle = ui.getByRole("button", { name: "Details", expanded: false });
+    fireEvent.click(toggle);
+    expect(ui.container.querySelector("dl")?.textContent).toContain(diagnostic.code);
+    fireEvent.click(ui.getByRole("button", { name: "Copy" }));
+    await ui.findByText("Copied");
+    expect(writeText).toHaveBeenCalledWith(expect.stringContaining(diagnostic.traceId));
+    fireEvent.click(ui.getByRole("button", { name: "Hide details", expanded: true }));
+    expect(ui.container.textContent).not.toContain(diagnostic.code);
+    expect(ui.queryByText("Copied")).toBeNull();
   } finally {
     cleanup();
     vi.unstubAllGlobals();

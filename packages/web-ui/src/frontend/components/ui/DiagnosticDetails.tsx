@@ -20,10 +20,11 @@ export const DiagnosticDetails = ({
   const { t } = useTranslation();
   const [state, set] = useState("");
   const [expanded, expand] = useState(false);
+  const visible = inline || expanded;
   const { check, generation } = useDiagnosticCheck(
     record,
     [record],
-    inline || expanded || state === "manual" || state === "checking",
+    visible,
     () => {
       set("expired");
       onExpired?.();
@@ -36,10 +37,10 @@ export const DiagnosticDetails = ({
     return () => clearTimeout(timer);
   }, [record]);
   useEffect(() => {
-    if (!inline || state !== "copied") return;
+    if (state !== "copied") return;
     const timer = setTimeout(() => set(""), 3000);
     return () => clearTimeout(timer);
-  }, [inline, state]);
+  }, [state]);
   useEffect(() => {
     if (state === "manual") {
       field.current?.focus();
@@ -48,7 +49,7 @@ export const DiagnosticDetails = ({
   }, [state]);
   if (wasCleared(record) || !fresh(record) || state === "expired")
     return <p>{t("diag.expired")}</p>;
-  const { rows, text } = diagnosticContent(record);
+  const { rows, text } = visible ? diagnosticContent(record) : { rows: [], text: "" };
   const copied = state === "copied";
   const copy = async () => {
     set("checking");
@@ -63,7 +64,23 @@ export const DiagnosticDetails = ({
   };
   return (
     <div className="diagnostic-details">
-      {inline ? (
+      {!inline && (
+        <ActionButton
+          className="ghost diagnostic-toggle"
+          aria-expanded={expanded}
+          onClick={() => {
+            generation.current++;
+            set("");
+            expand(!expanded);
+          }}
+        >
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path d="m6 3 5 5-5 5" />
+          </svg>
+          {t(expanded ? "diag.hideDetails" : "diag.details")}
+        </ActionButton>
+      )}
+      {visible && (
         <div className="diagnostic-report">
           <dl>
             {rows.map(([label, value]) => (
@@ -91,29 +108,18 @@ export const DiagnosticDetails = ({
             <span role="status">{t(copied ? "copied" : "copy")}</span>
           </ActionButton>
         </div>
-      ) : (
-        <>
-          <p>{t("diag.privacy")}</p>
-          <details onToggle={(event) => expand(event.currentTarget.open)}>
-            <summary>{t("diag.details")}</summary>
-            <pre>{text}</pre>
-          </details>
-          <ActionButton disabled={state === "checking"} onClick={copy}>
-            {t("diag.copy")}
-          </ActionButton>
-        </>
-      )}
-      {(!inline || state === "manual") && (
-        <span role="status">{state && state !== "checking" && t("diag." + state)}</span>
       )}
       {state === "manual" && (
-        <textarea
-          ref={field}
-          aria-label={t("diag.manual")}
-          readOnly
-          value={text}
-          onFocus={(event) => event.currentTarget.select()}
-        />
+        <>
+          <span role="status">{t("diag.manual")}</span>
+          <textarea
+            ref={field}
+            aria-label={t("diag.manual")}
+            readOnly
+            value={text}
+            onFocus={(event) => event.currentTarget.select()}
+          />
+        </>
       )}
     </div>
   );

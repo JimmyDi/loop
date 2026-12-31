@@ -1,7 +1,32 @@
 .diagnostic-details { font-size: 13px; color: var(--ink-muted); overflow-wrap: anywhere; }
-.diagnostic-details summary { cursor: pointer; margin-block: 8px; }
-.diagnostic-details pre, .diagnostic-details textarea { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 28vh; overflow: auto; user-select: text; width: 100%; box-sizing: border-box; }
-.diagnostic-details > button { margin-inline-end: 8px; white-space: normal; }
+.diagnostic-details textarea { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 28vh; overflow: auto; user-select: text; width: 100%; box-sizing: border-box; }
+.diagnostic-details .diagnostic-toggle {
+  padding: 4px 6px;
+  min-height: 30px;
+  color: var(--ink-muted);
+}
+.diagnostic-details .diagnostic-toggle svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.diagnostic-toggle[aria-expanded="true"] svg { transform: rotate(90deg); }
+.diagnostic-details:has(.diagnostic-toggle[aria-expanded="true"]) {
+  position: relative;
+  padding: 6px;
+  border-radius: 10px;
+  background: var(--surface-subtle);
+}
+.diagnostic-toggle + .diagnostic-report {
+  position: static;
+  padding: 8px;
+  border: 0;
+}
+.diagnostic-toggle + .diagnostic-report .diagnostic-copy { inset-inline-end: 6px; }
 
 .diagnostic-report {
   position: relative;

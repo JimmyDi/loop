@@ -25,7 +25,8 @@ test.each([false, true])(
       } as const;
       vi.stubGlobal("fetch", async () => Response.json([record]));
       const ui = render(<DiagnosticDetails record={record} inline={inline} />);
-      fireEvent.click(ui.getByRole("button"));
+      if (!inline) fireEvent.click(ui.getByRole("button", { name: "Details" }));
+      fireEvent.click(ui.getByRole("button", { name: "Copy" }));
       const field = (await ui.findByRole("textbox")) as HTMLTextAreaElement;
       expect(ui.getByText("Select and copy manually")).toBeTruthy();
       expect(ui.queryByText("Copied")).toBeNull();
@@ -74,8 +75,9 @@ test.each(["validation", "upload", "parse", "ocr", "embedding", "index"] as cons
       };
       vi.stubGlobal("fetch", async () => Response.json([record]));
       const ui = render(<DiagnosticDetails record={record} />);
+      fireEvent.click(ui.getByRole("button", { name: "Details" }));
       await act(async () => {
-        fireEvent.click(ui.getByRole("button"));
+        fireEvent.click(ui.getByRole("button", { name: "Copy" }));
       });
       await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
       const text = writeText.mock.calls[0]![0];
@@ -84,7 +86,10 @@ test.each(["validation", "upload", "parse", "ocr", "embedding", "index"] as cons
       expect(text).toContain("Causes  ERR_ENCODING_INVALID_ENCODED_DATA");
       expect(text).toContain("linux");
       expect(text).toContain("pdf");
-      expect(text).toBe(ui.container.querySelector("pre")!.textContent);
+      const displayed = ui
+        .getAllByRole("term")
+        .map((label) => label.textContent + "  " + label.nextElementSibling!.textContent);
+      expect(text).toBe(displayed.join("\n"));
       expect(text).toContain("Trace ID");
     } finally {
       cleanup();
@@ -129,16 +134,17 @@ test.each(["clear", "reused", "error", "pending", "manual"])(
     try {
       const ui = render(<DiagnosticDetails record={record} />);
       cleared = !["manual", "pending"].includes(scenario);
+      fireEvent.click(ui.getByRole("button", { name: "Details" }));
       await act(async () => {
-        fireEvent.click(ui.getByRole("button"));
+        fireEvent.click(ui.getByRole("button", { name: "Copy" }));
       });
       if (scenario === "manual") expect(ui.getByRole("textbox")).toBeTruthy();
       if (cleared) expect(writeText).not.toHaveBeenCalled();
       cleared = true;
       if (scenario === "pending") await act(async () => pending.reject(Error()));
-      await waitFor(() => expect(ui.container.querySelector("pre")).toBeNull(), { timeout: 2500 });
+      await waitFor(() => expect(ui.container.querySelector("dl")).toBeNull(), { timeout: 2500 });
       expect(ui.queryByRole("textbox")).toBeNull();
-      expect(ui.container.textContent).toBeTruthy();
+      expect(ui.getByText("Expired")).toBeTruthy();
     } finally {
       cleanup();
       await setImmediate();
@@ -167,10 +173,10 @@ test("a stale report cannot reappear when reopening a failed upload after clear"
     const { announceClear } = await import("../../lib/diagnosticCheck");
     const ui = render(<DiagnosticDetails record={record} />);
     await act(async () => announceClear());
-    await waitFor(() => expect(ui.container.querySelector("pre")).toBeNull());
+    await waitFor(() => expect(ui.getByText("Expired")).toBeTruthy());
     ui.unmount();
     const next = render(<DiagnosticDetails record={record} />);
-    expect(next.container.querySelector("pre")).toBeNull();
+    expect(next.getByText("Expired")).toBeTruthy();
   } finally {
     cleanup();
     vi.unstubAllGlobals();
@@ -178,61 +184,65 @@ test("a stale report cannot reappear when reopening a failed upload after clear"
   }
 });
 
-test("the inline copy button shows a check for three seconds after the clipboard write", async () => {
-  const win = new Window();
-  vi.stubGlobal("window", win);
-  vi.stubGlobal("document", win.document);
-  const pending = Promise.withResolvers<void>();
-  const writeText = vi.fn(() => pending.promise);
-  vi.stubGlobal("navigator", { userAgent: "test", clipboard: { writeText } });
-  const record = {
-    traceId: crypto.randomUUID(),
-    revision: "first",
-    created: Date.now(),
-    module: "voice",
-    stage: "download",
-    result: "failed",
-    client: "desktop",
-    type: "unknown",
-  } as const;
-  vi.stubGlobal("fetch", async () => Response.json([record]));
-  const { render, fireEvent, cleanup, act } = await import("@testing-library/react/pure");
-  vi.useFakeTimers();
-  try {
-    const ui = render(<DiagnosticDetails record={record} inline />);
-    const button = ui.getByRole("button", { name: "Copy" });
-    const report = ui.container.querySelector("dl");
-    expect(report).toBeTruthy();
-    const labels = ui.getAllByRole("term");
-    const values = ui.getAllByRole("definition");
-    expect(labels[0]?.textContent).toBe("Trace ID");
-    expect(values[0]?.textContent).toBe(record.traceId);
-    expect(values).toHaveLength(labels.length);
-    expect(report?.parentElement?.contains(button)).toBe(true);
-    expect(button.querySelector("svg rect")).toBeTruthy();
-    await act(async () => {
-      fireEvent.click(button);
-    });
-    const displayed = labels.map((label, i) => label.textContent + "  " + values[i]!.textContent);
-    expect(writeText).toHaveBeenCalledWith(displayed.join("\n"));
-    expect(button.textContent).toBe("Copy");
-    await act(async () => pending.resolve());
-    expect(ui.getByText("Copied").closest("button")).toBe(button);
-    expect(button.querySelector("svg path")?.getAttribute("d")).toBe("m5 12 4 4L19 6");
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(2999);
-    });
-    expect(button.textContent).toBe("Copied");
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(1);
-    });
-    expect(button.textContent).toBe("Copy");
-    expect(button.querySelector("svg rect")).toBeTruthy();
-    expect(button.hasAttribute("disabled")).toBe(false);
-  } finally {
-    cleanup();
-    vi.useRealTimers();
-    vi.unstubAllGlobals();
-    await win.happyDOM.close();
-  }
-});
+test.each([false, true])(
+  "copy shows a check for three seconds after the clipboard write (inline %s)",
+  async (inline) => {
+    const win = new Window();
+    vi.stubGlobal("window", win);
+    vi.stubGlobal("document", win.document);
+    const pending = Promise.withResolvers<void>();
+    const writeText = vi.fn(() => pending.promise);
+    vi.stubGlobal("navigator", { userAgent: "test", clipboard: { writeText } });
+    const record = {
+      traceId: crypto.randomUUID(),
+      revision: "first",
+      created: Date.now(),
+      module: "voice",
+      stage: "download",
+      result: "failed",
+      client: "desktop",
+      type: "unknown",
+    } as const;
+    vi.stubGlobal("fetch", async () => Response.json([record]));
+    const { render, fireEvent, cleanup, act } = await import("@testing-library/react/pure");
+    vi.useFakeTimers();
+    try {
+      const ui = render(<DiagnosticDetails record={record} inline={inline} />);
+      if (!inline) fireEvent.click(ui.getByRole("button", { name: "Details" }));
+      const button = ui.getByRole("button", { name: "Copy" });
+      const report = ui.container.querySelector("dl");
+      expect(report).toBeTruthy();
+      const labels = ui.getAllByRole("term");
+      const values = ui.getAllByRole("definition");
+      expect(labels[0]?.textContent).toBe("Trace ID");
+      expect(values[0]?.textContent).toBe(record.traceId);
+      expect(values).toHaveLength(labels.length);
+      expect(report?.parentElement?.contains(button)).toBe(true);
+      expect(button.querySelector("svg rect")).toBeTruthy();
+      await act(async () => {
+        fireEvent.click(button);
+      });
+      const displayed = labels.map((label, i) => label.textContent + "  " + values[i]!.textContent);
+      expect(writeText).toHaveBeenCalledWith(displayed.join("\n"));
+      expect(button.textContent).toBe("Copy");
+      await act(async () => pending.resolve());
+      expect(ui.getByText("Copied").closest("button")).toBe(button);
+      expect(button.querySelector("svg path")?.getAttribute("d")).toBe("m5 12 4 4L19 6");
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(2999);
+      });
+      expect(button.textContent).toBe("Copied");
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1);
+      });
+      expect(button.textContent).toBe("Copy");
+      expect(button.querySelector("svg rect")).toBeTruthy();
+      expect(button.hasAttribute("disabled")).toBe(false);
+    } finally {
+      cleanup();
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+      await win.happyDOM.close();
+    }
+  },
+);

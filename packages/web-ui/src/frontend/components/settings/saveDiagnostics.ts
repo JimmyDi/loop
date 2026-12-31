@@ -8,12 +8,14 @@ type DesktopWindow = Window & {
   };
 };
 
+export const diagnosticExportLimit = 1024 * 1024;
+
 export const saveDiagnostics = async (format: string, text: string) => {
   try {
     if (
       (format !== "json" && format !== "txt") ||
       !text.trim() ||
-      new TextEncoder().encode(text).length > 1024 * 1024
+      new TextEncoder().encode(text).length > diagnosticExportLimit
     )
       return "saveFailed";
     const desktop = window as DesktopWindow;

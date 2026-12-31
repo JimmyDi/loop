@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { type Diagnostic, expires, plain, fresh } from "../../../shared/diagnostics";
 import { useDiagnosticCheck, wasCleared } from "../../lib/diagnosticCheck";
+import { ActionButton } from "./ActionButton";
 import "../../i18n/diagnostics";
 import "./DiagnosticDetails.css";
 
@@ -9,9 +10,11 @@ export const DiagnosticDetails = ({
   record,
   documentId,
   onExpired,
+  inline = false,
 }: {
   record: Diagnostic;
   documentId?: string;
+  inline?: boolean;
   onExpired?: () => void;
 }) => {
   const { t } = useTranslation();
@@ -20,7 +23,7 @@ export const DiagnosticDetails = ({
   const { check, generation } = useDiagnosticCheck(
     record,
     [record],
-    expanded || state === "manual" || state === "checking",
+    inline || expanded || state === "manual" || state === "checking",
     () => {
       set("expired");
       onExpired?.();
@@ -54,14 +57,21 @@ export const DiagnosticDetails = ({
   };
   return (
     <div className="diagnostic-details">
-      <p>{t("diag.privacy")}</p>
-      <details onToggle={(event) => expand(event.currentTarget.open)}>
-        <summary>{t("diag.details")}</summary>
+      {inline ? (
         <pre>{text}</pre>
-      </details>
-      <button type="button" disabled={state === "checking"} onClick={copy}>
+      ) : (
+        <>
+          <p>{t("diag.privacy")}</p>
+          <details onToggle={(event) => expand(event.currentTarget.open)}>
+            <summary>{t("diag.details")}</summary>
+            <pre>{text}</pre>
+          </details>
+        </>
+      )}
+      {inline && <p>{t("diag.share")}</p>}
+      <ActionButton disabled={state === "checking"} onClick={copy}>
         {t("diag.copy")}
-      </button>
+      </ActionButton>
       <span role="status">{state && state !== "checking" && t("diag." + state)}</span>
       {state === "manual" && (
         <textarea

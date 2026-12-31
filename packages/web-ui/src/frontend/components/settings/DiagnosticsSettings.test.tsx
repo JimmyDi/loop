@@ -7,7 +7,10 @@ import { DiagnosticsSettings } from "./DiagnosticsSettings";
 
 test("starts with failures and no download", () => {
   const html = renderToStaticMarkup(<DiagnosticsSettings />);
-  expect(html).toContain('value="failed" selected');
+  expect(html).toContain('class="settings-section-title"');
+  expect(html).toContain('aria-label="Status"');
+  expect(html).toContain(">Failed</span>");
+  expect(html).not.toContain('aria-label="Format"');
   expect(html).not.toContain("download=");
   expect(html).toContain("Successful and cancelled attempts stay in memory");
 });
@@ -36,7 +39,7 @@ test("previews only failures, surfaces save errors, and requires confirmation be
     const preview = ui.getByRole("button", { name: "Preview export" });
     await waitFor(() => expect(preview.hasAttribute("disabled")).toBe(false));
     fireEvent.click(preview);
-    expect(JSON.parse(ui.container.querySelector("section pre")!.textContent!)).toEqual([rows[0]]);
+    expect(JSON.parse(ui.container.querySelector("dialog pre")!.textContent!)).toEqual([rows[0]]);
     const blob = vi.spyOn(URL, "createObjectURL").mockImplementation(() => {
       throw new Error();
     });
@@ -45,6 +48,11 @@ test("previews only failures, surfaces save errors, and requires confirmation be
     expect(reads[0]).toBe("/api/diagnostics?revision=1");
     expect(reads).toContain("/api/diagnostics?revision=1&id=" + rows[0]!.traceId);
     blob.mockRestore();
+    fireEvent.click(ui.getByRole("button", { name: "Close" }));
+    fireEvent.click(ui.getByRole("button", { name: "Clear all" }));
+    expect(ui.getByRole("dialog").textContent).toContain("including hidden records");
+    fireEvent.click(ui.getByRole("button", { name: "Cancel" }));
+    expect(ui.queryByRole("dialog")).toBeNull();
     fireEvent.click(ui.getByRole("button", { name: "Clear all" }));
     expect(remove).not.toHaveBeenCalled();
     fireEvent.click(ui.getAllByRole("button", { name: "Clear all" })[1]!);
@@ -101,7 +109,7 @@ test("refreshes and saves only the exact native preview, reporting each outcome"
     await click("Refresh");
     expect(fetch).toHaveBeenCalledTimes(2);
     await click("Preview export");
-    const text = () => ui.container.querySelector("section pre")!.textContent;
+    const text = () => ui.container.querySelector("dialog pre")!.textContent;
     expect(text()).toBe(JSON.stringify([rows[0], rows[2]], null, 2));
     expect(invoke).not.toHaveBeenCalled();
     const pending = Promise.withResolvers<string>();
@@ -114,8 +122,9 @@ test("refreshes and saves only the exact native preview, reporting each outcome"
     expect(ui.queryByText("Saved")).toBeNull();
     await act(async () => pending.resolve("saved"));
     expect(ui.getByText("Saved")).toBeTruthy();
-    fireEvent.change(ui.getAllByRole("combobox")[3]!, { target: { value: "txt" } });
-    await click("Preview export");
+    await click("Format");
+    fireEvent.click(ui.getByRole("menuitemradio", { name: "TXT" }));
+    expect(ui.queryByText("Saved")).toBeNull();
     expect(text()).toBe([rows[0], rows[2]].map((row) => plain(row as Diagnostic)).join("\n\n"));
     expect(text()).toContain(rows[0]!.traceId);
     expect(text()).not.toContain("hidden");
@@ -179,10 +188,13 @@ test.each(["json", "txt", "error", "reused", "copy"])(
     const { render, cleanup, fireEvent, act } = await import("@testing-library/react/pure");
     try {
       const ui = render(<DiagnosticsSettings />);
-      await ui.findByText(/parse/, { selector: "summary" });
-      if (scenario === "txt")
-        fireEvent.change(ui.getAllByRole("combobox")[3]!, { target: { value: "txt" } });
-      fireEvent.click(ui.getByText("Preview export"));
+      const rowButton = await ui.findByRole("button", { name: /Parsing/ });
+      if (scenario === "copy") fireEvent.click(rowButton);
+      else fireEvent.click(ui.getByText("Preview export"));
+      if (scenario === "txt") {
+        fireEvent.click(ui.getByRole("button", { name: "Format" }));
+        fireEvent.click(ui.getByRole("menuitemradio", { name: "TXT" }));
+      }
       cleared = true;
       await act(async () => {
         fireEvent.click(ui.getByText(scenario === "copy" ? "Copy diagnostics" : "Save"));
@@ -244,13 +256,13 @@ test.each(["copy", "save"])(
         </>,
       );
       const [a, b] = Array.from(ui.container.children, (element) => within(element as HTMLElement));
-      await a!.findByText(/parse/, { selector: "summary" });
-      await b!.findByText(/parse/, { selector: "summary" });
-      fireEvent.click(a!.getByText("Preview export"));
+      const rowButton = await a!.findByRole("button", { name: /Parsing/ });
+      await b!.findByRole("button", { name: /Parsing/ });
+      fireEvent.click(action === "save" ? a!.getByText("Preview export") : rowButton);
       fireEvent.click(a!.getByText(action === "save" ? "Save" : "Copy diagnostics"));
       expect(reads).toBe(3);
       fireEvent.click(b!.getByText("Clear all"));
-      fireEvent.click(b!.getAllByText("Clear all")[1]!);
+      fireEvent.click(within(b!.getByRole("dialog")).getByRole("button", { name: "Clear all" }));
       await b!.findByText("No matching records");
       await waitFor(() => expect(a!.getByText("Expired")).toBeTruthy());
       await act(async () => delayed.resolve(Response.json([row])));
@@ -292,7 +304,7 @@ test.each(["clear", "expiry", "partial"])(
     );
     try {
       const ui = render(<DiagnosticsSettings />);
-      fireEvent.click((await ui.findAllByText(/parse/, { selector: "summary" }))[0]!);
+      fireEvent.click((await ui.findAllByRole("button", { name: /Parsing/ }))[0]!);
       if (mode === "clear") {
         const { announceClear } = await import("../../lib/diagnosticCheck");
         announceClear();
@@ -341,4 +353,73 @@ test("voice exports retain structured causes and exclude nested extra fields", a
   expect(JSON.stringify(report(row))).not.toContain("hidden");
   expect(report(row).transfer?.received).toBe(12);
   expect(plain(row)).toContain("HTTP status  503");
+});
+
+test("distinguishes loading, an empty filter and a failed refresh, and clears filters", async () => {
+  const win = new Window();
+  vi.stubGlobal("window", win);
+  vi.stubGlobal("document", win.document);
+  const pending = Promise.withResolvers<Response>();
+  vi.stubGlobal("fetch", vi.fn().mockReturnValueOnce(pending.promise).mockRejectedValue(Error()));
+  const { render, cleanup, fireEvent } = await import("@testing-library/react/pure");
+  try {
+    const ui = render(<DiagnosticsSettings />);
+    expect(ui.getByText("Loading…")).toBeTruthy();
+    expect(ui.queryByText("No matching records")).toBeNull();
+    pending.resolve(
+      Response.json([
+        {
+          traceId: crypto.randomUUID(),
+          created: Date.now(),
+          result: "success",
+          stage: "download",
+          module: "voice",
+          revision: "first",
+        },
+      ]),
+    );
+    await ui.findByText("No matching records");
+    fireEvent.click(ui.getByRole("button", { name: "Show all records" }));
+    expect(ui.getByRole("button", { name: /Voice.*Download.*Succeeded/ })).toBeTruthy();
+    fireEvent.click(ui.getByRole("button", { name: "Module" }));
+    fireEvent.click(ui.getByRole("menuitemradio", { name: "Knowledge" }));
+    expect(ui.getByText("No matching records")).toBeTruthy();
+    expect(ui.getByRole("button", { name: "Preview export" }).hasAttribute("disabled")).toBe(true);
+    fireEvent.click(ui.getByRole("button", { name: "Refresh" }));
+    await ui.findByRole("alert");
+    expect(ui.queryByText("No matching records")).toBeNull();
+  } finally {
+    cleanup();
+    await win.happyDOM.close();
+    vi.unstubAllGlobals();
+  }
+});
+
+test("previews all matches across pages and warns before saving an oversized report", async () => {
+  const win = new Window();
+  vi.stubGlobal("window", win);
+  vi.stubGlobal("document", win.document);
+  const rows = Array.from({ length: 11 }, () => ({
+    traceId: crypto.randomUUID(),
+    created: Date.now(),
+    revision: "first",
+    module: "knowledge",
+    stage: "parse",
+    result: "failed",
+    models: "文".repeat(32000),
+  }));
+  vi.stubGlobal("fetch", async () => Response.json(rows));
+  const { render, cleanup, fireEvent } = await import("@testing-library/react/pure");
+  try {
+    const ui = render(<DiagnosticsSettings />);
+    await ui.findByText("Show more");
+    fireEvent.click(ui.getByRole("button", { name: "Preview export" }));
+    expect(JSON.parse(ui.container.querySelector("dialog pre")!.textContent!)).toHaveLength(11);
+    expect(ui.getByRole("alert").textContent).toContain("1 MiB");
+    expect(ui.getByRole("button", { name: "Save" }).hasAttribute("disabled")).toBe(true);
+  } finally {
+    cleanup();
+    await win.happyDOM.close();
+    vi.unstubAllGlobals();
+  }
 });

@@ -1,4 +1,4 @@
-import { useState, useEffect, useReducer } from "react";
+import { useState, useEffect, useMemo, useReducer } from "react";
 import { type Diagnostic, report, plain, fresh, expires } from "../../../shared/diagnostics";
 import { announceClear, loadDiagnostics, useDiagnosticCheck } from "../../lib/diagnosticCheck";
 import { api } from "../../lib/api";
@@ -9,7 +9,8 @@ export const bytes = (value: string) => new TextEncoder().encode(value).length;
 export const useDiagnostics = () => {
   const [revision, refresh] = useReducer((value: number) => value + 1, 0);
   const [result, notify] = useState("");
-  const [loading, busy] = useState(false);
+  const [loading, busy] = useState(true);
+  const [clearing, setClearing] = useState(false);
   const [rows, setRows] = useState<Diagnostic[]>([]);
   const [error, fail] = useState(false);
   const [confirm, ask] = useState(false);
@@ -71,6 +72,8 @@ export const useDiagnostics = () => {
     },
   );
   const clear = async () => {
+    setClearing(true);
+    fail(false);
     try {
       await api("/diagnostics", { method: "DELETE", headers: { "x-loop-confirm": "clear" } });
       generation.current++;
@@ -82,6 +85,8 @@ export const useDiagnostics = () => {
       fail(false);
     } catch {
       fail(true);
+    } finally {
+      setClearing(false);
     }
   };
   const save = async () => {
@@ -93,13 +98,17 @@ export const useDiagnostics = () => {
     if (!matching.every(fresh)) invalidate();
     else notify(outcome);
   };
-  const usage = rows.reduce((sum, row) => sum + bytes(JSON.stringify(report(row))), 0);
+  const usage = useMemo(
+    () => rows.reduce((sum, row) => sum + bytes(JSON.stringify(report(row))), 0),
+    [rows],
+  );
   return {
     rows,
     matching,
     result,
     loading,
     error,
+    clearing,
     confirm,
     state,
     hours,

@@ -205,7 +205,7 @@ test.each(["json", "txt", "error", "reused", "copy"])(
       }
       cleared = true;
       await act(async () => {
-        fireEvent.click(ui.getByText(scenario === "copy" ? "Copy diagnostics" : "Save"));
+        fireEvent.click(ui.getByRole("button", { name: scenario === "copy" ? "Copy" : "Save" }));
       });
       expect(invoke).not.toHaveBeenCalled();
       expect(blob).not.toHaveBeenCalled();
@@ -267,7 +267,7 @@ test.each(["copy", "save"])(
       const rowButton = await a!.findByRole("button", { name: /Parsing/ });
       await b!.findByRole("button", { name: /Parsing/ });
       fireEvent.click(action === "save" ? a!.getByText("Export") : rowButton);
-      fireEvent.click(a!.getByText(action === "save" ? "Save" : "Copy diagnostics"));
+      fireEvent.click(a!.getByRole("button", { name: action === "save" ? "Save" : "Copy" }));
       expect(reads).toBe(3);
       fireEvent.click(b!.getByText("Clear all"));
       fireEvent.click(within(b!.getByRole("dialog")).getByRole("button", { name: "Clear all" }));

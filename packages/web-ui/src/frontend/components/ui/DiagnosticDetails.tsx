@@ -36,6 +36,11 @@ export const DiagnosticDetails = ({
     return () => clearTimeout(timer);
   }, [record]);
   useEffect(() => {
+    if (!inline || state !== "copied") return;
+    const timer = setTimeout(() => set(""), 3000);
+    return () => clearTimeout(timer);
+  }, [inline, state]);
+  useEffect(() => {
     if (state === "manual") {
       field.current?.focus();
       field.current?.select();
@@ -44,6 +49,7 @@ export const DiagnosticDetails = ({
   if (wasCleared(record) || !fresh(record) || state === "expired")
     return <p>{t("diag.expired")}</p>;
   const text = plain(record);
+  const copied = state === "copied";
   const copy = async () => {
     set("checking");
     const id = generation.current;
@@ -58,7 +64,26 @@ export const DiagnosticDetails = ({
   return (
     <div className="diagnostic-details">
       {inline ? (
-        <pre>{text}</pre>
+        <div className="diagnostic-report">
+          <pre>{text}</pre>
+          <ActionButton
+            className="ghost diagnostic-copy"
+            disabled={state === "checking" || copied}
+            onClick={copy}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              {copied ? (
+                <path d="m5 12 4 4L19 6" />
+              ) : (
+                <>
+                  <rect x="8" y="3" width="12" height="13" rx="2" />
+                  <path d="M16 16v5H4V8h4" />
+                </>
+              )}
+            </svg>
+            <span role="status">{t(copied ? "copied" : "copy")}</span>
+          </ActionButton>
+        </div>
       ) : (
         <>
           <p>{t("diag.privacy")}</p>
@@ -66,13 +91,14 @@ export const DiagnosticDetails = ({
             <summary>{t("diag.details")}</summary>
             <pre>{text}</pre>
           </details>
+          <ActionButton disabled={state === "checking"} onClick={copy}>
+            {t("diag.copy")}
+          </ActionButton>
         </>
       )}
-      {inline && <p>{t("diag.share")}</p>}
-      <ActionButton disabled={state === "checking"} onClick={copy}>
-        {t("diag.copy")}
-      </ActionButton>
-      <span role="status">{state && state !== "checking" && t("diag." + state)}</span>
+      {(!inline || state === "manual") && (
+        <span role="status">{state && state !== "checking" && t("diag." + state)}</span>
+      )}
       {state === "manual" && (
         <textarea
           ref={field}

@@ -31,7 +31,8 @@ test("loads details only for the selected record and discloses older matches on 
     expect(ui.container.querySelector("pre")).toBeNull();
     fireEvent.click(buttons()[0]!);
     expect(ui.container.querySelector("pre")?.textContent).toContain(rows[0]!.traceId);
-    expect(ui.getByRole("button", { name: "Copy diagnostics" })).toBeTruthy();
+    expect(ui.queryByText(/Reports include system/)).toBeNull();
+    expect(ui.getByRole("button", { name: "Copy" })).toBeTruthy();
     fireEvent.click(buttons()[1]!);
     expect(buttons()[0]!.getAttribute("aria-expanded")).toBe("false");
     expect(ui.container.querySelectorAll("pre")).toHaveLength(1);

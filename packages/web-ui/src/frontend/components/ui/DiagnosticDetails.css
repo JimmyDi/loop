@@ -1,4 +1,41 @@
 .diagnostic-details { font-size: 13px; color: var(--ink-muted); overflow-wrap: anywhere; }
 .diagnostic-details summary { cursor: pointer; margin-block: 8px; }
 .diagnostic-details pre, .diagnostic-details textarea { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 28vh; overflow: auto; user-select: text; width: 100%; box-sizing: border-box; }
-.diagnostic-details button { margin-inline-end: 8px; white-space: normal; }
+.diagnostic-details > button { margin-inline-end: 8px; white-space: normal; }
+
+.diagnostic-report {
+  position: relative;
+  background: var(--surface-code);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.diagnostic-details .diagnostic-report pre {
+  border: 0;
+  padding-inline-end: 100px;
+  background: transparent;
+}
+.diagnostic-report .diagnostic-copy {
+  position: absolute;
+  inset-block-start: 6px;
+  inset-inline-end: 14px;
+  width: 78px;
+  min-height: 30px;
+  padding: 4px 6px;
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+.diagnostic-report .diagnostic-copy:disabled { opacity: 1; cursor: default; }
+.diagnostic-copy svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+@container (max-width: 500px) {
+  .diagnostic-report { padding-block-start: 40px; }
+  .diagnostic-report .diagnostic-copy { inset-inline-end: 6px; }
+  .diagnostic-details .diagnostic-report pre { padding: 0 12px 12px; }
+}

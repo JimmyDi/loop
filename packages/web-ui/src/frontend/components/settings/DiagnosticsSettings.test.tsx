@@ -209,7 +209,7 @@ test.each(["json", "txt", "error", "reused", "copy"])(
       });
       expect(invoke).not.toHaveBeenCalled();
       expect(blob).not.toHaveBeenCalled();
-      expect(ui.container.querySelector("pre")).toBeNull();
+      expect(ui.container.querySelector("pre, .diagnostic-report dl")).toBeNull();
       expect(ui.getByText("Expired")).toBeTruthy();
     } finally {
       cleanup();
@@ -276,7 +276,7 @@ test.each(["copy", "save"])(
       await act(async () => delayed.resolve(Response.json([row])));
       expect(invoke).not.toHaveBeenCalled();
       expect(writeText).not.toHaveBeenCalled();
-      expect(ui.container.querySelector("pre")).toBeNull();
+      expect(ui.container.querySelector("pre, .diagnostic-report dl")).toBeNull();
     } finally {
       cleanup();
       await win.happyDOM.close();
@@ -325,7 +325,7 @@ test.each(["clear", "expiry", "partial"])(
         timeout: mode === "clear" ? 500 : 1500,
       });
       await act(async () => pending.resolve("saved"));
-      expect(ui.container.querySelector("pre")).toBeNull();
+      expect(ui.container.querySelector("pre, .diagnostic-report dl")).toBeNull();
       expect(ui.getByText("Refresh").hasAttribute("disabled")).toBe(false);
     } finally {
       cleanup();
@@ -361,6 +361,7 @@ test("voice exports retain structured causes and exclude nested extra fields", a
   expect(JSON.stringify(report(row))).not.toContain("hidden");
   expect(report(row).transfer?.received).toBe(12);
   expect(plain(row)).toContain("HTTP status  503");
+  expect(plain(row)).toMatch(/download  failed  1 ms$/);
 });
 
 test("distinguishes loading, an empty filter and a failed refresh, and clears filters", async () => {

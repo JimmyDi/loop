@@ -11,28 +11,28 @@ export const expires = (row: Diagnostic) => row.created + 168 * 3600000;
 
 export const fresh = (row: Diagnostic) => expires(row) > Date.now();
 
-export const plain = (input: Diagnostic) => {
+export const diagnosticContent = (input: Diagnostic) => {
   const row = report(input);
   const env = row.environment;
-  const lines = [
-    "Trace ID  " + row.traceId,
-    "Created  " + new Date(row.created).toISOString(),
-    "Module  " + row.module,
-    "Result  " + row.result,
-    "Stage  " + row.stage,
-    "Code  " + (row.code ?? "—"),
-    "Causes  " + (row.causes?.join(" → ") || "—"),
-    "Client  " + row.client,
-    "File type  " + row.type,
+  const rows: [string, string][] = [
+    ["Trace ID", row.traceId],
+    ["Created", new Date(row.created).toISOString()],
+    ["Module", row.module],
+    ["Result", row.result],
+    ["Stage", row.stage],
+    ["Code", row.code ?? "—"],
+    ["Causes", row.causes?.join(" → ") || "—"],
+    ["Client", row.client],
+    ["File type", row.type],
   ];
   if (env)
-    lines.push(
-      "Loop  " + env.version,
-      "Node  " + env.node,
-      "System  " + [env.system, env.release, env.arch].join(" "),
-      "Memory (MiB)  " + env.memoryMiB,
+    rows.push(
+      ["Loop", env.version],
+      ["Node", env.node],
+      ["System", [env.system, env.release, env.arch].join(" ")],
+      ["Memory (MiB)", String(env.memoryMiB)],
     );
-  if (row.updated !== undefined) lines.push("Updated  " + new Date(row.updated).toISOString());
+  if (row.updated !== undefined) rows.push(["Updated", new Date(row.updated).toISOString()]);
   for (const [label, value] of Object.entries({
     Schema: row.schemaVersion,
     Page: row.page,
@@ -53,20 +53,16 @@ export const plain = (input: Diagnostic) => {
     Backend: row.backend,
     "Elapsed (ms)": row.elapsedMs,
   }))
-    if (value !== undefined) lines.push(label + "  " + value);
-  for (const [stage, step] of Object.entries(row.stages ?? {}))
-    lines.push(
-      [
-        stage,
-        step.status,
-        step.elapsedMs + " ms",
-        step.started === undefined ? "" : new Date(step.started).toISOString(),
-      ]
-        .join("  ")
-        .trim(),
-    );
-  return lines.join("\n");
+    if (value !== undefined) rows.push([label, String(value)]);
+  for (const [stage, step] of Object.entries(row.stages ?? {})) {
+    const timing = [step.status, step.elapsedMs + " ms"];
+    if (step.started !== undefined) timing.push(new Date(step.started).toISOString());
+    rows.push([stage, timing.join("  ")]);
+  }
+  return { rows, text: rows.map(([label, value]) => label + "  " + value).join("\n") };
 };
+
+export const plain = (input: Diagnostic) => diagnosticContent(input).text;
 
 // Keep the server's field order while excluding lookup and transport metadata.
 const fields = new Set<string>([

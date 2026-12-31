@@ -201,13 +201,20 @@ test("the inline copy button shows a check for three seconds after the clipboard
   try {
     const ui = render(<DiagnosticDetails record={record} inline />);
     const button = ui.getByRole("button", { name: "Copy" });
-    const report = ui.container.querySelector("pre")!;
-    expect(report.parentElement?.contains(button)).toBe(true);
+    const report = ui.container.querySelector("dl");
+    expect(report).toBeTruthy();
+    const labels = ui.getAllByRole("term");
+    const values = ui.getAllByRole("definition");
+    expect(labels[0]?.textContent).toBe("Trace ID");
+    expect(values[0]?.textContent).toBe(record.traceId);
+    expect(values).toHaveLength(labels.length);
+    expect(report?.parentElement?.contains(button)).toBe(true);
     expect(button.querySelector("svg rect")).toBeTruthy();
     await act(async () => {
       fireEvent.click(button);
     });
-    expect(writeText).toHaveBeenCalledWith(report.textContent);
+    const displayed = labels.map((label, i) => label.textContent + "  " + values[i]!.textContent);
+    expect(writeText).toHaveBeenCalledWith(displayed.join("\n"));
     expect(button.textContent).toBe("Copy");
     await act(async () => pending.resolve());
     expect(ui.getByText("Copied").closest("button")).toBe(button);

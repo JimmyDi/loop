@@ -1,6 +1,6 @@
-import { useState, useEffect, useRef } from "react";
+import { Fragment, useState, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { type Diagnostic, expires, plain, fresh } from "../../../shared/diagnostics";
+import { type Diagnostic, diagnosticContent, expires, fresh } from "../../../shared/diagnostics";
 import { useDiagnosticCheck, wasCleared } from "../../lib/diagnosticCheck";
 import { ActionButton } from "./ActionButton";
 import "../../i18n/diagnostics";
@@ -48,7 +48,7 @@ export const DiagnosticDetails = ({
   }, [state]);
   if (wasCleared(record) || !fresh(record) || state === "expired")
     return <p>{t("diag.expired")}</p>;
-  const text = plain(record);
+  const { rows, text } = diagnosticContent(record);
   const copied = state === "copied";
   const copy = async () => {
     set("checking");
@@ -65,7 +65,14 @@ export const DiagnosticDetails = ({
     <div className="diagnostic-details">
       {inline ? (
         <div className="diagnostic-report">
-          <pre>{text}</pre>
+          <dl>
+            {rows.map(([label, value]) => (
+              <Fragment key={label}>
+                <dt>{label}</dt>
+                <dd>{value}</dd>
+              </Fragment>
+            ))}
+          </dl>
           <ActionButton
             className="ghost diagnostic-copy"
             disabled={state === "checking" || copied}

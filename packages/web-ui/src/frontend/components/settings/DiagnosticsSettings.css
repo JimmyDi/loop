@@ -47,12 +47,51 @@
   border: 1px solid var(--line);
   border-radius: 14px;
 }
-.diagnostics-settings .diagnostic-clear,
 .diagnostics-settings [role="alert"] { color: var(--error-ink); }
-.diagnostic-dialog.modal { box-sizing: border-box; font-size: 13px; }
-.diagnostic-dialog.modal[open] { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
-.diagnostic-dialog.modal :is(h2, .modal-header) { margin: 0; }
-.diagnostic-dialog .diagnostic-clear { background: var(--error-surface); border-color: var(--error-line); }
+.modal.diagnostic-dialog {
+  width: min(440px, calc(100vw - 32px));
+  padding: 24px;
+  border: 0;
+  border-radius: 24px;
+}
+.diagnostic-dialog .modal-header { margin-bottom: 8px; }
+.diagnostic-dialog .modal-header h2 { font-size: 18px; font-weight: 600; line-height: 1.35; }
+.diagnostic-dialog .modal-close { flex: none; padding: 6px; color: var(--ink-muted); }
+.diagnostic-dialog.modal p { font-size: 14px; line-height: 1.55; text-wrap: balance; }
+.diagnostic-dialog.modal [role="alert"] {
+  margin-top: 14px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--error-surface);
+  font-size: 13px;
+}
+.diagnostic-dialog footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 24px;
+}
+.diagnostic-dialog footer .action-button {
+  min-width: 94px;
+  min-height: 38px;
+  padding: 8px 18px;
+  border-radius: 12px;
+  font-weight: 500;
+}
+.diagnostic-dialog footer .ghost { border-color: var(--line); }
+.diagnostic-dialog .diagnostic-clear {
+  border-color: transparent;
+  color: var(--error-ink);
+  background: var(--error-surface);
+}
+.diagnostic-dialog .diagnostic-clear:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--error-ink) 10%, var(--error-surface));
+}
+@media (max-width: 400px) {
+  .modal.diagnostic-dialog { padding: 20px; }
+  .diagnostic-dialog footer .action-button { flex: 1; padding-inline: 10px; }
+}
 @container (max-width: 480px) {
   .diagnostic-filters { grid-template-columns: minmax(0, 1fr); padding: 12px; gap: 8px; }
   .diagnostic-filters .diagnostic-field { grid-template-columns: 1fr minmax(128px, 65%); align-items: center; }

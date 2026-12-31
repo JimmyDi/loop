@@ -11,7 +11,12 @@ export const useDiagnostics = () => {
   const [clearing, setClearing] = useState(false);
   const [rows, setRows] = useState<Diagnostic[]>([]);
   const [error, fail] = useState(false);
-  const [confirm, ask] = useState(false);
+  const [confirm, setConfirm] = useState(false);
+  const [clearFailed, setClearFailed] = useState(false);
+  const ask = (open: boolean) => {
+    setClearFailed(false);
+    setConfirm(open);
+  };
   const [state, setState] = useState("failed");
   const [hours, range] = useState("168");
   const [module, filter] = useState("all");
@@ -59,7 +64,7 @@ export const useDiagnostics = () => {
   });
   const clear = async () => {
     setClearing(true);
-    fail(false);
+    setClearFailed(false);
     try {
       await api("/diagnostics", { method: "DELETE", headers: { "x-loop-confirm": "clear" } });
       generation.current++;
@@ -69,7 +74,7 @@ export const useDiagnostics = () => {
       ask(false);
       fail(false);
     } catch {
-      fail(true);
+      setClearFailed(true);
     } finally {
       setClearing(false);
     }
@@ -92,6 +97,7 @@ export const useDiagnostics = () => {
     loading,
     error,
     clearing,
+    clearFailed,
     confirm,
     state,
     hours,

@@ -34,7 +34,7 @@ export const DiagnosticsSettings = () => {
       />
     </div>
   );
-  const failure = error && <p role="alert">{t("diag.error")}</p>;
+  const closeClear = () => log.ask(false);
   const notice = result && (
     <p role={result === "saveFailed" || result === "tooLarge" ? "alert" : "status"}>
       {t("diag." + result)}
@@ -97,7 +97,7 @@ export const DiagnosticsSettings = () => {
             {t("diag.matches", { shown: matching.length, total: rows.length })}
           </small>
         </h4>
-        {!confirm && failure}
+        {!confirm && error && <p role="alert">{t("diag.error")}</p>}
         {notice}
         {loading && <p role="status">{t("loading")}</p>}
         {matching.length ? (
@@ -128,21 +128,22 @@ export const DiagnosticsSettings = () => {
       </section>
       {confirm && (
         <Modal
-          title={t("diag.clear")}
+          title={t("diag.clearTitle")}
+          closeLabel={t("close")}
           className="diagnostic-dialog"
           closeDisabled={log.clearing}
-          onClose={() => log.ask(false)}
+          onClose={closeClear}
         >
           <p>{t("diag.confirm")}</p>
-          {failure}
-          <div className="diagnostic-actions">
-            <ActionButton disabled={log.clearing} onClick={() => log.ask(false)}>
+          {log.clearFailed && <p role="alert">{t("diag.clearFailed")}</p>}
+          <footer>
+            <ActionButton className="ghost" disabled={log.clearing} onClick={closeClear}>
               {t("cancel")}
             </ActionButton>
             <ActionButton className="diagnostic-clear" disabled={log.clearing} onClick={log.clear}>
-              {t("diag.clear")}
+              {t(log.clearing ? "diag.clearing" : "diag.clear")}
             </ActionButton>
-          </div>
+          </footer>
         </Modal>
       )}
     </div>

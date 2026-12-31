@@ -431,3 +431,51 @@ test.each([false, true])(
     }
   },
 );
+
+test("clear confirmation has a safe close action and shows progress and retry feedback", async () => {
+  const win = new Window();
+  vi.stubGlobal("window", win);
+  vi.stubGlobal("document", win.document);
+  const request = Promise.withResolvers<Response>();
+  const remove = vi.fn().mockReturnValueOnce(request.promise).mockResolvedValue(Response.json({}));
+  const row = {
+    traceId: crypto.randomUUID(),
+    created: Date.now(),
+    stage: "parse",
+    module: "knowledge",
+    result: "failed",
+    revision: "first",
+  };
+  vi.stubGlobal("fetch", async (_: string, init: RequestInit) =>
+    init.method === "DELETE" ? remove() : Response.json([row]),
+  );
+  const { render, cleanup, fireEvent, within, act } = await import("@testing-library/react/pure");
+  try {
+    const ui = render(<DiagnosticsSettings />);
+    await ui.findByRole("button", { name: /Parsing/ });
+    const open = ui.getByRole("button", { name: "Clear all" });
+    fireEvent.click(open);
+    const dialog = () => ui.getByRole("dialog", { name: "Clear all diagnostics?" });
+    expect(dialog().textContent).toContain("cannot be undone");
+    fireEvent.click(within(dialog()).getByRole("button", { name: "Close" }));
+    expect(ui.queryByRole("dialog")).toBeNull();
+    expect(remove).not.toHaveBeenCalled();
+    fireEvent.click(open);
+    const popup = within(dialog());
+    fireEvent.click(popup.getByRole("button", { name: "Clear all" }));
+    expect(popup.getByRole("button", { name: "Clearing…" })).toBeTruthy();
+    for (const button of popup.getAllByRole("button"))
+      expect(button.hasAttribute("disabled")).toBe(true);
+    fireEvent(dialog(), new win.Event("cancel", { cancelable: true }) as unknown as Event);
+    await act(async () => request.resolve(Response.json({}, { status: 500 })));
+    expect(popup.getByRole("alert").textContent).toBe("Could not clear diagnostics. Try again.");
+    fireEvent.click(popup.getByRole("button", { name: "Clear all" }));
+    await ui.findByText("No matching records");
+    expect(remove).toHaveBeenCalledTimes(2);
+    expect(ui.queryByRole("dialog")).toBeNull();
+  } finally {
+    cleanup();
+    await win.happyDOM.close();
+    vi.unstubAllGlobals();
+  }
+});

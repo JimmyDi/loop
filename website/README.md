@@ -67,12 +67,16 @@ pnpm --filter @loop/website preview
 
 Deploy only `website/dist/` to a static host. No runtime server or credentials are needed. The production website is [codewithloop.com](https://codewithloop.com/). Public builds use `WEBSITE_ORIGIN=https://codewithloop.com` and `--base=/` so assets, navigation, canonical URLs and SEO metadata target the domain root. Alternative static hosts may use an explicit subdirectory base or `build --base=./` for portable relative asset URLs.
 
-The [Website workflow](../.github/workflows/website.yml) checks types, formatting, tests and the production build on pull requests. PR builds do not deploy. On `main`, the workflow checks the merged commit and deploys that exact artifact to GitHub Pages. A failed check or build prevents deployment.
+The [Website workflow](../.github/workflows/website.yml) builds and validates pull requests
+that match its path filters. Pull requests receive no deployment credentials and publish nothing.
+Merging to `main` publishes only when the push matches those same filters. These cover website
+files, release snapshots, shared manifests, build and scanning tools, the social preview and
+the workflow itself. Successful Release runs and manual Website runs on `main` also publish.
 
-Automatic runs respond to website/release-content changes, shared manifests and successful
-Release workflow completion. Manual retries are supported. Public builds use main and verify
-versions against npm before rendering; PR builds never deploy. The workflow installs only
-the website workspace and does not build Loop or publish an npm package.
+The workflow checks published npm versions, builds the website once and scans the output.
+The GitHub Pages and Cloudflare jobs use the same archive and run independently after the
+build succeeds. GitHub Pages continues serving the public domain during migration. Only its
+job submits the sitemap to IndexNow.
 
 One-time repository setup:
 
@@ -81,27 +85,25 @@ One-time repository setup:
 3. Set **Settings → Pages → Custom domain** to `codewithloop.com` and enable **Enforce HTTPS** after DNS verification and certificate provisioning.
 4. Use `https://codewithloop.com/` for the repository's **About → Website** field.
 
-GitHub supplies deployment credentials. Build jobs have read-only repository access; only the deployment job receives Pages write and OIDC permissions. Repository environment rules may require deployment approval. Adding the workflow locally does not enable Pages or publish the site.
+Only the GitHub Pages job receives Pages write and OIDC permissions.
 
-## Cloudflare staging
+## Cloudflare deployment
 
-The [Website Cloudflare staging workflow](../.github/workflows/website-cloudflare.yml) runs only
-when manually dispatched from `main`. GitHub Pages continues to serve the public website and
-handle IndexNow submissions. Staging uses the production canonical origin for SEO checks.
-
-1. Restrict the GitHub environment `website-staging` to the `main` branch. Store
-   `CLOUDFLARE_ACCOUNT_ID` and a dedicated `CLOUDFLARE_API_TOKEN` there. Grant Workers Scripts
-   Edit on the intended account. This permission can cover other Workers on that account.
-2. Review the [Wrangler configuration](wrangler.jsonc) and confirm that `loop-website-staging`
-   has no existing public routes, domains or bindings. Keep the production DNS records unchanged.
-3. After deployment approval, run **Actions → Website Cloudflare staging → Run workflow** on
-   `main`. The build checks npm publication, tests the site, enforces the 20,000-file and
-   25 MiB per-file limits, scans the output and runs a Wrangler dry run. A separate job
-   verifies the artifact digest and passes credentials only to the final deployment command.
-4. Confirm the new Worker version in the dashboard. The configuration disables `workers.dev`
-   and preview URLs. Remote browser checks require a separately protected entry point.
-   If a deployment fails, check the active version. Restore the last verified staging version
-   if necessary. Keep the first deployment private while resolving any errors.
+1. Before merging, restrict the GitHub environment `website` to `main`. Set its environment
+   secrets `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`. Use a dedicated website token
+   with Workers Scripts Edit on the intended account. This permission can cover other Workers.
+   Secrets from the former staging environment are not inherited.
+2. Review the [Wrangler configuration](wrangler.jsonc). The single target is `loop-website`.
+   The workflow leaves custom domains and DNS under manual management. It disables
+   `workers.dev` and preview URLs. Keep the existing public domain on Pages until cutover.
+3. Check the **Website** run after merging. The build enforces the 20,000-file and 25 MiB
+   per-file limits and runs a Wrangler dry run without credentials. The Cloudflare job
+   checks out the revision used by the build, verifies the SHA-256 digest of the Pages
+   archive and passes credentials only to the final deployment command.
+4. Verify both deployments independently. A failure in one deployment leaves the other job
+   free to finish. To retry from the latest `main`, run **Actions → Website → Run workflow**.
+   To recover the Worker alone, restore a known good version in Cloudflare. The old staging
+   Worker receives no further updates. Retire it separately after verification.
 
 For a local check after installing workspace dependencies, run the following from the root.
 These commands leave Cloudflare and GitHub Pages unchanged.

@@ -151,6 +151,7 @@ pub async fn browser_tab(
                 let builder = WebviewBuilder::new(label.clone(), WebviewUrl::External(url))
                     .initialization_script(DISABLE_DEFAULT_CONTEXT_MENU)
                     .initialization_script(include_str!("browser-fit.js"))
+                    .initialization_script(include_str!("browser-links.js"))
                     .focused(false)
                     .devtools(false)
                     .disable_drag_drop_handler()

@@ -60,7 +60,9 @@ Switching chats, switching tabs and hiding the panel preserve the shell and its 
 
 ## Browser tabs
 
-Drag the panel divider to resize the page without reloading it. Responsive sites use the panel width for their own layout. If the page still overflows horizontally, Desktop reduces it to fit, down to 50% to keep text legible. Widening the panel restores the original size when space allows. Very wide pages may still require horizontal scrolling. An explicit browser zoom takes precedence for the current document.
+Clicking an HTTP or HTTPS link with `target="_blank"` in a page opens it in the current panel tab. Use **Back** to return to the previous page. Desktop still blocks separate pop-up windows.
+
+Drag the panel divider to resize the page without reloading it. Responsive sites use the panel width for their own layout. If a page still overflows horizontally, Desktop scales it down to fit, even in a background tab. Automatic scaling stops at 20%, so very wide pages may still require horizontal scrolling. Widening the panel restores the original size when space allows. An explicit browser zoom takes precedence for the current document.
 
 In a project chat, choose **New tab** or press Cmd+T on macOS or Ctrl+T on Windows while the Loop interface has focus. Type a file name to see local project matches, a web address to visit a page, or a query to search Google. Select **Enter full view** to expand the panel across the chat area. **Enter split view** restores the previous width. Cmd+Shift+B on macOS or Ctrl+Shift+B on Windows returns from full view to split view or toggles the panel in split view.
 

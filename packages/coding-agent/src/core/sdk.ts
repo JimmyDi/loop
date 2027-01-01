@@ -39,6 +39,7 @@ export type CreateAgentSessionOptions = ServiceOptions & {
   title?: SessionTitleOptions;
   permissionPreset?: PermissionPreset;
   telemetry?: false | TraceOptions;
+  analyticsSurface?: "cli" | "web" | "desktop";
 };
 
 const retention = new Map<string, Promise<void>>();
@@ -67,6 +68,7 @@ export async function createAgentSession(
     "mcpManager",
     "skillManager",
     "telemetry",
+    "analyticsSurface",
   ]);
 
   for (const key of Object.keys(options)) {
@@ -183,6 +185,7 @@ export async function createAgentSession(
   }
   const session = new AgentSession({
     traceRecorder,
+    analyticsSurface: options.analyticsSurface,
     model,
     modelRuntime: services.modelRuntime,
     sessionManager,

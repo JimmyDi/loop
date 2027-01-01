@@ -150,7 +150,15 @@ The first preferred browser language selects Chinese or English before first pai
 
 Production contains Chinese static HTML and an inert English template outside the blog; English blog URLs render English static HTML. A small bootstrap selects the initial markup and metadata before React hydrates it. Chinese content remains available without JavaScript; copying, language switching and tab selection require JavaScript. Development uses client rendering.
 
-The site has no analytics or third-party font requests. Privacy and terms distinguish the static website from the Loop application and external services.
+### Optional anonymous analytics
+
+Analytics defaults to off. The website workflow maps two optional repository variables, `ANALYTICS_ORIGIN` and `ANALYTICS_SITE_KEY`, to their `VITE_` equivalents at build time. Both are public. Use a canonical HTTPS origin without a trailing slash and the public key for an invisible Cloudflare Turnstile widget registered to the site hostname. Keep all server credentials out of website builds. Omit the variables and rebuild to disable this feature.
+
+When configured, Privacy Policy includes an unchecked choice for this tab. The site remembers opt-in in session storage. Do Not Track or Global Privacy Control disables reporting. Only consenting tabs load the challenge script. Unchecking cancels pending requests and discards the current summary. Turnstile processes network information to prevent abuse.
+
+Each route or language view has one best-effort summary, sent on the first navigation, background transition or 30-second timeout. Actions after submission are omitted. Browsers can discard requests on exit. The payload contains the page category, language, repository click, download menu and selection, copy outcome and a fresh random batch ID. It excludes URLs, article titles, query strings, clipboard text and persistent visitor identifiers. Counts measure actions, not completed installs or unique visitors.
+
+The browser requests a 60-second grant for the summary at `/v1/guest/site` and posts identical bytes to `/v1/site`. The proof is scoped to the `loop_analytics` action. Both requests omit cookies and referrers. The credential stays in memory and a failed request drops the summary. See [the client](src/analytics.ts) and [tests](src/analytics.test.ts).
 
 ## Architecture and repository integration
 

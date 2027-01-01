@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 
+import { siteAction } from "../analytics";
 import { desktopReleasesUrl } from "../desktop-releases-url";
 import { useLanguage } from "../i18n/useLanguage";
 import styles from "./DesktopDownload.module.css";
@@ -63,7 +64,10 @@ export const DesktopDownload = () => {
         className={styles.control}
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
-        onClick={() => setOpen(!open)}
+        onClick={() => {
+          if (!open) siteAction("menu");
+          setOpen(!open);
+        }}
       >
         <span className={styles.primary}>
           <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
@@ -95,6 +99,16 @@ export const DesktopDownload = () => {
                 <a
                   className={styles.source}
                   href={direct ? installer.url : desktopReleasesUrl}
+                  onClick={() =>
+                    siteAction(
+                      target === "darwin-aarch64"
+                        ? "mac_arm"
+                        : target === "darwin-x86_64"
+                          ? "mac_intel"
+                          : "win_x64",
+                      direct ? "installer" : "releases",
+                    )
+                  }
                   aria-label={
                     (direct ? "GitHub " + installer.version : releasesLabel) + " · " + title
                   }

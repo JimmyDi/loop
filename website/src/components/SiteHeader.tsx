@@ -1,5 +1,6 @@
 import { useRef } from "react";
 
+import { siteAction } from "../analytics";
 import { useLanguage } from "../i18n/useLanguage";
 import { blogPath } from "../blog/blog-location";
 import { asset } from "../assets";
@@ -39,6 +40,7 @@ export const SiteHeader = ({ route = "" }: { route?: string }) => {
         <div className={styles.actions}>
           <a
             className={styles.github}
+            onClick={() => siteAction("repository")}
             href="https://github.com/JimmyDi/loop"
             target="_blank"
             rel="noopener noreferrer"

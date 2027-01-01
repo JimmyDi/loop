@@ -3,7 +3,12 @@ import { loadEnvFile } from "node:process";
 import { fileURLToPath } from "node:url";
 
 try {
+  // A project's .env must not opt a user in or select a reporting endpoint.
+  const inherited = ["LOOP_ANALYTICS", "LOOP_ANALYTICS_ORIGIN"].filter(
+    (name) => process.env[name] === undefined,
+  );
   loadEnvFile();
+  for (const name of inherited) delete process.env[name];
 } catch (error) {
   if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
 }

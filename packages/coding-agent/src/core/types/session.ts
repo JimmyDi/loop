@@ -94,6 +94,7 @@ export type SessionState = {
 };
 
 export type SessionOptions = {
+  analyticsSurface?: "cli" | "web" | "desktop";
   /** Internal session-owned question bridge. */
   userInputService?: UserInputService;
   planner?: SessionPlanner;

@@ -1,3 +1,4 @@
+import { beginPage } from "./analytics";
 import { blogPath } from "./blog/blog-location";
 import { useEffect, useState } from "react";
 
@@ -27,6 +28,7 @@ export const App = ({
   const [initialRoute] = useState(() => normalizeRoute(path));
   const navigation = useContentNavigation(initialRoute);
   const route = navigation.route;
+  useEffect(() => beginPage(route, language), [route, language]);
   useEffect(() => {
     updatePageMetadata(route, language);
   }, [route, language]);

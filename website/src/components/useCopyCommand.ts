@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
+import { siteAction } from "../analytics";
+
 export const useCopyCommand = (command: string) => {
   const codeRef = useRef<HTMLElement>(null);
   const active = useRef(true);
@@ -13,7 +15,10 @@ export const useCopyCommand = (command: string) => {
   const copy = async (): Promise<void> => {
     try {
       await navigator.clipboard.writeText(command);
-      if (active.current) setFeedback("copied");
+      if (active.current) {
+        siteAction("copied");
+        setFeedback("copied");
+      }
     } catch {
       if (!active.current) return;
       const code = codeRef.current;
@@ -24,6 +29,7 @@ export const useCopyCommand = (command: string) => {
         selection?.removeAllRanges();
         selection?.addRange(range);
       }
+      siteAction("manual");
       setFeedback("copyFallback");
     }
   };

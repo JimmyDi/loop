@@ -80,7 +80,9 @@ export const en = {
   termsOfUse: "Terms of Use",
   closeLegal: "Close",
   privacyWebsite:
-    "This static website provides product information without accounts, forms, model calls or task execution. It includes no analytics or third-party font requests. Interface illustrations use fictional data.",
+    "This site uses fictional examples. Optional analytics are off by default. Reports include only page category, language and actions such as copying the install command, opening the repository or choosing a download. Daily totals are kept for up to 90 days. A random batch digest prevents duplicate counts for 24 hours.",
+  privacyAnalytics:
+    "Share anonymous page summaries in this tab. This loads Cloudflare Turnstile for abuse checks and saves your choice in session storage. Uncheck to stop future reports.",
   privacyBrowser:
     "Language follows your browser preference. Manual language and interface choices last for the current page and are not stored in cookies or local storage. Copy writes only the displayed startup command to your clipboard.",
   privacyHosting:

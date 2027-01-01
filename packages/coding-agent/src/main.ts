@@ -67,6 +67,7 @@ export async function main(args = process.argv.slice(2)): Promise<number> {
     (options) =>
       createAgentSession({
         ...options,
+        analyticsSurface: "cli",
         agentDir,
         modelRuntime,
         settingsManager,

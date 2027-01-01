@@ -83,6 +83,43 @@ One-time repository setup:
 
 GitHub supplies deployment credentials. Build jobs have read-only repository access; only the deployment job receives Pages write and OIDC permissions. Repository environment rules may require deployment approval. Adding the workflow locally does not enable Pages or publish the site.
 
+## Cloudflare staging
+
+The [Website Cloudflare staging workflow](../.github/workflows/website-cloudflare.yml) runs only
+when manually dispatched from `main`. GitHub Pages continues to serve the public website and
+handle IndexNow submissions. Staging uses the production canonical origin for SEO checks.
+
+1. Restrict the GitHub environment `website-staging` to the `main` branch. Store
+   `CLOUDFLARE_ACCOUNT_ID` and a dedicated `CLOUDFLARE_API_TOKEN` there. Grant Workers Scripts
+   Edit on the intended account. This permission can cover other Workers on that account.
+2. Review the [Wrangler configuration](wrangler.jsonc) and confirm that `loop-website-staging`
+   has no existing public routes, domains or bindings. Keep the production DNS records unchanged.
+3. After deployment approval, run **Actions → Website Cloudflare staging → Run workflow** on
+   `main`. The build checks npm publication, tests the site, enforces the 20,000-file and
+   25 MiB per-file limits, scans the output and runs a Wrangler dry run. A separate job
+   verifies the artifact digest and passes credentials only to the final deployment command.
+4. Confirm the new Worker version in the dashboard. The configuration disables `workers.dev`
+   and preview URLs. Remote browser checks require a separately protected entry point.
+   If a deployment fails, check the active version. Restore the last verified staging version
+   if necessary. Keep the first deployment private while resolving any errors.
+
+For a local check after installing workspace dependencies, run the following from the root.
+These commands leave Cloudflare and GitHub Pages unchanged.
+
+```bash
+set -e
+LOOP_PUBLISHED_VERSIONS=$(node scripts/published-release-versions.mjs)
+export LOOP_PUBLISHED_VERSIONS
+NODE_ENV=production WEBSITE_ORIGIN=https://codewithloop.com pnpm --filter @loop/website build --base=/
+node website/scripts/check-cloudflare-assets.ts
+pnpm check:sensitive --artifacts website/dist
+pnpm --filter @loop/website exec wrangler deploy --dry-run --config wrangler.jsonc
+pnpm --filter @loop/website exec wrangler dev --local --ip 127.0.0.1
+```
+
+Check the homepage, Docs, both blog languages, a missing URL (HTTP 404), `robots.txt` and
+`sitemap.xml` at the local address. Stop the local server with Ctrl+C.
+
 ## Page and content maintenance
 
 [App](src/App.tsx) composes the header, hero, capabilities, interface examples and footer. Edit English copy in [en.ts](src/i18n/en.ts) and Chinese copy in [zh.ts](src/i18n/zh.ts). [translations.ts](src/translations.ts) assembles the dictionaries and exports their shared types; both languages must contain the same translation keys. Edit components in [src/components](src/components/), and shared colors in [theme.css](src/theme.css). Keep component styles and tests alongside the component.

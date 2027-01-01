@@ -7,7 +7,7 @@ import { contentPlugin } from "./scripts/content-plugin.ts";
 export default defineConfig({
   plugins: [react(), contentPlugin(), blogPlugin()],
   test: {
-    include: ["src/**/*.test.{ts,tsx}"],
+    include: ["src/**/*.test.{ts,tsx}", "scripts/**/*.test.ts"],
     environment: "happy-dom",
     css: { modules: { classNameStrategy: "non-scoped" } },
   },

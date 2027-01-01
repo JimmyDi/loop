@@ -27,7 +27,8 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ### Fixed
 
-- Desktop browser tabs fit wide pages to the side panel as it resizes, preserving responsive layouts and explicit page zoom.
+- Desktop opens web links that request a new window in the current side panel tab when clicked.
+- Desktop browser tabs fit wide pages to narrow side panels down to 20% scale, including when opened in the background. Resizing preserves responsive layouts and explicit page zoom.
 - Desktop starts without launching a separate Loop Web server or opening the system browser.
 - Web UI shows a single **Working for** timer when a prompt triggers automatic context compaction.
 - Coding-agent includes large completed tool batches in automatic compaction when the latest turn reaches the threshold, avoiding repeat compaction after a restart.

@@ -49,13 +49,19 @@ export class McpDispatch {
 
   private identify(tool: Tool, args: Record<string, unknown>) {
     const native = tool.mcp;
-    const plan =
+    const resolution =
       native &&
       this.options.resolve?.({
         serverId: native.serverId,
         toolName: native.toolName,
         args: structuredClone(args),
       });
+    const plan = resolution && "operationId" in resolution ? resolution : undefined;
+    const readOnly =
+      resolution &&
+      !("operationId" in resolution) &&
+      resolution.readOnly === true &&
+      !native?.declaresWrite;
     const key =
       plan && native && plan.operationId
         ? this.attempts.operation("operation", { serverId: native.serverId, id: plan.operationId })
@@ -64,11 +70,11 @@ export class McpDispatch {
     if (this.completed.has(key))
       throw new Error("MCP operation already completed. Do not repeat it.");
     if (this.active.has(key)) throw new Error("MCP operation still in progress");
-    return { key, plan };
+    return { key, plan, readOnly };
   }
 
   async call(tool: Tool, args: Record<string, unknown>, signal: AbortSignal, dispatch: Dispatch) {
-    const { key, plan } = this.identify(tool, args);
+    const { key, plan, readOnly } = this.identify(tool, args);
     const checkId = this.checks.get(key);
     if (checkId !== undefined && !this.recovery.resolved(checkId))
       return this.verify([checkId, tool.name, args], signal, dispatch);
@@ -83,6 +89,12 @@ export class McpDispatch {
       if (!(error instanceof McpToolResultError)) throw error;
       this.attempts.failed(key);
       if (error.outcomeUnknown) {
+        if (readOnly)
+          throw new McpToolResultError(
+            "MCP read-only call lost its result. No retry was performed. Retry the read with backoff if still needed.",
+            false,
+            error.retryable,
+          );
         const id = this.recovery.unknown(tool.name, key);
         if (plan && !signal.aborted) {
           const probe = this.tools.find(

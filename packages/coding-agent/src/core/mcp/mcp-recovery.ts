@@ -8,12 +8,13 @@ type Content = Awaited<ReturnType<AgentTool["execute"]>>;
 type Check = (signal: AbortSignal) => Promise<Content>;
 type Classify = (content: Content) => "confirmed" | "not_applied" | "inconclusive";
 
-/** Only the host can associate a business operation with an authoritative read. */
+/** Only the host can attest to a read or associate a change with an authoritative check. */
 export type McpRecoveryResolver = (call: {
   serverId: string;
   toolName: string;
   args: Record<string, unknown>;
 }) =>
+  | { readOnly: true }
   | { operationId: string; toolName: string; args: Record<string, unknown>; classify: Classify }
   | undefined;
 

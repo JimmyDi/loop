@@ -44,6 +44,8 @@ test("supplies canonical names and usage rules without repeating descriptions or
   );
   expect(prompt).toContain("there is no implicit parallel dispatch tool");
   expect(prompt).toContain("including those submitted with Promise.all");
+  expect(prompt).toContain("Emit the job ID");
+  expect(prompt).toContain("separate script for each long wait");
   expect(prompt).not.toContain("Complete direct-call tool names");
   expect(prompt).toContain("list exactly its declared names; omit unavailable tools");
   expect(prompt).toContain("Availability does not grant permission");

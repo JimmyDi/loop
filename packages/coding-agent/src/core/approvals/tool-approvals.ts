@@ -9,11 +9,14 @@ import type {
 /** Host-only execution context, passed separately from model-provided arguments. */
 export type ToolApprovalContext = {
   arguments: Record<string, unknown>;
+  /** Monotonic deadline for a nested script call, including time spent awaiting approval. */
+  scriptDeadline?: number;
   /** Host-only bridge; scripts receive results, never this context or tool executors. */
   executeNested?: (
     tool: AgentTool,
     args: Record<string, unknown>,
     signal: AbortSignal,
+    scriptDeadline?: number,
   ) => Promise<Awaited<ReturnType<AgentTool["execute"]>>>;
   request: (
     operation: ApprovalOperation,
@@ -79,6 +82,7 @@ export class ToolApprovals {
     args: Record<string, unknown>,
     signal: AbortSignal,
     id: string,
+    scriptDeadline?: number,
   ): Promise<Awaited<ReturnType<AgentTool["execute"]>>> {
     this.beforeExecute?.(tool);
     const parameters = structuredClone(args);
@@ -89,7 +93,8 @@ export class ToolApprovals {
       signal.throwIfAborted();
       return await tool.execute(parameters, signal, {
         arguments: structuredClone(parameters),
-        executeNested: async (child, childArgs, childSignal) => {
+        scriptDeadline,
+        executeNested: async (child, childArgs, childSignal, deadline) => {
           signal.throwIfAborted();
           if (!active) throw new Error("Approval call context has expired");
           const toolCallId = id + "/" + ++nested;
@@ -101,6 +106,7 @@ export class ToolApprovals {
               childArgs,
               AbortSignal.any([signal, childSignal]),
               toolCallId,
+              deadline,
             );
             this.notify({ type: "nested_tool.completed", ...details, result, outcome: "success" });
             return result;

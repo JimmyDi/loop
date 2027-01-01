@@ -105,6 +105,12 @@ export const createCodemodeTool = (
       const parsed = parseScript(args.code);
       const timeout = parsed.options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
       if (timeout > MAX_TIMEOUT_MS) throw new Error("Codemode timeout cannot exceed 60 minutes");
+      const deadline = performance.now() + timeout;
+      const dispatch = (
+        child: AgentTool,
+        parameters: Record<string, unknown>,
+        childSignal: AbortSignal,
+      ) => approval.executeNested!(child, parameters, childSignal, deadline);
       const limits = new AbortController();
       let hint = "";
       let calls = 0;
@@ -135,7 +141,7 @@ export const createCodemodeTool = (
             spread: true,
             execute: (input, context) =>
               schedule(context.signal, async (child) => ({
-                content: await mcp.verify(input, child, approval.executeNested!),
+                content: await mcp.verify(input, child, dispatch),
               })),
           },
           ...createCodemodeCatalog(tools, servers, (message) => {
@@ -153,9 +159,9 @@ export const createCodemodeTool = (
                 ? await mcp.call(tool, args, nestedSignal, (child, parameters, childSignal) => {
                     if (!first) reserve();
                     first = false;
-                    return approval.executeNested!(child, parameters, childSignal);
+                    return dispatch(child, parameters, childSignal);
                   })
-                : await approval.executeNested!(tool, args, nestedSignal);
+                : await dispatch(tool, args, nestedSignal);
               nestedSignal.throwIfAborted();
               return mcp.has(tool) || content.some((block) => block.type === "image")
                 ? { content }

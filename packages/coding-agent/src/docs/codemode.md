@@ -62,6 +62,12 @@ An uncertain MCP result creates a numbered receipt even if the script catches th
 
 For eligible explicit retries of a failed business call, the minimum waits are 1, 2 and 4 seconds from each failure. A fourth retry is refused. Success clears that failure count. The budget stores only fingerprints, counts and times.
 
+### Waiting for background jobs
+
+Emit the job ID with `text()` as soon as the server returns it. Give each long wait its own script and use the same ID to resume a running job. All calls in a script share one deadline, including time spent in the queue and awaiting approval.
+
+For a positive numeric `waitMs` argument, Loop checks the remaining script time and the MCP call timeout before asking for approval and again before dispatch. Both must exceed the wait plus a transport allowance of 10% of the wait, capped at one second. If the wait cannot fit, Loop rejects that call locally without sending it or recording an uncertain result. Use a shorter wait or a fresh script. Earlier submissions remain in effect. A slow server or network can still interrupt a dispatched call.
+
 ## Limits
 
 - Source: at most 64 KiB.

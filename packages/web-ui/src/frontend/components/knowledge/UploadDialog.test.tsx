@@ -1,8 +1,20 @@
+import { setImmediate } from "node:timers/promises";
 import { Window } from "happy-dom";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test, vi } from "vitest";
 import "../../i18n/library";
 import { UploadDialog } from "./UploadDialog";
+
+const cleanupDialog = async (win: Window, cleanup: () => void) => {
+  try {
+    cleanup();
+    // React can still read window in a scheduled passive effect after unmount.
+    await setImmediate();
+  } finally {
+    vi.unstubAllGlobals();
+    await win.happyDOM.close();
+  }
+};
 
 test("shows pending files alongside the active import and stops the animation on completion", () => {
   const render = (done: boolean) =>
@@ -99,9 +111,7 @@ test("opens the clicked failure by trace and restores keyboard focus", async () 
     ui.unmount();
     expect(document.activeElement).toBe(trigger);
   } finally {
-    cleanup();
-    await win.happyDOM.close();
-    vi.unstubAllGlobals();
+    await cleanupDialog(win, cleanup);
   }
 });
 
@@ -126,9 +136,7 @@ test("saved documents with failed indexing do not count as failed uploads", asyn
     );
     expect(ui.getByRole("status").textContent).toContain("1 indexing failure");
   } finally {
-    cleanup();
-    vi.unstubAllGlobals();
-    await win.happyDOM.close();
+    await cleanupDialog(win, cleanup);
   }
 });
 
@@ -184,9 +192,7 @@ test("shows one PDF error and reveals the report and copy action only on demand"
     expect(ui.container.textContent).not.toContain(diagnostic.code);
     expect(ui.queryByText("Copied")).toBeNull();
   } finally {
-    cleanup();
-    vi.unstubAllGlobals();
-    await win.happyDOM.close();
+    await cleanupDialog(win, cleanup);
   }
 });
 
@@ -231,8 +237,6 @@ test("clearing diagnostics also revokes the reports of collapsed files", async (
     expect(summary).toContain("Diagnostics unavailable or expired.");
     expect(summary).not.toContain(entries[1]!.diagnostic.traceId);
   } finally {
-    cleanup();
-    await win.happyDOM.close();
-    vi.unstubAllGlobals();
+    await cleanupDialog(win, cleanup);
   }
 });

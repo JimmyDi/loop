@@ -27,7 +27,6 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ### Fixed
 
-- Web UI and Desktop reuse recent file search results within each project index to speed up repeated searches in large projects.
 - Desktop browser tabs fit wide pages to the side panel as it resizes, preserving responsive layouts and explicit page zoom.
 - Desktop starts without launching a separate Loop Web server or opening the system browser.
 - Web UI shows a single **Working for** timer when a prompt triggers automatic context compaction.
@@ -38,6 +37,7 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 - Desktop and Web UI keep valid pairing links through brief status failures and use the latest invitation opened in the same tab. If sign-in loses the invitation, the phone can accept a full pairing URL for the current tunnel without another redirect. Device removal stays available during QR generation, and stalled management requests time out after 30 seconds.
 - Desktop and Web UI offer **Retry disconnect** when saving the reconnect preference fails. Loop retries a pending disconnect on shutdown.
 - Desktop restores Remote Access controls for disconnecting tunnels, pairing devices and removing expired devices.
+- Web UI and Desktop reuse recent file search results within each project index to speed up repeated searches in large projects.
 - Web UI hides network error details during model retries and after interruptions. Each attempt gets its own Wi-Fi row, with a left-to-right highlight on the active retry.
 
 ## [0.14.0] - 2026-12-25

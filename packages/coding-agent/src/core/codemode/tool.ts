@@ -7,6 +7,7 @@ import type { AgentTool } from "@loop/agent";
 
 import type { PermissionTool } from "../approvals/tool-approvals";
 import { McpDispatch, type RecoveryOptions } from "./mcp-dispatch";
+import { McpCallBudget } from "../mcp/mcp-call-budget";
 import type { McpPromptServer } from "../mcp/mcp-manager";
 import { validateSessionToolArguments } from "../model-runtime";
 import { createCodemodeCatalog, type ParameterSchema, suggestTools } from "./catalog";
@@ -20,22 +21,25 @@ const MAX_TIMEOUT_MS = 60 * 60_000;
 const parseScript = (source: string) => {
   const first = source.split("\n", 1)[0]!.trimStart();
   if (!first.startsWith(CODEMODE_OPTIONS_PREFIX))
-    return { ...parseCodemodeSource(source), strict: true };
+    return { ...parseCodemodeSource(source), strict: true, minimumMs: 0 };
   let options;
   try {
     options = JSON.parse(first.slice(CODEMODE_OPTIONS_PREFIX.length));
   } catch {
     throw new Error("@options must be valid JSON");
   }
-  if (typeof options?.strict_output === "undefined")
-    return { ...parseCodemodeSource(source), strict: true };
-  const { strict_output, ...rest } = options;
+  if (options?.strict_output === undefined && options?.mcp_call_budget_ms === undefined)
+    return { ...parseCodemodeSource(source), strict: true, minimumMs: 0 };
+  const { strict_output = true, mcp_call_budget_ms: minimumMs, ...rest } = options;
+  if (minimumMs !== undefined && (!Number.isSafeInteger(minimumMs) || minimumMs <= 0))
+    throw new Error("mcp_call_budget_ms must be a positive safe integer");
   if (typeof strict_output !== "boolean") throw new Error("strict_output must be boolean");
   const newline = source.indexOf("\n");
   const body = newline < 0 ? "" : source.slice(newline);
   return {
     ...parseCodemodeSource(CODEMODE_OPTIONS_PREFIX + " " + JSON.stringify(rest) + body),
     strict: strict_output,
+    minimumMs: minimumMs ?? 0,
   };
 };
 
@@ -84,7 +88,7 @@ export const createCodemodeTool = (
       "Read instructions and parameters with await describeTool(name) for one selected tool. Emit large schemas separately from search results and return only needed fields. " +
       "Call await tools[name]({args}). MCP tools and built-in image results return {content: text/image blocks}. Other built-in results return text. Emit with text(value), image(block), or return. " +
       "Every nested call follows existing permissions and runs sequentially. Await calls. Pending calls are cancelled when the script ends. Maximum 64 calls per script. " +
-      'Default script deadline is 5 minutes. For long-running tools, set the first line to // @options: {"timeout_ms": 720000} or another value up to 3600000 ms. Leave enough time for the tool call and approvals. ' +
+      'Default script deadline is 5 minutes. For long-running tools, set the first line to // @options: {"timeout_ms": 720000} or another value up to 3600000 ms. Include transport and approvals in the deadline. Set mcp_call_budget_ms in @options to reserve a minimum time before each MCP call. ' +
       "Text output exceeding 20 KiB or 5000 tokens fails by default without returning partial text. Filter or paginate inside the script, or set strict_output: false in @options to allow a truncated preview. " +
       "Scripts start fresh. Values from store/load do not persist. Failures never replay or roll back earlier effects. Use await verifyMcp(operationNumber, name, args) for a read-only status check when directed by an MCP receipt." +
       (scriptTools.length
@@ -105,6 +109,12 @@ export const createCodemodeTool = (
       const parsed = parseScript(args.code);
       const timeout = parsed.options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
       if (timeout > MAX_TIMEOUT_MS) throw new Error("Codemode timeout cannot exceed 60 minutes");
+      const budget = new McpCallBudget(performance.now() + timeout, parsed.minimumMs);
+      const dispatch = (
+        child: AgentTool,
+        parameters: Record<string, unknown>,
+        childSignal: AbortSignal,
+      ) => approval.executeNested!(child, parameters, childSignal, budget);
       const limits = new AbortController();
       let hint = "";
       let calls = 0;
@@ -135,7 +145,7 @@ export const createCodemodeTool = (
             spread: true,
             execute: (input, context) =>
               schedule(context.signal, async (child) => ({
-                content: await mcp.verify(input, child, approval.executeNested!),
+                content: await mcp.verify(input, child, dispatch),
               })),
           },
           ...createCodemodeCatalog(tools, servers, (message) => {
@@ -153,7 +163,7 @@ export const createCodemodeTool = (
                 ? await mcp.call(tool, args, nestedSignal, (child, parameters, childSignal) => {
                     if (!first) reserve();
                     first = false;
-                    return approval.executeNested!(child, parameters, childSignal);
+                    return dispatch(child, parameters, childSignal);
                   })
                 : await approval.executeNested!(tool, args, nestedSignal);
               nestedSignal.throwIfAborted();

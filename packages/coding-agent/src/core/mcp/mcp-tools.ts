@@ -60,6 +60,8 @@ export const createMcpTools = (
         combined.throwIfAborted();
         if ((!recovered && !current()) || !approval)
           throw new Error("MCP tool is no longer available");
+        const budget = approval.mcpBudget?.forCall(name, args, timeoutMs);
+        budget?.check();
         const decision = await approval.request(
           {
             kind: "mcp-tool",
@@ -83,8 +85,12 @@ export const createMcpTools = (
           throw new Error("MCP tool approval was not granted");
         if (!recovered && !current())
           throw new Error("MCP configuration changed; call was not dispatched");
+        budget?.check();
+        const start = performance.now();
         try {
-          return await connection.call(tool.name, structuredClone(args), combined);
+          const result = await connection.call(tool.name, structuredClone(args), combined);
+          budget?.record(performance.now() - start);
+          return result;
         } catch (error) {
           throw classifyMcpCallFailure(error, combined.aborted);
         }

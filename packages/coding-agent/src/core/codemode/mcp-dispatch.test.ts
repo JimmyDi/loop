@@ -18,6 +18,38 @@ const server = { id: "fixture", name: "Fixture", toolNames: [send.name, sent.nam
 const signal = new AbortController().signal;
 const validate = (_: unknown, input: unknown) => input as Record<string, unknown>;
 
+test("only host-verified reads can retry a lost reply without a receipt", async () => {
+  vi.useFakeTimers();
+  try {
+    const history = new McpDispatch([sent, send], [server], validate, {
+      resolve: ({ args }) => (args.jobId === "known" ? { readOnly: true } : undefined),
+    });
+    const dispatch = vi.fn(async () => {
+      throw McpToolResultError.unknown("lost");
+    });
+    const args = { jobId: "known" };
+    await expect(history.call(sent, args, signal, dispatch)).rejects.toThrow("read-only");
+    expect(history.receipts()).toEqual([]);
+    const read = vi.fn(async () => []);
+    const retry = history.call(sent, args, signal, read);
+    await vi.advanceTimersByTimeAsync(999);
+    expect(read).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    await expect(retry).resolves.toEqual([]);
+    expect(read).toHaveBeenCalledTimes(1);
+    for (const [tool, jobId] of [
+      [sent, "unknown"],
+      [send, "known"],
+    ] as const) {
+      await expect(history.call(tool, { jobId }, signal, dispatch)).rejects.toThrow("lost");
+      await expect(history.call(tool, { jobId }, signal, dispatch)).rejects.toThrow("Duplicate");
+    }
+    expect(dispatch).toHaveBeenCalledTimes(3);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 test("a new uncertain dispatch after authoritative non-execution gets its own status checks", async () => {
   vi.useFakeTimers();
   try {

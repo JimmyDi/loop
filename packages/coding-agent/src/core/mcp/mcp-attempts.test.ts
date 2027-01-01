@@ -6,10 +6,10 @@ test("identical failed operations back off and stop after three model-requested 
   try {
     const history = new McpAttempts();
     const signal = new AbortController().signal;
-    const op = history.operation("one", { a: 1, b: [true] });
-    expect(op).toBe(history.operation("one", { b: [true], a: 1 }));
-    expect(op).not.toBe(history.operation("two", { a: 1, b: [true] }));
-    expect(op).not.toBe(history.operation("one", { a: 2, b: [true] }));
+    const op = McpAttempts.operation("one", { a: 1, b: [true] });
+    expect(op).toBe(McpAttempts.operation("one", { b: [true], a: 1 }));
+    expect(op).not.toBe(McpAttempts.operation("two", { a: 1, b: [true] }));
+    expect(op).not.toBe(McpAttempts.operation("one", { a: 2, b: [true] }));
     await history.before(op, signal);
     for (const delay of [1000, 2000, 4000]) {
       history.failed(op);
@@ -22,7 +22,7 @@ test("identical failed operations back off and stop after three model-requested 
     }
     history.failed(op);
     await expect(history.before(op, signal)).rejects.toThrow("retry limit");
-    await history.before(history.operation("one", {}), signal);
+    await history.before(McpAttempts.operation("one", {}), signal);
     history.succeeded(op);
     await history.before(op, signal);
     history.failed(op);

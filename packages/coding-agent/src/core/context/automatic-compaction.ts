@@ -15,7 +15,7 @@ import { planCompaction } from "./compaction-plan";
 import { generateSummary, isSummaryTimeout, summaryDeadline } from "./generate-summary";
 import { recentContextTokens } from "./session-compaction-plan";
 
-const MAX_CONSECUTIVE = 2;
+const OPTIONAL_ATTEMPTS = 2;
 
 type Preparation = {
   model: Model<Api>;
@@ -37,7 +37,7 @@ type Options = {
 
 /** Run-local pressure policy; never owns or rewrites Agent's complete in-memory history. */
 export class AutomaticCompaction {
-  private consecutive = 0;
+  private optionalAttemptsLeft = OPTIONAL_ATTEMPTS;
   private active?: Promise<CompactionCheckpoint | undefined>;
 
   constructor(private readonly options: Options) {}
@@ -55,12 +55,12 @@ export class AutomaticCompaction {
     let previous = this.options.manager.getCompactions().at(-1);
     const threshold = Math.ceil(request.budget.inputLimit * 0.9);
     if (request.budget.estimatedInputTokens < threshold) {
-      this.consecutive = 0;
+      this.optionalAttemptsLeft = OPTIONAL_ATTEMPTS;
       return previous;
     }
     // Suppress optional retries, but a new tool batch can require reduction for dispatch.
-    if (this.consecutive >= MAX_CONSECUTIVE && request.budget.fits) return previous;
-    this.consecutive++;
+    if (!this.optionalAttemptsLeft && request.budget.fits) return previous;
+    if (this.optionalAttemptsLeft) this.optionalAttemptsLeft--;
     const history = this.options.history();
     const projected = projectModelInput(context.messages, this.options.snapshots, metadata);
     let current = request;
@@ -119,7 +119,7 @@ export class AutomaticCompaction {
           signal.throwIfAborted();
           timedOut = isSummaryTimeout(error);
           // Avoid restarting the same long summary after the next small tool result.
-          if (timedOut) this.consecutive = MAX_CONSECUTIVE;
+          if (timedOut) this.optionalAttemptsLeft = 0;
           compactionFailure = "summary_failed";
           failure = error instanceof Error ? error.message : String(error);
           break;

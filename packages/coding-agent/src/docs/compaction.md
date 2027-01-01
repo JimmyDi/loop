@@ -49,7 +49,7 @@ When input still exceeds the hard limit, one emergency pass lowers recent retent
 
 If there is no legal boundary or input still exceeds the hard limit, the main request rejects with `ContextBudgetExceededError`. Summary failure, timeout or a candidate that does not reduce input leaves that candidate unsaved; execution can continue only if the current request fits. Save failures always stop execution and retain pending state. Cancellation always stops the prompt. Completed tools are never repeated by compaction.
 
-After a summary timeout or two consecutive pressured preflights, Loop skips optional compaction until pressure drops or a new prompt starts. A request over the hard limit still gets a chance to compact newly completed work.
+Both modes recognize request deadlines and transport timeouts reported as `TimeoutError` or `ETIMEDOUT`. After a summary timeout or two consecutive pressured preflights, Loop skips optional compaction until pressure drops or a new prompt starts. A request over the hard limit still gets a chance to compact newly completed work.
 
 ## Boundaries and generation
 

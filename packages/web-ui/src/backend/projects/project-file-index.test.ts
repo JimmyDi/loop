@@ -128,6 +128,35 @@ test("reuses recent hits and misses without sharing mutable results or rescannin
   expect(scans).toHaveLength(0);
 });
 
+test("refining a search re-ranks by filename even when case folding expands the directory", async () => {
+  const root = resolve("example-refine");
+  mockTree(
+    new Map([
+      [root, [entry("a-report.txt"), entry("İTEM", true), entry("reports", true)]],
+      [join(root, "İTEM"), [entry("report.pdf")]],
+      [join(root, "reports"), [entry("notes.md")]],
+    ]),
+  );
+  await searchProjectFiles(root, "port", signal);
+  const result = await searchProjectFiles(root, "REPORT", signal);
+  expect(result.paths).toEqual(["İTEM/report.pdf", "a-report.txt", "reports/notes.md"]);
+  expect((await searchProjectFiles(root, "report.p", signal)).paths).toEqual(["İTEM/report.pdf"]);
+  expect((await searchProjectFiles(root, "note", signal)).paths).toEqual(["reports/notes.md"]);
+});
+
+test("refining a truncated search still finds matches outside the visible page", async () => {
+  const root = resolve("example-truncated");
+  const files = Array.from({ length: 501 }, (_, index) => entry("item-" + index));
+  mockTree(new Map([[root, [...files, entry("item-z")]]]));
+  const broad = await searchProjectFiles(root, "item", signal);
+  expect(broad.paths).not.toContain("item-z");
+  expect(await searchProjectFiles(root, "item-z", signal)).toEqual({
+    paths: ["item-z"],
+    total: 1,
+    truncated: false,
+  });
+});
+
 test("keeps indexed entry count bounded and queries a large warm index within the CI budget", async () => {
   for (const size of [50_000, 100_000, 200_001]) {
     const root = resolve("example-benchmark-" + size);
@@ -141,17 +170,29 @@ test("keeps indexed entry count bounded and queries a large warm index within th
     const miss = await searchProjectFiles(root, "missing", signal);
     expect(miss).toEqual({ paths: [], total: 0, truncated: size > 200_000 });
 
-    const durations = [];
-    for (let index = 0; index < 24; index++) {
-      const start = performance.now();
-      await searchProjectFiles(root, index % 2 ? "missing" : "file", signal);
-      durations.push(performance.now() - start);
-    }
+    const measure = async (query: (sample: number) => string) => {
+      const durations = [];
+      for (let sample = 0; sample < 24; sample++) {
+        const term = query(sample);
+        const start = performance.now();
+        const result = await searchProjectFiles(root, term, signal);
+        durations.push(performance.now() - start);
+        expect(result.total > 0).toBe(sample % 2 === 0);
+      }
+      durations.sort((a, b) => a - b);
+      return durations[Math.ceil(durations.length * 0.95) - 1]!;
+    };
+    const p95 = await measure((sample) => (sample % 2 ? "missing" : "file"));
+    const distinctP95 = await measure((sample) => {
+      const suffix = String(sample).padStart(2, "0");
+      return sample % 2 ? "absent-" + suffix : suffix + ".ts";
+    });
     expect(readdir).toHaveBeenCalledTimes(1);
-    durations.sort((a, b) => a - b);
-    const p95 = durations[Math.ceil(durations.length * 0.95) - 1];
     if (process.env.LOOP_PROJECT_TREE_BENCHMARK)
-      process.stdout.write(JSON.stringify({ paths: size, p95Ms: p95 }) + "\n");
+      process.stdout.write(
+        JSON.stringify({ paths: size, p95Ms: p95, distinctP95Ms: distinctP95 }) + "\n",
+      );
     expect(p95).toBeLessThan(60);
+    expect(distinctP95).toBeLessThan(60);
   }
 });

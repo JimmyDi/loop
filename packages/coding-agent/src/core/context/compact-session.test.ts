@@ -445,7 +445,7 @@ test("manual compaction can fold a single oversized completed tool batch in frag
   }
 });
 
-test.each(["progress", "stall", "provider", "single", "cancel", "deadline"] as const)(
+test.each(["progress", "stall", "provider", "transport", "single", "cancel", "deadline"] as const)(
   "manual summary timeout handling (%s)",
   async (scenario) => {
     const manager = SessionManager.inMemory();
@@ -484,6 +484,9 @@ test.each(["progress", "stall", "provider", "single", "cancel", "deadline"] as c
           if (scenario === "single") throw reason;
           if (scenario === "provider") throw new Error(reason.message);
           if (calls === 2) {
+            if (scenario === "transport") {
+              throw Object.assign(new Error("Request expired"), { code: "ETIMEDOUT" });
+            }
             started.resolve();
             if (scenario !== "progress") return stream;
             timers[0]!.abort(reason);

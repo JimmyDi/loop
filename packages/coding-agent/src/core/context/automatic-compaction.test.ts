@@ -870,7 +870,7 @@ test("a nonreducing prefix can give way to a completed batch on hard overflow", 
   }
 });
 
-test.each(["progress", "stall", "deadline", "overflow"] as const)(
+test.each(["progress", "stall", "deadline", "overflow", "provider"] as const)(
   "automatic compaction bounds individual fragments and the full operation (%s)",
   async (scenario) => {
     const manager = SessionManager.inMemory();
@@ -908,6 +908,9 @@ test.each(["progress", "stall", "deadline", "overflow"] as const)(
           );
         }
         if (++fragments === 2) {
+          if (scenario === "provider") {
+            throw Object.assign(new Error("Request expired"), { code: "ETIMEDOUT" });
+          }
           const timer =
             scenario === "deadline"
               ? deadlines[0]

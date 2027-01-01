@@ -42,8 +42,10 @@ Only snapshots whose versions exist on npm enter public content. Unreleased entr
 snapshots and unpublished historical versions are excluded from static pages, browser data,
 search. Public website jobs are serialized.
 
-Pages deploys after npm publication, so the website can briefly retain the preceding version.
-A failed website job preserves the deployed site; retry Website without republishing npm.
+After npm publication, GitHub Pages and [Cloudflare](../website/README.md#cloudflare-deployment)
+deploy the same verified archive in parallel. The site can briefly retain the preceding version.
+A failed build prevents both deployments. A failed deployment can leave the hosts on different
+versions. Check each job and retry Website on `main` without republishing npm.
 Homepage development remains independent of application runtime and build commands.
 
 Local development uses releases/published.json, checked against npm when bootstrapped. CI

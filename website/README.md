@@ -74,39 +74,27 @@ files, release snapshots, shared manifests, build and scanning tools, the social
 the workflow itself. Successful Release runs and manual Website runs on `main` also publish.
 
 The workflow checks published npm versions, builds the website once and scans the output.
-The GitHub Pages and Cloudflare jobs use the same archive and run independently after the
-build succeeds. GitHub Pages continues serving the public domain during migration. Only its
-job submits the sitemap to IndexNow.
-
-One-time repository setup:
-
-1. In **Settings → Pages → Build and deployment**, select **GitHub Actions** as the source.
-2. Merge website changes into `main`, or run **Actions → Website** on `main`.
-3. Set **Settings → Pages → Custom domain** to `codewithloop.com` and enable **Enforce HTTPS** after DNS verification and certificate provisioning.
-4. Use `https://codewithloop.com/` for the repository's **About → Website** field.
-
-Only the GitHub Pages job receives Pages write and OIDC permissions.
+The Cloudflare job verifies the archive against the build's SHA-256 digest and deploys it
+using the same source revision. After a successful deployment, the job submits URLs from
+the deployed sitemap to IndexNow if the repository variable `INDEXNOW_KEY` is set.
 
 ## Cloudflare deployment
 
-1. Before merging, restrict the GitHub environment `website` to `main`. Set its environment
-   secrets `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`. Use a dedicated website token
+1. Restrict the GitHub environment `website` to `main`. Set its environment secrets
+   `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`. Use a dedicated website token
    with Workers Scripts Edit on the intended account. This permission can cover other Workers.
-   Secrets from the former staging environment are not inherited.
+   Only the Wrangler deployment step receives these credentials.
 2. Review the [Wrangler configuration](wrangler.jsonc). The single target is `loop-website`.
-   The workflow leaves custom domains and DNS under manual management. It disables
-   `workers.dev` and preview URLs. Keep the existing public domain on Pages until cutover.
+   Manage the custom domain `codewithloop.com`, DNS and redirects in Cloudflare.
+   Keep `workers.dev` and preview URLs disabled.
 3. Check the **Website** run after merging. The build enforces the 20,000-file and 25 MiB
-   per-file limits and runs a Wrangler dry run without credentials. The Cloudflare job
-   checks out the revision used by the build, verifies the SHA-256 digest of the Pages
-   archive and passes credentials only to the final deployment command.
-4. Verify both deployments independently. A failure in one deployment leaves the other job
-   free to finish. To retry from the latest `main`, run **Actions → Website → Run workflow**.
-   To recover the Worker alone, restore a known good version in Cloudflare. The old staging
-   Worker receives no further updates. Retire it separately after verification.
+   per-file limits and runs a Wrangler dry run without credentials. Verify the homepage,
+   documentation and redirects on the production domain after deployment.
+4. To retry from the latest `main`, run **Actions → Website → Run workflow**.
+   To roll back, restore a known good Worker version in Cloudflare.
 
 For a local check after installing workspace dependencies, run the following from the root.
-These commands leave Cloudflare and GitHub Pages unchanged.
+These commands leave the deployed website unchanged.
 
 ```bash
 set -e
@@ -232,7 +220,7 @@ Loop and uses the language of each page. Without a public origin,
 preview builds omit public URLs and the sitemap. Public SEO builds reject relative bases;
 use an explicit root-relative base for a public deployment. All articles include title,
 description, article dates and BlogPosting structured data. Chinese blog routes use blog/ and English routes use en/blog/, including article pages. Each URL renders its own language, self-canonical and reciprocal zh-CN/en/x-default hreflang links. Explicit blog URLs take precedence over browser language; the shared language switch updates the blog URL. RSS is not implemented. The output includes `404.html`; configure the static host to serve it with a
-404 status for missing paths rather than rewrite them to the homepage. GitHub Pages serves the generated 404.html; its asset base is the deployment root and it carries noindex. The custom-domain deployment serves robots.txt and sitemap.xml at the domain root. Development and
+404 status for missing paths rather than rewrite them to the homepage. Cloudflare serves the generated 404.html with a root asset base and a noindex directive. The custom-domain deployment serves robots.txt and sitemap.xml at the domain root. Development and
 Vite preview fallback routing do not establish production HTTP status behavior.
 
 The latest two-column list card uses the expanded article component: category/date strip, title, summary, author/reading time and illustration. Other grid cards use its compact form without the illustration. Expanded cards stack the illustration below the text on phones.
@@ -247,4 +235,4 @@ Development and builds validate the maintained index against the published Markd
 
 Blog cards and the archive use this maintained index through virtual:blog-index for search and View more pagination. Builds also export a public blog/index.json copy. The index is bundled for initial rendering, so pagination does not fetch Markdown or request additional pages. Article bodies remain in their static article pages.
 
-The GitHub Pages build explicitly targets `https://codewithloop.com` with the root base `/`. Keep these workflow settings aligned with the repository's custom domain; rerun the Website workflow after a domain change to regenerate all asset paths and public metadata. Public builds emit robots.txt, reciprocal blog hreflang links and a default social preview image, in addition to canonical URLs and the sitemap. The build copies the existing [social preview](../docs/assets/readme/social-preview.png) into dist/social-preview.png; no duplicate source image is maintained in website/public. Blog images use local assets and no-referrer.
+The production build targets `https://codewithloop.com` with the root base `/`. Keep these workflow settings aligned with the Cloudflare custom domain. Rerun the Website workflow after a domain change to regenerate all asset paths and public metadata. Public builds emit robots.txt, reciprocal blog hreflang links and a default social preview image, in addition to canonical URLs and the sitemap. The build copies the existing [social preview](../docs/assets/readme/social-preview.png) into dist/social-preview.png; no duplicate source image is maintained in website/public. Blog images use local assets and no-referrer.

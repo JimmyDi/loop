@@ -42,10 +42,10 @@ Only snapshots whose versions exist on npm enter public content. Unreleased entr
 snapshots and unpublished historical versions are excluded from static pages, browser data,
 search. Public website jobs are serialized.
 
-After npm publication, GitHub Pages and [Cloudflare](../website/README.md#cloudflare-deployment)
-deploy the same verified archive in parallel. The site can briefly retain the preceding version.
-A failed build prevents both deployments. A failed deployment can leave the hosts on different
-versions. Check each job and retry Website on `main` without republishing npm.
+After npm publication, the [Cloudflare job](../website/README.md#cloudflare-deployment)
+deploys the verified website archive. The site can briefly retain the preceding version.
+If the build or deployment fails, check the Website run and retry it on `main` without
+republishing npm.
 Homepage development remains independent of application runtime and build commands.
 
 Local development uses releases/published.json, checked against npm when bootstrapped. CI
@@ -64,7 +64,7 @@ changelog notes only. Builds stop if the latest npm release lacks its documentat
 ## Verification
 
 Run affected release-content tests, website type/format checks, and the static
-website build. Check deep links under the Pages subdirectory and portable relative base.
+website build. Check deep links at the production domain root and with a portable relative base.
 The website needs no model or application backend.
 
 Related: [development](development.md), [website](../website/README.md),

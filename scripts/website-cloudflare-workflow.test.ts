@@ -25,7 +25,7 @@ type Step = { run?: string; uses?: string; env?: Record<string, string> };
 
 const website = async () => parse(await read(".github/workflows/website.yml"));
 
-test("Pages and Cloudflare share the existing Website triggers and build", async () => {
+test("the existing Website triggers publish only to Cloudflare", async () => {
   const workflow = await website();
   const paths = [
     "website/**",
@@ -48,9 +48,10 @@ test("Pages and Cloudflare share the existing Website triggers and build", async
     workflow_run: { workflows: ["Release"], types: ["completed"] },
   });
   expect(workflow.jobs.build.if).toContain("github.event.workflow_run.conclusion == 'success'");
-  expect(workflow.jobs.deploy.needs).toBe("build");
+  expect(Object.keys(workflow.jobs).sort()).toEqual(["build", "cloudflare"]);
+  expect(JSON.stringify(workflow.jobs)).not.toMatch(/pages|id-token/i);
   expect(workflow.jobs.cloudflare.needs).toBe("build");
-  expect(workflow.jobs.cloudflare.if).toContain(workflow.jobs.deploy.if);
+  expect(workflow.jobs.cloudflare.if).toContain("needs.build.result == 'success'");
   expect(await readdir(new URL("../.github/workflows/", import.meta.url))).not.toContain(
     "website-cloudflare.yml",
   );
@@ -67,14 +68,16 @@ test("only the main Cloudflare deployment receives website credentials", async (
   expect(deploy.environment).toBe("website");
   expect(deploy.if).toContain("github.event_name != 'pull_request'");
   expect(deploy.if).toContain("github.ref == 'refs/heads/main'");
-  const publish = deploy.steps.at(-1);
+  const publish = deploy.steps.find((step: Step) => step.run?.includes("wrangler deploy"));
   expect(publish.run).toBe(
     "pnpm --filter @loop/website exec wrangler deploy --config wrangler.jsonc",
   );
   for (const field of ["CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_API_TOKEN"]) {
     expect(publish.env[field]).toBe("$" + "{{ secrets." + field + " }}");
   }
-  expect(JSON.stringify(deploy.steps.slice(0, -1))).not.toContain("secrets.");
+  expect(JSON.stringify(deploy.steps.filter((step: Step) => step !== publish))).not.toContain(
+    "secrets.",
+  );
 });
 
 test("only scanned, size-checked assets from npm-confirmed releases reach Wrangler", async () => {
@@ -87,8 +90,9 @@ test("only scanned, size-checked assets from npm-confirmed releases reach Wrangl
     "node website/scripts/check-cloudflare-assets.ts",
     "pnpm check:sensitive --artifacts website/dist",
     "wrangler deploy --dry-run",
-    "actions/upload-pages-artifact@",
-    'sha256sum "$RUNNER_TEMP/artifact.tar"',
+    'tar -cf "$RUNNER_TEMP/website.tar" -C website/dist .',
+    'sha256sum "$RUNNER_TEMP/website.tar"',
+    "actions/upload-artifact@",
   ]) {
     expect(steps.indexOf(command), command).toBeGreaterThan(last);
     last = steps.indexOf(command);
@@ -102,9 +106,37 @@ test("only scanned, size-checked assets from npm-confirmed releases reach Wrangl
   );
   expect(
     deploy.steps.find((s: Step) => s.uses?.startsWith("actions/download-artifact@"))?.with.name,
-  ).toBe("github-pages");
+  ).toBe("website-dist");
+  const upload = build.steps.find((s: Step) => s.uses?.startsWith("actions/upload-artifact@"));
+  expect(upload.if).toContain("github.event_name != 'pull_request'");
+  expect(upload.with).toMatchObject({
+    name: "website-dist",
+    path: "$" + "{{ runner.temp }}/website.tar",
+    "if-no-files-found": "error",
+  });
   const runs = deploy.steps.map((step: Step) => step.run ?? step.uses).join("\n");
   expect(runs).not.toContain("build --base");
-  expect(runs).not.toContain("indexnow.mjs");
-  expect(runs).toMatch(/actions\/download-artifact@[\s\S]*sha256sum --check[\s\S]*wrangler deploy/);
+
+  expect(runs).toMatch(
+    /actions\/download-artifact@[\s\S]*sha256sum --check[\s\S]*tar -xf[\s\S]*wrangler deploy/,
+  );
+});
+
+test("IndexNow uses the verified sitemap only after Cloudflare succeeds", async () => {
+  const { build, cloudflare } = (await website()).jobs;
+  expect(JSON.stringify(build)).not.toContain("indexnow.mjs");
+  const publish = cloudflare.steps.findIndex((s: Step) => s.run?.includes("wrangler deploy"));
+  expect(publish).toBeGreaterThan(-1);
+  const notify = cloudflare.steps.filter((s: Step) => s.run?.includes("indexnow.mjs"));
+  expect(notify).toHaveLength(1);
+  expect(cloudflare.steps.indexOf(notify[0])).toBeGreaterThan(publish);
+  expect(notify[0]).toMatchObject({
+    if: "vars.INDEXNOW_KEY != ''",
+    env: {
+      WEBSITE_ORIGIN: "https://codewithloop.com",
+      WEBSITE_BASE: "/",
+      INDEXNOW_KEY: "$" + "{{ vars.INDEXNOW_KEY }}",
+    },
+    run: "node website/scripts/indexnow.mjs website/dist/sitemap.xml",
+  });
 });

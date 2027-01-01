@@ -65,6 +65,8 @@ jobs:
       - name: Build static assets and SEO metadata
         env:
           NODE_ENV: production
+          VITE_ANALYTICS_ORIGIN: ${{ vars.ANALYTICS_ORIGIN }}
+          VITE_ANALYTICS_SITE_KEY: ${{ vars.ANALYTICS_SITE_KEY }}
           WEBSITE_ORIGIN: https://codewithloop.com
           INDEXNOW_KEY: ${{ vars.INDEXNOW_KEY }}
         run: pnpm --filter @loop/website build --base=/

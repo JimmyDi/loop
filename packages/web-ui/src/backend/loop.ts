@@ -140,6 +140,7 @@ export const createLoopBridge = (
       const current = () => activeSession;
       const review = createBrowserReview(agentDir, current);
       const { session } = await createAgentSession({
+        analyticsSurface: process.env.LOOP_DESKTOP_STATE_DIR ? "desktop" : "web",
         mcpManager,
         skillManager,
         additionalTools: [openUiDocsTool, createArtifactTool(sessionManager, agentDir)],

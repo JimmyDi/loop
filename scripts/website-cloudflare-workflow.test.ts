@@ -140,3 +140,12 @@ test("IndexNow uses the verified sitemap only after Cloudflare succeeds", async 
     run: "node website/scripts/indexnow.mjs website/dist/sitemap.xml",
   });
 });
+
+test("website analytics uses only optional public build variables", async () => {
+  const steps: Step[] = (await website()).jobs.build.steps;
+  const build = steps.find((step) => step.run?.includes("build --base"));
+  for (const key of ["ANALYTICS_ORIGIN", "ANALYTICS_SITE_KEY"]) {
+    expect(build?.env?.["VITE_" + key]).toBe("$" + "{{ vars." + key + " }}");
+  }
+  expect(JSON.stringify(steps)).not.toMatch(/INGEST_KEY|TURNSTILE_SECRET/);
+});

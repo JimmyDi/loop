@@ -1,3 +1,4 @@
+import { reportRun } from "./analytics";
 import { SessionPlanner } from "./planning";
 import type { SessionMode } from "./planning-types";
 import type { Api, AssistantMessage, Model } from "@earendil-works/pi-ai";
@@ -926,6 +927,7 @@ export class AgentSession {
     selectedSkills: string[],
     queued: boolean,
   ): Promise<void> {
+    const started = performance.now();
     let unsubscribe = () => {};
     const failures: unknown[] = [];
     let autoCompaction: AutomaticCompaction | undefined;
@@ -1228,6 +1230,8 @@ export class AgentSession {
         this.prompting = false;
         this.compactionAvailable = canCompactSession(this.sessionManager, this.selected);
         this.outcome = failures.length ? (signal.aborted ? "cancelled" : "error") : "success";
+        if (this.options.analyticsSurface)
+          void reportRun(this.options.analyticsSurface, this.outcome, performance.now() - started);
         this.failure = failures.length
           ? failures
               .map((error) => (error instanceof Error ? error.message : String(error)))

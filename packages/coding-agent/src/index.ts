@@ -9,6 +9,7 @@ export type {
   ScheduleRunPage,
   ScheduleHost,
 } from "./core/scheduling/types";
+export { reportProviderSave } from "./core/analytics";
 export { AgentSession } from "./core/agent-session";
 export type { QueuedMessage } from "./core/message-queue";
 export type { AgentTool, PromptContent } from "@loop/agent";

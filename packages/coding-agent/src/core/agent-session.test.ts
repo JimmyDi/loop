@@ -2627,3 +2627,38 @@ test("Full access verifies a lost send once and blocks an equivalent write acros
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+test("anonymous analytics records one settled prompt without content only for opted-in surfaces", async () => {
+  const send = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 429 }));
+  vi.stubGlobal("fetch", send);
+  vi.stubEnv("LOOP_ANALYTICS", "1");
+  vi.stubEnv("LOOP_ANALYTICS_ORIGIN", "https://metrics.example.org");
+  vi.stubEnv("DO_NOT_TRACK", undefined);
+  try {
+    for (const analyticsSurface of [undefined, "cli"] as const) {
+      const { session } = await createAgentSession({
+        ...(analyticsSurface ? { analyticsSurface } : {}),
+        model,
+        modelRuntime: runtime(() => stream()),
+        noContextFiles: true,
+        settingsManager: SettingsManager.inMemory(),
+        sessionManager: SessionManager.inMemory(),
+        tools: [],
+      });
+      try {
+        await session.prompt("synthetic private input");
+      } finally {
+        session.dispose();
+      }
+    }
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(String(send.mock.calls[0]![1]?.body)).not.toContain("synthetic private input");
+    expect(JSON.parse(String(send.mock.calls[0]![1]?.body)).counts[0]).toMatchObject({
+      event: "app.run_finished",
+      result: "success",
+    });
+  } finally {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  }
+});

@@ -19,3 +19,19 @@ it.each(["privacy", "terms"] as const)("opens the %s notice with accessible dism
   fireEvent(dialog, new Event("cancel", { bubbles: true, cancelable: true }));
   expect(onClose).toHaveBeenCalledTimes(2);
 });
+
+it("exposes an off-by-default privacy toggle only for configured analytics", () => {
+  vi.stubEnv("VITE_ANALYTICS_ORIGIN", "https://metrics.example.org");
+  vi.stubEnv("VITE_ANALYTICS_SITE_KEY", "test-widget");
+  try {
+    render(<LegalDialog kind="privacy" onClose={() => {}} />);
+    const choice = screen.getByRole("checkbox") as HTMLInputElement;
+    expect(choice.checked).toBe(false);
+    fireEvent.click(choice);
+    expect(choice.checked).toBe(true);
+    fireEvent.click(choice);
+    expect(choice.checked).toBe(false);
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});

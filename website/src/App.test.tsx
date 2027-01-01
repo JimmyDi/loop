@@ -143,3 +143,45 @@ it("opens an explicit English blog URL and updates URL and metadata when switchi
   expect(location.pathname).toBe("/en/blog/test-article/");
   expect(document.documentElement.lang).toBe("en");
 });
+
+it("summarizes homepage actions only after explicit consent", async () => {
+  vi.stubEnv("VITE_ANALYTICS_ORIGIN", "https://metrics.example.org");
+  vi.stubEnv("VITE_ANALYTICS_SITE_KEY", "test-widget");
+  const renderWidget = vi.fn(
+    (_host: HTMLElement, options: { callback: (token: string) => void }) => {
+      options.callback("synthetic");
+      return "example";
+    },
+  );
+  vi.stubGlobal("turnstile", { render: renderWidget, remove: vi.fn() });
+  const send = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 429 }));
+  vi.stubGlobal("fetch", send);
+  try {
+    render(
+      <LanguageProvider initialLanguage="en">
+        <App path="" />
+      </LanguageProvider>,
+    );
+    expect(renderWidget).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Privacy Policy" }));
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button"));
+    expect(renderWidget).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole("button", { name: /Download for/i }));
+    const link = screen
+      .getAllByRole("link")
+      .find((el) => el.getAttribute("aria-label")?.includes("Apple silicon"))!;
+    link.addEventListener("click", (e) => e.preventDefault());
+    fireEvent.click(link);
+    window.dispatchEvent(new Event("pagehide"));
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(String(send.mock.calls[0][1]?.body))).toMatchObject({
+      menu_opened: true,
+      target: "mac_arm",
+      destination: expect.stringMatching(/^(installer|releases)$/),
+    });
+  } finally {
+    sessionStorage.clear();
+    vi.unstubAllEnvs();
+  }
+});

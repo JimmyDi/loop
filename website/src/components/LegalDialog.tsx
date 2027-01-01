@@ -1,4 +1,6 @@
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+
+import { configured, consent, optIn } from "../analytics";
 
 import { useLanguage } from "../i18n/useLanguage";
 import styles from "./LegalDialog.module.css";
@@ -12,6 +14,7 @@ export const LegalDialog = ({
 }) => {
   const { t } = useLanguage();
   const titleId = useId();
+  const [allowed, setAllowed] = useState(consent);
   const ref = useRef<HTMLDialogElement>(null);
   const paragraphs =
     kind === "privacy"
@@ -45,6 +48,19 @@ export const LegalDialog = ({
       {paragraphs.map((key) => (
         <p key={key}>{t(key)}</p>
       ))}
+      {kind === "privacy" && configured() && (
+        <label className={styles.choice}>
+          <input
+            type="checkbox"
+            checked={allowed}
+            onChange={(event) => {
+              optIn(event.target.checked);
+              setAllowed(consent());
+            }}
+          />
+          {t("privacyAnalytics")}
+        </label>
+      )}
     </dialog>
   );
 };

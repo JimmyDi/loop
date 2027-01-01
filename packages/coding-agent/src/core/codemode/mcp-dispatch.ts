@@ -64,8 +64,8 @@ export class McpDispatch {
       !native?.declaresWrite;
     const key =
       plan && native && plan.operationId
-        ? this.attempts.operation("operation", { serverId: native.serverId, id: plan.operationId })
-        : this.attempts.operation(tool.name, args);
+        ? McpAttempts.operation("operation", { serverId: native.serverId, id: plan.operationId })
+        : McpAttempts.operation(tool.name, args);
     this.recovery.guard(key);
     if (this.completed.has(key))
       throw new Error("MCP operation already completed. Do not repeat it.");

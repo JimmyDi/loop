@@ -27,7 +27,7 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ### Fixed
 
-- Coding-agent checks MCP `waitMs` against the remaining Codemode script time and tool timeout before dispatch so long jobs can resume in another script without an uncertain result from an oversized wait.
+- Coding-agent checks the remaining Codemode script time and tool timeout before dispatching MCP calls. It estimates repeated calls from their last successful duration in the script and accepts an optional `mcp_call_budget_ms` minimum for all MCP calls, including the first.
 - Desktop opens web links that request a new window in the current side panel tab when clicked.
 - Desktop browser tabs fit wide pages to narrow side panels down to 20% scale, including when opened in the background. Resizing preserves responsive layouts and explicit page zoom.
 - Desktop starts without launching a separate Loop Web server or opening the system browser.

@@ -547,7 +547,14 @@ test("lost replies survive scripts, verification uses the normal bridge and cann
   expect(events).toEqual(["send", "sent"]);
 });
 
-test("MCP waits respect elapsed script time, approvals and the call deadline before dispatch", async () => {
+test.each([0, -1, 1.5, null, "2000"])("rejects an invalid MCP time estimate %j", async (value) => {
+  const options = JSON.stringify({ mcp_call_budget_ms: value });
+  await expect(run([], "// @options: " + options + "\nreturn 1;")).rejects.toThrow(
+    "mcp_call_budget_ms must be a positive safe integer",
+  );
+});
+
+test("MCP calls use measured duration and explicit budgets independently of argument names", async () => {
   let elapsed = 0;
   const clock = vi.spyOn(performance, "now").mockImplementation(() => elapsed);
   const call = vi.fn(async () => {
@@ -574,7 +581,8 @@ test("MCP waits respect elapsed script time, approvals and the call deadline bef
           inputSchema: {
             type: "object",
             properties: {
-              jobId: { type: "string" },
+              cursor: { type: "string" },
+              seconds: { type: "integer" },
               waitMs: { type: "integer" },
             },
           },
@@ -603,8 +611,9 @@ test("MCP waits respect elapsed script time, approvals and the call deadline bef
   const script = bridge.bind([
     createCodemodeTool(tools, [{ id: "fixture", name: "Fixture", toolNames: [name] }]),
   ])[0]!;
-  const execute = (body: string) => {
-    const code = '// @options: {"timeout_ms": 80000}\n' + body;
+  const execute = (body: string, minimumMs?: number) => {
+    const options = { timeout_ms: 80_000, mcp_call_budget_ms: minimumMs, strict_output: true };
+    const code = "// @options: " + JSON.stringify(options) + "\n" + body;
     bridge.onEvent({
       type: "tool_execution_start",
       toolName: "codemode",
@@ -613,25 +622,33 @@ test("MCP waits respect elapsed script time, approvals and the call deadline bef
     });
     return script.execute({ code }, signal);
   };
-  const poll = "await tools." + name + '({jobId:"fixture",waitMs:50000})';
+  const invoke = (args: string) => "await tools." + name + "(" + args + ")";
+  const poll = invoke('{cursor:"fixture",seconds:50}');
+  const reordered = invoke('{seconds:50,cursor:"fixture"}');
   try {
-    await expect(execute('text("fixture");' + poll + ";" + poll)).rejects.toThrow(
+    await expect(execute('text("fixture");' + poll + ";" + reordered)).rejects.toThrow(
       /fixture[\s\S]*not dispatched[\s\S]*new script/,
     );
     expect(call).toHaveBeenCalledTimes(1);
     expect(approve).toHaveBeenCalledTimes(1);
-    await expect(execute(poll.replace("50000", "60000"))).rejects.toThrow("MCP call deadline");
+    await expect(execute(poll, 60_000)).rejects.toThrow("MCP call deadline");
     expect(approve).toHaveBeenCalledTimes(1);
     approve.mockImplementationOnce(() => {
       elapsed += 40_000;
     });
-    await expect(execute(poll)).rejects.toThrow("not dispatched");
+    await expect(execute(poll, 50_000)).rejects.toThrow("not dispatched");
     expect(call).toHaveBeenCalledTimes(1);
     await expect(execute("return " + poll)).resolves.toMatchObject([
       { type: "text", text: expect.stringContaining("running") },
       { type: "text", text: "Nested calls: " + name + " (ok)" },
     ]);
     expect(call).toHaveBeenCalledTimes(2);
+    await execute(invoke("{waitMs:90000}"));
+    expect(call).toHaveBeenLastCalledWith("poll", { waitMs: 90_000 }, expect.any(AbortSignal));
+    await expect(execute(invoke("{}") + ";" + invoke("{}"))).rejects.toThrow("not dispatched");
+    expect(call).toHaveBeenCalledTimes(4);
+    await execute(poll + ";" + invoke('{cursor:"other",seconds:50}'));
+    expect(call).toHaveBeenCalledTimes(6);
   } finally {
     clock.mockRestore();
     service.dispose();

@@ -66,7 +66,11 @@ For eligible explicit retries of a failed business call, the minimum waits are 1
 
 Emit the job ID with `text()` as soon as the server returns it. Give each long wait its own script and use the same ID to resume a running job. All calls in a script share one deadline, including time spent in the queue and awaiting approval.
 
-For a positive numeric `waitMs` argument, Loop checks the remaining script time and the MCP call timeout before asking for approval and again before dispatch. Both must exceed the wait plus a transport allowance of 10% of the wait, capped at one second. If the wait cannot fit, Loop rejects that call locally without sending it or recording an uncertain result. Use a shorter wait or a fresh script. Earlier submissions remain in effect. A slow server or network can still interrupt a dispatched call.
+Loop estimates a repeated MCP call from the last successful call to the same tool with the same validated arguments in this script. Object key order does not matter. The measurement includes transport and excludes approval time. The timing cache holds only operation fingerprints and durations. Loop treats tool arguments as opaque and makes no assumptions about field names or units.
+
+To budget for the first call, set a positive integer `mcp_call_budget_ms` in the first line, for example `// @options: {"timeout_ms": 120000, "mcp_call_budget_ms": 45000}`. This sets a minimum estimate for every MCP call in the script. Allow for transport in this value. The option leaves the actual timeouts and tool arguments unchanged. Without a matching measurement or an explicit minimum, the duration is unknown and a first call can still time out.
+
+Before approval and again before dispatch, the remaining script time and MCP call timeout must each exceed the larger of the measured duration and the explicit minimum. If a call cannot fit, Loop reports the estimate and limiting time without dispatching the call or recording an uncertain result for it. Continue in a fresh script with enough time. Earlier submissions remain in effect. Actual durations can vary, so a dispatched call can still be interrupted.
 
 ## Limits
 

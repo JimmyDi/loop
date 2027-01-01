@@ -6,7 +6,7 @@ const BACKOFF_MS = [1000, 2000, 4000];
 export class McpAttempts {
   private readonly failures = new Map<string, { count: number; at: number }>();
 
-  operation(name: string, args: Record<string, unknown>): string {
+  static operation(name: string, args: Record<string, unknown>): string {
     const normalized = JSON.stringify([name, args], (_key, value) => {
       if (!value || typeof value !== "object" || Array.isArray(value)) return value;
       return Object.fromEntries(

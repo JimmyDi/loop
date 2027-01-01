@@ -1,4 +1,5 @@
 import type { AgentEvent, AgentTool } from "@loop/agent";
+import type { McpCallBudget } from "../mcp/mcp-call-budget";
 import type {
   ApprovalInput,
   ApprovalOperation,
@@ -9,14 +10,14 @@ import type {
 /** Host-only execution context, passed separately from model-provided arguments. */
 export type ToolApprovalContext = {
   arguments: Record<string, unknown>;
-  /** Monotonic deadline for a nested script call, including time spent awaiting approval. */
-  scriptDeadline?: number;
+  /** Shared only by MCP calls in the current script. */
+  mcpBudget?: McpCallBudget;
   /** Host-only bridge; scripts receive results, never this context or tool executors. */
   executeNested?: (
     tool: AgentTool,
     args: Record<string, unknown>,
     signal: AbortSignal,
-    scriptDeadline?: number,
+    mcpBudget?: McpCallBudget,
   ) => Promise<Awaited<ReturnType<AgentTool["execute"]>>>;
   request: (
     operation: ApprovalOperation,
@@ -82,7 +83,7 @@ export class ToolApprovals {
     args: Record<string, unknown>,
     signal: AbortSignal,
     id: string,
-    scriptDeadline?: number,
+    mcpBudget?: McpCallBudget,
   ): Promise<Awaited<ReturnType<AgentTool["execute"]>>> {
     this.beforeExecute?.(tool);
     const parameters = structuredClone(args);
@@ -93,8 +94,8 @@ export class ToolApprovals {
       signal.throwIfAborted();
       return await tool.execute(parameters, signal, {
         arguments: structuredClone(parameters),
-        scriptDeadline,
-        executeNested: async (child, childArgs, childSignal, deadline) => {
+        mcpBudget,
+        executeNested: async (child, childArgs, childSignal, budget) => {
           signal.throwIfAborted();
           if (!active) throw new Error("Approval call context has expired");
           const toolCallId = id + "/" + ++nested;
@@ -106,7 +107,7 @@ export class ToolApprovals {
               childArgs,
               AbortSignal.any([signal, childSignal]),
               toolCallId,
-              deadline,
+              budget,
             );
             this.notify({ type: "nested_tool.completed", ...details, result, outcome: "success" });
             return result;

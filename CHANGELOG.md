@@ -27,6 +27,7 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ### Fixed
 
+- Web UI and Desktop reuse recent file search results within each project index to speed up repeated searches in large projects.
 - Desktop browser tabs fit wide pages to the side panel as it resizes, preserving responsive layouts and explicit page zoom.
 - Desktop starts without launching a separate Loop Web server or opening the system browser.
 - Web UI shows a single **Working for** timer when a prompt triggers automatic context compaction.

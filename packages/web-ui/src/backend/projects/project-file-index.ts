@@ -16,9 +16,14 @@ const matchLimit = 500;
 const entryLimit = 200_000;
 const ttl = 30_000;
 const projectLimit = 2;
+const queryLimit = 16;
 
 type IndexedFile = { path: string; folded: string; nameStart: number };
-type FileIndex = { files: IndexedFile[]; truncated: boolean };
+type FileIndex = {
+  files: IndexedFile[];
+  truncated: boolean;
+  queries: Map<string, ProjectFileSearch>;
+};
 type CacheEntry = { pending: Promise<FileIndex>; expires: number };
 
 const indexes = new Map<string, CacheEntry>();
@@ -62,7 +67,7 @@ const buildIndex = async (root: string): Promise<FileIndex> => {
   files.sort(
     (a, b) => a.path.localeCompare(b.path) || (a.path < b.path ? -1 : Number(a.path !== b.path)),
   );
-  return { files, truncated };
+  return { files, truncated, queries: new Map() };
 };
 
 const getIndex = (root: string) => {
@@ -110,6 +115,17 @@ export const searchProjectFiles = async (
   signal.throwIfAborted();
   const term = filter.trim().toLowerCase();
   if (!term) return { paths: [], total: 0, truncated: false };
+
+  // Keep recent hits and misses only for the lifetime of this index.
+  const { queries } = index;
+  const result = queries.get(term) ?? matchFiles(index, term);
+  queries.delete(term);
+  queries.set(term, result);
+  if (queries.size > queryLimit) queries.delete(queries.keys().next().value!);
+  return { ...result, paths: result.paths.slice() };
+};
+
+const matchFiles = (index: FileIndex, term: string): ProjectFileSearch => {
   const rank0: string[] = [];
   const rank1: string[] = [];
   const rank2: string[] = [];

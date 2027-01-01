@@ -109,6 +109,25 @@ test("shares prewarm work, refreshes after TTL, and evicts the least recently us
   expect((await searchProjectFiles(newest, "latest", signal)).paths).toEqual(["latest.ts"]);
 });
 
+test("reuses recent hits and misses without sharing mutable results or rescanning paths", async () => {
+  const root = resolve("example-repeat");
+  mockTree(new Map([[root, [entry("report.ts"), entry("summary.ts")]]]));
+  const result = await searchProjectFiles(root, "report", signal);
+  result.paths.length = 0;
+  result.total = 0;
+  const miss = await searchProjectFiles(root, "absent", signal);
+  miss.paths.push("unexpected.ts");
+
+  const lookup = vi.spyOn(String.prototype, "indexOf");
+  const repeated = await searchProjectFiles(root, " REPORT ", signal);
+  const missing = await searchProjectFiles(root, "absent", signal);
+  const scans = lookup.mock.calls.filter(([term]) => term === "report" || term === "absent");
+  lookup.mockRestore();
+  expect(repeated).toEqual({ paths: ["report.ts"], total: 1, truncated: false });
+  expect(missing).toEqual({ paths: [], total: 0, truncated: false });
+  expect(scans).toHaveLength(0);
+});
+
 test("keeps indexed entry count bounded and queries a large warm index within the CI budget", async () => {
   for (const size of [50_000, 100_000, 200_001]) {
     const root = resolve("example-benchmark-" + size);

@@ -4,6 +4,8 @@ Notable changes across Agent, coding-agent, and Web UI are recorded here. Pendin
 
 ## [Unreleased]
 
+## [0.15.0] - 2027-01-01
+
 ### Breaking Changes
 
 - Coding-agent and Web UI apply normal session permissions after uncertain MCP results, including Full access. Remove `trustedReadOnlyTools` from server settings and stop relying on a second approval to prevent duplicate changes. Check the [MCP recovery guidance](packages/coding-agent/src/docs/mcp.md#recovering-from-failures) before repeating an operation.

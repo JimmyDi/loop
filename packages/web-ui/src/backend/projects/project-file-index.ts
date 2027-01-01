@@ -16,15 +16,21 @@ const matchLimit = 500;
 const entryLimit = 200_000;
 const ttl = 30_000;
 const projectLimit = 2;
+const queryLimit = 16;
 
-type IndexedFile = { path: string; folded: string; nameStart: number };
-type FileIndex = { files: IndexedFile[]; truncated: boolean };
+type SearchResult = ProjectFileSearch & { matches?: number[] };
+type FileIndex = {
+  paths: string[];
+  folded: string[];
+  truncated: boolean;
+  queries: Map<string, SearchResult>;
+};
 type CacheEntry = { pending: Promise<FileIndex>; expires: number };
 
 const indexes = new Map<string, CacheEntry>();
 
 const buildIndex = async (root: string): Promise<FileIndex> => {
-  const files: IndexedFile[] = [];
+  const paths: string[] = [];
   const directories = [""];
   let entries = 0;
   let truncated = false;
@@ -50,19 +56,12 @@ const buildIndex = async (root: string): Promise<FileIndex> => {
         }
         const path = directory.path ? directory.path + "/" + entry.name : entry.name;
         if (entry.kind === "directory") directories.push(path);
-        else
-          files.push({
-            path,
-            folded: path.toLowerCase(),
-            nameStart: path.length - entry.name.length,
-          });
+        else paths.push(path);
       }
     }
   }
-  files.sort(
-    (a, b) => a.path.localeCompare(b.path) || (a.path < b.path ? -1 : Number(a.path !== b.path)),
-  );
-  return { files, truncated };
+  paths.sort((a, b) => a.localeCompare(b) || (a < b ? -1 : Number(a !== b)));
+  return { paths, folded: paths.map((path) => path.toLowerCase()), truncated, queries: new Map() };
 };
 
 const getIndex = (root: string) => {
@@ -110,26 +109,54 @@ export const searchProjectFiles = async (
   signal.throwIfAborted();
   const term = filter.trim().toLowerCase();
   if (!term) return { paths: [], total: 0, truncated: false };
+
+  // Keep recent hits and misses only for the lifetime of this index.
+  const { queries } = index;
+  const result = queries.get(term) ?? matchFiles(index, term);
+  queries.delete(term);
+  queries.set(term, result);
+  if (queries.size > queryLimit) queries.delete(queries.keys().next().value!);
+  return { paths: result.paths.slice(), total: result.total, truncated: result.truncated };
+};
+
+// Every match of a longer term also matches each of its substrings. Only reuse
+// complete sets, in index order, since the new term can change filename ranks.
+const searchCandidates = (index: FileIndex, term: string) => {
+  let best: number[] | undefined;
+  for (const [prior, { matches }] of index.queries) {
+    if (matches && (!best || matches.length < best.length) && term.includes(prior)) best = matches;
+  }
+  return best;
+};
+
+const matchFiles = (index: FileIndex, term: string): SearchResult => {
+  const candidates = searchCandidates(index, term);
+  const count = candidates?.length ?? index.folded.length;
+  const matches: number[] = [];
   const rank0: string[] = [];
   const rank1: string[] = [];
   const rank2: string[] = [];
   let total = 0;
-  for (let i = 0; i < index.files.length; i++) {
-    const file = index.files[i]!;
-    const pos = file.folded.indexOf(term);
+  for (let i = 0; i < count; i++) {
+    const id = candidates ? candidates[i]! : i;
+    const folded = index.folded[id]!;
+    const pos = folded.indexOf(term);
     if (pos < 0) continue;
     total++;
-    const { nameStart } = file;
-    if (pos === nameStart || (pos < nameStart && file.folded.startsWith(term, nameStart))) {
-      if (rank0.length < matchLimit) rank0.push(file.path);
-    } else if (pos > nameStart || file.folded.indexOf(term, nameStart) >= 0) {
-      if (rank1.length < matchLimit) rank1.push(file.path);
+    if (rank0.length === matchLimit) continue;
+    if (total <= matchLimit) matches.push(id);
+    const nameStart = folded.lastIndexOf("/") + 1;
+    if (pos === nameStart || (pos < nameStart && folded.startsWith(term, nameStart))) {
+      rank0.push(index.paths[id]!);
+    } else if (pos > nameStart || folded.indexOf(term, nameStart) >= 0) {
+      if (rank1.length < matchLimit) rank1.push(index.paths[id]!);
     } else if (rank2.length < matchLimit) {
-      rank2.push(file.path);
+      rank2.push(index.paths[id]!);
     }
   }
   return {
     paths: [...rank0, ...rank1, ...rank2].slice(0, matchLimit),
+    matches: total <= matchLimit ? matches : undefined,
     total,
     truncated: index.truncated || total > matchLimit,
   };

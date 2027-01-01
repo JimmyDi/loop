@@ -119,6 +119,20 @@ test("cumulative drafts replace rather than append and full snapshots replace hi
     historyMessageCount: 4,
     timestamp: 2000,
   };
+  const timedOut = applyEvent(compacting, {
+    type: "compaction_end",
+    warning: "timeout",
+    error: "Internal detail",
+  });
+  expect(timedOut.state.activeCompaction).toBeUndefined();
+  expect(timedOut.state.compactionWarning).toBe("timeout");
+  expect(timedOut.state.compaction).toBeUndefined();
+  const retry = applyEvent(timedOut, {
+    type: "compaction_start",
+    startedAt: 2000,
+    historyMessageCount: 5,
+  });
+  expect(retry.state.compactionWarning).toBeUndefined();
   const compacted = applyEvent(compacting, { type: "compaction_end", checkpoint });
   expect(compacted.state.activeCompaction).toBeUndefined();
   expect(compacted.state.compaction).toEqual(checkpoint);

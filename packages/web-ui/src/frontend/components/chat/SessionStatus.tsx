@@ -50,7 +50,15 @@ export const SessionStatus = ({
     action.error,
   ].find((candidate) => candidate && !isNothingToCompact(candidate));
 
-  if (!showConnection && !error && !snapshot.state.hasPendingSave) return null;
+  const { compactionWarning } = snapshot.state;
+  const warning =
+    compactionWarning &&
+    snapshot.operation !== "compact" &&
+    (outcome === "idle" || outcome === "success")
+      ? t("compaction.retained", { reason: t(`compaction.${compactionWarning}`) })
+      : undefined;
+
+  if (!showConnection && !error && !warning && !snapshot.state.hasPendingSave) return null;
 
   return (
     <div className="session-status" role="status">
@@ -65,7 +73,12 @@ export const SessionStatus = ({
           </ActionButton>
         </div>
       )}
-      <ErrorNotice key={snapshot.sessionId} error={error} dismissible />
+      <ErrorNotice
+        key={snapshot.sessionId}
+        error={error ?? warning}
+        informational={!error}
+        dismissible
+      />
       {snapshot.state.hasPendingSave && (
         <div>
           {t("pendingSave")}

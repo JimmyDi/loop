@@ -301,6 +301,8 @@ export const en = {
   queueSteering: "Waiting for next step",
   queueDelete: "Delete",
   compaction: {
+    timeout: "Automatic compaction timed out. ",
+    retained: "{{reason}}Loop kept the original context.",
     summary_failed: "Automatic summarization failed. ",
     no_reduction: "The summary did not reduce input size. ",
     local: "Context compacted using partial local excerpts. Check prior actions before continuing.",

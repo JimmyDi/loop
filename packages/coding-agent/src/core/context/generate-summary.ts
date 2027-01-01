@@ -14,10 +14,17 @@ import { messageText } from "../messages";
 import { localExcerpts } from "./local-excerpts";
 
 const MAX_FRAGMENT_TOKENS = 192000;
+const REQUEST_TIMEOUT_MS = 120_000;
+const SUMMARY_TIMEOUT_MS = 600_000;
 
-const isTimeout = (error: unknown) =>
-  error instanceof Error &&
-  (error.name === "TimeoutError" || error.message === "The operation was aborted due to timeout");
+export const summaryDeadline = () => AbortSignal.timeout(SUMMARY_TIMEOUT_MS);
+
+export const isSummaryTimeout = (error: unknown): boolean => {
+  if (!(error instanceof Error)) return false;
+  if (error.name === "TimeoutError" || ("code" in error && error.code === "ETIMEDOUT")) return true;
+  // Some runtimes forward only the native AbortSignal timeout message.
+  return error.message === "The operation was aborted due to timeout";
+};
 
 const isOther = (error: unknown) =>
   error instanceof Error && error.message.trim() === "Provider stopped with: OTHER";
@@ -61,8 +68,8 @@ export const generateSummary = async (
   signal: AbortSignal,
   previousSummary?: string,
   mode?: "manual" | "automatic",
+  deadline = mode ? summaryDeadline() : undefined,
 ) => {
-  const deadline = mode === "manual" ? AbortSignal.timeout(600_000) : undefined;
   const data = messages
     .filter(
       (message) =>
@@ -102,7 +109,7 @@ export const generateSummary = async (
   const summarize = async (prompt: string, budget: ReturnType<typeof measure>) => {
     if (!budget.fits) throw new ContextBudgetExceededError(budget);
     const requestSignal = deadline
-      ? AbortSignal.any([signal, deadline, AbortSignal.timeout(120_000)])
+      ? AbortSignal.any([signal, deadline, AbortSignal.timeout(REQUEST_TIMEOUT_MS)])
       : signal;
     requestSignal.throwIfAborted();
     const response = await runAgentLoop(
@@ -152,7 +159,7 @@ export const generateSummary = async (
       return await summarize(prompt, budget);
     } catch (error) {
       signal.throwIfAborted();
-      if (mode === "manual" && isTimeout(error)) return recover();
+      if (mode === "manual" && isSummaryTimeout(error)) return recover();
       if (!isOther(error)) throw error;
       cap = Math.max(2, Math.floor(estimateTextTokens(JSON.stringify(data)) / 2));
       retried = true;
@@ -177,7 +184,7 @@ export const generateSummary = async (
       next = await summarize(part, measure(part));
     } catch (error) {
       signal.throwIfAborted();
-      if (mode === "manual" && (isTimeout(error) || (retried && isOther(error)))) {
+      if (mode === "manual" && (isSummaryTimeout(error) || (retried && isOther(error)))) {
         return recover(usage);
       }
       if (retried || !isOther(error)) throw error;

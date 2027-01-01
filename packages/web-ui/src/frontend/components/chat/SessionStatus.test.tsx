@@ -43,6 +43,26 @@ test("SessionStatus renders the session state without unsupported controls", () 
   client.clear();
 });
 
+test.each([
+  ["timeout", "Automatic compaction timed out"],
+  ["summary_failed", "Automatic summarization failed"],
+  ["no_reduction", "The summary did not reduce input size"],
+] as const)(
+  "shows a dismissible compaction warning when the prompt can continue (%s)",
+  (warning, message) => {
+    const state = { ...snapshot.state, compactionWarning: warning };
+    const html = renderToStaticMarkup(
+      <SessionStatus snapshot={{ ...snapshot, state }} connected />,
+    );
+    expect(html).toContain(message);
+    expect(html).toContain("original context");
+    expect(html).toContain("error-notice-close");
+    expect(html).not.toContain("task stopped");
+    const manual = { ...snapshot, state, operation: "compact" as const };
+    expect(renderToStaticMarkup(<SessionStatus snapshot={manual} connected />)).toBe("");
+  },
+);
+
 test("routine session states leave no status row above the input", () => {
   for (const outcome of ["idle", "success", "cancelled"] as const) {
     const html = renderToStaticMarkup(
